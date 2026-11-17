@@ -28,10 +28,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             exit(0)
         }
         let environment = ProcessInfo.processInfo.environment
+        let frecencyStore: FrecencyRepository
+        let frecency: [ItemID: FrecencyRecord]
         do {
-            _ = try DataDirectory.resolve(environment: environment, bundleIdentifier: bundleIdentifier)
+            let dataDirectory = try DataDirectory.resolve(environment: environment, bundleIdentifier: bundleIdentifier)
+            frecencyStore = FrecencyRepository(try HelmDatabase.open(in: dataDirectory))
+            frecency = try frecencyStore.all()
         } catch {
-            exitWithFault("data directory failed: \(error.localizedDescription)")
+            exitWithFault("data folder failed: \(error.localizedDescription)")
         }
         appLog.notice("""
             permissions accessibility=\(AXIsProcessTrusted()) \
@@ -47,7 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let hotkey = KeyCombo(hotkeyText) else {
             exitWithFault("HELM_LAUNCHER_HOTKEY \(hotkeyText) is not a key combination like ctrl+opt+cmd+f19")
         }
-        let controller = PanelController()
+        let controller = PanelController(frecencyStore: frecencyStore, frecency: frecency)
         do {
             hotkeyCenter = try HotkeyCenter(combo: hotkey) { controller.hotkeyPressed() }
         } catch {

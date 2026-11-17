@@ -6,12 +6,41 @@ enum Tokens {
     static let textTertiary = foreground(0.4)
     static let textPlaceholder = foreground(0.4)
     static let separator = foreground(0.1)
+    static let runningDot = foreground(0.4)
+    static let border = foreground(0.2)
+    static let selection5 = foreground(0.05)
+    static let selection10 = foreground(0.1)
 
     static let windowRadius: CGFloat = 26
     static let headerHeight: CGFloat = 64
     static let headerPadding: CGFloat = 16
     static let headerGap: CGFloat = 12
     static let logoSize: CGFloat = 22
+
+    static let listPadding: CGFloat = 8
+    static let rowHeight: CGFloat = 38
+    static let rowRadius: CGFloat = 12
+    static let rowPadding: CGFloat = 8
+    static let rowIconSize: CGFloat = 22
+    static let rowIconGap: CGFloat = 12
+    /// 12 above, a 12-point title, and 8 below.
+    static let sectionHeaderHeight: CGFloat = 32
+    static let footerHeight: CGFloat = 44
+    static let footerInset: CGFloat = 8
+    static let pillHeight: CGFloat = 36
+
+    /// Inter at 13 and 11 points tracks +0.1; built once, because rows restyle on every keystroke.
+    @MainActor static let bodyText = textAttributes(size: 13, color: textPrimary)
+    @MainActor static let secondaryText = textAttributes(size: 13, color: textSecondary)
+    @MainActor static let sectionText = textAttributes(size: 11, color: textSecondary)
+    @MainActor static let actionText = textAttributes(size: 12, color: textPrimary)
+    @MainActor static let keycapText = textAttributes(size: 10, color: textSecondary)
+
+    private static func textAttributes(size: CGFloat, color: NSColor) -> [NSAttributedString.Key: Any] {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineBreakMode = .byTruncatingTail
+        return [.font: inter(size: size, weight: 400), .foregroundColor: color, .kern: 0.1, .paragraphStyle: paragraph]
+    }
 
     static func registerFonts() throws {
         guard let url = Bundle.main.url(forResource: "InterVariable", withExtension: "ttf") else {
