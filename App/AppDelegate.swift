@@ -7,6 +7,8 @@ import os
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let appLog = Logger(subsystem: "com.aljan.helm", category: "app")
     private let perfLog = Logger(subsystem: "com.aljan.helm", category: "perf")
+    private var panelController: PanelController?
+    private var hotkeyCenter: HotkeyCenter?
 
     static func main() {
         let app = NSApplication.shared
@@ -25,21 +27,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             appLog.notice("already running, exiting")
             exit(0)
         }
+        let environment = ProcessInfo.processInfo.environment
         do {
-            _ = try DataDirectory.resolve(
-                environment: ProcessInfo.processInfo.environment,
-                bundleIdentifier: bundleIdentifier
-            )
+            _ = try DataDirectory.resolve(environment: environment, bundleIdentifier: bundleIdentifier)
         } catch {
-            appLog.fault("data directory failed: \(error.localizedDescription, privacy: .public)")
-            exit(1)
+            exitWithFault("data directory failed: \(error.localizedDescription)")
         }
         appLog.notice("""
             permissions accessibility=\(AXIsProcessTrusted()) \
             input_monitoring=\(CGPreflightListenEventAccess()) \
             screen_recording=\(CGPreflightScreenCaptureAccess())
             """)
-        perfLog.notice("launcher.ready launcher_ready_ms=\(Self.millisecondsSinceProcessStart())")
+        do {
+            try Tokens.registerFonts()
+        } catch {
+            exitWithFault("font registration failed: \(error.localizedDescription)")
+        }
+        let hotkeyText = environment["HELM_LAUNCHER_HOTKEY"] ?? "opt+space"
+        guard let hotkey = KeyCombo(hotkeyText) else {
+            exitWithFault("HELM_LAUNCHER_HOTKEY \(hotkeyText) is not a key combination like ctrl+opt+cmd+f19")
+        }
+        let controller = PanelController()
+        do {
+            hotkeyCenter = try HotkeyCenter(combo: hotkey) { controller.hotkeyPressed() }
+        } catch {
+            exitWithFault("hotkey \(hotkey) failed to register: \(error)")
+        }
+        panelController = controller
+        perfLog.notice("""
+            launcher.ready launcher_ready_ms=\(Self.millisecondsSinceProcessStart()) \
+            hotkey=\(hotkey.description, privacy: .public)
+            """)
+    }
+
+    private func exitWithFault(_ message: String) -> Never {
+        appLog.fault("\(message, privacy: .public)")
+        exit(1)
     }
 
     private static func millisecondsSinceProcessStart() -> Int {
