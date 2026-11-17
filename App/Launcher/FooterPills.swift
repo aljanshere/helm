@@ -39,6 +39,8 @@ final class FooterPills: NSView {
 
     var primaryTitle: String? {
         didSet {
+            // Most keystrokes keep an app selected, and resetting the same title relayouts the glass for nothing.
+            guard primaryTitle != oldValue else { return }
             title.attributedStringValue = NSAttributedString(string: primaryTitle ?? "", attributes: Tokens.actionText)
             isHidden = primaryTitle == nil
         }
