@@ -1,7 +1,7 @@
 import Foundation
 
 /// The hotkey recorder shows keys live and saves 1.5 s after the last key, or at once on ↵. Backspace clears the
-/// hotkey, and Esc drops the pending keys. Modifiers alone show but never save, and a key needs a modifier.
+/// hotkey, and Esc drops the pending keys. Modifiers alone show but never save, and only F1–F20 save without one.
 public struct HotkeyRecorderModel: Equatable, Sendable {
     public enum Event: Equatable, Sendable {
         case modifiers(Modifiers), key(KeyCombo), tick
@@ -39,8 +39,10 @@ public struct HotkeyRecorderModel: Equatable, Sendable {
             commit(candidate)
             return true
         case .key(let combo):
-            // A bare key would fire in every app, and an unnamed key cannot be stored and read back.
-            guard !combo.modifiers.isEmpty, KeyCombo.keyNames[combo.keyCode] != nil else { return false }
+            // A bare key other than F1–F20 would fire while typing in every app, and an unnamed key cannot be
+            // stored and read back.
+            guard !combo.modifiers.isEmpty || KeyCombo.functionKeyCodes.contains(combo.keyCode),
+                  KeyCombo.keyNames[combo.keyCode] != nil else { return false }
             candidate = combo
             saveAt = now.addingTimeInterval(Self.saveDelay)
             return false

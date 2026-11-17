@@ -72,12 +72,20 @@ struct HotkeyRecorderModelTests {
         #expect(model.shown.keyCode == f19?.keyCode)
     }
 
-    @Test func aBareKeyIsIgnored() throws {
+    @Test func aBareLetterIsIgnored() throws {
         var model = HotkeyRecorderModel(saved: f19)
         _ = model.receive(try key("a"), at: now)
         let late = model.receive(.tick, at: now + 5)
         #expect(!late)
         #expect(model.saved == f19)
+    }
+
+    @Test func aBareFunctionKeySaves() throws {
+        var model = HotkeyRecorderModel(saved: f19)
+        _ = model.receive(try key("f5"), at: now)
+        let late = model.receive(.tick, at: now + 5)
+        #expect(late)
+        #expect(model.saved == KeyCombo("f5"))
     }
 
     @Test func aKeyThatCannotBeStoredIsIgnored() {
