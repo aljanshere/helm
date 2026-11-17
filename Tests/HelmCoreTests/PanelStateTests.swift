@@ -4,10 +4,11 @@ import HelmCore
 
 struct PanelStateTests {
     private let now = Date(timeIntervalSince1970: 1_000_000)
+    private let shown = PanelState.shown(actionRanAt: nil)
 
     @Test func hotkeyTogglesThePanel() {
         let (shown, showEffects) = PanelState.initial.reduce(.hotkey(now))
-        #expect(shown == .shown)
+        #expect(shown == .shown(actionRanAt: nil))
         #expect(showEffects == [.show])
 
         let (hidden, hideEffects) = shown.reduce(.hotkey(now))
@@ -16,13 +17,13 @@ struct PanelStateTests {
     }
 
     @Test func resignToOwnChildWindowKeepsThePanel() {
-        let (state, effects) = PanelState.shown.reduce(.resignedKey(toOwnChildWindow: true, at: now))
-        #expect(state == .shown)
+        let (state, effects) = shown.reduce(.resignedKey(toOwnChildWindow: true, at: now))
+        #expect(state == shown)
         #expect(effects.isEmpty)
     }
 
     @Test func resignToAnotherWindowHides() {
-        let (state, effects) = PanelState.shown.reduce(.resignedKey(toOwnChildWindow: false, at: now))
+        let (state, effects) = shown.reduce(.resignedKey(toOwnChildWindow: false, at: now))
         #expect(state == .hidden(popToRootAt: now + 90))
         #expect(effects == [.hide, .scheduleTimer(now + 90)])
     }
@@ -35,28 +36,28 @@ struct PanelStateTests {
     }
 
     @Test func escapeWithTextClearsAndStays() {
-        let (state, effects) = PanelState.shown.reduce(.escape(EscapeContext(searchHasText: true), at: now))
-        #expect(state == .shown)
+        let (state, effects) = shown.reduce(.escape(EscapeContext(searchHasText: true), at: now))
+        #expect(state == shown)
         #expect(effects == [.clearSearch])
     }
 
     @Test func escapeWithEmptyFieldHides() {
-        let (state, effects) = PanelState.shown.reduce(.escape(EscapeContext(searchHasText: false), at: now))
+        let (state, effects) = shown.reduce(.escape(EscapeContext(searchHasText: false), at: now))
         #expect(state == .hidden(popToRootAt: now + 90))
         #expect(effects == [.hide, .scheduleTimer(now + 90)])
     }
 
     @Test func closeDefaultWaitsAndCloseImmediatePopsNow() {
-        #expect(PanelState.shown.reduce(.close(.default, at: now)) == (.hidden(popToRootAt: now + 90), [
+        #expect(shown.reduce(.close(.default, at: now)) == (.hidden(popToRootAt: now + 90), [
             .hide, .scheduleTimer(now + 90)
         ]))
-        #expect(PanelState.shown.reduce(.close(.immediate, at: now)) == (.hidden(popToRootAt: nil), [
+        #expect(shown.reduce(.close(.immediate, at: now)) == (.hidden(popToRootAt: nil), [
             .hide, .popToRoot
         ]))
     }
 
     @Test func timerPopsToRootNinetySecondsAfterHide() {
-        let (hidden, effects) = PanelState.shown.reduce(.hotkey(now))
+        let (hidden, effects) = shown.reduce(.hotkey(now))
         #expect(effects.contains(.scheduleTimer(now + 90)))
         let (state, popEffects) = hidden.reduce(.timerFired)
         #expect(state == .hidden(popToRootAt: nil))
@@ -64,15 +65,50 @@ struct PanelStateTests {
     }
 
     @Test func rootDelayIsAtLeastFiveSeconds() {
-        let (state, effects) = PanelState.shown.reduce(.hotkey(now), popToRootTimeout: 0)
+        let (state, effects) = shown.reduce(.hotkey(now), popToRootTimeout: 0)
         #expect(state == .hidden(popToRootAt: now + 5))
         #expect(effects == [.hide, .scheduleTimer(now + 5)])
     }
 
     @Test func showCancelsThePendingTimer() {
         let (state, effects) = PanelState.hidden(popToRootAt: now + 90).reduce(.hotkey(now + 5))
-        #expect(state == .shown)
+        #expect(state == shown)
         #expect(effects == [.cancelTimer, .show])
         #expect(state.reduce(.timerFired).1.isEmpty)
+    }
+
+    @Test func anActionThatClosesTheWindowCapsTheDelayAtFifteenSeconds() {
+        let (state, effects) = shown.reduce(.commandRan(closesWindow: true, at: now))
+        #expect(state == .hidden(popToRootAt: now + 15))
+        #expect(effects == [.hide, .scheduleTimer(now + 15)])
+    }
+
+    @Test func aHideWithinTwoSecondsOfAnActionIsCapped() {
+        let (afterAction, effects) = shown.reduce(.commandRan(closesWindow: false, at: now))
+        #expect(afterAction == .shown(actionRanAt: now))
+        #expect(effects.isEmpty)
+        #expect(afterAction.reduce(.escape(EscapeContext(searchHasText: false), at: now + 1.9)).0
+            == .hidden(popToRootAt: now + 16.9))
+        #expect(afterAction.reduce(.close(.default, at: now + 2)).0 == .hidden(popToRootAt: now + 92))
+    }
+
+    @Test func theCapKeepsAShorterTimeoutAndTheRootFloor() {
+        #expect(shown.reduce(.commandRan(closesWindow: true, at: now), popToRootTimeout: 5).0
+            == .hidden(popToRootAt: now + 5))
+        #expect(shown.reduce(.commandRan(closesWindow: true, at: now), popToRootTimeout: 0).0
+            == .hidden(popToRootAt: now + 5))
+    }
+
+    @Test func reopeningForgetsTheAction() {
+        let afterAction = PanelState.shown(actionRanAt: now)
+        let (hidden, _) = afterAction.reduce(.commandRan(closesWindow: true, at: now))
+        let (reopened, _) = hidden.reduce(.hotkey(now + 1))
+        #expect(reopened == shown)
+        #expect(reopened.reduce(.hotkey(now + 1.5)).0 == .hidden(popToRootAt: now + 91.5))
+    }
+
+    @Test func resignToTheActionPanelKeepsTheActionTime() {
+        let afterAction = PanelState.shown(actionRanAt: now)
+        #expect(afterAction.reduce(.resignedKey(toOwnChildWindow: true, at: now + 0.5)) == (afterAction, []))
     }
 }
