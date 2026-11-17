@@ -1,0 +1,86 @@
+import Foundation
+import Testing
+import HelmCore
+
+struct HotkeyRecorderModelTests {
+    private let now = Date(timeIntervalSince1970: 1_000_000)
+    private let f19 = KeyCombo("ctrl+opt+cmd+f19")
+    private let f18 = KeyCombo("ctrl+opt+cmd+f18")
+
+    private func key(_ text: String) throws -> HotkeyRecorderModel.Event {
+        .key(try #require(KeyCombo(text)))
+    }
+
+    @Test func savesOneAndAHalfSecondsAfterTheLastKey() throws {
+        var model = HotkeyRecorderModel(saved: f19)
+        let first = model.receive(try key("ctrl+opt+cmd+f17"), at: now)
+        #expect(!first)
+        let second = model.receive(try key("ctrl+opt+cmd+f18"), at: now + 1)
+        #expect(!second)
+        let early = model.receive(.tick, at: now + 2.4)
+        #expect(!early)
+        #expect(model.saved == f19)
+        let onTime = model.receive(.tick, at: now + 2.5)
+        #expect(onTime)
+        #expect(model.saved == f18)
+        #expect(model.saveAt == nil)
+    }
+
+    @Test func showsTheKeysLiveBeforeTheySave() throws {
+        var model = HotkeyRecorderModel(saved: f19)
+        _ = model.receive(.modifiers([.ctrl, .opt]), at: now)
+        #expect(model.shown.modifiers == [.ctrl, .opt])
+        #expect(model.shown.keyCode == nil)
+        _ = model.receive(try key("ctrl+opt+cmd+f18"), at: now)
+        #expect(model.shown.keyCode == f18?.keyCode)
+    }
+
+    @Test func returnSavesAtOnce() throws {
+        var model = HotkeyRecorderModel(saved: f19)
+        _ = model.receive(try key("ctrl+opt+cmd+f18"), at: now)
+        let saved = model.receive(try key("return"), at: now + 0.1)
+        #expect(saved)
+        #expect(model.saved == f18)
+    }
+
+    @Test func returnWithNothingRecordedSavesNothing() throws {
+        var model = HotkeyRecorderModel(saved: f19)
+        let saved = model.receive(try key("return"), at: now)
+        #expect(!saved)
+        #expect(model.saved == f19)
+    }
+
+    @Test func backspaceClearsTheHotkey() throws {
+        var model = HotkeyRecorderModel(saved: f19)
+        _ = model.receive(try key("ctrl+opt+cmd+f18"), at: now)
+        let cleared = model.receive(try key("delete"), at: now + 0.1)
+        #expect(cleared)
+        #expect(model.saved == nil)
+        let late = model.receive(.tick, at: now + 5)
+        #expect(!late)
+        #expect(model.saved == nil)
+    }
+
+    @Test func escapeDropsThePendingKeys() throws {
+        var model = HotkeyRecorderModel(saved: f19)
+        _ = model.receive(try key("ctrl+opt+cmd+f18"), at: now)
+        let escaped = model.receive(try key("esc"), at: now + 0.1)
+        let late = model.receive(.tick, at: now + 5)
+        #expect(!escaped)
+        #expect(!late)
+        #expect(model.saved == f19)
+        #expect(model.shown.keyCode == f19?.keyCode)
+    }
+
+    @Test func aModifierOnlyPressSavesNothing() {
+        var model = HotkeyRecorderModel(saved: f19)
+        let held = model.receive(.modifiers([.ctrl, .opt, .cmd]), at: now)
+        #expect(!held)
+        let released = model.receive(.modifiers([]), at: now + 0.2)
+        #expect(!released)
+        let late = model.receive(.tick, at: now + 5)
+        #expect(!late)
+        #expect(model.saved == f19)
+        #expect(model.shown.keyCode == f19?.keyCode)
+    }
+}
