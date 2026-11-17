@@ -175,17 +175,17 @@ final class PanelController: NSObject, NSWindowDelegate {
 
     private func openSelection() {
         guard let item = results.selectedItem, case .application(let app) = item.kind else { return }
-        Task { [log] in
+        Task { [weak self, log] in
             do {
                 try await NSWorkspace.shared.openApplication(at: app.url, configuration: .init())
             } catch {
                 log.error("open \(app.url.path, privacy: .public) failed: \(error, privacy: .public)")
+                return
             }
-        }
-        send(.close(.default, at: Date()))
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.visitDelay) { [weak self] in
+            try? await Task.sleep(for: .seconds(Self.visitDelay))
             self?.recordVisit(item.id)
         }
+        send(.close(.default, at: Date()))
     }
 
     private func recordVisit(_ item: ItemID) {
