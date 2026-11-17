@@ -1,14 +1,25 @@
 #!/bin/bash
-# Usage: build-app.sh <sha>
+# Usage: build-app.sh <sha> [--bundle-id <id>]
 # Builds Helm at <sha> from /tmp/helm-verify/<sha>/src (added as a worktree when missing) into
-# /tmp/helm-verify/<sha>/Helm.app, with bundle identifier com.aljan.helm.verify.
+# /tmp/helm-verify/<sha>/Helm.app, with bundle identifier <id> (default com.aljan.helm.verify).
 set -euo pipefail
-sha=${1:?usage: build-app.sh <sha>}
+usage() { echo "usage: build-app.sh <sha> [--bundle-id <id>]" >&2; exit 2; }
+sha=""
+bundle_id=com.aljan.helm.verify
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --bundle-id) [ $# -ge 2 ] || usage; bundle_id=$2; shift 2 ;;
+    -*) echo "build-app: unknown option $1" >&2; usage ;;
+    *) [ -z "$sha" ] || usage; sha=$1; shift ;;
+  esac
+done
+[[ "$sha" =~ ^[0-9a-f]{7,40}$ ]] || { echo "build-app: <sha> must be 7 to 40 lowercase hex digits" >&2; usage; }
+[[ "$bundle_id" =~ ^[A-Za-z0-9.-]+$ ]] || { echo "build-app: bad bundle id $bundle_id" >&2; usage; }
 repo=$(cd "$(dirname "$0")/../.." && git rev-parse --path-format=absolute --git-common-dir)
 root=/tmp/helm-verify/$sha
 src=$root/src
 [ -d "$src" ] || git --git-dir="$repo" worktree add --detach "$src" "$sha"
-"$src/scripts/build.sh" PRODUCT_BUNDLE_IDENTIFIER=com.aljan.helm.verify
+"$src/scripts/build.sh" PRODUCT_BUNDLE_IDENTIFIER="$bundle_id"
 built=$src/DerivedData/Build/Products/Release/Helm.app
 rm -rf "$root/Helm.app"
 ditto "$built" "$root/Helm.app"

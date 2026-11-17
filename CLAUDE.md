@@ -20,8 +20,8 @@ lanes only) needs his OK for that run.
 
 - `scripts/verify/vm create` clones `mac-test-base` into `helm-vm` once. `scripts/verify/vm up` and `vm down`
   start and stop it. At most two Tart VMs run at once. Leave the `aside-*` VMs alone.
-- `scripts/verify/build-app.sh <sha>` builds `/tmp/helm-verify/<sha>/Helm.app` with bundle identifier
-  `com.aljan.helm.verify`.
+- `scripts/verify/build-app.sh <sha> [--bundle-id <id>]` builds `/tmp/helm-verify/<sha>/Helm.app`
+  with bundle identifier `com.aljan.helm.verify` by default.
 - `scripts/verify/grant-tcc.sh <Helm.app>` grants Accessibility, Input Monitoring, and Screen Recording to that
   app's bundle identifier in `helm-vm`. Run it once per new VM. The grant pins the `Helm Dev` certificate, so it
   survives rebuilds.
