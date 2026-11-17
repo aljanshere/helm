@@ -2,12 +2,16 @@
 # Usage: helmctl <command> [args]   Runs the verify driver inside helm-vm, never on this Mac's desktop.
 #   launch <Helm.app> --data <dir>   copy the app into the VM at the same path, start it, wait for launcher.ready
 #   quit                             quit Helm Verify and report how long it took
-#   teardown                         quit Helm Verify, restore the pasteboard, close the scratch TextEdit, free the lock
+#   teardown <lane>                  quit Helm Verify, restore the pasteboard, close the scratch TextEdit, free the lane's lock
 #   snap                             Helm's process, windows, frontmost app, and pointer screen as JSON
 #   perf idle --seconds <n>          phys_footprint, CPU percent, and idle wakeups per second as JSON
 # Every command takes --bundle-id <id> (default com.aljan.helm.verify).
 set -euo pipefail
 dir=$(cd "$(dirname "$0")" && pwd)
+if [ "${1:-}" = "teardown" ]; then
+  lane=${2:?usage: helmctl teardown <lane>}
+  trap '"$dir/lock.sh" release "$lane" || exit 1' EXIT
+fi
 bin=/tmp/helm-verify/bin
 hash=$(shasum -a 256 "$dir/helmctl.swift" | cut -d ' ' -f 1)
 if [ "$(cat "$bin/helmctl.hash" 2> /dev/null)" != "$hash" ]; then
@@ -28,5 +32,4 @@ quoted=""
 for arg in "$@"; do quoted+=" $(printf '%q' "$arg")"; done
 status=0
 guest "$bin/helmctl$quoted" || status=$?
-[ "${1:-}" = "teardown" ] && "$dir/lock.sh" release
 exit "$status"

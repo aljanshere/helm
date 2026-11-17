@@ -25,8 +25,8 @@ lanes only) needs his OK for that run.
 - `scripts/verify/grant-tcc.sh <Helm.app>` grants Accessibility, Input Monitoring, and Screen Recording to that
   app's bundle identifier in `helm-vm`. Run it once per new VM. The grant pins the `Helm Dev` certificate, so it
   survives rebuilds.
-- `scripts/verify/lock.sh acquire <lane>` before a lane. `scripts/verify/helmctl teardown` releases it.
+- `scripts/verify/lock.sh acquire <lane>` before a lane. `scripts/verify/helmctl teardown <lane>` releases it.
 - `scripts/verify/helmctl <command>` runs the driver inside `helm-vm`: `launch <app> --data <dir>`, `quit`,
-  `teardown`, `snap`, `perf idle --seconds <n>`.
+  `teardown <lane>`, `snap`, `perf idle --seconds <n>`.
 - Read Helm's log in the VM by piping the command to the guest shell, because `vm sh` flattens nested quotes:
   `echo "log show --last 5m --predicate 'subsystem == \"com.aljan.helm\"'" | scripts/verify/vmssh -- bash -s`.

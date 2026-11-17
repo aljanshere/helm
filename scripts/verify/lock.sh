@@ -1,26 +1,49 @@
 #!/bin/bash
-# Usage: lock.sh acquire <name> | release | status
+# Usage: lock.sh acquire <name> | release <name> | status
 # One live lane drives the VM's keyboard, pointer, and global hotkey at a time.
 set -euo pipefail
-lock=/tmp/helm-verify/driver.lock
-mkdir -p /tmp/helm-verify
+lock=${HELM_VERIFY_LOCK:-/tmp/helm-verify/driver.lock}
+mkdir -p "$(dirname "$lock")"
+# The owner is the first non-shell ancestor (the agent or terminal), because each tool call runs in a fresh shell.
+owner_pid() {
+  local pid=$PPID name
+  while name=$(ps -o comm= -p "$pid" 2> /dev/null); do
+    name=${name##*/}
+    case "${name#-}" in
+      sh | bash | zsh | dash | rtk) pid=$(ps -o ppid= -p "$pid" | tr -d ' ') ;;
+      *) echo "$pid"; return ;;
+    esac
+  done
+  echo "$PPID"
+}
 case "${1:-}" in
   acquire)
     name=${2:?usage: lock.sh acquire <name>}
     waited=0
     until mkdir "$lock" 2> /dev/null; do
-      [ "$waited" = 0 ] && echo "lock: waiting for $(cat "$lock/owner" 2> /dev/null || echo unknown)"
+      read -r holder pid < "$lock/owner" 2> /dev/null || true
+      # shortcut: two waiters that both see the same dead owner can race on the rm; add a CAS if lanes ever run 3+ wide.
+      if [ -n "${pid:-}" ] && ! kill -0 "$pid" 2> /dev/null; then
+        echo "lock: recovering stale lock of $holder (pid $pid is gone)"
+        rm -rf "$lock"
+        continue
+      fi
+      [ "$waited" = 0 ] && echo "lock: waiting for ${holder:-unknown}"
       waited=1
       sleep 1
     done
-    echo "$name" > "$lock/owner"
+    echo "$name $(owner_pid)" > "$lock/owner"
     echo "lock: acquired by $name" ;;
   release)
+    name=${2:?usage: lock.sh release <name>}
     [ -d "$lock" ] || { echo "lock: not held"; exit 0; }
-    owner=$(cat "$lock/owner" 2> /dev/null || echo unknown)
-    rm -f "$lock/owner"
-    rmdir "$lock"
-    echo "lock: released by $owner" ;;
-  status) cat "$lock/owner" 2> /dev/null || echo "free" ;;
+    read -r holder _ < "$lock/owner" 2> /dev/null || true
+    if [ "${holder:-}" != "$name" ]; then
+      echo "lock: held by ${holder:-unknown}, not $name; not released" >&2
+      exit 1
+    fi
+    rm -rf "$lock"
+    echo "lock: released by $name" ;;
+  status) cut -d ' ' -f 1 "$lock/owner" 2> /dev/null || echo "free" ;;
   *) sed -n '2,3p' "$0"; exit 2 ;;
 esac
