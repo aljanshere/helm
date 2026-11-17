@@ -40,9 +40,8 @@ public struct RootItem: Sendable {
     public let keywords: [String]
     public let icon: IconRef
     public let kind: ItemKind
-    /// Folded once here, not per keystroke, because FuzzyMatch folds only ASCII and Latin-1 letters (not Ş or İ).
-    let searchFields: [(field: MatchField, text: String)]
-    let searchBundleID: String?
+    let foldedFields: [(field: MatchField, text: String)]
+    let foldedBundleID: String?
 
     public init(app: AppRecord) {
         let keywords = app.name == app.displayName ? [] : [app.name]
@@ -72,7 +71,7 @@ public struct RootItem: Sendable {
         var fields: [(MatchField, String)] = [(.title, title)]
         if let subtitle, subtitle != title { fields.append((.subtitle, subtitle)) }
         fields += keywords.map { (.keyword, $0) }
-        searchFields = fields.map { ($0, Matcher.fold($1)) }
-        searchBundleID = bundleID.map(Matcher.fold)
+        foldedFields = fields.map { ($0, Matcher.fold($1)) }
+        foldedBundleID = bundleID.map(Matcher.fold)
     }
 }

@@ -1,6 +1,6 @@
 import Foundation
 
-/// The order of a typed query's results. `a < b` means `a` ranks above `b`; the first field that differs decides.
+/// `a < b` means `a` ranks above `b`.
 public struct RankKey: Comparable, Sendable {
     public let exactAlias: Bool
     public let exactSearchTerm: Bool

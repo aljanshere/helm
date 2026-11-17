@@ -1,6 +1,5 @@
 import AppKit
 
-/// The right footer pill: the primary action's title and its ↵ keycap on glass. An empty pill hides.
 final class FooterPills: NSView {
     private let title = NSTextField(labelWithString: "")
 
@@ -8,9 +7,11 @@ final class FooterPills: NSView {
         super.init(frame: .zero)
         title.setAccessibilityIdentifier("helm.footer.primary")
         let action = NSStackView(views: [title, Keycap("↵")])
-        // Pill padding 4, button padding 6, and title padding 4 on each side of the title.
-        action.spacing = 8
-        action.edgeInsets = NSEdgeInsets(top: 0, left: 14, bottom: 0, right: 10)
+        let buttonInset = Tokens.pillPadding + Tokens.buttonPadding
+        action.spacing = Tokens.buttonTitlePadding * 2
+        action.edgeInsets = NSEdgeInsets(
+            top: 0, left: buttonInset + Tokens.buttonTitlePadding, bottom: 0, right: buttonInset
+        )
         let glass = NSGlassEffectView()
         glass.cornerRadius = Tokens.pillHeight / 2
         glass.contentView = action
@@ -38,7 +39,6 @@ final class FooterPills: NSView {
     }
 }
 
-/// An 18-point key cap with a 1-point border, such as ↵.
 private final class Keycap: NSView {
     init(_ key: String) {
         super.init(frame: .zero)

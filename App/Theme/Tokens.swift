@@ -23,13 +23,17 @@ enum Tokens {
     static let rowPadding: CGFloat = 8
     static let rowIconSize: CGFloat = 22
     static let rowIconGap: CGFloat = 12
-    /// 12 above, a 12-point title, and 8 below.
-    static let sectionHeaderHeight: CGFloat = 32
+    static let sectionGapAbove: CGFloat = 12
+    static let sectionTitleHeight: CGFloat = 12
+    static let sectionGapBelow: CGFloat = 8
+    static let sectionHeaderHeight = sectionGapAbove + sectionTitleHeight + sectionGapBelow
     static let footerHeight: CGFloat = 44
     static let footerInset: CGFloat = 8
     static let pillHeight: CGFloat = 36
+    static let pillPadding: CGFloat = 4
+    static let buttonPadding: CGFloat = 6
+    static let buttonTitlePadding: CGFloat = 4
 
-    /// Inter at 13 and 11 points tracks +0.1; built once, because rows restyle on every keystroke.
     @MainActor static let bodyText = textAttributes(size: 13, color: textPrimary)
     @MainActor static let secondaryText = textAttributes(size: 13, color: textSecondary)
     @MainActor static let sectionText = textAttributes(size: 11, color: textSecondary)

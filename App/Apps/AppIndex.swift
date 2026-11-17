@@ -1,7 +1,6 @@
 import Foundation
 import HelmCore
 
-/// Scans the application folders off the main actor and hands back an immutable snapshot.
 actor AppIndex {
     private static let folders = [
         "/Applications", "/Applications/Utilities", "/System/Applications", "/System/Applications/Utilities",
@@ -11,8 +10,7 @@ actor AppIndex {
 
     private var scans: [URL: (modified: Date, apps: [AppRecord])] = [:]
 
-    /// Rescans only the folders whose modification date changed since the last call. Returns nil when none did.
-    func refresh() -> [AppRecord]? {
+    func refreshIfChanged() -> [AppRecord]? {
         var changed = false
         for folder in Self.folders {
             let modified = (try? folder.resourceValues(forKeys: [.contentModificationDateKey]))?

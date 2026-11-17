@@ -1,6 +1,5 @@
 import AppKit
 
-/// App icons drawn once at 44 by 44 pixels off the main thread, keyed by path and modification date.
 @MainActor
 final class IconCache {
     static let shared = IconCache()
@@ -8,7 +7,6 @@ final class IconCache {
 
     private let cache = NSCache<NSString, NSImage>()
 
-    /// The cached icon, or nil after starting a load that calls `loaded` on the main actor.
     func icon(for url: URL, loaded: @escaping @MainActor (NSImage) -> Void) -> NSImage? {
         let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
         let key = "\(url.path)|\(modified?.timeIntervalSince1970 ?? 0)"

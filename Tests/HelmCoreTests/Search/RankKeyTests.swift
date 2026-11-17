@@ -1,7 +1,6 @@
 import HelmCore
 import Testing
 
-/// Each case ties every rule above the one it tests and loses every rule below it, so only that rule can decide.
 struct RankKeyTests {
     private static func key(
         exactAlias: Bool = false, exactSearchTerm: Bool = false, exactTitle: Bool = false, aliasPrefix: Bool = false,
@@ -15,8 +14,7 @@ struct RankKeyTests {
         )
     }
 
-    /// Wins every rule below the tested one, so the tested rule must outweigh all of them.
-    private static let strongBelow = key(
+    private static let beatsEveryFieldBelowExactTitle = key(
         aliasPrefix: true, searchTermPrefix: true, fuzzyScore: 999, frecency: 500, typePriority: 5, title: "Alpha"
     )
 
@@ -35,7 +33,7 @@ struct RankKeyTests {
     }
 
     @Test func exactTitleWinsWhenTermsTie() {
-        #expect(Self.key(exactTitle: true) < Self.strongBelow)
+        #expect(Self.key(exactTitle: true) < Self.beatsEveryFieldBelowExactTitle)
     }
 
     @Test func aliasPrefixWinsWhenTitlesTie() {

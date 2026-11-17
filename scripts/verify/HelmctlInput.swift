@@ -147,8 +147,6 @@ func elapsedMS(since start: UInt64) -> Double {
     Double(DispatchTime.now().uptimeNanoseconds - start) / 1e6
 }
 
-/// Types each script line into the open panel with `--gap-ms` (default 50) between keys and clears it with Esc, then
-/// reads Helm's `keystroke_render_ms` log lines for the run.
 func perfKeystroke(_ options: Options) {
     guard let path = options.script, let script = try? String(contentsOfFile: path, encoding: .utf8) else {
         fail("usage: helmctl perf keystroke --script <file> [--gap-ms <n>]")

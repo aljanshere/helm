@@ -1,6 +1,5 @@
 import Foundation
 
-/// `app:<bundle id>`, `cmd:<command id>`, or `quicklink:<ulid>`.
 public struct ItemID: Hashable, Sendable, CustomStringConvertible {
     public let raw: String
 
@@ -11,7 +10,6 @@ public struct ItemID: Hashable, Sendable, CustomStringConvertible {
     public var description: String { raw }
 }
 
-/// A built-in command's identity, such as `helm.clipboard-history`.
 public struct CommandID: Hashable, Sendable {
     public let raw: String
 

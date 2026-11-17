@@ -35,7 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             frecencyStore = FrecencyRepository(try HelmDatabase.open(in: dataDirectory))
             frecency = try frecencyStore.all()
         } catch {
-            exitWithFault("data folder failed: \(error.localizedDescription)")
+            exitWithFault("data directory failed: \(error.localizedDescription)")
         }
         NSApp.mainMenu = MainMenu.make()
         appLog.notice("""

@@ -2,7 +2,6 @@ import Foundation
 import HelmCore
 import Testing
 
-/// Query and expected first row pairs, ranked by the whole root search with no frecency.
 struct MatcherFixtureTests {
     private struct Fixture: Decodable {
         let apps: [[String]]
