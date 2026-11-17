@@ -26,6 +26,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     private var runningBundleIDs: Set<String> = []
     private var state = PanelState.initial
     private var popToRootTimer: Timer?
+    private var actionPanelItem: RootItem?
     private var previousApp: NSRunningApplication?
 
     init(frecencyStore: FrecencyRepository, frecency: [ItemID: FrecencyRecord]) {
@@ -61,7 +62,9 @@ final class PanelController: NSObject, NSWindowDelegate {
         actionPanel.contentViewController = actionList
         actionPanel.delegate = self
         actionPanel.onKeys = { [unowned self] keys in handleActionPanelKeys(keys) }
-        actionList.onRun = { [unowned self] action in run(action) }
+        actionList.onRun = { [unowned self] action in
+            if let actionPanelItem { run(action, on: actionPanelItem) }
+        }
         actionList.onClose = { [unowned self] in closeActionPanel() }
         header.onEscape = { [unowned self] in
             send(.escape(EscapeContext(searchHasText: !header.field.stringValue.isEmpty), at: Date()))
@@ -185,13 +188,20 @@ final class PanelController: NSObject, NSWindowDelegate {
 }
 
 extension PanelController {
-    private var selectedSections: [ActionSection] {
-        guard let item = results.selectedItem, case .application(let app) = item.kind else { return [] }
+    private func sections(for item: RootItem?) -> [ActionSection] {
+        guard let item, case .application(let app) = item.kind else { return [] }
         return AppAction.sections(for: app, isRunning: app.bundleID.map(runningBundleIDs.contains) ?? false)
     }
 
     private var selectedActions: [Action] {
-        selectedSections.flatMap(\.actions)
+        sections(for: results.selectedItem).flatMap(\.actions)
+    }
+
+    private func run(_ keys: KeyCombo, on item: RootItem?) -> Bool {
+        guard let item, let action = sections(for: item).flatMap(\.actions).first(where: { $0.shortcut == keys })
+        else { return false }
+        run(action, on: item)
+        return true
     }
 
     private func handle(_ shortcut: Shortcut) -> Bool {
@@ -202,12 +212,7 @@ extension PanelController {
         case .nextSection: results.moveSection(by: 1)
         case .closeWindow: send(.close(.default, at: Date()))
         case .toggleActionPanel: openActionPanel()
-        default:
-            let keys = ShortcutTable.keys(for: shortcut)
-            guard let action = selectedActions.first(where: { $0.shortcut == keys }) else {
-                return false
-            }
-            run(action)
+        default: return run(ShortcutTable.keys(for: shortcut), on: results.selectedItem)
         }
         return true
     }
@@ -217,15 +222,13 @@ extension PanelController {
             closeActionPanel()
             return true
         }
-        guard let action = selectedActions.first(where: { $0.shortcut == keys }) else {
-            return false
-        }
-        run(action)
-        return true
+        return run(keys, on: actionPanelItem)
     }
 
+    /// ⌘K keeps the item it opened on, because an app rescan while it shows resets the launcher's selection.
     private func openActionPanel() {
-        let sections = selectedSections
+        actionPanelItem = results.selectedItem
+        let sections = sections(for: actionPanelItem)
         guard !sections.isEmpty else { return }
         let height = actionList.show(sections)
         actionPanel.setFrame(ActionPanelWindow.frame(in: panel.frame, height: height), display: false)
@@ -242,9 +245,8 @@ extension PanelController {
         actionPanel.orderOut(nil)
     }
 
-    private func run(_ action: Action) {
-        guard let item = results.selectedItem, case .application(let app) = item.kind,
-              let appAction = AppAction(rawValue: action.id) else { return }
+    private func run(_ action: Action, on item: RootItem) {
+        guard case .application(let app) = item.kind, let appAction = AppAction(rawValue: action.id) else { return }
         log.notice("action.run id=\(action.id, privacy: .public) item=\(item.id.raw, privacy: .public)")
         switch appAction {
         case .open:
