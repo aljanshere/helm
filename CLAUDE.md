@@ -28,7 +28,8 @@ Aljan checks multi-screen behavior by hand on his own Mac.
 - `scripts/verify/lock.sh acquire <lane>` before a lane. `scripts/verify/helmctl teardown <lane>` releases it.
 - `scripts/verify/helmctl <command>` runs the driver inside `helm-vm`: `launch <app> --data <dir>`, `quit`,
   `teardown <lane>`, `snap`, `hotkey`, `key`, `type`, `click`, `warp`, `activate`, `ax panel`, `ax app`, `shot`,
-  `perf idle --seconds <n>`, `perf hotkey --n <count>`, and `perf keystroke --script <file>`. The header of
+  `pb get`, `pb set <text>`, `watch <ax id> --key <combo>`, `perf idle --seconds <n>`, `perf hotkey --n <count>`,
+  `perf keystroke --script <file>`, and `perf cmdk --n <count>`. The header of
   `scripts/verify/helmctl` lists each one.
   `key` and `type` post only into Helm's visible panel or into the `--into` app while it is frontmost.
 - `HelmctlKit` holds helmctl's pure readings (log lines, window entries, placement, percentiles), tested by

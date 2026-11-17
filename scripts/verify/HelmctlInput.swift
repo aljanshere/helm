@@ -204,6 +204,52 @@ func logMessages(since start: Date, category: String, pid: Int) -> [String] {
         .filter { $0.processID == pid }.map(\.message)
 }
 
+func perfCmdK(_ options: Options) {
+    guard let pid = helmPID(options), panelOnScreen(pid) else { fail("show the launcher with a row selected first") }
+    let cmdK = combo("cmd+k")
+    func waitForActionPanel(onScreen: Bool) -> Bool {
+        waitUntil(timeout: 1) { (actionPanel(of: pid)?.isOnScreen ?? false) == onScreen }
+    }
+    post(cmdK)
+    guard waitForActionPanel(onScreen: true), let window = actionPanel(of: pid) else {
+        fail("⌘K showed no panel")
+    }
+    post(cmdK)
+    guard waitForActionPanel(onScreen: false) else { fail("⌘K did not close the panel") }
+    func isOnScreen() -> Bool {
+        windowRecords(.optionIncludingWindow, CGWindowID(window.number)).first?.isOnScreen ?? false
+    }
+    var samples: [Double] = []
+    var pollCosts: [Double] = []
+    for _ in 0..<options.count {
+        Thread.sleep(forTimeInterval: 0.25)
+        let start = DispatchTime.now().uptimeNanoseconds
+        post(cmdK)
+        while true {
+            let pollStart = DispatchTime.now().uptimeNanoseconds
+            let visible = isOnScreen()
+            pollCosts.append(elapsedMS(since: pollStart))
+            if visible { break }
+            guard elapsedMS(since: start) < 2000 else { fail("the ⌘K panel did not show within 2 s") }
+            usleep(250)
+        }
+        samples.append(elapsedMS(since: start))
+        post(cmdK)
+        guard waitUntil(timeout: 1, { !isOnScreen() }) else { fail("the ⌘K panel did not close within 1 s") }
+        guard panelOnScreen(pid) else { fail("the launcher hid during the run") }
+    }
+    emit([
+        "n": samples.count,
+        "p50_ms": percentile(0.5, of: samples) ?? -1,
+        "p95_ms": percentile(0.95, of: samples) ?? -1,
+        "min_ms": samples.min() ?? -1,
+        "max_ms": samples.max() ?? -1,
+        "poll_cost_ms_mean": pollCosts.reduce(0, +) / Double(pollCosts.count),
+        "poll_cost_ms_max": pollCosts.max() ?? -1,
+        "samples_ms": samples
+    ])
+}
+
 func perfHotkey(_ options: Options) {
     guard let pid = helmPID(options), let window = panel(of: pid) else { fail("Helm and its panel are not running") }
     let hotkey = combo(launcherHotkey)
