@@ -1,0 +1,43 @@
+import AppKit
+import HelmCore
+
+final class ActionPanelWindow: NSPanel {
+    static let width: CGFloat = 350
+    static let maximumHeight: CGFloat = 280
+    static let cornerRadius: CGFloat = 18
+    static let inset: CGFloat = 8
+
+    var onKeys: (KeyCombo) -> Bool = { _ in false }
+
+    init() {
+        super.init(
+            contentRect: NSRect(x: 0, y: 0, width: Self.width, height: Self.maximumHeight),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        isFloatingPanel = true
+        level = .modalPanel
+        collectionBehavior = [.transient, .ignoresCycle, .canJoinAllApplications]
+        animationBehavior = .none
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = true
+        canHide = false
+        title = "Actions"
+    }
+
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let composing = (firstResponder as? NSTextView)?.hasMarkedText() == true
+        guard !composing, onKeys(KeyCombo(event: event)) else { return super.performKeyEquivalent(with: event) }
+        return true
+    }
+
+    static func frame(in launcher: NSRect, height: CGFloat) -> NSRect {
+        let height = min(height, maximumHeight)
+        return NSRect(x: launcher.maxX - inset - width, y: launcher.minY + inset, width: width, height: height)
+    }
+}

@@ -11,6 +11,10 @@ final class PanelController: NSObject, NSWindowDelegate {
     private let results = ResultsTableView()
     private let emptyState = EmptyStateView()
     private let footer = FooterPills()
+    private let toast = ToastPill()
+    private let actionPanel = ActionPanelWindow()
+    private let actionList = ActionPanelViewController()
+    private let hud = HUDWindow()
     private let log = Logger(subsystem: "com.aljan.helm", category: "panel")
     private let perfLog = Logger(subsystem: "com.aljan.helm", category: "perf")
     private let search = RootSearch()
@@ -29,7 +33,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         self.frecency = frecency
         super.init()
         let surface = PanelSurface()
-        for view in [header, emptyState, results, footer] as [NSView] {
+        for view in [header, emptyState, results, footer, toast] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             surface.addSubview(view)
         }
@@ -46,22 +50,25 @@ final class PanelController: NSObject, NSWindowDelegate {
             results.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -Tokens.listPadding),
             results.bottomAnchor.constraint(equalTo: surface.bottomAnchor),
             footer.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -Tokens.footerInset),
-            footer.bottomAnchor.constraint(equalTo: surface.bottomAnchor, constant: -Tokens.footerInset)
+            footer.bottomAnchor.constraint(equalTo: surface.bottomAnchor, constant: -Tokens.footerInset),
+            toast.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: Tokens.footerInset),
+            toast.bottomAnchor.constraint(equalTo: surface.bottomAnchor, constant: -Tokens.footerInset)
         ])
         panel.contentView = surface
         surface.layoutSubtreeIfNeeded()
         panel.delegate = self
-        panel.onClose = { [unowned self] in send(.close(.default, at: Date())) }
+        panel.onShortcut = { [unowned self] shortcut in handle(shortcut) }
+        actionPanel.contentViewController = actionList
+        actionPanel.delegate = self
+        actionPanel.onKeys = { [unowned self] keys in handleActionPanelKeys(keys) }
+        actionList.onRun = { [unowned self] action in run(action) }
+        actionList.onClose = { [unowned self] in closeActionPanel() }
         header.onEscape = { [unowned self] in
             send(.escape(EscapeContext(searchHasText: !header.field.stringValue.isEmpty), at: Date()))
         }
         header.onChange = { [unowned self] in searchTextChanged() }
-        header.onCommand = { [unowned self] selector in perform(selector) }
-        results.onSelectionChange = { [unowned self] in
-            footer.primaryTitle = results.selectedItem.flatMap { item in
-                if case .application = item.kind { "Open Application" } else { nil }
-            }
-        }
+        header.onShortcut = { [unowned self] shortcut in handle(shortcut) }
+        results.onSelectionChange = { [unowned self] in footer.primaryTitle = selectedActions.first?.title }
         let workspace = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
             workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -76,8 +83,20 @@ final class PanelController: NSObject, NSWindowDelegate {
         send(.hotkey(Date()))
     }
 
+    /// Opening ⌘K orders its panel in before it takes key, so a launcher resign while ⌘K shows is a resign to its
+    /// own child. A ⌘K resign is read on the next turn, once AppKit has picked the new key window.
     func windowDidResignKey(_ notification: Notification) {
-        send(.resignedKey(toOwnChildWindow: NSApp.keyWindow?.parent === panel, at: Date()))
+        guard notification.object as? NSWindow === actionPanel else {
+            send(.resignedKey(toOwnChildWindow: actionPanel.isVisible, at: Date()))
+            return
+        }
+        DispatchQueue.main.async { [self] in
+            guard !panel.isKeyWindow else {
+                closeActionPanel()
+                return
+            }
+            send(.resignedKey(toOwnChildWindow: false, at: Date()))
+        }
     }
 
     private func send(_ event: PanelEvent) {
@@ -125,6 +144,8 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 
     private func hide() {
+        panel.removeChildWindow(actionPanel)
+        actionPanel.orderOut(nil)
         panel.ignoresMouseEvents = true
         panel.alphaValue = 0
         panel.orderOut(nil)
@@ -161,20 +182,92 @@ final class PanelController: NSObject, NSWindowDelegate {
         perfLog.notice("keystroke_render_ms=\(elapsed, format: .fixed(precision: 2)) query_length=\(length)")
     }
 
-    private func perform(_ selector: Selector) -> Bool {
-        switch selector {
-        case #selector(NSResponder.moveUp(_:)): results.moveSelection(by: -1)
-        case #selector(NSResponder.moveDown(_:)): results.moveSelection(by: 1)
-        case #selector(NSResponder.moveToBeginningOfDocument(_:)): results.moveSection(by: -1)
-        case #selector(NSResponder.moveToEndOfDocument(_:)): results.moveSection(by: 1)
-        case #selector(NSResponder.insertNewline(_:)): openSelection()
-        default: return false
+}
+
+extension PanelController {
+    private var selectedSections: [ActionSection] {
+        guard let item = results.selectedItem, case .application(let app) = item.kind else { return [] }
+        return AppAction.sections(for: app, isRunning: app.bundleID.map(runningBundleIDs.contains) ?? false)
+    }
+
+    private var selectedActions: [Action] {
+        selectedSections.flatMap(\.actions)
+    }
+
+    private func handle(_ shortcut: Shortcut) -> Bool {
+        switch shortcut {
+        case .previousRow: results.moveSelection(by: -1)
+        case .nextRow: results.moveSelection(by: 1)
+        case .previousSection: results.moveSection(by: -1)
+        case .nextSection: results.moveSection(by: 1)
+        case .closeWindow: send(.close(.default, at: Date()))
+        case .toggleActionPanel: openActionPanel()
+        default:
+            let keys = ShortcutTable.keys(for: shortcut)
+            guard let action = selectedActions.first(where: { $0.shortcut == keys }) else {
+                return false
+            }
+            run(action)
         }
         return true
     }
 
-    private func openSelection() {
-        guard let item = results.selectedItem, case .application(let app) = item.kind else { return }
+    private func handleActionPanelKeys(_ keys: KeyCombo) -> Bool {
+        if ShortcutTable.shortcut(for: keys) == .toggleActionPanel {
+            closeActionPanel()
+            return true
+        }
+        guard let action = selectedActions.first(where: { $0.shortcut == keys }) else {
+            return false
+        }
+        run(action)
+        return true
+    }
+
+    private func openActionPanel() {
+        let sections = selectedSections
+        guard !sections.isEmpty else { return }
+        let height = actionList.show(sections)
+        actionPanel.setFrame(ActionPanelWindow.frame(in: panel.frame, height: height), display: false)
+        panel.addChildWindow(actionPanel, ordered: .above)
+        actionPanel.orderFront(nil)
+        actionPanel.makeKey()
+        log.notice("action_panel.shown actions=\(sections.flatMap(\.actions).count)")
+    }
+
+    private func closeActionPanel() {
+        guard actionPanel.isVisible else { return }
+        panel.makeKey()
+        panel.removeChildWindow(actionPanel)
+        actionPanel.orderOut(nil)
+    }
+
+    private func run(_ action: Action) {
+        guard let item = results.selectedItem, case .application(let app) = item.kind,
+              let appAction = AppAction(rawValue: action.id) else { return }
+        log.notice("action.run id=\(action.id, privacy: .public) item=\(item.id.raw, privacy: .public)")
+        switch appAction {
+        case .open:
+            open(item, app)
+        case .showInFinder:
+            send(.commandRan(closesWindow: true, at: Date()))
+            NSWorkspace.shared.activateFileViewerSelecting([app.url])
+        case .copyPath:
+            let screen = panel.screen?.frame
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(app.url.path, forType: .string)
+            send(.commandRan(closesWindow: true, at: Date()))
+            if let screen { hud.show("Copied Path", on: screen) }
+        case .quit, .forceQuit:
+            let running = app.bundleID.map(NSRunningApplication.runningApplications(withBundleIdentifier:)) ?? []
+            running.forEach { _ = appAction == .quit ? $0.terminate() : $0.forceTerminate() }
+            send(.commandRan(closesWindow: true, at: Date()))
+        case .resetRanking:
+            resetRanking(item.id)
+        }
+    }
+
+    private func open(_ item: RootItem, _ app: AppRecord) {
         Task { [weak self, log] in
             do {
                 try await NSWorkspace.shared.openApplication(at: app.url, configuration: .init())
@@ -185,7 +278,26 @@ final class PanelController: NSObject, NSWindowDelegate {
             try? await Task.sleep(for: .seconds(Self.visitDelay))
             self?.recordVisit(item.id)
         }
-        send(.close(.default, at: Date()))
+        send(.commandRan(closesWindow: true, at: Date()))
+    }
+
+    private func resetRanking(_ item: ItemID) {
+        closeActionPanel()
+        send(.commandRan(closesWindow: false, at: Date()))
+        Task { [weak self, frecencyStore, log] in
+            do {
+                try await frecencyStore.delete(item)
+            } catch {
+                log.error("frecency.delete failed item=\(item.raw, privacy: .public): \(error, privacy: .public)")
+                self?.toast.show("Failed to Reset Ranking", style: .failure)
+                return
+            }
+            guard let self else { return }
+            frecency[item] = nil
+            showResults()
+            toast.show("Ranking Reset", style: .success)
+            log.notice("frecency.reset item=\(item.raw, privacy: .public)")
+        }
     }
 
     private func recordVisit(_ item: ItemID) {

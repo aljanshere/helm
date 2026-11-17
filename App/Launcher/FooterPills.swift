@@ -1,4 +1,5 @@
 import AppKit
+import HelmCore
 
 final class FooterPills: NSView {
     private let title = NSTextField(labelWithString: "")
@@ -6,15 +7,20 @@ final class FooterPills: NSView {
     init() {
         super.init(frame: .zero)
         title.setAccessibilityIdentifier("helm.footer.primary")
-        let action = NSStackView(views: [title, Keycap("↵")])
-        let buttonInset = Tokens.pillPadding + Tokens.buttonPadding
-        action.spacing = Tokens.buttonTitlePadding * 2
-        action.edgeInsets = NSEdgeInsets(
-            top: 0, left: buttonInset + Tokens.buttonTitlePadding, bottom: 0, right: buttonInset
+        let actions = NSTextField(
+            labelWithAttributedString: NSAttributedString(string: "Actions", attributes: Tokens.actionText)
+        )
+        actions.setAccessibilityIdentifier("helm.footer.actions")
+        let primaryButton = Self.button([title, Keycap("↵")])
+        let actionsButton = Self.button([actions] + Keycap.caps(for: ShortcutTable.keys(for: .toggleActionPanel)))
+        let content = NSStackView(views: [primaryButton, actionsButton])
+        content.spacing = 0
+        content.edgeInsets = NSEdgeInsets(
+            top: 0, left: Tokens.pillPadding, bottom: 0, right: Tokens.pillPadding
         )
         let glass = NSGlassEffectView()
         glass.cornerRadius = Tokens.pillHeight / 2
-        glass.contentView = action
+        glass.contentView = content
         glass.translatesAutoresizingMaskIntoConstraints = false
         addSubview(glass)
         NSLayoutConstraint.activate([
@@ -37,9 +43,28 @@ final class FooterPills: NSView {
             isHidden = primaryTitle == nil
         }
     }
+
+    private static func button(_ views: [NSView]) -> NSStackView {
+        let button = NSStackView(views: views)
+        button.spacing = Tokens.buttonTitlePadding
+        button.setCustomSpacing(Tokens.buttonTitlePadding * 2, after: views[0])
+        button.edgeInsets = NSEdgeInsets(
+            top: 0, left: Tokens.buttonPadding + Tokens.buttonTitlePadding, bottom: 0, right: Tokens.buttonPadding
+        )
+        return button
+    }
 }
 
-private final class Keycap: NSView {
+final class Keycap: NSView {
+    private static let glyphs = [
+        "ctrl": "⌃", "opt": "⌥", "shift": "⇧", "cmd": "⌘", "return": "↵", "esc": "⎋", "tab": "⇥", "space": "␣",
+        "delete": "⌫", "up": "↑", "down": "↓", "left": "←", "right": "→"
+    ]
+
+    static func caps(for keys: KeyCombo) -> [Keycap] {
+        keys.description.split(separator: "+").map { Keycap(glyphs[String($0)] ?? $0.uppercased()) }
+    }
+
     init(_ key: String) {
         super.init(frame: .zero)
         wantsLayer = true
@@ -50,7 +75,10 @@ private final class Keycap: NSView {
         )
         label.translatesAutoresizingMaskIntoConstraints = false
         addSubview(label)
+        let snug = widthAnchor.constraint(equalToConstant: 18)
+        snug.priority = .defaultLow
         NSLayoutConstraint.activate([
+            snug,
             heightAnchor.constraint(equalToConstant: 18),
             widthAnchor.constraint(greaterThanOrEqualToConstant: 18),
             label.centerYAnchor.constraint(equalTo: centerYAnchor),

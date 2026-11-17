@@ -1,13 +1,13 @@
 import AppKit
 
 final class PanelSurface: NSVisualEffectView {
-    override init(frame: NSRect) {
-        super.init(frame: frame)
+    init(cornerRadius: CGFloat = Tokens.windowRadius) {
+        super.init(frame: .zero)
         material = .headerView
         blendingMode = .behindWindow
         state = .active
         wantsLayer = true
-        layer?.cornerRadius = Tokens.windowRadius
+        layer?.cornerRadius = cornerRadius
         layer?.cornerCurve = .continuous
         layer?.masksToBounds = true
     }

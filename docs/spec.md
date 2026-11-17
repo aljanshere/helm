@@ -150,7 +150,7 @@ The panel has one state value. A pure reducer turns events into a new state and 
 ```swift
 enum PanelState: Equatable, Sendable {
     case hidden(popToRootAt: Date?)
-    case shown(actionPanelOpen: Bool)
+    case shown(actionRanAt: Date?)          // when a command last ran without closing the window
 }
 
 enum PanelEvent: Sendable {
@@ -164,7 +164,7 @@ enum PanelEvent: Sendable {
 }
 
 enum PanelEffect: Sendable {
-    case show, hide, clearSearch, popToRoot, popScreen, closeActionPanel
+    case show, hide, clearSearch, popToRoot, popScreen
     case scheduleTimer(Date), cancelTimer
 }
 
@@ -209,6 +209,8 @@ struct ActionSection: Sendable { let title: String?; let actions: [Action] }
 ```
 
 The first action of a row is the primary action (↵). The second is the secondary action (⌘↵).
+
+H03 ships `Action` with `id`, `title`, and `shortcut` only. `icon`, `style`, and `kind` arrive with the first action that needs them (a destructive action, a submenu, or an inline editor). An action's `id` names its effect, such as `copyPath` in `AppAction`.
 
 ### Feedback and permissions
 
@@ -333,8 +335,8 @@ The footer is two floating glass pills, not a bar. The footer area is 44 high, a
 | Right pill | The primary action's title and an ↵ keycap, then **Actions** and a ⌘K keycap |
 | Action button | Height 28, minimum width 28, padding 6, gap 4, title Inter 12, icon 18 by 18, hover `fg5` |
 | Toast | Replaces the left pill with the same pill shape; styles pending (spinner), success (green glow), and failure (red glow) |
-| Toast timing | Success and failure dismiss after 3 s with a 200 ms fade; pending stays until replaced |
-| HUD | A pill in its own window at level 101, shown with `orderFrontRegardless` after the panel hides; centered at the bottom of the panel's screen for 2 s [U, H03] |
+| Toast timing | Success and failure are gone 3 s after they show, the last 200 ms a fade; pending stays until replaced |
+| HUD | A pill in its own window at level 101, shown with `orderFrontRegardless` after the panel hides, centered horizontally on the panel's screen with its bottom edge 100 points above the screen's bottom. It stays 1.2 s, then fades out over 200 ms. The 1.2 s is the target app 2.11.1's default `autoCloseAfterMs` for a HUD with no actions, read from its frontend bundle (`startup-*.js`, the `Huds` component) [I, static]. The 100-point gap and the 200 ms fade are not measured live [U, check on Aljan's Mac] |
 
 ### ⌘K action panel
 
@@ -345,7 +347,7 @@ The footer is two floating glass pills, not a bar. The footer area is 44 high, a
 | Maximum height | 280; the panel fits its rows up to that height |
 | Radius | 18 |
 | Anchor | Its bottom-right corner sits 8 points inside the launcher panel's bottom-right corner [V live] |
-| Search field | Height 40, padding 16, placeholder "Search for actions…"; "Search…" inside a submenu [V]; its position inside the panel is [U, H03] |
+| Search field | Height 40, padding 16, placeholder "Search for actions…"; "Search…" inside a submenu [V]; it sits at the bottom of the panel, under a 1-point hairline, as in the target app 1.x [U, not measured live on 2.11.1] |
 | Row height | 36, title on the left, shortcut keycaps on the right |
 | Destructive actions | Red title, confirmation alert before running |
 | Filtering | Fuzzy; while filtering, sections flatten into one list without titles |
@@ -828,7 +830,7 @@ These hooks exist so the verify driver can run Helm without touching Aljan's own
 
 - `HELM_DATA_DIR` moves the data folder, including `notes.sqlite` and clipboard image files.
 - `HELM_LAUNCHER_HOTKEY` overrides the launcher hotkey for that process, with the same canonical format as the `launcherHotkey` setting. Verify runs use `ctrl+opt+cmd+f19`, because the target app owns ⌥Space on Aljan's Mac.
-- Every control the driver reads has an accessibility identifier: `helm.search`, `helm.results`, `helm.row.<n>`, `helm.footer.primary`, `helm.footer.actions`, `helm.toast`, `helm.actionPanel`, and `helm.hud`.
+- Every control the driver reads has an accessibility identifier: `helm.search`, `helm.results`, `helm.row.<n>`, `helm.footer.primary`, `helm.footer.actions`, `helm.toast`, `helm.actionPanel`, `helm.actionPanel.search`, `helm.actionPanel.section`, `helm.actionPanel.row`, and `helm.hud`.
 - Helm logs `launcher.ready`, `panel.shown`, and `panel.hidden` at notice level.
 - Verify builds use the bundle identifier `com.aljan.helm.verify`, so their defaults and permissions never mix with the daily app's `com.aljan.helm`.
 
