@@ -14,7 +14,7 @@
 #   shot <out.png> [--into <id>]     capture Helm's panel (or the app's front window) and copy it to <out.png> here
 #   perf idle --seconds <n>          phys_footprint, CPU percent, and idle wakeups per second as JSON
 #   perf hotkey --n <count>          hotkey to panel on screen, p50 and p95 over <count> opens, as JSON
-#   perf keystroke --script <file>   type each line into the panel (copied into the VM), p50 and p95 keystroke_render_ms
+#   perf keystroke --script <file>   type each line into the panel (copied to the VM's /tmp), p50 and p95 keystroke_render_ms
 # Every command takes --bundle-id <id> (default com.aljan.helm.verify).
 set -euo pipefail
 dir=$(cd "$(dirname "$0")" && pwd)
@@ -43,8 +43,8 @@ quoted=""
 previous=""
 for arg in "$@"; do
   if [ "$previous" = "--script" ] && [ -f "$arg" ]; then
-    script=$(cd "$(dirname "$arg")" && pwd)/$(basename "$arg")
-    guest "mkdir -p $(printf '%q' "$(dirname "$script")") && cat > $(printf '%q' "$script")" < "$arg"
+    script=/tmp/helm-verify/scripts/$(basename "$arg")
+    guest "mkdir -p /tmp/helm-verify/scripts && cat > $(printf '%q' "$script")" < "$arg"
     arg=$script
   fi
   quoted+=" $(printf '%q' "$arg")"
