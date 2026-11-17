@@ -16,6 +16,7 @@ struct Options {
     var into: String?
     var thenType: String?
     var gap = 0.0
+    var script: String?
 
     init(_ arguments: [String]) {
         var rest = arguments[...]
@@ -33,6 +34,7 @@ struct Options {
             case "--data": dataDirectory = value(of: word)
             case "--into": into = value(of: word)
             case "--type": thenType = value(of: word)
+            case "--script": script = value(of: word)
             case "--seconds": seconds = number(of: word)
             case "--gap-ms": gap = number(of: word) / 1000
             case "--n": count = Int(number(of: word).rounded(.up))
@@ -287,7 +289,7 @@ enum Helmctl {
         let commands: [String: (Options) -> Void] = [
             "launch": launch, "quit": { emit(quit($0.bundleID)) }, "teardown": teardown, "snap": snap,
             "hotkey": hotkey, "key": key, "type": type, "click": click, "warp": warp, "activate": activate,
-            "ax": ax, "shot": shot, "perf idle": perfIdle, "perf hotkey": perfHotkey
+            "ax": ax, "shot": shot, "perf idle": perfIdle, "perf hotkey": perfHotkey, "perf keystroke": perfKeystroke
         ]
         let options = Options(Array(CommandLine.arguments.dropFirst()))
         let name = options.words.prefix(options.words.first == "perf" ? 2 : 1).joined(separator: " ")

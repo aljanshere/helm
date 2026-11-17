@@ -1,0 +1,141 @@
+import AppKit
+import HelmCore
+
+final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
+    private enum Row {
+        case header(String)
+        case item(RootItem)
+
+        var item: RootItem? {
+            guard case .item(let item) = self else { return nil }
+            return item
+        }
+    }
+
+    private let table = NSTableView()
+    private var rows: [Row] = []
+    private var runningBundleIDs: Set<String> = []
+    private var spareRows: [ResultRowView] = []
+    private var spareHeaders: [SectionHeaderView] = []
+    var onSelectionChange: () -> Void = {}
+
+    init() {
+        super.init(frame: .zero)
+        let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("main"))
+        column.resizingMask = .autoresizingMask
+        table.addTableColumn(column)
+        table.headerView = nil
+        table.style = .plain
+        table.intercellSpacing = .zero
+        table.selectionHighlightStyle = .none
+        table.backgroundColor = .clear
+        table.refusesFirstResponder = true
+        table.allowsEmptySelection = false
+        table.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
+        table.dataSource = self
+        table.delegate = self
+        table.setAccessibilityIdentifier("helm.results")
+        documentView = table
+        drawsBackground = false
+        hasVerticalScroller = true
+        scrollerStyle = .overlay
+        automaticallyAdjustsContentInsets = false
+        contentInsets = NSEdgeInsets(
+            top: Tokens.listPadding, left: 0, bottom: Tokens.footerHeight + Tokens.listPadding, right: 0
+        )
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    var selectedItem: RootItem? {
+        rows.indices.contains(table.selectedRow) ? rows[table.selectedRow].item : nil
+    }
+
+    func show(_ sections: [ResultSection]) {
+        rows = sections.flatMap { [.header($0.title)] + $0.rows.map(Row.item) }
+        table.reloadData()
+        select(rows.firstIndex { $0.item != nil })
+    }
+
+    func updateRunning(_ bundleIDs: Set<String>) {
+        runningBundleIDs = bundleIDs
+        table.enumerateAvailableRowViews { view, row in
+            guard let view = view as? ResultRowView, let item = rows[row].item else { return }
+            view.showsRunning = isRunning(item)
+        }
+    }
+
+    private func isRunning(_ item: RootItem) -> Bool {
+        guard case .application(let app) = item.kind, let bundleID = app.bundleID else { return false }
+        return runningBundleIDs.contains(bundleID)
+    }
+
+    func moveSelection(by offset: Int) {
+        let items = rows.indices.filter { rows[$0].item != nil }
+        guard let current = items.firstIndex(of: table.selectedRow) else { return }
+        select(items[min(max(current + offset, 0), items.count - 1)])
+    }
+
+    func moveSection(by offset: Int) {
+        let sectionStarts = rows.indices.filter { rows[$0].item != nil && rows[$0 - 1].item == nil }
+        guard let current = sectionStarts.lastIndex(where: { $0 <= table.selectedRow }) else { return }
+        let target = current + offset
+        if sectionStarts.indices.contains(target) {
+            select(sectionStarts[target])
+        } else {
+            select(offset > 0 ? rows.lastIndex { $0.item != nil } : sectionStarts.first)
+        }
+    }
+
+    private func select(_ row: Int?) {
+        guard let row else {
+            table.deselectAll(nil)
+            onSelectionChange()
+            return
+        }
+        table.selectRowIndexes([row], byExtendingSelection: false)
+        table.scrollRowToVisible(rows[row - 1].item == nil ? row - 1 : row)
+        table.scrollRowToVisible(row)
+    }
+
+    func numberOfRows(in tableView: NSTableView) -> Int {
+        rows.count
+    }
+
+    func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
+        rows[row].item == nil ? Tokens.sectionHeaderHeight : Tokens.rowHeight
+    }
+
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
+        switch rows[row] {
+        case .header(let title):
+            let view = spareHeaders.popLast() ?? SectionHeaderView()
+            view.configure(title)
+            return view
+        case .item(let item):
+            let view = spareRows.popLast() ?? ResultRowView()
+            view.configure(item)
+            view.showsRunning = isRunning(item)
+            return view
+        }
+    }
+
+    // NSTableView drops row views on reloadData instead of recycling them, and a new row costs a full layout.
+    func tableView(_ tableView: NSTableView, didRemove rowView: NSTableRowView, forRow row: Int) {
+        if let view = rowView as? ResultRowView { spareRows.append(view) }
+        if let view = rowView as? SectionHeaderView { spareHeaders.append(view) }
+    }
+
+    func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
+        nil
+    }
+
+    func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool {
+        rows[row].item != nil
+    }
+
+    func tableViewSelectionDidChange(_ notification: Notification) {
+        onSelectionChange()
+    }
+}

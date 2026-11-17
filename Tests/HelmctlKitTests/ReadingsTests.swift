@@ -24,6 +24,13 @@ struct ReadingsTests {
         #expect(LogEntry(ndjson: Data(line.utf8)) == nil)
     }
 
+    @Test func readsAMetricFromALogMessage() {
+        #expect(metric("keystroke_render_ms", in: "keystroke_render_ms=3.21 query_length=4") == 3.21)
+        #expect(metric("launcher_ready_ms", in: "launcher.ready launcher_ready_ms=212 hotkey=opt+space") == 212)
+        #expect(metric("keystroke_render_ms", in: "panel.shown previous=com.apple.TextEdit") == nil)
+        #expect(metric("render_ms", in: "keystroke_render_ms=3.21") == nil)
+    }
+
     @Test func readsAWindowListEntry() throws {
         let info: [String: Any] = [
             kCGWindowNumber as String: NSNumber(value: Int32(311)),

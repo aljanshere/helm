@@ -3,11 +3,18 @@ import AppKit
 /// A plain `NSImageView` adds the symbol's alignment insets.
 final class SymbolImageView: NSImageView {
     override var alignmentRectInsets: NSEdgeInsets { NSEdgeInsetsZero }
+
+    // NSImageView reports its frame outset by 1 point to Accessibility.
+    override func accessibilityFrame() -> NSRect {
+        NSAccessibility.screenRect(fromView: self, rect: bounds)
+    }
 }
 
 final class SearchHeader: NSView, NSTextFieldDelegate {
     let field = NSTextField()
     var onEscape: () -> Void = {}
+    var onChange: () -> Void = {}
+    var onCommand: (Selector) -> Bool = { _ in false }
 
     init() {
         super.init(frame: .zero)
@@ -58,8 +65,14 @@ final class SearchHeader: NSView, NSTextFieldDelegate {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
+    func controlTextDidChange(_ notification: Notification) {
+        onChange()
+    }
+
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
-        guard selector == #selector(cancelOperation(_:)) else { return false }
+        guard selector == #selector(cancelOperation(_:)) else {
+            return !textView.hasMarkedText() && onCommand(selector)
+        }
         // A dead key commits its accent before passing Esc on, so hasMarkedText() is already false here.
         if let marked = (textView.window as? LauncherPanel)?.markedRangeAtKeyDown {
             textView.insertText("", replacementRange: marked)

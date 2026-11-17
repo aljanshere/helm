@@ -6,7 +6,7 @@
 #   snap                             Helm's process, windows, panel placement, frontmost app, and pointer screen as JSON
 #   hotkey [--type <text>] [--gap-ms <n>]  press the launcher hotkey (ctrl+opt+cmd+f19), then type <text> after n ms
 #   key <combo> [--into <bundle id>] press keys such as esc or opt+e; into Helm's panel unless --into names the frontmost app
-#   type <text> [--into <bundle id>] type text, with the same target rule as key
+#   type <text> [--into <bundle id>] [--gap-ms <n>]  type text n ms apart, with the same target rule as key
 #   click <x> <y>                    click at global coordinates (origin top left) on a Helm or TextEdit window only
 #   warp <screen>                    move the pointer to the center of screen <screen> (0 is the primary screen)
 #   activate <bundle id>             bring an app to the front and time how long the panel takes to hide
@@ -14,6 +14,7 @@
 #   shot <out.png> [--into <id>]     capture Helm's panel (or the app's front window) and copy it to <out.png> here
 #   perf idle --seconds <n>          phys_footprint, CPU percent, and idle wakeups per second as JSON
 #   perf hotkey --n <count>          hotkey to panel on screen, p50 and p95 over <count> opens, as JSON
+#   perf keystroke --script <file>   type each line into the panel (copied to the VM's /tmp), p50 and p95 keystroke_render_ms
 # Every command takes --bundle-id <id> (default com.aljan.helm.verify).
 set -euo pipefail
 dir=$(cd "$(dirname "$0")" && pwd)
@@ -39,7 +40,16 @@ if [ "${1:-}" = "launch" ] && [ -d "${2:-}" ]; then
     guest "mkdir -p $(printf '%q' "$(dirname "$app")") && rm -rf $(printf '%q' "$app") && tar -C $(printf '%q' "$(dirname "$app")") -xf -"
 fi
 quoted=""
-for arg in "$@"; do quoted+=" $(printf '%q' "$arg")"; done
+previous=""
+for arg in "$@"; do
+  if [ "$previous" = "--script" ] && [ -f "$arg" ]; then
+    script=/tmp/helm-verify/scripts/$(basename "$arg")
+    guest "mkdir -p /tmp/helm-verify/scripts && cat > $(printf '%q' "$script")" < "$arg"
+    arg=$script
+  fi
+  quoted+=" $(printf '%q' "$arg")"
+  previous=$arg
+done
 status=0
 guest "$bin/helmctl$quoted" || status=$?
 if [ "$status" = 0 ] && [ "${1:-}" = "shot" ]; then
