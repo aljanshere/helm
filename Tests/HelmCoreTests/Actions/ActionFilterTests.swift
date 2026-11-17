@@ -35,6 +35,15 @@ struct ActionFilterTests {
         #expect(filtered.first?.actions.first?.id == "copy")
     }
 
+    @Test func aLaterWholeWordMatchMovesAboveAnEarlierMatchInsideAWord() {
+        let sections = [ActionSection(title: nil, actions: [
+            Action(id: "shrink", title: "Shrink Window"),
+            Action(id: "ink", title: "Open Ink Settings")
+        ])]
+        let ids = ActionFilter.filter(sections, by: "ink").first?.actions.map(\.id)
+        #expect(ids == ["ink", "shrink"])
+    }
+
     @Test func aQuitMatchesBothQuitActionsInPanelOrder() {
         let ids = ActionFilter.filter(sections, by: "quit").first?.actions.map(\.id)
         #expect(ids?.prefix(2) == ["quit", "force"])
