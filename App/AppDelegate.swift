@@ -91,6 +91,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return .launcherHotkey(default: hotkey)
     }
 
+    /// Opening Helm.app again shows the launcher: the way back in with no hotkey and no menu bar icon.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        panelController?.open()
+        return false
+    }
+
     @objc func openLauncher(_ sender: Any?) {
         panelController?.open()
     }
