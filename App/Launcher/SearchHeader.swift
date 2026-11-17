@@ -18,10 +18,11 @@ final class SearchHeader: NSView, NSTextFieldDelegate {
     var onShortcut: (Shortcut) -> Bool = { _ in false }
 
     /// The field editor turns keys like ↑, ⌃P, and ↵ into commands before the panel sees them, so a command is read
-    /// back as the key that sent it.
-    static func shortcut(in textView: NSTextView) -> Shortcut? {
+    /// back as the key that sent it. Keypad Enter and ⇧↵ also send `insertNewline:`, so they act as ↵.
+    static func shortcut(in textView: NSTextView, for selector: Selector) -> Shortcut? {
         guard !textView.hasMarkedText(), let event = NSApp.currentEvent, event.type == .keyDown else { return nil }
-        return ShortcutTable.shortcut(for: KeyCombo(event: event))
+        if let shortcut = ShortcutTable.shortcut(for: KeyCombo(event: event)) { return shortcut }
+        return selector == #selector(NSResponder.insertNewline(_:)) ? .primaryAction : nil
     }
 
     init() {
@@ -79,7 +80,7 @@ final class SearchHeader: NSView, NSTextFieldDelegate {
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         guard selector == #selector(cancelOperation(_:)) else {
-            guard let shortcut = Self.shortcut(in: textView) else { return false }
+            guard let shortcut = Self.shortcut(in: textView, for: selector) else { return false }
             return onShortcut(shortcut)
         }
         // A dead key commits its accent before passing Esc on, so hasMarkedText() is already false here.

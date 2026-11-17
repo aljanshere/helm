@@ -112,7 +112,7 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
             }
             return true
         }
-        switch SearchHeader.shortcut(in: textView) {
+        switch SearchHeader.shortcut(in: textView, for: selector) {
         case .previousRow: select(selection - 1)
         case .nextRow: select(selection + 1)
         case .primaryAction: if rows.indices.contains(selection) { onRun(rows[selection].action) }
