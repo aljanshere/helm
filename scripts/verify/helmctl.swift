@@ -4,6 +4,7 @@ import Darwin
 let root = "/tmp/helm-verify"
 let pasteboardSnapshot = "\(root)/pasteboard.plist"
 let scratchPath = "\(root)/scratch.txt"
+let appearanceSnapshot = "\(root)/appearance.txt"
 let launcherHotkey = "ctrl+opt+cmd+f19"
 let panelLayer = 8
 let hudLayer = 101
@@ -195,7 +196,39 @@ func teardown(_ options: Options) {
     let restored = restorePasteboard()
     helmProcesses("com.apple.TextEdit").forEach { $0.forceTerminate() }
     FileManager.default.createFile(atPath: scratchPath, contents: Data())
-    emit(["quit": quitResult, "pasteboard_restored": restored])
+    emit(["quit": quitResult, "pasteboard_restored": restored, "appearance_restored": restoreAppearance()])
+}
+
+func systemEvents(_ script: String) -> String {
+    let process = Process()
+    let pipe = Pipe()
+    process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+    process.arguments = ["-e", "tell application \"System Events\" to tell appearance preferences to \(script)"]
+    process.standardOutput = pipe
+    do { try process.run() } catch { fail("osascript failed: \(error)") }
+    let output = pipe.fileHandleForReading.readDataToEndOfFile()
+    process.waitUntilExit()
+    guard process.terminationStatus == 0 else { fail("System Events \(script) exited \(process.terminationStatus)") }
+    return (String(bytes: output, encoding: .utf8) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+}
+
+func appearance(_ options: Options) {
+    guard options.words.count == 2, ["dark", "light"].contains(options.words[1]) else {
+        fail("usage: helmctl appearance dark|light")
+    }
+    let before = systemEvents("get dark mode")
+    if !FileManager.default.fileExists(atPath: appearanceSnapshot) {
+        FileManager.default.createFile(atPath: appearanceSnapshot, contents: Data(before.utf8))
+    }
+    _ = systemEvents("set dark mode to \(options.words[1] == "dark")")
+    emit(["dark_before": before == "true", "dark": systemEvents("get dark mode") == "true"])
+}
+
+func restoreAppearance() -> Bool {
+    guard let saved = FileManager.default.contents(atPath: appearanceSnapshot) else { return false }
+    _ = systemEvents("set dark mode to \(String(bytes: saved, encoding: .utf8) ?? "false")")
+    try? FileManager.default.removeItem(atPath: appearanceSnapshot)
+    return true
 }
 
 func frame(_ rect: CGRect) -> [String: Double] {
@@ -321,7 +354,8 @@ enum Helmctl {
             "launch": launch, "quit": { emit(quit($0.bundleID)) }, "teardown": teardown, "snap": snap,
             "hotkey": hotkey, "key": key, "type": type, "click": click, "warp": warp, "activate": activate,
             "ax": ax, "shot": shot, "pb": pasteboard, "watch": watch, "perf idle": perfIdle,
-            "perf hotkey": perfHotkey, "perf keystroke": perfKeystroke, "perf cmdk": perfCmdK
+            "perf hotkey": perfHotkey, "perf keystroke": perfKeystroke, "perf cmdk": perfCmdK,
+            "perf settings": perfSettings, "appearance": appearance, "press": press
         ]
         let options = Options(Array(CommandLine.arguments.dropFirst()))
         let name = options.words.prefix(options.words.first == "perf" ? 2 : 1).joined(separator: " ")
