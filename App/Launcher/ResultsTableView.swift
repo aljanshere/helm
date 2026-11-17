@@ -30,6 +30,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         table.selectionHighlightStyle = .none
         table.backgroundColor = .clear
         table.refusesFirstResponder = true
+        table.allowsEmptySelection = false
         table.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
         table.dataSource = self
         table.delegate = self
