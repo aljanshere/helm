@@ -1,0 +1,77 @@
+#!/bin/bash
+# Drives an app inside the macOS test VM, never on this Mac's own desktop.
+# Usage: vm [--vm NAME] COMMAND [ARGS]      (default VM: $HELM_VM, else helm-vm)
+#   create                   make this VM from the base image (once): display, memory, SSH key
+#   up                       start the VM headless if it is not running, and wait until it answers
+#   down                     shut the VM down
+#   status                   is the VM up, and which macOS it runs
+#   install <App.app>        copy the built bundle into ~/Applications in the VM, replacing an older copy
+#   launch <App.app name>    open ~/Applications/<name> in the VM, e.g. `vm launch Aside.app`
+#   quit <process>           quit the app
+#   reset <name> <bundle-id> forget the app's data in the VM: ~/Library/Application Support/<name> and its defaults
+#   key <combo>              press keys, e.g. opt+n, cmd+k, cmd+shift+8, esc, return
+#   type <text>              type text into whatever has the keyboard focus
+#   click <process> <id>     press the first element whose accessibility identifier or title is <id>
+#   tree <process>           every element of the app's windows: role, #identifier, title, value, frame
+#   shot <out.png>           screenshot of the whole VM screen (1600 x 1000 pt, 2x), saved on this Mac
+#   sh <command...>          run a shell command in the VM
+set -u
+dir=$(cd "$(dirname "$0")" && pwd)
+vm=${HELM_VM:-helm-vm}
+if [ "${1:-}" = "--vm" ]; then vm=$2; shift 2; fi
+command=${1:-}; [ $# -gt 0 ] && shift
+guest() { "$dir/vmssh" "$vm" -- "$@"; }
+ax() {
+  guest 'cat > /tmp/ax.js' < "$dir/ax.js" || exit 1
+  local quoted=""
+  for arg in "$@"; do quoted+=" $(printf '%q' "$arg")"; done
+  guest "osascript -l JavaScript /tmp/ax.js$quoted"
+}
+
+running() { tart list 2>/dev/null | grep -E "^local +$vm " | grep -q running; }
+boot() {
+  running || { nohup tart run --no-graphics "$vm" > /dev/null 2>&1 & }
+  # The guest agent answers once the VM is up; the VM's IP is not used (a VPN on this Mac can hide its route).
+  for attempt in $(seq 1 36); do tart exec "$vm" true 2> /dev/null && return 0; sleep 5; done
+  echo "vm: $vm did not boot" >&2; exit 1
+}
+
+case "$command" in
+  create)
+    tart list 2>/dev/null | grep -qE "^local +$vm " && { echo "vm: $vm already exists" >&2; exit 1; }
+    tart clone mac-test-base "$vm" && tart set "$vm" --display 1600x1000 --memory 6144 --cpu 4 || exit 1
+    boot
+    # The guest agent needs no consent for a plain shell command; UI work goes over SSH afterwards.
+    for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do tart exec "$vm" true 2> /dev/null && break; sleep 5; done
+    # A key the guest uses to reach its own sshd over loopback (see vmssh).
+    tart exec "$vm" sh -c 'mkdir -p ~/.ssh && chmod 700 ~/.ssh && ssh-keygen -q -t ed25519 -N "" -C loopback -f ~/.ssh/id_local && cat ~/.ssh/id_local.pub >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys' || exit 1
+    for attempt in 1 2 3 4 5 6 7 8 9 10; do guest true 2> /dev/null && break; sleep 3; done
+    guest 'echo "created, macOS $(sw_vers -productVersion)"' ;;
+  up)
+    boot
+    for attempt in 1 2 3 4 5 6 7 8 9 10; do guest true 2> /dev/null && break; sleep 3; done
+    guest 'echo "up, macOS $(sw_vers -productVersion)"' ;;
+  down) guest 'sudo shutdown -h now' ; echo "shutting down $vm" ;;
+  status)
+    running || { echo "stopped"; exit 0; }
+    guest 'echo "running, macOS $(sw_vers -productVersion)"' || echo "running, but not answering yet" ;;
+  install)
+    app=${1:?usage: vm install <App.app>}; [ -d "$app" ] || { echo "vm: $app is not an app bundle" >&2; exit 1; }
+    name=$(basename "$app")
+    tar -C "$(dirname "$app")" -cf - "$name" |
+      guest "mkdir -p ~/Applications && rm -rf ~/Applications/$(printf '%q' "$name") && tar -C ~/Applications -xf - && echo installed ~/Applications/$name" ;;
+  launch) guest "open ~/Applications/$(printf '%q' "${1:?usage: vm launch <App.app name>}")" ;;
+  quit) guest "osascript -e $(printf '%q' "tell application \"${1:?usage: vm quit <process>}\" to quit")" ;;
+  reset)
+    name=${1:?usage: vm reset <name> <bundle-id>}; bundle=${2:?usage: vm reset <name> <bundle-id>}
+    guest "rm -rf ~/Library/Application\\ Support/$(printf '%q' "$name"); defaults delete $(printf '%q' "$bundle") 2> /dev/null; echo reset $name" ;;
+  key) ax key "${1:?usage: vm key <combo>}" ;;
+  type) ax type "${1:?usage: vm type <text>}" ;;
+  click) ax click "${1:?usage: vm click <process> <id>}" "${2:?usage: vm click <process> <id>}" ;;
+  tree) ax tree "${1:?usage: vm tree <process>}" ;;
+  shot)
+    out=${1:?usage: vm shot <out.png>}
+    guest 'screencapture -x /tmp/shot.png && cat /tmp/shot.png' > "$out" && echo "saved $out" ;;
+  sh) guest "$@" ;;
+  *) sed -n '2,19p' "$0"; exit 2 ;;
+esac

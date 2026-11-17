@@ -1,0 +1,32 @@
+#!/bin/bash
+# Usage: helmctl <command> [args]   Runs the verify driver inside helm-vm, never on this Mac's desktop.
+#   launch <Helm.app> --data <dir>   copy the app into the VM at the same path, start it, wait for launcher.ready
+#   quit                             quit Helm Verify and report how long it took
+#   teardown                         quit Helm Verify, restore the pasteboard, close the scratch TextEdit, free the lock
+#   snap                             Helm's process, windows, frontmost app, and pointer screen as JSON
+#   perf idle --seconds <n>          phys_footprint, CPU percent, and idle wakeups per second as JSON
+# Every command takes --bundle-id <id> (default com.aljan.helm.verify).
+set -euo pipefail
+dir=$(cd "$(dirname "$0")" && pwd)
+bin=/tmp/helm-verify/bin
+hash=$(shasum -a 256 "$dir/helmctl.swift" | cut -d ' ' -f 1)
+if [ "$(cat "$bin/helmctl.hash" 2> /dev/null)" != "$hash" ]; then
+  mkdir -p "$bin"
+  swiftc -O -o "$bin/helmctl" "$dir/helmctl.swift"
+  echo "$hash" > "$bin/helmctl.hash"
+fi
+guest() { "$dir/vmssh" -- "$@"; }
+if [ "$(guest "cat $bin/helmctl.hash 2> /dev/null" || true)" != "$hash" ]; then
+  tar -C "$bin" -cf - helmctl helmctl.hash | guest "mkdir -p $bin && tar -C $bin -xf -"
+fi
+if [ "${1:-}" = "launch" ] && [ -d "${2:-}" ]; then
+  app=$(cd "$2" && pwd)
+  tar -C "$(dirname "$app")" -cf - "$(basename "$app")" |
+    guest "mkdir -p $(printf '%q' "$(dirname "$app")") && rm -rf $(printf '%q' "$app") && tar -C $(printf '%q' "$(dirname "$app")") -xf -"
+fi
+quoted=""
+for arg in "$@"; do quoted+=" $(printf '%q' "$arg")"; done
+status=0
+guest "$bin/helmctl$quoted" || status=$?
+[ "${1:-}" = "teardown" ] && "$dir/lock.sh" release
+exit "$status"
