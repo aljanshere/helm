@@ -7,3 +7,5 @@ included:
 excluded:
   - .build
   - DerivedData
+identifier_name:
+  excluded: [at]
