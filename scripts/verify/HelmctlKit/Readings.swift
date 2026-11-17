@@ -1,0 +1,68 @@
+import CoreGraphics
+import Foundation
+
+/// One line of `log stream --style ndjson` or `log show --style ndjson`.
+public struct LogEntry: Sendable {
+    public let message: String
+    public let processID: Int
+
+    public init?(ndjson line: Data) {
+        guard let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
+              let message = object["eventMessage"] as? String,
+              let processID = object["processID"] as? Int else { return nil }
+        self.message = message
+        self.processID = processID
+    }
+}
+
+/// One entry of `CGWindowListCopyWindowInfo`. `frame` is in global display coordinates, origin at the top left.
+public struct WindowRecord: Sendable {
+    public let number: Int
+    public let ownerPID: Int
+    public let layer: Int
+    public let isOnScreen: Bool
+    public let alpha: Double
+    public let name: String
+    public let frame: CGRect
+
+    public init?(_ info: [String: Any]) {
+        guard let number = info[kCGWindowNumber as String] as? Int,
+              let ownerPID = info[kCGWindowOwnerPID as String] as? Int,
+              let layer = info[kCGWindowLayer as String] as? Int,
+              let bounds = info[kCGWindowBounds as String] as? NSDictionary,
+              let frame = CGRect(dictionaryRepresentation: bounds as CFDictionary) else { return nil }
+        self.number = number
+        self.ownerPID = ownerPID
+        self.layer = layer
+        self.isOnScreen = info[kCGWindowIsOnscreen as String] as? Bool ?? false
+        self.alpha = info[kCGWindowAlpha as String] as? Double ?? 0
+        self.name = info[kCGWindowName as String] as? String ?? ""
+        self.frame = frame
+    }
+}
+
+/// Where a window sits on the screens. `screens` are `NSScreen.frame` values, the primary screen first.
+public struct Placement: Sendable {
+    public let screen: Int
+    public let topGap: Double
+    public let centerOffsetX: Double
+
+    public init?(window: CGRect, screens: [CGRect]) {
+        guard let primary = screens.first else { return nil }
+        let flipped = screens.map { CGRect(x: $0.minX, y: primary.maxY - $0.maxY, width: $0.width, height: $0.height) }
+        guard let index = flipped.firstIndex(where: { $0.contains(CGPoint(x: window.midX, y: window.midY)) }) else {
+            return nil
+        }
+        screen = index
+        topGap = window.minY - flipped[index].minY
+        centerOffsetX = window.midX - flipped[index].midX
+    }
+}
+
+/// The nearest-rank percentile, such as `percentile(0.95, of: samples)` for p95.
+public func percentile(_ fraction: Double, of samples: [Double]) -> Double? {
+    guard !samples.isEmpty else { return nil }
+    let sorted = samples.sorted()
+    let rank = Int((fraction * Double(sorted.count)).rounded(.up))
+    return sorted[min(max(rank, 1), sorted.count) - 1]
+}

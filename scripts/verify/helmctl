@@ -1,11 +1,21 @@
 #!/bin/bash
-# Usage: helmctl <command> [args]   Runs the verify driver inside helm-vm, never on this Mac's desktop.
+# Usage: helmctl <command> [args]   Runs the verify driver inside helm-vm.
 #   launch <Helm.app> --data <dir>   copy the app into the VM at the same path, start it, wait for launcher.ready
 #   quit                             quit Helm Verify and report how long it took
 #   teardown <lane>                  quit Helm Verify, restore the pasteboard, close the scratch TextEdit, free the lane's lock
-#   snap                             Helm's process, windows, frontmost app, and pointer screen as JSON
+#   snap                             Helm's process, windows, panel placement, frontmost app, and pointer screen as JSON
+#   hotkey [--type <text>] [--gap-ms <n>]  press the launcher hotkey (ctrl+opt+cmd+f19), then type <text> after n ms
+#   key <combo> [--into <bundle id>] press keys such as esc or opt+e; into Helm's panel unless --into names the frontmost app
+#   type <text> [--into <bundle id>] type text, with the same target rule as key
+#   click <x> <y>                    click at global coordinates (origin top left) on a Helm or TextEdit window only
+#   warp <screen>                    move the pointer to the center of screen <screen> (0 is the primary screen)
+#   activate <bundle id>             bring an app to the front and time how long the panel takes to hide
+#   ax panel | ax app <bundle id>    the Accessibility tree of Helm's panel or of an app as JSON
+#   shot <out.png> [--into <id>]     capture Helm's panel (or the app's front window) and copy it to <out.png> here
 #   perf idle --seconds <n>          phys_footprint, CPU percent, and idle wakeups per second as JSON
+#   perf hotkey --n <count>          hotkey to panel on screen, p50 and p95 over <count> opens, as JSON
 # Every command takes --bundle-id <id> (default com.aljan.helm.verify).
+# HELMCTL_HOST=1 runs the driver on this Mac instead of in helm-vm.
 set -euo pipefail
 dir=$(cd "$(dirname "$0")" && pwd)
 if [ "${1:-}" = "teardown" ]; then
@@ -13,17 +23,19 @@ if [ "${1:-}" = "teardown" ]; then
   trap '"$dir/lock.sh" release "$lane" || exit 1' EXIT
 fi
 bin=/tmp/helm-verify/bin
-hash=$(shasum -a 256 "$dir/helmctl.swift" | cut -d ' ' -f 1)
+sources=("$dir"/helmctl.swift "$dir"/Helmctl*.swift "$dir"/HelmctlKit/*.swift "$dir/../../Sources/HelmCore/KeyCombo.swift")
+hash=$(cat "${sources[@]}" | shasum -a 256 | cut -d ' ' -f 1)
 if [ "$(cat "$bin/helmctl.hash" 2> /dev/null)" != "$hash" ]; then
   mkdir -p "$bin"
-  swiftc -O -o "$bin/helmctl" "$dir/helmctl.swift"
+  swiftc -parse-as-library -O -o "$bin/helmctl" "${sources[@]}"
   echo "$hash" > "$bin/helmctl.hash"
 fi
-guest() { "$dir/vmssh" -- "$@"; }
-if [ "$(guest "cat $bin/helmctl.hash 2> /dev/null" || true)" != "$hash" ]; then
+host=${HELMCTL_HOST:-0}
+guest() { if [ "$host" = 1 ]; then bash -c "$*"; else "$dir/vmssh" -- "$@"; fi; }
+if [ "$host" != 1 ] && [ "$(guest "cat $bin/helmctl.hash 2> /dev/null" || true)" != "$hash" ]; then
   tar -C "$bin" -cf - helmctl helmctl.hash | guest "mkdir -p $bin && tar -C $bin -xf -"
 fi
-if [ "${1:-}" = "launch" ] && [ -d "${2:-}" ]; then
+if [ "$host" != 1 ] && [ "${1:-}" = "launch" ] && [ -d "${2:-}" ]; then
   app=$(cd "$2" && pwd)
   tar -C "$(dirname "$app")" -cf - "$(basename "$app")" |
     guest "mkdir -p $(printf '%q' "$(dirname "$app")") && rm -rf $(printf '%q' "$app") && tar -C $(printf '%q' "$(dirname "$app")") -xf -"
@@ -32,4 +44,8 @@ quoted=""
 for arg in "$@"; do quoted+=" $(printf '%q' "$arg")"; done
 status=0
 guest "$bin/helmctl$quoted" || status=$?
+if [ "$host" != 1 ] && [ "$status" = 0 ] && [ "${1:-}" = "shot" ]; then
+  mkdir -p "$(dirname "$2")"
+  guest "cat $(printf '%q' "$2")" > "$2"
+fi
 exit "$status"
