@@ -2,8 +2,6 @@ import AppKit
 import HelmCore
 
 final class ResultRowView: NSTableRowView {
-    static let reuseIdentifier = NSUserInterfaceItemIdentifier("helm.resultRow")
-
     private let icon = SymbolImageView()
     private let runningDot = RunningDot()
     private let title = NSTextField(labelWithString: "")
@@ -15,7 +13,6 @@ final class ResultRowView: NSTableRowView {
 
     init() {
         super.init(frame: .zero)
-        identifier = Self.reuseIdentifier
         wantsLayer = true
         fill.cornerRadius = Tokens.rowRadius
         fill.cornerCurve = .continuous

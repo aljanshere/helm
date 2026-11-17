@@ -15,6 +15,8 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     private let table = NSTableView()
     private var rows: [Row] = []
     private var runningBundleIDs: Set<String> = []
+    private var spareRows: [ResultRowView] = []
+    private var spareHeaders: [SectionHeaderView] = []
     var onSelectionChange: () -> Void = {}
 
     init() {
@@ -107,17 +109,21 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
         switch rows[row] {
         case .header(let title):
-            let view = tableView.makeView(withIdentifier: SectionHeaderView.reuseIdentifier, owner: nil)
-                as? SectionHeaderView ?? SectionHeaderView()
+            let view = spareHeaders.popLast() ?? SectionHeaderView()
             view.configure(title)
             return view
         case .item(let item):
-            let view = tableView.makeView(withIdentifier: ResultRowView.reuseIdentifier, owner: nil)
-                as? ResultRowView ?? ResultRowView()
+            let view = spareRows.popLast() ?? ResultRowView()
             view.configure(item)
             view.showsRunning = isRunning(item)
             return view
         }
+    }
+
+    // NSTableView drops row views on reloadData instead of recycling them, and a new row costs a full layout.
+    func tableView(_ tableView: NSTableView, didRemove rowView: NSTableRowView, forRow row: Int) {
+        if let view = rowView as? ResultRowView { spareRows.append(view) }
+        if let view = rowView as? SectionHeaderView { spareHeaders.append(view) }
     }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {

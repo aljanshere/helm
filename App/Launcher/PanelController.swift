@@ -133,6 +133,7 @@ final class PanelController: NSObject, NSWindowDelegate {
 
     private func refreshApps() async {
         guard let records = await appIndex.refreshIfChanged() else { return }
+        IconCache.shared.removeAll()
         apps = records.map(RootItem.init(app:))
         showResults()
     }

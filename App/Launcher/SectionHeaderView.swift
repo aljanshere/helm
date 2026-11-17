@@ -1,13 +1,10 @@
 import AppKit
 
 final class SectionHeaderView: NSTableRowView {
-    static let reuseIdentifier = NSUserInterfaceItemIdentifier("helm.sectionHeader")
-
     private let title = NSTextField(labelWithString: "")
 
     init() {
         super.init(frame: .zero)
-        identifier = Self.reuseIdentifier
         title.translatesAutoresizingMaskIntoConstraints = false
         addSubview(title)
         NSLayoutConstraint.activate([
