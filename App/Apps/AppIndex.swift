@@ -27,9 +27,8 @@ actor AppIndex {
     }
 
     private static func scan(_ folder: URL) -> [AppRecord] {
-        let entries = (try? FileManager.default.contentsOfDirectory(
-            at: folder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles
-        )) ?? []
+        // /Applications/Safari.app is a symlink with the hidden flag, so hidden entries stay in.
+        let entries = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
         return entries.filter { $0.pathExtension == "app" }.map { url in
             let info = NSDictionary(contentsOf: url.appending(path: "Contents/Info.plist"))
             // The localized name keeps ".app" when the user shows all file extensions.
