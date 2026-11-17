@@ -37,6 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } catch {
             exitWithFault("data folder failed: \(error.localizedDescription)")
         }
+        NSApp.mainMenu = MainMenu.make()
         appLog.notice("""
             permissions accessibility=\(AXIsProcessTrusted()) \
             input_monitoring=\(CGPreflightListenEventAccess()) \
