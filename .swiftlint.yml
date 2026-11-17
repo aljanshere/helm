@@ -8,4 +8,4 @@ excluded:
   - .build
   - DerivedData
 identifier_name:
-  excluded: [at]
+  excluded: [at, db, id]
