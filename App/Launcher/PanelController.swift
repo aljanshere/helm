@@ -149,6 +149,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     private func hide() {
         panel.removeChildWindow(actionPanel)
         actionPanel.orderOut(nil)
+        toast.dismiss()
         panel.ignoresMouseEvents = true
         panel.alphaValue = 0
         panel.orderOut(nil)

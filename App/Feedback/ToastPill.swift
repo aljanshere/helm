@@ -61,6 +61,11 @@ final class ToastPill: NSView {
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.duration - Self.fade, execute: work)
     }
 
+    func dismiss() {
+        dismissal?.cancel()
+        isHidden = true
+    }
+
     private func fadeOut() {
         NSAnimationContext.runAnimationGroup { context in
             context.duration = Self.fade
