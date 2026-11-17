@@ -15,8 +15,8 @@ Personal macOS launcher. Spec: `docs/spec.md`. Plan: `docs/plan.md`.
 
 ## Live runs
 
-Live runs happen inside the Tart VM `helm-vm`, never on Aljan's desktop. A run on Aljan's own Mac (multi-screen
-lanes only) needs his OK for that run.
+Live runs happen inside the Tart VM `helm-vm`, never on Aljan's desktop. The VM has one screen, so
+Aljan checks multi-screen behavior by hand on his own Mac.
 
 - `scripts/verify/vm create` clones `mac-test-base` into `helm-vm` once. `scripts/verify/vm up` and `vm down`
   start and stop it. At most two Tart VMs run at once. Leave the `aside-*` VMs alone.
@@ -27,6 +27,10 @@ lanes only) needs his OK for that run.
   survives rebuilds.
 - `scripts/verify/lock.sh acquire <lane>` before a lane. `scripts/verify/helmctl teardown <lane>` releases it.
 - `scripts/verify/helmctl <command>` runs the driver inside `helm-vm`: `launch <app> --data <dir>`, `quit`,
-  `teardown <lane>`, `snap`, `perf idle --seconds <n>`.
+  `teardown <lane>`, `snap`, `hotkey`, `key`, `type`, `click`, `warp`, `activate`, `ax panel`, `ax app`, `shot`,
+  `perf idle --seconds <n>`, and `perf hotkey --n <count>`. The header of `scripts/verify/helmctl` lists each one.
+  `key` and `type` post only into Helm's visible panel or into the `--into` app while it is frontmost.
+- `HelmctlKit` holds helmctl's pure readings (log lines, window entries, placement, percentiles), tested by
+  `Tests/HelmctlKitTests`.
 - Read Helm's log in the VM by piping the command to the guest shell, because `vm sh` flattens nested quotes:
   `echo "log show --last 5m --predicate 'subsystem == \"com.aljan.helm\"'" | scripts/verify/vmssh -- bash -s`.

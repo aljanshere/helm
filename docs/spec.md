@@ -390,7 +390,7 @@ A built-in command's icon is a white SF Symbol on a 22 by 22 tile with radius 6,
 6. The search field becomes first responder with its text selected.
 7. Helm cancels the pop-to-root timer.
 
-The panel is built once at launch and kept ordered out at alpha 0, so showing it does no layout work beyond the frame change. Keys typed right after the hotkey reach the search field because the panel becomes key inside the hotkey handler, before the next event is read [I, H01].
+The panel is built once at launch and kept ordered out at alpha 0, so showing it does no layout work beyond the frame change. Keys typed right after the hotkey reach the search field because the panel becomes key inside the hotkey handler, before the next event is read [I, H01]. Today they need a gap of at least 10 ms after the hotkey ([#3](https://github.com/aljanshere/helm/issues/3)).
 
 ### Hide triggers
 

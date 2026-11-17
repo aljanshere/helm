@@ -4,12 +4,18 @@ import Darwin
 let root = "/tmp/helm-verify"
 let pasteboardSnapshot = "\(root)/pasteboard.plist"
 let scratchPath = "\(root)/scratch.txt"
+let launcherHotkey = "ctrl+opt+cmd+f19"
+let panelLayer = 8
 
 struct Options {
     var words: [String] = []
     var bundleID = "com.aljan.helm.verify"
     var dataDirectory: String?
     var seconds = 120.0
+    var count = 50
+    var into: String?
+    var thenType: String?
+    var gap = 0.0
 
     init(_ arguments: [String]) {
         var rest = arguments[...]
@@ -17,13 +23,19 @@ struct Options {
             guard let value = rest.popFirst() else { fail("\(flag) needs a value") }
             return value
         }
+        func number(of flag: String) -> Double {
+            guard let number = Double(value(of: flag)), number > 0 else { fail("\(flag) needs a positive number") }
+            return number
+        }
         while let word = rest.popFirst() {
             switch word {
             case "--bundle-id": bundleID = value(of: word)
             case "--data": dataDirectory = value(of: word)
-            case "--seconds":
-                guard let number = Double(value(of: word)) else { fail("--seconds needs a number") }
-                seconds = number
+            case "--into": into = value(of: word)
+            case "--type": thenType = value(of: word)
+            case "--seconds": seconds = number(of: word)
+            case "--gap-ms": gap = number(of: word) / 1000
+            case "--n": count = Int(number(of: word).rounded(.up))
             default: words.append(word)
             }
         }
@@ -110,7 +122,7 @@ func openScratchDocument() {
     _ = waitUntil(timeout: 5) { !helmProcesses("com.apple.TextEdit").isEmpty }
 }
 
-func readyLine(stream: Process, pipe: Pipe, timeout: TimeInterval) -> [String: Any]? {
+func readyLine(stream: Process, pipe: Pipe, timeout: TimeInterval) -> LogEntry? {
     DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { stream.terminate() }
     var buffer = Data()
     while true {
@@ -120,9 +132,7 @@ func readyLine(stream: Process, pipe: Pipe, timeout: TimeInterval) -> [String: A
         while let newline = buffer.firstIndex(of: UInt8(ascii: "\n")) {
             let line = buffer[..<newline]
             buffer.removeSubrange(...newline)
-            guard let entry = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
-                  let message = entry["eventMessage"] as? String,
-                  message.hasPrefix("launcher.ready") else { continue }
+            guard let entry = LogEntry(ndjson: Data(line)), entry.message.hasPrefix("launcher.ready") else { continue }
             stream.terminate()
             return entry
         }
@@ -149,13 +159,13 @@ func launch(_ options: Options) {
     let start = Date()
     run("/usr/bin/open", [
         "-n", "--env", "HELM_DATA_DIR=\(dataDirectory)",
-        "--env", "HELM_LAUNCHER_HOTKEY=ctrl+opt+cmd+f19", app
+        "--env", "HELM_LAUNCHER_HOTKEY=\(launcherHotkey)", app
     ])
     guard let entry = readyLine(stream: stream, pipe: pipe, timeout: 15) else {
         fail("no launcher.ready line within 15 s")
     }
     emit([
-        "bundle_id": bundleID, "pid": entry["processID"] ?? -1, "ready": entry["eventMessage"] ?? "",
+        "bundle_id": bundleID, "pid": entry.processID, "ready": entry.message,
         "open_to_ready_ms": milliseconds(since: start), "quit_before_launch": previous["quit"] ?? 0
     ])
 }
@@ -172,45 +182,71 @@ func frame(_ rect: CGRect) -> [String: Double] {
     ["x": rect.origin.x, "y": rect.origin.y, "width": rect.width, "height": rect.height]
 }
 
-func windows(of pid: pid_t) -> [[String: Any]] {
-    let all = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] ?? []
-    return all.filter { ($0[kCGWindowOwnerPID as String] as? pid_t) == pid }.map { window in
-        let bounds = (window[kCGWindowBounds as String] as? NSDictionary)
-            .flatMap { CGRect(dictionaryRepresentation: $0 as CFDictionary) } ?? .zero
-        return [
-            "id": window[kCGWindowNumber as String] ?? 0,
-            "layer": window[kCGWindowLayer as String] ?? 0,
-            "alpha": window[kCGWindowAlpha as String] ?? 0,
-            "onscreen": window[kCGWindowIsOnscreen as String] as? Bool ?? false,
-            "name": window[kCGWindowName as String] ?? "",
-            "frame": frame(bounds)
-        ]
-    }
+func windowRecords(_ option: CGWindowListOption = .optionAll, _ window: CGWindowID = kCGNullWindowID)
+    -> [WindowRecord] {
+    (CGWindowListCopyWindowInfo(option, window) as? [[String: Any]] ?? []).compactMap(WindowRecord.init)
+}
+
+func json(_ window: WindowRecord) -> [String: Any] {
+    ["id": window.number, "layer": window.layer, "alpha": window.alpha, "onscreen": window.isOnScreen,
+     "name": window.name, "frame": frame(window.frame)]
+}
+
+func helmPID(_ options: Options) -> Int? {
+    helmProcesses(options.bundleID).first.map { Int($0.processIdentifier) }
+}
+
+func panel(of pid: Int) -> WindowRecord? {
+    windowRecords().first { $0.ownerPID == pid && $0.layer == panelLayer }
+}
+
+func panelOnScreen(_ pid: Int?) -> Bool {
+    pid.flatMap(panel(of:))?.isOnScreen ?? false
+}
+
+func frontmostBundleID() -> String {
+    NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""
 }
 
 func snap(_ options: Options) {
     let policies: [NSApplication.ActivationPolicy: String] = [
         .regular: "regular", .accessory: "accessory", .prohibited: "prohibited"
     ]
+    let screens = NSScreen.screens
+    let all = windowRecords()
     let helm: [[String: Any]] = helmProcesses(options.bundleID).map { app in
-        let owned = windows(of: app.processIdentifier)
-        return [
+        let owned = all.filter { $0.ownerPID == Int(app.processIdentifier) }
+        var entry: [String: Any] = [
             "pid": app.processIdentifier,
             "activation_policy": policies[app.activationPolicy] ?? "unknown",
-            "windows": owned,
-            "onscreen_windows": owned.filter { $0["onscreen"] as? Bool == true }.count
+            "windows": owned.map(json),
+            "onscreen_windows": owned.filter(\.isOnScreen).count
         ]
+        if let panel = owned.first(where: { $0.layer == panelLayer }) {
+            var summary: [String: Any] = ["visible": panel.isOnScreen, "frame": frame(panel.frame)]
+            if let placement = Placement(window: panel.frame, screens: screens.map(\.frame)) {
+                summary["screen"] = placement.screen
+                summary["top_gap"] = placement.topGap
+                summary["center_offset_x"] = placement.centerOffsetX
+            }
+            entry["panel"] = summary
+        }
+        return entry
     }
-    let mouse = NSEvent.mouseLocation
-    let screens = NSScreen.screens
     let front = NSWorkspace.shared.frontmostApplication
     emit([
         "bundle_id": options.bundleID,
         "helm": helm,
         "frontmost": ["bundle_id": front?.bundleIdentifier ?? "", "pid": front?.processIdentifier ?? -1],
-        "mouse": ["x": mouse.x, "y": mouse.y, "screen": screens.firstIndex { $0.frame.contains(mouse) } ?? -1],
+        "mouse": mouseJSON(),
         "screens": screens.map { frame($0.frame) }
     ])
+}
+
+func mouseJSON() -> [String: Any] {
+    let mouse = NSEvent.mouseLocation
+    let screen = NSScreen.screens.firstIndex { NSMouseInRect(mouse, $0.frame, false) } ?? -1
+    return ["x": mouse.x, "y": mouse.y, "screen": screen]
 }
 
 func usage(of pid: pid_t) -> rusage_info_v4 {
@@ -245,12 +281,19 @@ func perfIdle(_ options: Options) {
     ])
 }
 
-let options = Options(Array(CommandLine.arguments.dropFirst()))
-switch options.words.first {
-case "launch": launch(options)
-case "quit": emit(quit(options.bundleID))
-case "teardown": teardown(options)
-case "snap": snap(options)
-case "perf" where options.words.dropFirst().first == "idle": perfIdle(options)
-default: fail("usage: helmctl launch|quit|teardown|snap|perf idle [--bundle-id <id>]")
+@main
+enum Helmctl {
+    static func main() {
+        let commands: [String: (Options) -> Void] = [
+            "launch": launch, "quit": { emit(quit($0.bundleID)) }, "teardown": teardown, "snap": snap,
+            "hotkey": hotkey, "key": key, "type": type, "click": click, "warp": warp, "activate": activate,
+            "ax": ax, "shot": shot, "perf idle": perfIdle, "perf hotkey": perfHotkey
+        ]
+        let options = Options(Array(CommandLine.arguments.dropFirst()))
+        let name = options.words.prefix(options.words.first == "perf" ? 2 : 1).joined(separator: " ")
+        guard let command = commands[name] else {
+            fail("usage: helmctl \(commands.keys.sorted().joined(separator: "|")) [--bundle-id <id>]")
+        }
+        command(options)
+    }
 }

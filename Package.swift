@@ -9,6 +9,8 @@ let package = Package(
     ],
     targets: [
         .target(name: "HelmCore"),
-        .testTarget(name: "HelmCoreTests", dependencies: ["HelmCore"])
+        .testTarget(name: "HelmCoreTests", dependencies: ["HelmCore"]),
+        .target(name: "HelmctlKit", path: "scripts/verify/HelmctlKit"),
+        .testTarget(name: "HelmctlKitTests", dependencies: ["HelmctlKit"])
     ]
 )
