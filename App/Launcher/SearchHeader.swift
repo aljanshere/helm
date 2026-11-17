@@ -1,4 +1,5 @@
 import AppKit
+import HelmCore
 
 /// A plain `NSImageView` adds the symbol's alignment insets.
 final class SymbolImageView: NSImageView {
@@ -14,7 +15,15 @@ final class SearchHeader: NSView, NSTextFieldDelegate {
     let field = NSTextField()
     var onEscape: () -> Void = {}
     var onChange: () -> Void = {}
-    var onCommand: (Selector) -> Bool = { _ in false }
+    var onShortcut: (Shortcut) -> Bool = { _ in false }
+
+    /// The field editor turns keys like ↑, ⌃P, and ↵ into commands before the panel sees them, so a command is read
+    /// back as the key that sent it. Keypad Enter and ⇧↵ also send `insertNewline:`, so they act as ↵.
+    static func shortcut(in textView: NSTextView, for selector: Selector) -> Shortcut? {
+        guard !textView.hasMarkedText(), let event = NSApp.currentEvent, event.type == .keyDown else { return nil }
+        if let shortcut = ShortcutTable.shortcut(for: KeyCombo(event: event)) { return shortcut }
+        return selector == #selector(NSResponder.insertNewline(_:)) ? .primaryAction : nil
+    }
 
     init() {
         super.init(frame: .zero)
@@ -71,7 +80,8 @@ final class SearchHeader: NSView, NSTextFieldDelegate {
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         guard selector == #selector(cancelOperation(_:)) else {
-            return !textView.hasMarkedText() && onCommand(selector)
+            guard let shortcut = Self.shortcut(in: textView, for: selector) else { return false }
+            return onShortcut(shortcut)
         }
         // A dead key commits its accent before passing Esc on, so hasMarkedText() is already false here.
         if let marked = (textView.window as? LauncherPanel)?.markedRangeAtKeyDown {

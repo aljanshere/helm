@@ -1,0 +1,265 @@
+import AppKit
+import HelmCore
+
+final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
+    private static let fieldHeight: CGFloat = 40
+    private static let fieldPadding: CGFloat = 16
+    private static let rowHeight: CGFloat = 36
+    private static let rowRadius: CGFloat = 8
+    private static let separatorHeight: CGFloat = 17
+
+    var onRun: (Action) -> Void = { _ in }
+    var onClose: () -> Void = {}
+
+    private let field = NSTextField()
+    private let list = NSStackView()
+    private let scroll = NSScrollView()
+    private var sections: [ActionSection] = []
+    private var rows: [ActionRowView] = []
+    private var selection = 0
+
+    override func loadView() {
+        let surface = PanelSurface(cornerRadius: ActionPanelWindow.cornerRadius)
+        surface.setAccessibilityElement(true)
+        surface.setAccessibilityRole(.group)
+        surface.setAccessibilityIdentifier("helm.actionPanel")
+        configureField()
+        list.orientation = .vertical
+        list.alignment = .leading
+        list.spacing = 0
+        list.edgeInsets = NSEdgeInsets(
+            top: Tokens.listPadding, left: Tokens.listPadding, bottom: Tokens.listPadding, right: Tokens.listPadding
+        )
+        let document = FlippedView()
+        list.translatesAutoresizingMaskIntoConstraints = false
+        document.addSubview(list)
+        document.translatesAutoresizingMaskIntoConstraints = false
+        scroll.documentView = document
+        scroll.drawsBackground = false
+        scroll.hasVerticalScroller = true
+        scroll.scrollerStyle = .overlay
+        scroll.autohidesScrollers = true
+        scroll.automaticallyAdjustsContentInsets = false
+
+        let hairline = NSBox()
+        hairline.boxType = .custom
+        hairline.borderWidth = 0
+        hairline.fillColor = Tokens.separator
+
+        for subview in [scroll, hairline, field] as [NSView] {
+            subview.translatesAutoresizingMaskIntoConstraints = false
+            surface.addSubview(subview)
+        }
+        NSLayoutConstraint.activate([
+            scroll.topAnchor.constraint(equalTo: surface.topAnchor),
+            scroll.leadingAnchor.constraint(equalTo: surface.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: surface.trailingAnchor),
+            scroll.bottomAnchor.constraint(equalTo: hairline.topAnchor),
+            document.widthAnchor.constraint(equalTo: scroll.contentView.widthAnchor),
+            list.topAnchor.constraint(equalTo: document.topAnchor),
+            list.leadingAnchor.constraint(equalTo: document.leadingAnchor),
+            list.trailingAnchor.constraint(equalTo: document.trailingAnchor),
+            list.bottomAnchor.constraint(equalTo: document.bottomAnchor),
+            hairline.leadingAnchor.constraint(equalTo: surface.leadingAnchor),
+            hairline.trailingAnchor.constraint(equalTo: surface.trailingAnchor),
+            hairline.heightAnchor.constraint(equalToConstant: 1),
+            hairline.bottomAnchor.constraint(equalTo: surface.bottomAnchor, constant: -Self.fieldHeight),
+            field.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: Self.fieldPadding),
+            field.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -Self.fieldPadding),
+            field.centerYAnchor.constraint(equalTo: surface.bottomAnchor, constant: -Self.fieldHeight / 2)
+        ])
+        view = surface
+    }
+
+    private func configureField() {
+        let font = Tokens.inter(size: 13, weight: 400)
+        field.isBordered = false
+        field.drawsBackground = false
+        field.focusRingType = .none
+        field.usesSingleLineMode = true
+        field.cell?.isScrollable = true
+        field.font = font
+        field.textColor = Tokens.textPrimary
+        field.placeholderAttributedString = NSAttributedString(string: "Search for actions…", attributes: [
+            .font: font, .foregroundColor: Tokens.textPlaceholder, .kern: 0.1
+        ])
+        field.delegate = self
+        field.setAccessibilityIdentifier("helm.actionPanel.search")
+    }
+
+    func show(_ sections: [ActionSection]) -> CGFloat {
+        self.sections = sections
+        field.stringValue = ""
+        view.window?.makeFirstResponder(field)
+        return render(sections)
+    }
+
+    func controlTextDidChange(_ notification: Notification) {
+        let height = render(ActionFilter.filter(sections, by: field.stringValue))
+        guard let window = view.window else { return }
+        window.setFrame(NSRect(origin: window.frame.origin, size: NSSize(width: window.frame.width, height: height)),
+                        display: true)
+    }
+
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+        guard !textView.hasMarkedText() else { return false }
+        if selector == #selector(cancelOperation(_:)) {
+            if field.stringValue.isEmpty {
+                onClose()
+            } else {
+                field.stringValue = ""
+                controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+            }
+            return true
+        }
+        switch SearchHeader.shortcut(in: textView, for: selector) {
+        case .previousRow: select(selection - 1)
+        case .nextRow: select(selection + 1)
+        case .primaryAction: if rows.indices.contains(selection) { onRun(rows[selection].action) }
+        default: return false
+        }
+        return true
+    }
+
+    private func render(_ visible: [ActionSection]) -> CGFloat {
+        list.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        rows = []
+        var height = Tokens.listPadding * 2
+        for (index, section) in visible.enumerated() {
+            if let title = section.title {
+                add(SectionTitle(title), height: Tokens.sectionHeaderHeight)
+                height += Tokens.sectionHeaderHeight
+            } else if index > 0 {
+                add(Separator(), height: Self.separatorHeight)
+                height += Self.separatorHeight
+            }
+            for action in section.actions {
+                let row = ActionRowView(action)
+                let rowIndex = rows.count
+                row.onClick = { [unowned self] in
+                    select(rowIndex)
+                    onRun(action)
+                }
+                rows.append(row)
+                add(row, height: Self.rowHeight)
+                height += Self.rowHeight
+            }
+        }
+        select(0)
+        return min(height + 1 + Self.fieldHeight, ActionPanelWindow.maximumHeight)
+    }
+
+    private func add(_ subview: NSView, height: CGFloat) {
+        list.addArrangedSubview(subview)
+        NSLayoutConstraint.activate([
+            subview.heightAnchor.constraint(equalToConstant: height),
+            subview.widthAnchor.constraint(equalTo: list.widthAnchor, constant: -Tokens.listPadding * 2)
+        ])
+    }
+
+    private func select(_ index: Int) {
+        guard !rows.isEmpty else { return }
+        selection = min(max(index, 0), rows.count - 1)
+        for (rowIndex, row) in rows.enumerated() { row.isSelected = rowIndex == selection }
+        list.layoutSubtreeIfNeeded()
+        rows[selection].scrollToVisible(rows[selection].bounds)
+    }
+}
+
+private final class FlippedView: NSView {
+    override var isFlipped: Bool { true }
+}
+
+private final class ActionRowView: NSView {
+    let action: Action
+    var onClick: () -> Void = {}
+
+    init(_ action: Action) {
+        self.action = action
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.cornerRadius = 8
+        layer?.cornerCurve = .continuous
+        let title = NSTextField(
+            labelWithAttributedString: NSAttributedString(string: action.title, attributes: Tokens.bodyText)
+        )
+        title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        let keys = NSStackView(views: action.shortcut.map(Keycap.caps(for:)) ?? [])
+        keys.spacing = 2
+        for subview in [title, keys] {
+            subview.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(subview)
+        }
+        NSLayoutConstraint.activate([
+            title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Tokens.rowPadding),
+            title.centerYAnchor.constraint(equalTo: centerYAnchor),
+            keys.leadingAnchor.constraint(greaterThanOrEqualTo: title.trailingAnchor, constant: Tokens.rowIconGap),
+            keys.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Tokens.rowPadding),
+            keys.centerYAnchor.constraint(equalTo: centerYAnchor)
+        ])
+        setAccessibilityElement(true)
+        setAccessibilityRole(.row)
+        setAccessibilityLabel(action.title)
+        setAccessibilityIdentifier("helm.actionPanel.row")
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    var isSelected = false {
+        didSet {
+            setAccessibilitySelected(isSelected)
+            needsDisplay = true
+        }
+    }
+
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        layer?.backgroundColor = isSelected ? Tokens.selection10.cgColor : nil
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        onClick()
+    }
+}
+
+private final class SectionTitle: NSView {
+    init(_ text: String) {
+        super.init(frame: .zero)
+        let label = NSTextField(
+            labelWithAttributedString: NSAttributedString(string: text, attributes: Tokens.sectionText)
+        )
+        label.setAccessibilityIdentifier("helm.actionPanel.section")
+        label.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(label)
+        NSLayoutConstraint.activate([
+            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Tokens.rowPadding),
+            label.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Tokens.sectionGapBelow)
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+}
+
+private final class Separator: NSView {
+    init() {
+        super.init(frame: .zero)
+        let line = NSBox()
+        line.boxType = .custom
+        line.borderWidth = 0
+        line.fillColor = Tokens.separator
+        line.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(line)
+        NSLayoutConstraint.activate([
+            line.leadingAnchor.constraint(equalTo: leadingAnchor),
+            line.trailingAnchor.constraint(equalTo: trailingAnchor),
+            line.centerYAnchor.constraint(equalTo: centerYAnchor),
+            line.heightAnchor.constraint(equalToConstant: 1)
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+}

@@ -43,7 +43,7 @@ public struct Matcher: Sendable {
 
     public func matches(for query: String, in items: [RootItem]) -> [(item: RootItem, match: Match)] {
         let text = Self.fold(Self.normalize(query)).trimmingCharacters(in: .whitespaces)
-        guard let firstLetter = text.first.map(String.init) else { return [] }
+        guard !text.isEmpty else { return [] }
         let prepared = fuzzy.prepare(text)
         let triesBundleID = text.contains(".")
         var buffer = fuzzy.makeBuffer()
@@ -52,16 +52,29 @@ public struct Matcher: Sendable {
             if triesBundleID, let bundleID = item.foldedBundleID { fields.append((.bundleID, bundleID)) }
             var best: Match?
             for (field, candidate) in fields {
-                guard let scored = fuzzy.score(candidate, against: prepared, buffer: &buffer) else { continue }
-                var score = Int((scored.score * 1000).rounded())
-                // the target app scores a match that starts at index 0 above one at a later word start; FuzzyMatch ties them.
-                if candidate.first?.lowercased() == firstLetter,
-                   fuzzy.highlight(candidate, against: prepared)?.first?.lowerBound == candidate.startIndex {
-                    score += 1
-                }
+                guard let score = score(candidate, against: prepared, buffer: &buffer) else { continue }
                 if score > best?.score ?? -1 { best = Match(field: field, score: score) }
             }
             return best.map { (item, $0) }
         }
+    }
+
+    public func scores(for query: String, in candidates: [String]) -> [Int?] {
+        let text = Self.fold(Self.normalize(query)).trimmingCharacters(in: .whitespaces)
+        guard !text.isEmpty else { return candidates.map { _ in nil } }
+        let prepared = fuzzy.prepare(text)
+        var buffer = fuzzy.makeBuffer()
+        return candidates.map { score(Self.fold($0), against: prepared, buffer: &buffer) }
+    }
+
+    private func score(_ candidate: String, against prepared: FuzzyQuery, buffer: inout ScoringBuffer) -> Int? {
+        guard let scored = fuzzy.score(candidate, against: prepared, buffer: &buffer) else { return nil }
+        let score = Int((scored.score * 1000).rounded())
+        // the target app scores a match that starts at index 0 above one at a later word start; FuzzyMatch ties them.
+        guard candidate.first?.lowercased() == prepared.original.first?.lowercased(),
+              fuzzy.highlight(candidate, against: prepared)?.first?.lowerBound == candidate.startIndex else {
+            return score
+        }
+        return score + 1
     }
 }

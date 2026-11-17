@@ -1,0 +1,36 @@
+public enum Shortcut: CaseIterable, Sendable {
+    case toggleLauncher, primaryAction, secondaryAction, previousRow, nextRow, previousSection, nextSection
+    case escape, popToRoot, toggleActionPanel, toggleAboutMenu, openSettings, closeWindow
+    case toggleFavorite, moveFavoriteUp, moveFavoriteDown, disableCommand, copy, edit, duplicate, pin
+    case delete, deleteAll, quickLook, filterDropdown, nextField
+}
+
+/// The keyboard table of `docs/spec.md`.
+public enum ShortcutTable {
+    public static let bindings: [(keys: KeyCombo, shortcut: Shortcut)] = [
+        ("opt+space", .toggleLauncher), ("return", .primaryAction), ("cmd+return", .secondaryAction),
+        ("up", .previousRow), ("ctrl+p", .previousRow), ("down", .nextRow), ("ctrl+n", .nextRow),
+        ("cmd+up", .previousSection), ("cmd+down", .nextSection), ("esc", .escape), ("cmd+esc", .popToRoot),
+        ("cmd+k", .toggleActionPanel), ("shift+cmd+k", .toggleAboutMenu), ("cmd+,", .openSettings),
+        ("cmd+w", .closeWindow), ("shift+cmd+f", .toggleFavorite), ("shift+cmd+up", .moveFavoriteUp),
+        ("shift+cmd+down", .moveFavoriteDown), ("shift+cmd+d", .disableCommand), ("shift+cmd+c", .copy),
+        ("cmd+e", .edit), ("cmd+d", .duplicate), ("cmd+.", .pin), ("ctrl+x", .delete), ("ctrl+shift+x", .deleteAll),
+        ("cmd+y", .quickLook), ("cmd+p", .filterDropdown), ("tab", .nextField)
+    ].map { text, shortcut in
+        guard let keys = KeyCombo(text) else { preconditionFailure("\(text) is not a key combination") }
+        return (keys, shortcut)
+    }
+
+    private static let byKeys = Dictionary(bindings.map { ($0.keys, $0.shortcut) }) { first, _ in first }
+
+    public static func shortcut(for keys: KeyCombo) -> Shortcut? {
+        byKeys[keys]
+    }
+
+    public static func keys(for shortcut: Shortcut) -> KeyCombo {
+        guard let binding = bindings.first(where: { $0.shortcut == shortcut }) else {
+            preconditionFailure("\(shortcut) has no binding")
+        }
+        return binding.keys
+    }
+}

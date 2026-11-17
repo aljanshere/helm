@@ -157,12 +157,11 @@ func perfKeystroke(_ options: Options) {
     guard let pid = helmPID(options) else { fail("\(options.bundleID) is not running") }
     let lines = script.split(separator: "\n").map(String.init).filter { !$0.isEmpty }
     let gap = options.gap > 0 ? options.gap : 0.05
-    let start = Date()
     if !panelOnScreen(pid) {
         post(combo(launcherHotkey))
         guard waitUntil(timeout: 1, { panelOnScreen(pid) }) else { fail("the panel did not show") }
     }
-    for line in lines {
+    let typeQuery = { (line: String) in
         for character in line {
             guard panelOnScreen(pid) else { fail("the panel hid during the run; stopped typing") }
             postText(String(character))
@@ -171,6 +170,12 @@ func perfKeystroke(_ options: Options) {
         post(combo("esc"))
         Thread.sleep(forTimeInterval: 0.2)
     }
+    // An untimed first query keeps the cold first search after launch out of the samples. `log show --start` reads
+    // whole seconds, so the timed run starts more than a second after the warm-up's last sample.
+    typeQuery(lines.first ?? "")
+    Thread.sleep(forTimeInterval: 1.1)
+    let start = Date()
+    lines.forEach(typeQuery)
     post(combo("esc"))
     Thread.sleep(forTimeInterval: 1)
     let samples = logMessages(since: start, category: "perf", pid: pid)
@@ -202,6 +207,52 @@ func logMessages(since start: Date, category: String, pid: Int) -> [String] {
     process.waitUntilExit()
     return output.split(separator: UInt8(ascii: "\n")).compactMap { LogEntry(ndjson: Data($0)) }
         .filter { $0.processID == pid }.map(\.message)
+}
+
+func perfCmdK(_ options: Options) {
+    guard let pid = helmPID(options), panelOnScreen(pid) else { fail("show the launcher with a row selected first") }
+    let cmdK = combo("cmd+k")
+    func waitForActionPanel(onScreen: Bool) -> Bool {
+        waitUntil(timeout: 1) { (actionPanel(of: pid)?.isOnScreen ?? false) == onScreen }
+    }
+    post(cmdK)
+    guard waitForActionPanel(onScreen: true), let window = actionPanel(of: pid) else {
+        fail("⌘K showed no panel")
+    }
+    post(cmdK)
+    guard waitForActionPanel(onScreen: false) else { fail("⌘K did not close the panel") }
+    func isOnScreen() -> Bool {
+        windowRecords(.optionIncludingWindow, CGWindowID(window.number)).first?.isOnScreen ?? false
+    }
+    var samples: [Double] = []
+    var pollCosts: [Double] = []
+    for _ in 0..<options.count {
+        Thread.sleep(forTimeInterval: 0.25)
+        let start = DispatchTime.now().uptimeNanoseconds
+        post(cmdK)
+        while true {
+            let pollStart = DispatchTime.now().uptimeNanoseconds
+            let visible = isOnScreen()
+            pollCosts.append(elapsedMS(since: pollStart))
+            if visible { break }
+            guard elapsedMS(since: start) < 2000 else { fail("the ⌘K panel did not show within 2 s") }
+            usleep(250)
+        }
+        samples.append(elapsedMS(since: start))
+        post(cmdK)
+        guard waitUntil(timeout: 1, { !isOnScreen() }) else { fail("the ⌘K panel did not close within 1 s") }
+        guard panelOnScreen(pid) else { fail("the launcher hid during the run") }
+    }
+    emit([
+        "n": samples.count,
+        "p50_ms": percentile(0.5, of: samples) ?? -1,
+        "p95_ms": percentile(0.95, of: samples) ?? -1,
+        "min_ms": samples.min() ?? -1,
+        "max_ms": samples.max() ?? -1,
+        "poll_cost_ms_mean": pollCosts.reduce(0, +) / Double(pollCosts.count),
+        "poll_cost_ms_max": pollCosts.max() ?? -1,
+        "samples_ms": samples
+    ])
 }
 
 func perfHotkey(_ options: Options) {

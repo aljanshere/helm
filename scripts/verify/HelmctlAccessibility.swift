@@ -47,20 +47,73 @@ func ax(_ options: Options) {
     default: fail("usage: helmctl ax panel | ax app <bundle id>")
     }
     guard let pid else { fail("the app is not running") }
+    let nodes = axNodes(of: pid)
+    var output: [String: Any] = ["pid": pid, "elements": nodes]
+    if options.words[1] == "panel" {
+        func value(_ id: String) -> Any {
+            nodes.first { $0["id"] as? String == id }.map { $0["value"] ?? "" } ?? NSNull()
+        }
+        output["search"] = value("helm.search")
+        let entries = tableRows(nodes, tableID: "helm.results")
+        output["sections"] = entries.filter { ($0["images"] as? [Any])?.isEmpty ?? true }.map { $0["texts"] ?? [] }
+        output["rows"] = entries.filter { !(($0["images"] as? [Any])?.isEmpty ?? true) }
+        output["action_search"] = value("helm.actionPanel.search")
+        output["action_sections"] = nodes.filter { $0["id"] as? String == "helm.actionPanel.section" }
+            .map { $0["value"] ?? "" }
+        output["action_rows"] = nodes.filter { $0["id"] as? String == "helm.actionPanel.row" }.map { row in
+            ["title": row["description"] ?? "", "selected": row["selected"] as? String == "1"]
+        }
+        output["toast"] = nodes.first { $0["id"] as? String == "helm.toast" }.map { $0["description"] ?? "" }
+            ?? NSNull()
+        output["hud"] = value("helm.hud")
+    }
+    emit(output)
+}
+
+func axNodes(of pid: Int) -> [[String: Any]] {
     let app = AXUIElementCreateApplication(pid_t(pid))
     AXUIElementSetMessagingTimeout(app, 2)
     var nodes: [[String: Any]] = []
     for window in axValue(app, kAXWindowsAttribute) as? [AXUIElement] ?? [] {
         axTree(window, depth: 0, into: &nodes)
     }
-    var output: [String: Any] = ["pid": pid, "elements": nodes]
-    if options.words[1] == "panel" {
-        output["search"] = nodes.first { $0["id"] as? String == "helm.search" }.map { $0["value"] ?? "" } ?? NSNull()
-        let entries = tableRows(nodes, tableID: "helm.results")
-        output["sections"] = entries.filter { ($0["images"] as? [Any])?.isEmpty ?? true }.map { $0["texts"] ?? [] }
-        output["rows"] = entries.filter { !(($0["images"] as? [Any])?.isEmpty ?? true) }
+    return nodes
+}
+
+func watch(_ options: Options) {
+    guard options.words.count == 2 else { fail("usage: helmctl watch <ax id> [--key <combo>] [--seconds <n>]") }
+    let id = options.words[1]
+    guard let pid = helmPID(options) else { fail("\(options.bundleID) is not running") }
+    if let keys = options.keys {
+        let pressed = combo(keys)
+        requireKeyTarget(options, helm: pid)
+        post(pressed)
     }
-    emit(output)
+    let start = DispatchTime.now().uptimeNanoseconds
+    var seenAt: Double?
+    var lastSeenAt: Double?
+    var goneAt: Double?
+    var pollCosts: [Double] = []
+    while elapsedMS(since: start) < options.seconds * 1000 {
+        let pollStart = DispatchTime.now().uptimeNanoseconds
+        let present = axNodes(of: pid).contains { $0["id"] as? String == id }
+        pollCosts.append(elapsedMS(since: pollStart))
+        let now = elapsedMS(since: start)
+        if present {
+            seenAt = seenAt ?? now
+            lastSeenAt = now
+        } else if seenAt != nil {
+            goneAt = now
+            break
+        }
+        usleep(10_000)
+    }
+    emit([
+        "id": id, "key": options.keys ?? NSNull(), "seen_ms": seenAt ?? NSNull(),
+        "last_seen_ms": lastSeenAt ?? NSNull(),
+        "gone_ms": goneAt ?? NSNull(), "visible_ms": goneAt.flatMap { gone in seenAt.map { gone - $0 } } ?? NSNull(),
+        "poll_cost_ms_max": pollCosts.max() ?? -1
+    ])
 }
 
 /// The rows of the table with `tableID`, each with the texts and images nested under it. A row with no image is a
@@ -88,13 +141,19 @@ func shot(_ options: Options) {
     guard options.words.count == 2 else { fail("usage: helmctl shot <out.png> [--into <bundle id>]") }
     let out = options.words[1]
     let owner = options.into.map { helmProcesses($0).first.map { Int($0.processIdentifier) } } ?? helmPID(options)
-    let layer = options.into == nil ? panelLayer : 0
-    guard let owner, let window = windowRecords(.optionOnScreenOnly).first(where: {
-        $0.ownerPID == owner && $0.layer == layer
-    }) else { fail("no on-screen window to capture") }
+    let layers = options.into == nil ? [panelLayer, hudLayer] : [0]
+    guard let owner else { fail("no on-screen window to capture") }
+    let windows = windowRecords(.optionOnScreenOnly).filter { $0.ownerPID == owner && layers.contains($0.layer) }
+    guard let first = windows.first else { fail("no on-screen window to capture") }
     try? FileManager.default.createDirectory(
         atPath: (out as NSString).deletingLastPathComponent, withIntermediateDirectories: true
     )
-    run("/usr/sbin/screencapture", ["-x", "-o", "-l", String(window.number), out])
-    emit(["path": out, "window": json(window)])
+    // One window keeps its transparent corners; the launcher with ⌘K is captured as the screen area they cover.
+    if windows.count == 1 {
+        run("/usr/sbin/screencapture", ["-x", "-o", "-l", String(first.number), out])
+    } else {
+        let area = windows.map(\.frame).reduce(first.frame) { $0.union($1) }
+        run("/usr/sbin/screencapture", ["-x", "-R", "\(area.minX),\(area.minY),\(area.width),\(area.height)", out])
+    }
+    emit(["path": out, "windows": windows.map(json)])
 }

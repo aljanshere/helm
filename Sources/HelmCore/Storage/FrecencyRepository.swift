@@ -32,6 +32,12 @@ public struct FrecencyRepository: Sendable {
         return Dictionary(uniqueKeysWithValues: records.map { ($0.item, $0) })
     }
 
+    public func delete(_ item: ItemID) async throws {
+        try await writer.write { db in
+            try db.execute(sql: "DELETE FROM frecency WHERE item_id = ?", arguments: [item.raw])
+        }
+    }
+
     public func save(_ record: FrecencyRecord) async throws {
         let terms = String(bytes: try JSONEncoder().encode(record.searchTerms), encoding: .utf8)
         try await writer.write { db in

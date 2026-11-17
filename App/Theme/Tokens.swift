@@ -10,6 +10,8 @@ enum Tokens {
     static let border = foreground(0.2)
     static let selection5 = foreground(0.05)
     static let selection10 = foreground(0.1)
+    static let green = appearanceColor(dark: 0x59D499, light: 0x006B4F)
+    static let red = appearanceColor(dark: 0xFF6363, light: 0xB12424)
 
     static let windowRadius: CGFloat = 26
     static let headerHeight: CGFloat = 64
@@ -72,6 +74,16 @@ enum Tokens {
         NSColor(name: nil) { appearance in
             let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
             return (isDark ? NSColor.white : NSColor.black).withAlphaComponent(alpha)
+        }
+    }
+
+    private static func appearanceColor(dark: Int, light: Int) -> NSColor {
+        NSColor(name: nil) { appearance in
+            let hex = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
+            return NSColor(
+                srgbRed: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255,
+                blue: CGFloat(hex & 0xFF) / 255, alpha: 1
+            )
         }
     }
 }

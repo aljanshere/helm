@@ -6,6 +6,8 @@ let pasteboardSnapshot = "\(root)/pasteboard.plist"
 let scratchPath = "\(root)/scratch.txt"
 let launcherHotkey = "ctrl+opt+cmd+f19"
 let panelLayer = 8
+let hudLayer = 101
+let actionPanelTitle = "Actions"
 
 struct Options {
     var words: [String] = []
@@ -17,6 +19,7 @@ struct Options {
     var thenType: String?
     var gap = 0.0
     var script: String?
+    var keys: String?
 
     init(_ arguments: [String]) {
         var rest = arguments[...]
@@ -28,13 +31,16 @@ struct Options {
             guard let number = Double(value(of: flag)), number > 0 else { fail("\(flag) needs a positive number") }
             return number
         }
+        let textFlags: [String: WritableKeyPath<Options, String?>] = [
+            "--data": \.dataDirectory, "--into": \.into, "--type": \.thenType, "--script": \.script, "--key": \.keys
+        ]
         while let word = rest.popFirst() {
+            if let flag = textFlags[word] {
+                self[keyPath: flag] = value(of: word)
+                continue
+            }
             switch word {
             case "--bundle-id": bundleID = value(of: word)
-            case "--data": dataDirectory = value(of: word)
-            case "--into": into = value(of: word)
-            case "--type": thenType = value(of: word)
-            case "--script": script = value(of: word)
             case "--seconds": seconds = number(of: word)
             case "--gap-ms": gap = number(of: word) / 1000
             case "--n": count = Int(number(of: word).rounded(.up))
@@ -107,6 +113,18 @@ func restorePasteboard() -> Bool {
     })
     try? FileManager.default.removeItem(atPath: pasteboardSnapshot)
     return true
+}
+
+func pasteboard(_ options: Options) {
+    switch (options.words.dropFirst().first, options.words.count) {
+    case ("get", 2): break
+    case ("set", 3):
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(options.words[2], forType: .string)
+    default: fail("usage: helmctl pb get | pb set <text>")
+    }
+    emit(["string": NSPasteboard.general.string(forType: .string) ?? NSNull(),
+          "change_count": NSPasteboard.general.changeCount])
 }
 
 func run(_ path: String, _ arguments: [String]) {
@@ -199,7 +217,11 @@ func helmPID(_ options: Options) -> Int? {
 }
 
 func panel(of pid: Int) -> WindowRecord? {
-    windowRecords().first { $0.ownerPID == pid && $0.layer == panelLayer }
+    windowRecords().first { $0.ownerPID == pid && $0.layer == panelLayer && $0.name != actionPanelTitle }
+}
+
+func actionPanel(of pid: Int) -> WindowRecord? {
+    windowRecords().first { $0.ownerPID == pid && $0.layer == panelLayer && $0.name == actionPanelTitle }
 }
 
 func panelOnScreen(_ pid: Int?) -> Bool {
@@ -224,7 +246,8 @@ func snap(_ options: Options) {
             "windows": owned.map(json),
             "onscreen_windows": owned.filter(\.isOnScreen).count
         ]
-        if let panel = owned.first(where: { $0.layer == panelLayer }) {
+        let pid = Int(app.processIdentifier)
+        if let panel = panel(of: pid) {
             var summary: [String: Any] = ["visible": panel.isOnScreen, "frame": frame(panel.frame)]
             if let placement = Placement(window: panel.frame, screens: screens.map(\.frame)) {
                 summary["screen"] = placement.screen
@@ -232,7 +255,15 @@ func snap(_ options: Options) {
                 summary["center_offset_x"] = placement.centerOffsetX
             }
             entry["panel"] = summary
+            if let child = actionPanel(of: pid) {
+                entry["action_panel"] = [
+                    "visible": child.isOnScreen, "frame": frame(child.frame),
+                    "inset_right": panel.frame.maxX - child.frame.maxX,
+                    "inset_bottom": panel.frame.maxY - child.frame.maxY
+                ]
+            }
         }
+        entry["hud"] = owned.filter { $0.layer == hudLayer && $0.isOnScreen }.map(json)
         return entry
     }
     let front = NSWorkspace.shared.frontmostApplication
@@ -289,7 +320,8 @@ enum Helmctl {
         let commands: [String: (Options) -> Void] = [
             "launch": launch, "quit": { emit(quit($0.bundleID)) }, "teardown": teardown, "snap": snap,
             "hotkey": hotkey, "key": key, "type": type, "click": click, "warp": warp, "activate": activate,
-            "ax": ax, "shot": shot, "perf idle": perfIdle, "perf hotkey": perfHotkey, "perf keystroke": perfKeystroke
+            "ax": ax, "shot": shot, "pb": pasteboard, "watch": watch, "perf idle": perfIdle,
+            "perf hotkey": perfHotkey, "perf keystroke": perfKeystroke, "perf cmdk": perfCmdK
         ]
         let options = Options(Array(CommandLine.arguments.dropFirst()))
         let name = options.words.prefix(options.words.first == "perf" ? 2 : 1).joined(separator: " ")

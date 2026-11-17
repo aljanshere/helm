@@ -1,9 +1,8 @@
 import AppKit
-import Carbon.HIToolbox
 import HelmCore
 
 final class LauncherPanel: NSPanel {
-    var onClose: () -> Void = {}
+    var onShortcut: (Shortcut) -> Bool = { _ in false }
     private(set) var markedRangeAtKeyDown: NSRange?
 
     init() {
@@ -45,10 +44,18 @@ final class LauncherPanel: NSPanel {
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let composing = (firstResponder as? NSTextView)?.hasMarkedText() == true
-        let isCommandW = Int(event.keyCode) == kVK_ANSI_W
-            && event.modifierFlags.intersection([.command, .option, .control, .shift]) == .command
-        guard isCommandW, !composing else { return super.performKeyEquivalent(with: event) }
-        onClose()
+        let shortcut = ShortcutTable.shortcut(for: KeyCombo(event: event))
+        guard !composing, let shortcut, onShortcut(shortcut) else { return super.performKeyEquivalent(with: event) }
         return true
+    }
+}
+
+extension KeyCombo {
+    init(event: NSEvent) {
+        let flags = event.modifierFlags
+        let pairs: [(NSEvent.ModifierFlags, Modifiers)] = [(.control, .ctrl), (.option, .opt), (.shift, .shift),
+                                                           (.command, .cmd)]
+        let modifiers = pairs.filter { flags.contains($0.0) }.reduce(into: Modifiers()) { $0.insert($1.1) }
+        self.init(keyCode: event.keyCode, modifiers: modifiers)
     }
 }
