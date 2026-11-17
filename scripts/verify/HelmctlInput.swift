@@ -157,12 +157,11 @@ func perfKeystroke(_ options: Options) {
     guard let pid = helmPID(options) else { fail("\(options.bundleID) is not running") }
     let lines = script.split(separator: "\n").map(String.init).filter { !$0.isEmpty }
     let gap = options.gap > 0 ? options.gap : 0.05
-    let start = Date()
     if !panelOnScreen(pid) {
         post(combo(launcherHotkey))
         guard waitUntil(timeout: 1, { panelOnScreen(pid) }) else { fail("the panel did not show") }
     }
-    for line in lines {
+    let typeQuery = { (line: String) in
         for character in line {
             guard panelOnScreen(pid) else { fail("the panel hid during the run; stopped typing") }
             postText(String(character))
@@ -171,6 +170,12 @@ func perfKeystroke(_ options: Options) {
         post(combo("esc"))
         Thread.sleep(forTimeInterval: 0.2)
     }
+    // An untimed first query keeps the cold first search after launch out of the samples. `log show --start` reads
+    // whole seconds, so the timed run starts more than a second after the warm-up's last sample.
+    typeQuery(lines.first ?? "")
+    Thread.sleep(forTimeInterval: 1.1)
+    let start = Date()
+    lines.forEach(typeQuery)
     post(combo("esc"))
     Thread.sleep(forTimeInterval: 1)
     let samples = logMessages(since: start, category: "perf", pid: pid)
