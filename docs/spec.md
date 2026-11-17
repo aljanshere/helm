@@ -1,0 +1,842 @@
+# Helm product spec
+
+Helm is a personal macOS launcher for Aljan that looks and behaves like the target app 2.11 for the features he picked on 2026-11-17. It is native Swift 6 and AppKit, runs on macOS 26 and later on Apple silicon, and has no account, sync, telemetry, or extension runtime. The the target app author allowed Aljan to study the target app for this personal app. The build plan is `docs/plan.md`.
+
+Evidence labels used below. **[V]** means seen in the target app's code or measured live. **[I]** means inferred from code or docs. **[U]** means unverified, and the plan PR named next to it settles it before shipping.
+
+## Goal
+
+Open Helm with one hotkey from any app, type a few letters, and run the thing you meant, with the same window, the same keys, and the same ranking feel as the target app. Helm must open faster than the target app 2.x and use a fraction of its memory (the target app reports 350 to 450 MB for v2).
+
+## User
+
+One user, Aljan, on his own Macs (an M4 Pro on macOS 27.2.1 with three displays, one of them the built-in 1512 by 982 notch screen). He types in English and Azerbaijani layouts. He reads English at B1 level, so every user-facing string is short and plain.
+
+## Scope for v1
+
+Each row lists the plan PR that builds it.
+
+| Area | What v1 ships | Plan PR |
+|---|---|---|
+| Core shell | Launcher panel, global hotkey, focus and screen rules, root search, app launch, navigation stack, ⌘K action panel, footer, toasts, HUD, Settings window, menu bar item, launch at login, light and dark appearance | H00 to H05 |
+| Command configuration | Per-command alias, per-command hotkey, favorites, enable and disable | H05 |
+| Quicklinks | Create, search, open, edit, delete; inline arguments; fallback commands | H06, H07 |
+| Color picker | Pick Color from the screen; color values typed in root search | H08 |
+| System commands | Lock, sleep, restart, shut down, log out, screen saver, empty trash, appearance, mute | H09 |
+| Floating notes | The notes-swift notes window, absorbed as a module | H10 |
+| Calculator | Arithmetic, percentages, functions, unit conversion inline in root search | H11 |
+| Window management | Halves, thirds, quarters, maximize, center, reasonable size, displays, restore | H12 |
+| Window switcher | Switch Windows list of open windows | H13 |
+| Menu bar search | Search Menu Items of the frontmost app | H14 |
+| Emoji and symbols | Grid picker that pastes into the previous app | H15 |
+| File search | Search Files command over Spotlight | H16 |
+| Hyper key | Caps Lock as ⌃⌥⌘⇧ | H17 |
+| Clipboard history | Text, links, colors, images, files; pin; paste; plain-text paste | H18 |
+| Snippets | Create, search, paste, and keyword expansion in any app | H19 |
+| AI chat | Chat window, Quick AI from root search, Ask AI fallback | H20 |
+
+## Non-goals for v1
+
+- the target app extensions and the Store. The runtime choice (JavaScriptCore or a Node host) waits until after v1.
+- Script commands, calendar, focus sessions, dictation, Apple Shortcuts, cloud sync, accounts, and telemetry.
+- Custom themes, Theme Studio, Interface Size, and compact window mode.
+- The "screen with active window" and "primary screen" presentation modes. Helm always opens on the screen under the mouse.
+- Window dragging and remembered window positions.
+- Search history on ↑ at the list edge, ⌘1 to ⌘9 number hotkeys, and auto-switching the input source.
+- File results inside root search. Files live in the Search Files command.
+- Clipboard OCR, window layouts, snippet and quicklink import, and a quicklink library.
+
+## Core data shapes
+
+These names are binding across the codebase. Field lists are the minimum. Each shape replaces a set of scattered conditionals with one structure: the registry replaces per-feature branches in root search, the panel state machine replaces show and hide flags, and the rank key replaces a comparator written as nested `if` statements.
+
+### Identity and the command registry
+
+Every feature module exports one static table of commands. The app merges the tables at launch into `CommandRegistry`. Root search, the Settings commands table, hotkeys, and fallbacks all read the registry. No feature adds a branch to root search.
+
+```swift
+struct ItemID: Hashable, Sendable { let raw: String }      // "app:<bundle id>", "cmd:<command id>", "quicklink:<ulid>"
+struct CommandID: Hashable, Sendable { let raw: String }   // "helm.clipboard-history"
+
+struct Command: Sendable {
+    let id: CommandID
+    let title: String
+    let subtitle: String?
+    let icon: IconRef
+    let keywords: [String]
+    let mode: CommandMode
+    let fallback: FallbackSupport          // .none or .takesQuery
+    let permissions: Set<Permission>
+}
+
+enum CommandMode: Sendable {
+    case view(ScreenKind)                  // pushes a screen on the navigation stack
+    case noView(EffectID)                  // runs, then hides the panel or shows a toast
+}
+
+struct CommandRegistry { let commands: [CommandID: Command] }
+```
+
+### Root items, preferences, and frecency
+
+```swift
+struct RootItem: Sendable {
+    let id: ItemID
+    let title: String
+    let subtitle: String?
+    let keywords: [String]
+    let icon: IconRef
+    let kind: ItemKind                     // typeLabel and typePriority derive from kind
+}
+
+enum ItemKind: Sendable {
+    case application(AppRecord)            // label "Application", priority 5
+    case command(CommandID)                // label "Command", priority 4
+    case quicklink(QuicklinkID)            // label "Quicklink", priority 3
+}
+
+struct ItemPreferences: Sendable {         // persisted per item
+    let item: ItemID
+    var alias: Alias?                      // lowercase a-z, 0-9, and spaces
+    var hotkey: KeyCombo?
+    var favoriteOrder: Double?             // nil means not a favorite; fractional index
+    var isEnabled: Bool
+    var fallbackOrder: Double?             // nil means not a fallback
+}
+
+struct FrecencyRecord: Sendable {
+    let item: ItemID
+    var frecencyDate: Double               // seconds since 1970; the score is derived from it
+    var searchTerms: [String]              // last 3 unique terms
+    var openedAt: Date
+}
+
+struct KeyCombo: Hashable, Sendable { let keyCode: UInt16; let modifiers: Modifiers }
+```
+
+### Search results and the rank key
+
+```swift
+struct Match: Sendable { let field: MatchField; let score: Int; let ranges: [Range<Int>] }
+enum MatchField: Sendable { case alias, title, subtitle, keyword, bundleID }
+
+struct RankKey: Comparable, Sendable {     // compared field by field, first difference wins
+    let exactAlias: Bool
+    let exactSearchTerm: Bool
+    let exactTitle: Bool
+    let aliasPrefix: Bool
+    let searchTermPrefix: Bool
+    let fuzzyScore: Int
+    let frecency: Double
+    let typePriority: Int
+    let collationKey: String
+}
+
+struct RankedItem: Sendable { let item: RootItem; let match: Match?; let key: RankKey }
+
+enum InlineResult: Sendable { case calculator(CalcResult), color(ColorValue) }
+
+enum SectionKind: Sendable {
+    case inline, favorites, suggestions, commands, applications, results, fallback(term: String)
+}
+
+struct ResultSection: Sendable { let kind: SectionKind; let title: String; let rows: [Row] }
+```
+
+### Panel state machine
+
+The panel has one state value. A pure reducer turns events into a new state and a list of effects. The AppKit panel runs the effects. Unit tests drive the reducer with no window.
+
+```swift
+enum PanelState: Equatable, Sendable {
+    case hidden(popToRootAt: Date?)
+    case shown(actionPanelOpen: Bool)
+}
+
+enum PanelEvent: Sendable {
+    case hotkey(Date)
+    case resignedKey(toOwnChildWindow: Bool, at: Date)
+    case escape(EscapeContext, at: Date)
+    case popToRootRequested                // ⌘Esc
+    case close(PopToRootKind, at: Date)    // .default or .immediate
+    case commandRan(closesWindow: Bool, at: Date)
+    case timerFired(Date)
+}
+
+enum PanelEffect: Sendable {
+    case show, hide, clearSearch, popToRoot, popScreen, closeActionPanel
+    case scheduleTimer(Date), cancelTimer
+}
+
+func reduce(_ state: PanelState, _ event: PanelEvent) -> (PanelState, [PanelEffect])
+```
+
+### Navigation stack and screens
+
+```swift
+struct NavigationStack: Sendable { var screens: [Screen] }   // empty means root search
+
+struct Screen: Sendable {
+    let command: CommandID
+    var content: ScreenContent
+    var searchText: String
+    var selection: RowID?
+    let openedByHotkey: Bool               // Esc on this screen closes the panel
+}
+
+enum ScreenContent: Sendable { case list(ListModel), grid(GridModel), form(FormModel) }
+```
+
+### Actions
+
+```swift
+struct Action: Sendable {
+    let id: String
+    let title: String
+    let icon: IconRef?
+    let shortcut: KeyCombo?
+    let style: ActionStyle                 // .regular or .destructive
+    let kind: ActionKind
+}
+
+enum ActionKind: Sendable {
+    case perform(EffectID)
+    case submenu([ActionSection])
+    case inline(InlineEditor)              // .aliasField or .hotkeyRecorder
+}
+
+struct ActionSection: Sendable { let title: String?; let actions: [Action] }
+```
+
+The first action of a row is the primary action (↵). The second is the secondary action (⌘↵).
+
+### Feedback and permissions
+
+```swift
+struct Toast: Sendable { let style: ToastStyle; let title: String; let message: String? }  // .pending, .success, .failure
+struct HUD: Sendable { let title: String }
+
+enum Permission: Hashable, Sendable { case accessibility, inputMonitoring, automation(bundleID: String) }
+enum PermissionStatus: Sendable { case granted, denied, notDetermined }
+```
+
+### Feature records
+
+```swift
+struct AppRecord: Sendable { let bundleID: String?; let url: URL; let name: String; let displayName: String }
+struct Quicklink: Sendable { let id: QuicklinkID; var name: String; var link: LinkTemplate; var openWith: String? }
+struct LinkTemplate: Sendable { let raw: String; let parts: [TemplatePart] }   // .text(String) or .placeholder(Placeholder)
+enum Placeholder: Sendable {
+    case argument(name: String, defaultValue: String?)
+    case clipboard, date, time, datetime, day, uuid, cursor
+}
+struct ClipboardEntry: Sendable {
+    let id: String                         // ULID
+    let kind: ClipboardKind                // .text, .link, .color, .image, .file
+    var title: String?
+    let text: String?
+    let sourceBundleID: String?
+    let contentHash: String                // SHA-256 of the primary representation
+    let firstCopiedAt: Date
+    var lastCopiedAt: Date
+    var copyCount: Int
+    var pinnedPosition: Double?
+}
+struct Snippet: Sendable { let id: String; var name: String; var text: String; var keyword: String? }
+struct EmojiRecord: Sendable { let value: String; let name: String; let keywords: [String]; let category: EmojiCategory }
+enum WindowCommand: CaseIterable, Sendable { /* see Window management */ }
+struct WindowRecord: Sendable { let pid: pid_t; let windowNumber: CGWindowID; let title: String; let appName: String; let isMinimized: Bool }
+struct MenuItemRecord: Sendable { let path: [String]; let shortcut: KeyCombo?; let isEnabled: Bool }
+struct FileResult: Sendable { let url: URL; let name: String; let parentPath: String; let lastUsed: Date? }
+struct ChatThread: Sendable { let id: String; var title: String; let createdAt: Date; var updatedAt: Date }
+struct ChatMessage: Sendable { let id: String; let thread: String; let role: ChatRole; var text: String; let createdAt: Date }
+```
+
+### Who owns what at runtime
+
+The main actor owns `PanelState`, `NavigationStack`, the visible results, and every window. Root ranking runs on the main actor, because about 1,000 items rank in under 1 ms. Work that can block runs elsewhere, and each one owns its data alone:
+
+- The `AppIndex` actor scans application folders and hands the main actor an immutable `[AppRecord]` snapshot.
+- File search runs one `MDQuery` at a time on its own serial queue. Each keystroke stops the running query before it starts the next one.
+- Event taps for snippets and the Hyper key run on one dedicated thread with its own run loop, so a busy main thread never times a tap out.
+- GRDB's `DatabasePool` serializes writes and runs reads concurrently. No other code opens the database file.
+
+## Window and visual tokens
+
+Helm copies the target app 2.11.1 tokens on macOS. All values are points at zoom 1.
+
+### Launcher panel configuration [V]
+
+| Property | Value |
+|---|---|
+| Class | `LauncherPanel`, an `NSPanel` subclass |
+| `styleMask` | `[.titled, .nonactivatingPanel, .fullSizeContentView]`, set once in `init` and never changed |
+| `isFloatingPanel` | `true` |
+| `level` | `.modalPanel` (8), set after `isFloatingPanel` |
+| `collectionBehavior` | `[.transient, .ignoresCycle, .canJoinAllApplications]` |
+| `tabbingMode` | `.disallowed` |
+| `isMovable`, `isMovableByWindowBackground` | `false`, `false` |
+| Title bar | `titleVisibility = .hidden`, `titlebarAppearsTransparent = true`, traffic-light buttons hidden |
+| `animationBehavior` | `.none` |
+| `isOpaque`, `backgroundColor` | `false`, `.clear` |
+| `canHide` | `false` |
+| Hidden state | `alphaValue = 0`, `ignoresMouseEvents = true`, ordered out |
+| `canBecomeKey` | `true` |
+| `canBecomeMain` | `false` |
+| Size | 750 by 475 |
+| Corner radius | 26, continuous curve |
+
+The app is `LSUIElement`, so it starts with the `.accessory` activation policy. Opening the Settings window or the AI chat window takes a `.regular` policy token. Closing the last such window releases it. While the launcher shows over a `.regular` Helm, Helm switches to `.accessory` for as long as the panel shows, so the panel never pulls the user to the Settings window's Space.
+
+### Material
+
+The panel background is `NSVisualEffectView` with `material = .headerView`, `blendingMode = .behindWindow`, and `state = .active`, with the 26-point continuous corner. This material matched the target app's measured backdrop for the Notes window (25, 49, and 72 against the target app's 17, 44, and 73 over black, grey, and white) [V for Notes]. The launcher backdrop is unmeasured [U, H01]. Footer pills use `NSGlassEffectView`. When the panel is not key, the pills drop their glass and the pill content drops to 40% opacity.
+
+### Layout
+
+| Part | Token |
+|---|---|
+| Header | Height 64, horizontal padding 16, gap 12, 1-point bottom hairline in `separator` |
+| Logo | SF Symbol `helm`, 22 by 22, `textTertiary` |
+| Search field | Height 32, Inter 18 at weight 350, letter spacing −0.1, line height 32 |
+| Placeholder | "Search for apps or commands…" in `textPlaceholder`; when the selected item has arguments, the item's title |
+| Back button | Pushed screens only, 22 by 22 `chevron.left`, `textSecondary`, tooltip "Esc to go back, ⌘Esc to go to root search" |
+| Loading bar | 1-point line at the header bottom, a moving gradient, 1.5 s per cycle |
+| List padding | 8 on every side |
+| Scroll padding | 64 at the start, 52 at the end, so rows never hide under the footer pills |
+| Row height | 38; 124 for the Calculator and Color rows |
+| Row radius | 12 |
+| Row inner padding | 8 horizontal |
+| Row icon | 22 by 22, gap 12 to the title |
+| Running app dot | 3 by 3, 5 below the icon, `fg40` |
+| Title | Inter 13 weight 400, `textPrimary`, letter spacing +0.1, single line with tail truncation |
+| Subtitle | Inter 13 weight 400, `textSecondary` |
+| Alias badge | Height 18, minimum width 18, padding 6, radius 6, `surfaceToken` fill, Inter 13 `textSecondary`; a space shows as "␣" |
+| Hotkey keycaps | Shown on the selected row only; height 18, minimum width 18, font 10, padding 0 by 4, gap 2, 1-point inset border in `borderToken` |
+| Type label | Right side, padding-left 16, Inter 13 `textSecondary`: "Application", "Command", or "Quicklink" |
+| Hover | `selection5` fill; fades back over 70 ms when the pointer leaves |
+| Selection | `selection10` fill |
+| Disabled row | 30% opacity |
+| Section header | 12 high, 12 above, 8 below, Inter 11 `textSecondary` |
+| Separator | 1 point, 8 above and below, `separator` |
+| Empty state | Centered image 100 by 78, 24 gap, then "No Results" in Inter 13 `textSecondary` |
+
+### Footer and toasts
+
+The footer is two floating glass pills, not a bar. The footer area is 44 high, absolutely positioned at the panel bottom, with 8 points of inset on the left, right, and bottom.
+
+| Part | Token |
+|---|---|
+| Pill | Height 36, padding 4, fully rounded, minimum width 36; an empty pill is hidden |
+| Left pill at root | Icon button that opens the About menu (⇧⌘K) with **Settings…** (⌘,) and **Quit Helm** (⌘Q) |
+| Left pill on a pushed screen | The screen's icon and navigation title |
+| Right pill | The primary action's title and an ↵ keycap, then **Actions** and a ⌘K keycap |
+| Action button | Height 28, minimum width 28, padding 6, gap 4, title Inter 12, icon 18 by 18, hover `fg5` |
+| Toast | Replaces the left pill with the same pill shape; styles pending (spinner), success (green glow), and failure (red glow) |
+| Toast timing | Success and failure dismiss after 3 s with a 200 ms fade; pending stays until replaced |
+| HUD | A pill in its own window at level 101, shown with `orderFrontRegardless` after the panel hides; centered at the bottom of the panel's screen for 2 s [U, H03] |
+
+### ⌘K action panel
+
+| Property | Value |
+|---|---|
+| Window | `ActionPanelWindow`, an `NSPanel` child of the launcher panel, `canBecomeKey = true` |
+| Width | 350 [V live] |
+| Maximum height | 280; the panel fits its rows up to that height |
+| Radius | 18 |
+| Anchor | Its bottom-right corner sits 8 points inside the launcher panel's bottom-right corner [V live] |
+| Search field | Height 40, padding 16, placeholder "Search for actions…"; "Search…" inside a submenu [V]; its position inside the panel is [U, H03] |
+| Row height | 36, title on the left, shortcut keycaps on the right |
+| Destructive actions | Red title, confirmation alert before running |
+| Filtering | Fuzzy; while filtering, sections flatten into one list without titles |
+| Close | Esc clears its search first, then pops a submenu, then closes; a click outside, a resize, or deactivation closes it |
+
+Opening ⌘K moves key focus to the child panel. The launcher's resign-key handler ignores a resign whose new key window is its own child, so the launcher stays visible.
+
+### Colors
+
+Helm follows the system appearance. Opacity tokens are the foreground color at that alpha.
+
+| Token | Dark | Light |
+|---|---|---|
+| Foreground | `#FFFFFF` | `#000000` |
+| Accent | `#4FA3F8` | `#138AF2` |
+| Red | `#FF6363` | `#B12424` |
+| Orange | `#FF9217` | `#C75D07` |
+| Yellow | `#FFC531` | `#F8A300` |
+| Green | `#59D499` | `#006B4F` |
+| Blue | `#56C2FF` | `#138AF2` |
+| Purple | `#A485FF` | `#6A3DEC` |
+| Magenta | `#CF2F98` | `#9A1B6E` |
+| Window base | `#262626` | `#FFFFFF` |
+
+`textPrimary` is fg 100%. `textSecondary` is fg 60%. `textTertiary` is fg 40%. `textPlaceholder` is fg 40%. `separator` is fg 10%. `borderToken` is fg 20%. `surfaceToken` is fg 10%. `selection5` is fg 5%. `selection10` is fg 10%. The focus ring is 2 points at fg 30%.
+
+### Typography and icons
+
+Helm bundles Inter Variable (OFL 1.1, from the official Inter release) and registers it at launch with `CTFontManagerRegisterFontsForURL`. The scale is 24/600, 18/600, 18/400 (the search field uses 350), 16/400, 13/400, 13/500, 11/400, and 8/400. At 18 points, letter spacing is −0.1 at weight 400, −0.11 at 500, and −0.12 at 600. At 13 and 11 points it is +0.1, +0.11, and +0.12. Font features are `liga`, `calt`, `kern`, and `ss03`, with `calt` off in list titles. Code uses JetBrains Mono 13.
+
+A built-in command's icon is a white SF Symbol on a 22 by 22 tile with radius 6, filled with the command's color token [I]. App icons come from `NSWorkspace.icon(forFile:)`, drawn once at 44 by 44 pixels and cached in an `NSCache` keyed by path and modification date. Icons load off the main thread for visible rows only.
+
+## Behavior
+
+### Show
+
+1. The hotkey handler runs on the main thread. If the panel is visible and key, it hides the panel instead (toggle).
+2. Helm records the frontmost application, skipping its own process. Paste actions return to this app.
+3. Helm resolves the screen under the mouse with `NSMouseInRect(NSEvent.mouseLocation, screen.frame, false)`. If no screen matches, it uses the first screen.
+4. Helm sets the frame. The window is 750 by 475. It is centered horizontally on `screen.frame`. The top edge sits `0.27 × (screen.frame.height − 475)` points below `screen.frame.maxY`, rounded. This gives 137 points on a 1512 by 982 screen and 163 points on a 1920 by 1080 screen [V live]. The notch safe area is not subtracted [V live]. On a screen shorter than 855 points the gap is `0.46 × (height − 475)` [I, from code].
+5. Helm sets `ignoresMouseEvents = false` and `alphaValue = 1`, then calls `makeKeyAndOrderFront(nil)`. It never calls `NSApp.activate`. The previous app keeps the menu bar.
+6. The search field becomes first responder with its text selected.
+7. Helm cancels the pop-to-root timer.
+
+The panel is built once at launch and kept ordered out at alpha 0, so showing it does no layout work beyond the frame change. Keys typed right after the hotkey reach the search field because the panel becomes key inside the hotkey handler, before the next event is read [I, H01].
+
+### Hide triggers
+
+| Trigger | Result |
+|---|---|
+| Hotkey while visible | Hide |
+| Panel resigns key to anything but its own child window (click outside, ⌘Tab, another app activates, Space switch) | Hide |
+| Esc | See the Escape table |
+| ⌘W | Hide with the default pop-to-root |
+| A command or action that closes the window | Hide; the pop-to-root rule records that an action ran |
+
+Hiding sets `ignoresMouseEvents = true` and `alphaValue = 0`, then calls `orderOut(nil)`. Helm never calls `NSApp.hide`. Key focus returns to the previous app by itself, because that app never stopped being active.
+
+### Escape and back
+
+Helm evaluates these rows top to bottom and runs the first that applies.
+
+| Context | Esc result |
+|---|---|
+| The ⌘K panel is open | The ⌘K rules apply |
+| The search field has marked (IME) text | The input method handles the key |
+| The search field has text | Clear the text and stay open [V live] |
+| The screen was opened by its command hotkey | Hide and pop to root immediately |
+| A pushed screen | Pop one screen |
+| Root search with an empty field | Hide [V live] |
+
+⌘Esc pops to root. Backspace in an empty search field pops one screen. ⌘[ does nothing in v1.
+
+### Pop to root
+
+When the panel hides, Helm schedules a pop to root. The delay starts as the timeout setting (default 90 s, choices 0, 5, 15, 30, 60, 90, 120, and 180). If an action ran less than 2 s before the hide, the delay is at most 15 s. At root search with no arguments, the delay is at least 5 s. Showing the panel cancels the timer. Pop to root clears the search text, empties the navigation stack, and selects the first row. A close with `.immediate` pops at once.
+
+### Keyboard shortcuts
+
+| Keys | Action |
+|---|---|
+| ⌥Space | Toggle the launcher (default, configurable) |
+| ↵ | Primary action |
+| ⌘↵ | Secondary action |
+| ↑, ↓, ⌃P, ⌃N | Previous or next row |
+| ⌘↑, ⌘↓ | Previous or next section |
+| Esc | See the Escape table |
+| ⌘Esc | Pop to root |
+| ⌘K | Toggle the action panel |
+| ⇧⌘K | Toggle the About menu |
+| ⌘, | Open Settings |
+| ⌘W | Close the launcher |
+| ⇧⌘F | Add to or remove from Favorites |
+| ⇧⌘↑, ⇧⌘↓ | Move a favorite up or down |
+| ⇧⌘D | Disable the command |
+| ⇧⌘C | Copy (path, answer, or value) |
+| ⌘E | Edit |
+| ⌘D | Duplicate |
+| ⌘. | Pin |
+| ⌃X | Delete |
+| ⌃⇧X | Delete all |
+| ⌘Y | Quick Look |
+| ⌘P | Open the filter dropdown |
+| Tab | Quick AI from root search, or the next argument field |
+
+`LauncherPanel.performKeyEquivalent` and the search field's `control(_:textView:doCommandBy:)` read one shortcut table. Neither handles a key while the field editor `hasMarkedText()`, so Return, arrows, and Esc reach the input method during composition.
+
+## Root search
+
+### Item sources
+
+- **Applications.** The `AppIndex` actor scans `/Applications`, `/Applications/Utilities`, `/System/Applications`, `/System/Applications/Utilities`, `~/Applications`, and `/System/Library/CoreServices/Applications`. It reads the bundle identifier, `CFBundleName`, and the localized display name. Duplicates by bundle identifier keep the first path. On each panel show it compares the modification dates of those folders and rescans only the ones that changed.
+- **Commands.** Every enabled command in `CommandRegistry`.
+- **Quicklinks.** Every quicklink from the database.
+
+### Matching
+
+Helm matches with FuzzyMatch (ordo-one, 1.4.x). It lowercases and NFC-normalizes the query and trims leading spaces. Fields are tried in this order, and the best field wins: alias (exact or prefix only, never fuzzy), title, subtitle when it differs from the title, keywords, and the bundle identifier when the query contains a dot. The matching mode (Smith-Waterman or edit distance) and the minimum score are chosen in H02 by a fixture of query and expected-top-item pairs taken from the target app, such as "ftime" to FaceTime and "vsc" to Visual Studio Code.
+
+### Frecency
+
+Helm copies the target app's model exactly [V].
+
+- An item stores one `frecencyDate` in seconds.
+- Its score at time `now` is `max(1, 2^((frecencyDate − now) / 864000))`. The half-life is 10 days.
+- A visit sets `d = max(frecencyDate, now)`, then `s = max(1, 2^((d − now) / 864000))`, then `frecencyDate = now + 864000 × log2(s + 100)`. Each visit adds 100 to the decayed score, so a first visit scores 101.
+- Helm records a visit 100 ms after an item opens, with the search text at that moment. A launch from a per-command hotkey records no visit.
+- An item keeps its last 3 unique search terms. A term counts only while the item's score is above 1 and the item was opened in the last 17 days. A term matches when it equals the query, starts with the query, or is a prefix of the query at most 3 characters shorter. This cap keeps a learned term from latching forever.
+- **Reset Ranking** in ⌘K deletes the item's frecency row.
+
+### Order for a typed query
+
+`RankKey` compares these fields in order. The first difference decides.
+
+1. Exact alias match.
+2. Exact match of a stored search term.
+3. Exact title match, ignoring case and diacritics.
+4. Alias prefix match.
+5. Stored search term prefix match.
+6. Higher fuzzy score.
+7. Higher frecency score.
+8. Higher type priority (Application 5, Command 4, Quicklink 3).
+9. Title in localized, numeric collation order.
+
+### Sections
+
+With an empty query, the sections are **Favorites** (by favorite order), **Suggestions** (at most 5 items with a score above 1 that are neither favorites nor bound to a hotkey, by frecency), **Commands** (A to Z), and **Applications** (A to Z). No item shows twice.
+
+With a typed query, the sections are the inline results (**Calculator** or **Color**), then **Results**, then `Use "<term>" with…`. The fallback section lists every enabled fallback command, by fallback order, that is not already in Results. The Calculator row is hidden when a Results title or alias starts with the query.
+
+## Command configuration
+
+- **Favorites.** ⇧⌘F toggles. ⇧⌘↑ and ⇧⌘↓ reorder. Favorite order is a fractional index.
+- **Alias.** ⌘K, then **Configure Command**, then **Set Alias** opens a text field inside the action panel. The alias is lowercase letters, digits, and spaces. It matches by exact or prefix only. It shows as a badge after the title. Typing an alias that belongs to an item with arguments, then a space, moves focus to the first argument field.
+- **Hotkey.** **Set Hotkey** opens a recorder inside the action panel. It shows the keys live, saves 1.5 s after the last key change or at once on ↵, and Backspace clears it. A combination that another Helm command owns shows in red with the owner's name and an **Overwrite** action. The launcher hotkey cannot be overwritten. Helm registers each hotkey with Carbon `RegisterEventHotKey`. A command opened by its hotkey records no frecency visit, and Esc on its screen hides the panel.
+- **Enable.** ⇧⌘D disables a command. Disabled commands leave root search, hotkeys, and fallbacks. Settings re-enables them.
+- **Settings, Commands page.** A table of every root item with its enabled switch, alias, hotkey, and fallback switch. Fallback order is drag to reorder.
+
+## Settings, menu bar, and login
+
+- **Settings window.** An `NSWindowController` owns a titled `NSWindow`. Its content is a SwiftUI `Form` in an `NSHostingController`. Pages are General, Commands, Permissions, and one page per feature that has settings.
+- **General page.** Launcher hotkey recorder, **Launch at Login**, **Show Menu Bar Icon**, and the pop-to-root timeout.
+- **Permissions page.** One row per permission with its live status and a **Grant** button that opens the matching System Settings pane.
+- **Menu bar item.** An `NSStatusItem` with **Open Helm**, **Toggle Notes**, **Settings…**, and **Quit Helm**.
+- **Launch at login.** `SMAppService.mainApp.register()` and `unregister()`. The switch reads `SMAppService.mainApp.status` each time the page opens, because the user can change it in System Settings.
+
+## Features
+
+### Applications
+
+- Row: app icon, display name, running dot, type label "Application".
+- ↵ **Open Application** with `NSWorkspace.shared.openApplication(at:configuration:)`, then hide.
+- ⌘↵ **Show in Finder**.
+- Other actions: **Copy Path** (⇧⌘C, then a HUD "Copied Path"), **Quit Application** and **Force Quit Application** (only while running), **Add to Favorites**, **Configure Command**, **Reset Ranking**.
+
+### Quicklinks
+
+- Commands: **Create Quicklink** (form) and **Search Quicklinks** (list).
+- The form has **Name**, **Link**, and **Open With** (a dropdown of the default browser and installed browsers). ⌘↵ saves. A missing name or link shows an error under the field on submit.
+- Each quicklink is a root item with the type label "Quicklink". ↵ opens it.
+- A link is a URL, a file or folder path, or a deeplink. Placeholders: `{argument name="query"}` (also `{argument}`, up to 3 per link, with an optional `default="…"`), `{clipboard}`, `{date}`, `{time}`, `{datetime}`, `{day}`, and `{uuid}`. Argument values are percent-encoded in URL links.
+- A quicklink with arguments shows inline argument fields in the search bar when it is selected. Tab and ⇧Tab move between fields. ↵ with an empty required field shakes the panel.
+- A quicklink with exactly one argument can be a fallback. It receives the query as that argument.
+- A fresh install seeds **Search Google** (`https://www.google.com/search?q={argument name="query"}`) as the only fallback.
+- Search Quicklinks actions: **Open** (↵), **Edit** (⌘E), **Duplicate** (⌘D), **Delete** (⌃X, with confirmation).
+
+### Color picker
+
+- **Pick Color** is a no-view command. Helm hides the panel and shows the system loupe with `NSColorSampler`. A pick copies the color as uppercase `#RRGGBB` and shows the HUD "Copied Color #RRGGBB". Esc in the loupe cancels with no change.
+- In root search, a query that parses as `#RGB`, `#RRGGBB`, `#RRGGBBAA`, `rgb()`, `rgba()`, or `hsl()` shows a 124-high **Color** row with a swatch and the hex, RGB, and HSL forms. ↵ copies the hex.
+- Permissions: none [I]. H08 confirms that the loupe needs no Screen Recording grant.
+
+### System commands
+
+| Command | Mechanism | Confirmation |
+|---|---|---|
+| Lock Screen | `SACLockScreenImmediate` from the private `login.framework` | No |
+| Sleep | Apple Event `sleep` to System Events | No |
+| Sleep Displays | `pmset displaysleepnow` | No |
+| Restart | Apple Event `kAERestart` to loginwindow | Yes |
+| Shut Down | Apple Event `kAEShutDown` to loginwindow | Yes |
+| Log Out | Apple Event `kAEReallyLogOut` to loginwindow | Yes |
+| Start Screen Saver | Open `ScreenSaverEngine.app` | No |
+| Empty Trash | Apple Event to Finder | Yes |
+| Toggle System Appearance | Apple Event to System Events, `appearance preferences` | No |
+| Toggle Mute | Core Audio mute property of the default output device | No |
+
+All are no-view commands. Each hides the panel and runs. A failure shows a failure toast with the error text. Apple Events need the Automation permission, which macOS asks for on first use. `Info.plist` carries `NSAppleEventsUsageDescription`. Every mechanism is [U] on 27.2.1 until H09 runs it.
+
+### Floating notes
+
+Helm absorbs `notes-swift` as two library targets, `NotesCore` and `NotesUI`, copied with their tests. Its app-layer files (`NotesPanel.swift`, `ActionPanelWindow.swift`, `WindowAutoSizer.swift`, `EditMenu.swift`) move into `App/Notes/`. The notes window keeps its own behavior and settings. Commands: **Toggle Notes**, **Create Note**, and **Search Notes**. The notes hotkey becomes Helm's per-command hotkey on **Toggle Notes**, so the `KeyboardShortcuts` dependency leaves `NotesUI`. Notes stay in their own database file, `notes.sqlite`, in Helm's data folder.
+
+Why absorb and not link: `notes-swift` has no commits, so a SwiftPM path dependency would build Helm from an unversioned folder outside its repository. Its window code lives in its app target, not in its library products, so linking would still mean copying `NotesPanel`. Two apps would also mean two menu bar items and two hotkey sets. The cost of absorbing is that the copy and the original can drift. The standalone Notes app stops being the place where notes change.
+
+The notes window is the one place where a whole window's content is SwiftUI (`NotesView` in an `NSHostingView`). It is reused as-is.
+
+### Calculator
+
+- An inline **Calculator** row in root search, 124 high, with the expression on the left and the answer on the right.
+- Grammar: numbers with `.` decimals, `+`, `-`, `*`, `x`, `/`, `^`, `%`, parentheses, unary minus, the functions `sqrt`, `abs`, `round`, `floor`, `ceil`, `sin`, `cos`, `tan`, `log`, and `ln`, and the constants `pi` and `e`.
+- Percentages: `20% of 50`, `50 + 10%`, and `50 - 10%`.
+- Units: `<number> <unit> in|to <unit>` over Foundation `Measurement` for length, mass, volume, temperature, speed, area, duration, and information storage.
+- A lone number shows no row, so "1" still finds 1Password.
+- ↵ **Copy Answer** with a HUD "Copied to Clipboard". ⇧⌘C **Copy Expression**.
+- The parser is Helm's own recursive-descent parser in `HelmCore`. `NSExpression` is not used, because it raises Objective-C exceptions on bad input.
+- Currency: `<number> <code> in|to <code>` (ISO 4217, for example `100 usd in azn`). Rates come from a free, keyless exchange-rate API, fetched at most once a day and cached in the database. With no network, the last cached rates are used and the row says "rates from <date>". With no cache, the row is not shown. The H11 owner picks the API and records it in the PR.
+
+### Window management
+
+Commands act on the focused window of the frontmost app (the app that was frontmost before Helm showed). The target rectangle is the window's screen `visibleFrame`, which excludes the menu bar and the Dock.
+
+| Command | Frame in the visible frame `V` |
+|---|---|
+| Left Half, Right Half | Half the width, full height, left or right |
+| Top Half, Bottom Half | Full width, half the height |
+| First Third, Center Third, Last Third | One third of the width |
+| First Two Thirds, Last Two Thirds | Two thirds of the width |
+| Top Left, Top Right, Bottom Left, Bottom Right Quarter | Half by half |
+| Maximize | `V` |
+| Center | Current size, centered in `V` |
+| Reasonable Size | 60% of `V`, at most 1025 by 900, centered |
+| Next Display, Previous Display | Same relative frame on the next or previous screen |
+| Restore | The frame before Helm's first change to this window |
+
+Each command hides the panel, then sets position and size through `AXUIElement`. Helm turns off the app's `AXEnhancedUserInterface` around the change and restores it, because that attribute makes some apps animate and land on the wrong frame. `Restore` frames live in memory and are lost when Helm quits. The frame math is a pure function in `HelmCore`.
+
+Permission: Accessibility. When Helm is not trusted, the command pushes a permission screen with **Open System Settings**. Helm polls `AXIsProcessTrusted()` every 0.3 s while that screen shows and runs the command once trust arrives.
+
+### Window switcher
+
+- **Switch Windows** lists windows on the current Space in front-to-back order from `CGWindowListCopyWindowInfo` (layer 0), then minimized windows. Each row is the window title with the app icon and the app name as subtitle.
+- ↵ **Switch to Window** raises the window with `AXRaise`, sets it as the main window, and activates its app.
+- Other actions: **Minimize Window**, **Close Window**, **Quit Application**.
+- Windows on other Spaces are not listed in v1.
+- Permission: Accessibility.
+
+### Menu bar search
+
+- **Search Menu Items** walks the menu bar of the frontmost app through Accessibility. Each enabled leaf item becomes a row with its path ("File › Export › PDF") and its shortcut in keycaps. Separators and disabled items are skipped.
+- The walk runs off the main thread. The loading bar shows until it ends. Rows appear as each top-level menu finishes.
+- ↵ hides the panel and runs `AXPress` on the item.
+- Permission: Accessibility.
+
+### Emoji and symbols
+
+- **Search Emoji & Symbols** is a grid of 8 columns with sections by category and a **Frequently Used** section first, ordered by frecency.
+- Search matches the emoji name and its CLDR keywords.
+- Actions: ↵ **Paste** into the previous app, ⌘↵ **Copy**, ⇧⌘↵ **Paste and Keep Window Open**.
+- Data: `Resources/emoji.json`, generated from Unicode `emoji-test.txt` and CLDR English annotations by `scripts/gen-emoji.swift` and committed. Symbols (arrows, math, currency, and the ⌘⌥⇧⌃ keys) come from a short committed list.
+- The grid is an `NSCollectionView`. Helm draws one emoji at launch to load the emoji font, so the first grid open does not wait for font fallback.
+- No skin tone picker in v1.
+
+**Paste into the previous app.** `PasteService` writes the value to the general pasteboard, hides the panel, waits until the previous app's window is key, and posts ⌘V with `CGEvent`. Posting events needs Accessibility. Without it, Paste pushes the same permission screen as window management, and Copy still works. Snippet expansion asks `PasteService` to restore the previous pasteboard contents 300 ms after the paste, and marks its own write with `org.nspasteboard.TransientType` so clipboard history skips it.
+
+### File search
+
+- **Search Files** is its own command, not part of root search. It is also a fallback command.
+- Each keystroke stops the running query and starts `MDQueryCreate` with `kMDItemFSName == "*<query>*"cd`, `MDQuerySetMaxCount(200)`, scoped to the home folder and `/Applications`. The query runs off the main thread.
+- Helm reranks the candidates with FuzzyMatch on the file name, then by `kMDItemLastUsedDate`.
+- With an empty query the list shows up to 50 files used in the last 7 days.
+- Row: file icon, name, the parent path with `~` for the home folder.
+- Actions: ↵ **Open**, ⌘↵ **Show in Finder**, **Open With…**, ⇧⌘C **Copy Path**, ⌘Y **Quick Look**, ⌃X **Move to Trash** (with confirmation).
+- Measured on 2026-11-17 on 27.2.1 (M4 Pro) with the synchronous C API [V]: 13 to 35 ms for 1 or 2 letter queries, 100 to 250 ms for rarer names such as "read" or "package.json", and 1.6 s for the first cold query. `NSMetadataQuery` took 5.1 s for "re" and has no maximum count.
+- Permissions: none. Spotlight returns only what Helm can read.
+
+### Hyper key
+
+- **Settings, Hyper Key page:** an on switch, and **Include Shift** (default on).
+- On enable, Helm maps Caps Lock (HID usage `0x700000039`) to F18 (`0x70000006D`) by setting `UserKeyMapping` on each keyboard service with `IOHIDServiceClientSetProperty`.
+- An active `CGEventTap` sees F18. While F18 is down, the tap adds ⌃⌥⌘ (and ⇧ when **Include Shift** is on) to every key event and swallows the F18 events.
+- A press and release of F18 with no other key in between toggles the real Caps Lock state.
+- On disable and on quit, Helm removes its mapping. At every launch Helm sets or removes the mapping to match the setting, so a crash leaves Caps Lock as F18 only until the next launch.
+- During Secure Input (password fields) the tap gets no events, so the Hyper key does nothing there.
+- Shortcut labels show the Hyper combination as "Hyper".
+- Permission: Accessibility, for the active event tap.
+
+### Clipboard history
+
+- **Watcher.** A main run loop timer reads `NSPasteboard.general.changeCount` every 500 ms. On a change it reads the pasteboard on a background task.
+- **Skipped copies.** Pasteboards with `org.nspasteboard.ConcealedType`, `org.nspasteboard.TransientType`, or `org.nspasteboard.AutoGeneratedType`, and copies made while an ignored app is frontmost (default: Passwords and Keychain Access).
+- **Stored representations.** Plain text, RTF, HTML, PNG or TIFF (stored as a PNG file), and file URLs. An entry larger than 25 MB is skipped and logged.
+- **Kinds.** Text, link (the text is one URL), color (the text parses as a color), image, file.
+- **Duplicates.** A copy whose content hash matches an entry moves that entry to the top and increments its copy count.
+- **Clipboard History screen.** A list with a detail pane. The detail pane shows the content and the metadata: application, kind, characters and words for text, size for images, times copied, last copied, and first copied. ⌘P opens a filter for All Types, Text, Images, Files, Links, and Colors. Pinned entries show first.
+- **Actions.** ↵ **Paste** (moves the entry to the top), ⌘↵ **Copy to Clipboard**, ⌥↵ **Paste as Plain Text**, ⌘. **Pin**, ⌃X **Delete**, ⌃⇧X **Delete All** (with confirmation).
+- **Retention.** 1 day, 7 days, 1 month, 3 months (default), 1 year, or unlimited. Pinned entries never expire. Helm deletes expired entries at launch and every 24 hours.
+- **Search.** FTS5 over the entry text.
+- **Pasteboard privacy.** macOS 26 added `NSPasteboard.accessBehavior` and can alert when an app reads the pasteboard without a paste action. The terminal reads `alwaysAllow` on 27.2.1 [V]. What macOS does on Helm's first programmatic read is [U, H18]. If macOS alerts, the Clipboard settings page shows the current access behavior and how to allow it in System Settings.
+- **Permissions.** Accessibility for Paste. Copy works without it.
+
+### Snippets
+
+- Commands: **Create Snippet** (form with **Name**, **Snippet**, and **Keyword**) and **Search Snippets** (list with a detail pane).
+- A snippet is at most 65,536 characters. A keyword has no spaces, quotes, or backticks.
+- Placeholders: `{clipboard}`, `{date}`, `{time}`, `{datetime}`, `{day}`, `{uuid}`, and `{cursor}`. `{cursor}` puts the caret there after expansion by posting ← key events.
+- Search Snippets actions: ↵ **Paste**, ⌘↵ **Copy**, ⌘E **Edit**, ⌘D **Duplicate**, ⌃X **Delete** (with confirmation).
+- **Expansion.** A listen-only `CGEventTap` on key-down events keeps the last 64 typed characters. A mouse click, an arrow key, a ⌘ combination, or an app switch clears the buffer. When the buffer ends with a keyword, Helm posts one Backspace per keyword character, then pastes the expansion through `PasteService` with pasteboard restore. Expansion never runs while Helm's own panel is key.
+- **Settings, Snippets page:** an **Expand Keywords** switch (default on).
+- Permissions: Input Monitoring for the listen-only tap, Accessibility for posting keys.
+
+### AI chat
+
+- **AI Chat** opens a titled `NSWindow` with a 232-wide chat list and a transcript. The input field is at the bottom. ↵ sends. ⇧↵ adds a line. ⌘N starts a chat. Replies stream in as they arrive.
+- **Quick AI.** In root search, Tab with a non-empty query opens AI Chat with the query as the first message. The header shows "Quick AI ⇥" on the right while the query is not empty.
+- **Ask AI** is a fallback command that does the same.
+- Messages render Markdown through `AttributedString(markdown:)`. Code blocks use JetBrains Mono.
+- **Provider-agnostic.** One `ChatProvider` protocol streams a reply as text deltas, a finish event, and error events. A model picker in the chat header lists every model of every configured provider. Three provider kinds ship in v1.
+  - **Anthropic.** The Messages API with streaming.
+  - **OpenAI-compatible.** A base URL, a key, and a model list. One kind covers OpenAI, OpenRouter, Ollama, and LM Studio.
+  - **Claude Code.** Helm runs the local `claude` CLI as a subprocess in print mode with streaming JSON output, so chats use Aljan's Claude subscription and his Claude Code setup (tools, MCP, skills). Each Helm chat keeps the CLI session id and resumes it for the next message. A per-chat working folder is chosen in the chat header (default `~`). Tool-use events show as collapsed rows in the transcript. The H20 owner confirms the exact flags with `claude --help` and records them.
+- API keys live in the Keychain and never in the database, the defaults, or a log. The Claude Code provider needs no key.
+- Network errors retry once with a warning toast, then fail with a toast that names the status code and the provider. A Claude Code subprocess that exits non-zero fails with a toast that shows its last stderr line.
+
+## Permissions summary
+
+| Feature | Permission | Asked when | Without it |
+|---|---|---|---|
+| Core shell, applications, quicklinks, calculator, color picker, notes, file search | None | Never | Works |
+| System commands | Automation for System Events and Finder | macOS asks on the first Apple Event | That command fails with a toast |
+| Window management, window switcher, menu bar search | Accessibility | First run of the command | Permission screen |
+| Paste in emoji, clipboard history, and snippets | Accessibility | First Paste | Permission screen; Copy still works |
+| Snippet expansion | Input Monitoring and Accessibility | Turning on **Expand Keywords** | No expansion; the Snippets page shows why |
+| Hyper key | Accessibility | Turning on the Hyper key | The switch stays off |
+| Clipboard history | Pasteboard access, behavior [U] | First background read | See Clipboard history |
+| AI chat | Network only | Never | Failure toast |
+
+Helm is signed with one stable identity, so macOS keeps these grants across rebuilds. An ad-hoc signature changes on every build and macOS drops the grants each time.
+
+## Storage
+
+Helm keeps user data in SQLite through GRDB 7 and a `DatabasePool` in WAL mode. The data folder is `~/Library/Application Support/<bundle identifier>/`, or the `HELM_DATA_DIR` environment variable when it is set. Each migration is named `<feature>_v<n>`, such as `frecency_v1`, so sibling feature PRs never pick the same name. GRDB runs migrations in registration order, and a migration is never edited after it lands.
+
+```sql
+CREATE TABLE settings (
+	key TEXT NOT NULL PRIMARY KEY,
+	value TEXT NOT NULL
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE item_preferences (
+	item_id TEXT NOT NULL PRIMARY KEY,
+	alias TEXT,
+	hotkey TEXT,                         -- canonical "ctrl+opt+cmd+k"
+	favorite_order REAL,
+	is_enabled INTEGER NOT NULL DEFAULT 1,
+	fallback_order REAL
+) STRICT, WITHOUT ROWID;
+CREATE UNIQUE INDEX item_preferences_alias ON item_preferences(alias) WHERE alias IS NOT NULL;
+CREATE UNIQUE INDEX item_preferences_hotkey ON item_preferences(hotkey) WHERE hotkey IS NOT NULL;
+
+CREATE TABLE frecency (
+	item_id TEXT NOT NULL PRIMARY KEY,   -- also "emoji:<value>"
+	frecency_date REAL NOT NULL,
+	search_terms TEXT NOT NULL,          -- JSON array, at most 3
+	opened_at TEXT NOT NULL
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE quicklinks (
+	id TEXT NOT NULL PRIMARY KEY,        -- ULID
+	name TEXT NOT NULL,
+	link TEXT NOT NULL,
+	open_with TEXT,
+	created_at TEXT NOT NULL,
+	updated_at TEXT NOT NULL
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE clipboard_entries (
+	id TEXT NOT NULL PRIMARY KEY,        -- ULID
+	kind TEXT NOT NULL CHECK (kind IN ('text', 'link', 'color', 'image', 'file')),
+	title TEXT,
+	text TEXT,
+	source_bundle_id TEXT,
+	content_hash TEXT NOT NULL UNIQUE,
+	first_copied_at TEXT NOT NULL,
+	last_copied_at TEXT NOT NULL,
+	copy_count INTEGER NOT NULL DEFAULT 1,
+	pinned_position REAL
+) STRICT;
+CREATE INDEX clipboard_entries_last_copied_at ON clipboard_entries(last_copied_at);
+
+CREATE TABLE clipboard_representations (
+	entry_id TEXT NOT NULL REFERENCES clipboard_entries(id) ON DELETE CASCADE,
+	uti TEXT NOT NULL,
+	data BLOB,                           -- text, RTF, and HTML inline
+	file_name TEXT,                      -- images under clipboard/<hash>.png
+	PRIMARY KEY (entry_id, uti)
+) STRICT, WITHOUT ROWID;
+
+CREATE VIRTUAL TABLE clipboard_fts USING fts5(text, content='clipboard_entries', content_rowid='rowid');
+
+CREATE TABLE snippets (
+	id TEXT NOT NULL PRIMARY KEY,
+	name TEXT NOT NULL,
+	text TEXT NOT NULL,
+	keyword TEXT UNIQUE,
+	created_at TEXT NOT NULL,
+	updated_at TEXT NOT NULL
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE ai_chats (
+	id TEXT NOT NULL PRIMARY KEY,
+	title TEXT NOT NULL,
+	created_at TEXT NOT NULL,
+	updated_at TEXT NOT NULL
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE ai_messages (
+	id TEXT NOT NULL PRIMARY KEY,
+	chat_id TEXT NOT NULL REFERENCES ai_chats(id) ON DELETE CASCADE,
+	role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+	text TEXT NOT NULL,
+	created_at TEXT NOT NULL
+) STRICT, WITHOUT ROWID;
+```
+
+Each table lands in the migration of the PR that first uses it. Notes keep the absorbed `notes` schema in `notes.sqlite`.
+
+### Settings keys
+
+`SettingKey` is an enum. Each case has a type and a default, so no code reads a raw string.
+
+| Key | Default |
+|---|---|
+| `launcherHotkey` | `opt+space` |
+| `popToRootTimeout` | `90` |
+| `showMenuBarIcon` | `true` |
+| `clipboardRetentionDays` | `90` (`0` means unlimited) |
+| `clipboardIgnoredApps` | `["com.apple.Passwords", "com.apple.keychainaccess"]` |
+| `snippetExpansionEnabled` | `true` |
+| `hyperKeyEnabled` | `false` |
+| `hyperKeyIncludeShift` | `true` |
+| `aiProviders` | `[{kind: "claudeCode"}]`; Anthropic and OpenAI-compatible entries are added in Settings |
+| `aiDefaultModel` | The first model of the first provider |
+
+Launch at login is not stored. `SMAppService` is its only source of truth.
+
+## Performance budgets
+
+Each budget names the probe that measures it. `helmctl` is the verify driver in `scripts/verify/`. Perf log lines come from `Logger(subsystem: "com.aljan.helm", category: "perf")` at notice level, so `log show` can read them after the run.
+
+| Budget | Limit | How it is measured |
+|---|---|---|
+| Hotkey to panel visible | p50 ≤ 25 ms, p95 ≤ 50 ms over 50 opens | `helmctl perf hotkey`: post the hotkey with `CGEvent`, poll `CGWindowListCopyWindowInfo` until the panel is on screen, record the poll cost with the result |
+| Keystroke to results drawn, root search | p95 ≤ 16 ms over 100 keystrokes | Helm logs `keystroke_render_ms`, from the key event's `timestamp` to the end of `displayIfNeeded()` on the table |
+| Keystroke to file results, Search Files, warm | p95 ≤ 300 ms | Helm logs `file_results_ms` from the key event to the first drawn result rows |
+| Launch to ready | ≤ 500 ms | Helm logs `launcher_ready_ms` from process start to the hotkey registered and the panel built |
+| Idle memory | Core shell ≤ 50 MB; all v1 features ≤ 100 MB | `helmctl perf idle`: `phys_footprint` from `proc_pid_rusage`, 60 s after 10 open and close cycles, notes and AI windows closed |
+| Idle CPU | ≤ 0.1% average | `helmctl perf idle`: change in user plus system CPU time over 120 s with the panel hidden |
+| Idle wakeups | ≤ 3 per second | `helmctl perf idle`: change in `ri_pkg_idle_wkups` over 120 s |
+| Copy to clipboard entry stored | ≤ 600 ms | Helm logs `clipboard_store_ms` from the change-count read to the committed row, plus the poll delay |
+| Snippet keyword to expanded text | ≤ 150 ms | Helm logs `snippet_expand_ms`; `helmctl` reads the target text through Accessibility |
+| Window command to new frame | ≤ 100 ms | Helm logs `window_command_ms` from the command to the frame read back |
+| Menu Items, first rows | ≤ 300 ms for Safari | Helm logs `menu_first_rows_ms` |
+| Switch Windows list | ≤ 100 ms | Helm logs `window_list_ms` |
+| Emoji grid first frame | ≤ 50 ms | Helm logs `emoji_first_frame_ms` |
+
+## Verification hooks
+
+These hooks exist so the verify driver can run Helm without touching Aljan's own data or hotkeys.
+
+- `HELM_DATA_DIR` moves the data folder, including `notes.sqlite` and clipboard image files.
+- `HELM_LAUNCHER_HOTKEY` overrides the launcher hotkey for that process, with the same canonical format as the `launcherHotkey` setting. Verify runs use `ctrl+opt+cmd+f19`, because the target app owns ⌥Space on Aljan's Mac.
+- Every control the driver reads has an accessibility identifier: `helm.search`, `helm.results`, `helm.row.<n>`, `helm.footer.primary`, `helm.footer.actions`, `helm.toast`, `helm.actionPanel`, and `helm.hud`.
+- Helm logs `launcher.ready`, `panel.shown`, and `panel.hidden` at notice level.
+- Verify builds use the bundle identifier `com.aljan.helm.verify`, so their defaults and permissions never mix with the daily app's `com.aljan.helm`.
+
+## Decisions (Aljan, 2026-11-17)
+
+1. **Forge.** The program creates a private GitHub repository for Helm under Aljan's account and pushes `main`. PRs and CI work normally.
+2. **Signing identity.** The local self-signed certificate `Helm Dev` in the login keychain (created 2026-11-17, valid 10 years, trusted for code signing only). Aljan chose it over his company team certificates. Sign with `codesign -s "Helm Dev"`; there is no Team ID, so XcodeGen uses manual signing with `CODE_SIGN_IDENTITY = "Helm Dev"` and an empty `DEVELOPMENT_TEAM`. The VM does not have this certificate, so H00 grants VM permissions to the identity Helm is signed with.
+3. **AI provider.** Provider-agnostic, with a Claude Code provider that runs the local `claude` CLI. See AI chat.
+4. **Currency.** Yes, from a free keyless rate API with a daily cache. See Calculator.
+5. **Notes.** The standalone app is retired. Helm starts with an empty `notes.sqlite` and imports nothing.
+6. **Hotkey.** The daily Helm uses ⌥Space. Aljan quits the target app (or rebinds it) before daily use. Verify runs keep `ctrl+opt+cmd+f19`.

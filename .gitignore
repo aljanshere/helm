@@ -1,0 +1,5 @@
+.claude/STATE.md
+.build/
+DerivedData/
+*.xcodeproj/
+.DS_Store
