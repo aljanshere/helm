@@ -120,7 +120,7 @@ final class PanelController: NSObject, NSWindowDelegate {
             let timer = Timer(fire: date, interval: 0, repeats: false) { [weak self] _ in
                 MainActor.assumeIsolated { self?.send(.timerFired) }
             }
-            timer.tolerance = 1
+            timer.tolerance = 0.1
             RunLoop.main.add(timer, forMode: .common)
             popToRootTimer = timer
         case .cancelTimer:
