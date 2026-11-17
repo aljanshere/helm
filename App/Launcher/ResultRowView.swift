@@ -50,6 +50,8 @@ final class ResultRowView: NSTableRowView {
     }
 
     func configure(_ item: RootItem) {
+        isHovered = false
+        updateFill(fading: false)
         title.attributedStringValue = NSAttributedString(string: item.title, attributes: Tokens.bodyText)
         subtitle.attributedStringValue = NSAttributedString(
             string: item.subtitle ?? "", attributes: Tokens.secondaryText
