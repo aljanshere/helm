@@ -6,8 +6,6 @@ let pasteboardSnapshot = "\(root)/pasteboard.plist"
 let scratchPath = "\(root)/scratch.txt"
 let launcherHotkey = "ctrl+opt+cmd+f19"
 let panelLayer = 8
-/// On the host the pasteboard and TextEdit are the user's own, so launch and teardown leave them alone.
-let onHost = ProcessInfo.processInfo.environment["HELMCTL_HOST"] == "1"
 
 struct Options {
     var words: [String] = []
@@ -147,10 +145,8 @@ func launch(_ options: Options) {
     guard let bundleID = Bundle(path: app)?.bundleIdentifier else { fail("\(app) is not an app bundle") }
     guard let dataDirectory = options.dataDirectory else { fail("launch needs --data <dir>") }
     let previous = quit(bundleID)
-    if !onHost {
-        snapshotPasteboard()
-        openScratchDocument()
-    }
+    snapshotPasteboard()
+    openScratchDocument()
 
     let stream = Process()
     let pipe = Pipe()
@@ -177,10 +173,8 @@ func launch(_ options: Options) {
 func teardown(_ options: Options) {
     let quitResult = quit(options.bundleID)
     let restored = restorePasteboard()
-    if !onHost {
-        helmProcesses("com.apple.TextEdit").forEach { $0.forceTerminate() }
-        FileManager.default.createFile(atPath: scratchPath, contents: Data())
-    }
+    helmProcesses("com.apple.TextEdit").forEach { $0.forceTerminate() }
+    FileManager.default.createFile(atPath: scratchPath, contents: Data())
     emit(["quit": quitResult, "pasteboard_restored": restored])
 }
 

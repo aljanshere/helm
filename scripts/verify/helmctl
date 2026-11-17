@@ -15,20 +15,8 @@
 #   perf idle --seconds <n>          phys_footprint, CPU percent, and idle wakeups per second as JSON
 #   perf hotkey --n <count>          hotkey to panel on screen, p50 and p95 over <count> opens, as JSON
 # Every command takes --bundle-id <id> (default com.aljan.helm.verify).
-# HELMCTL_HOST=1 runs the driver on this Mac instead of in helm-vm, limited to the multi-screen lane's commands:
-# launch, snap, warp, hotkey, key (into the panel only), shot, and teardown, which leave the pasteboard and TextEdit be.
 set -euo pipefail
 dir=$(cd "$(dirname "$0")" && pwd)
-host=${HELMCTL_HOST:-0}
-if [ "$host" = 1 ]; then
-  case "${1:-}" in
-    launch | snap | warp | hotkey | key | shot | teardown) ;;
-    *) echo "helmctl: '${1:-}' is not allowed with HELMCTL_HOST=1" >&2; exit 2 ;;
-  esac
-  for arg in "$@"; do
-    case "$arg" in --into | --type) echo "helmctl: $arg is not allowed with HELMCTL_HOST=1" >&2; exit 2 ;; esac
-  done
-fi
 if [ "${1:-}" = "teardown" ]; then
   lane=${2:?usage: helmctl teardown <lane>}
   trap '"$dir/lock.sh" release "$lane" || exit 1' EXIT
@@ -41,11 +29,11 @@ if [ "$(cat "$bin/helmctl.hash" 2> /dev/null)" != "$hash" ]; then
   swiftc -parse-as-library -O -o "$bin/helmctl" "${sources[@]}"
   echo "$hash" > "$bin/helmctl.hash"
 fi
-guest() { if [ "$host" = 1 ]; then bash -c "$*"; else "$dir/vmssh" -- "$@"; fi; }
-if [ "$host" != 1 ] && [ "$(guest "cat $bin/helmctl.hash 2> /dev/null" || true)" != "$hash" ]; then
+guest() { "$dir/vmssh" -- "$@"; }
+if [ "$(guest "cat $bin/helmctl.hash 2> /dev/null" || true)" != "$hash" ]; then
   tar -C "$bin" -cf - helmctl helmctl.hash | guest "mkdir -p $bin && tar -C $bin -xf -"
 fi
-if [ "$host" != 1 ] && [ "${1:-}" = "launch" ] && [ -d "${2:-}" ]; then
+if [ "${1:-}" = "launch" ] && [ -d "${2:-}" ]; then
   app=$(cd "$2" && pwd)
   tar -C "$(dirname "$app")" -cf - "$(basename "$app")" |
     guest "mkdir -p $(printf '%q' "$(dirname "$app")") && rm -rf $(printf '%q' "$app") && tar -C $(printf '%q' "$(dirname "$app")") -xf -"
@@ -54,7 +42,7 @@ quoted=""
 for arg in "$@"; do quoted+=" $(printf '%q' "$arg")"; done
 status=0
 guest "$bin/helmctl$quoted" || status=$?
-if [ "$host" != 1 ] && [ "$status" = 0 ] && [ "${1:-}" = "shot" ]; then
+if [ "$status" = 0 ] && [ "${1:-}" = "shot" ]; then
   mkdir -p "$(dirname "$2")"
   guest "cat $(printf '%q' "$2")" > "$2"
 fi
