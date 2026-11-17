@@ -17,14 +17,12 @@ final class SearchHeader: NSView, NSTextFieldDelegate {
     var onChange: () -> Void = {}
     var onShortcut: (Shortcut) -> Bool = { _ in false }
 
-    /// The field editor turns ↑, ↓, ⌃P, ⌃N, ⌘↑, ⌘↓, and ↵ into these commands before the panel sees the key.
-    static let shortcuts: [Selector: Shortcut] = [
-        #selector(NSResponder.moveUp(_:)): .previousRow,
-        #selector(NSResponder.moveDown(_:)): .nextRow,
-        #selector(NSResponder.moveToBeginningOfDocument(_:)): .previousSection,
-        #selector(NSResponder.moveToEndOfDocument(_:)): .nextSection,
-        #selector(NSResponder.insertNewline(_:)): .primaryAction
-    ]
+    /// The field editor turns keys like ↑, ⌃P, and ↵ into commands before the panel sees them, so a command is read
+    /// back as the key that sent it.
+    static func shortcut(in textView: NSTextView) -> Shortcut? {
+        guard !textView.hasMarkedText(), let event = NSApp.currentEvent, event.type == .keyDown else { return nil }
+        return ShortcutTable.shortcut(for: KeyCombo(event: event))
+    }
 
     init() {
         super.init(frame: .zero)
@@ -81,7 +79,7 @@ final class SearchHeader: NSView, NSTextFieldDelegate {
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         guard selector == #selector(cancelOperation(_:)) else {
-            guard !textView.hasMarkedText(), let shortcut = Self.shortcuts[selector] else { return false }
+            guard let shortcut = Self.shortcut(in: textView) else { return false }
             return onShortcut(shortcut)
         }
         // A dead key commits its accent before passing Esc on, so hasMarkedText() is already false here.
