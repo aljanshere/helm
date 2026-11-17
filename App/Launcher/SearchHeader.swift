@@ -3,13 +3,17 @@ import AppKit
 /// A plain `NSImageView` adds the symbol's alignment insets.
 final class SymbolImageView: NSImageView {
     override var alignmentRectInsets: NSEdgeInsets { NSEdgeInsetsZero }
+
+    // NSImageView reports its frame outset by 1 point to Accessibility.
+    override func accessibilityFrame() -> NSRect {
+        NSAccessibility.screenRect(fromView: self, rect: bounds)
+    }
 }
 
 final class SearchHeader: NSView, NSTextFieldDelegate {
     let field = NSTextField()
     var onEscape: () -> Void = {}
     var onChange: () -> Void = {}
-    /// Handles a text command such as `moveDown:` and returns whether it did.
     var onCommand: (Selector) -> Bool = { _ in false }
 
     init() {

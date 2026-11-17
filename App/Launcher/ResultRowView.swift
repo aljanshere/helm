@@ -1,7 +1,6 @@
 import AppKit
 import HelmCore
 
-/// A 38-point root search row: icon, running dot, title, subtitle, and type label, over the hover and selection fill.
 final class ResultRowView: NSTableRowView {
     static let reuseIdentifier = NSUserInterfaceItemIdentifier("helm.resultRow")
 
@@ -48,8 +47,12 @@ final class ResultRowView: NSTableRowView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    func configure(_ item: RootItem, index: Int, isRunning: Bool) {
-        setAccessibilityIdentifier("helm.row.\(index)")
+    var showsRunning: Bool {
+        get { !runningDot.isHidden }
+        set { runningDot.isHidden = !newValue }
+    }
+
+    func configure(_ item: RootItem) {
         title.attributedStringValue = NSAttributedString(string: item.title, attributes: Tokens.bodyText)
         subtitle.attributedStringValue = NSAttributedString(
             string: item.subtitle ?? "", attributes: Tokens.secondaryText
@@ -58,7 +61,6 @@ final class ResultRowView: NSTableRowView {
         typeLabel.attributedStringValue = NSAttributedString(
             string: item.kind.typeLabel, attributes: Tokens.secondaryText
         )
-        runningDot.isHidden = !isRunning
         switch item.icon {
         case .file(let url):
             iconURL = url
@@ -117,7 +119,6 @@ final class ResultRowView: NSTableRowView {
     }
 }
 
-/// The 3-point dot under a running app's icon.
 private final class RunningDot: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)

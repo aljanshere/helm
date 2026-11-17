@@ -1,14 +1,13 @@
 import AppKit
 import HelmCore
 
-/// The root search list. Selection stays on item rows; the search field keeps key focus and drives it.
 final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
     private enum Row {
-        case header(String, index: Int)
-        case item(RootItem, index: Int)
+        case header(String)
+        case item(RootItem)
 
         var item: RootItem? {
-            guard case .item(let item, _) = self else { return nil }
+            guard case .item(let item) = self else { return nil }
             return item
         }
     }
@@ -50,21 +49,23 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         rows.indices.contains(table.selectedRow) ? rows[table.selectedRow].item : nil
     }
 
-    /// Replaces every row and selects the first item, then draws, so the caller can time the whole keystroke.
-    func show(_ sections: [ResultSection], runningBundleIDs: Set<String>) {
-        self.runningBundleIDs = runningBundleIDs
-        rows = []
-        var itemCount = 0
-        for (sectionIndex, section) in sections.enumerated() {
-            rows.append(.header(section.title, index: sectionIndex))
-            for item in section.rows {
-                rows.append(.item(item, index: itemCount))
-                itemCount += 1
-            }
-        }
+    func show(_ sections: [ResultSection]) {
+        rows = sections.flatMap { [.header($0.title)] + $0.rows.map(Row.item) }
         table.reloadData()
         select(rows.firstIndex { $0.item != nil })
-        displayIfNeeded()
+    }
+
+    func updateRunning(_ bundleIDs: Set<String>) {
+        runningBundleIDs = bundleIDs
+        table.enumerateAvailableRowViews { view, row in
+            guard let view = view as? ResultRowView, let item = rows[row].item else { return }
+            view.showsRunning = isRunning(item)
+        }
+    }
+
+    private func isRunning(_ item: RootItem) -> Bool {
+        guard case .application(let app) = item.kind, let bundleID = app.bundleID else { return false }
+        return runningBundleIDs.contains(bundleID)
     }
 
     func moveSelection(by offset: Int) {
@@ -73,7 +74,6 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         select(items[min(max(current + offset, 0), items.count - 1)])
     }
 
-    /// ⌘↑ and ⌘↓ jump to the first row of the previous or next section, or to the list's first or last row at the ends.
     func moveSection(by offset: Int) {
         let sectionStarts = rows.indices.filter { rows[$0].item != nil && rows[$0 - 1].item == nil }
         guard let current = sectionStarts.lastIndex(where: { $0 <= table.selectedRow }) else { return }
@@ -106,16 +106,16 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
 
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
         switch rows[row] {
-        case .header(let title, let index):
+        case .header(let title):
             let view = tableView.makeView(withIdentifier: SectionHeaderView.reuseIdentifier, owner: nil)
                 as? SectionHeaderView ?? SectionHeaderView()
-            view.configure(title, index: index)
+            view.configure(title)
             return view
-        case .item(let item, let index):
+        case .item(let item):
             let view = tableView.makeView(withIdentifier: ResultRowView.reuseIdentifier, owner: nil)
                 as? ResultRowView ?? ResultRowView()
-            let bundleID = if case .application(let app) = item.kind { app.bundleID } else { String?.none }
-            view.configure(item, index: index, isRunning: bundleID.map(runningBundleIDs.contains) ?? false)
+            view.configure(item)
+            view.showsRunning = isRunning(item)
             return view
         }
     }

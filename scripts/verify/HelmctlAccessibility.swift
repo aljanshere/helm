@@ -56,20 +56,24 @@ func ax(_ options: Options) {
     var output: [String: Any] = ["pid": pid, "elements": nodes]
     if options.words[1] == "panel" {
         output["search"] = nodes.first { $0["id"] as? String == "helm.search" }.map { $0["value"] ?? "" } ?? NSNull()
-        output["sections"] = listEntries(nodes, idPrefix: "helm.section.").map { $0["texts"] ?? [] }
-        output["rows"] = listEntries(nodes, idPrefix: "helm.row.")
+        let entries = tableRows(nodes, tableID: "helm.results")
+        output["sections"] = entries.filter { ($0["images"] as? [Any])?.isEmpty ?? true }.map { $0["texts"] ?? [] }
+        output["rows"] = entries.filter { !(($0["images"] as? [Any])?.isEmpty ?? true) }
     }
     emit(output)
 }
 
-/// Each node whose id starts with `idPrefix`, with the texts and images of the nodes nested under it.
-func listEntries(_ nodes: [[String: Any]], idPrefix: String) -> [[String: Any]] {
-    nodes.indices.compactMap { index in
-        guard let id = nodes[index]["id"] as? String, id.hasPrefix(idPrefix),
-              let depth = nodes[index]["depth"] as? Int else { return nil }
-        let nested = nodes[(index + 1)...].prefix { ($0["depth"] as? Int ?? 0) > depth }
+/// The rows of the table with `tableID`, each with the texts and images nested under it. A row with no image is a
+/// section header.
+func tableRows(_ nodes: [[String: Any]], tableID: String) -> [[String: Any]] {
+    guard let table = nodes.firstIndex(where: { $0["id"] as? String == tableID }),
+          let tableDepth = nodes[table]["depth"] as? Int else { return [] }
+    let inside = nodes[(table + 1)...].prefix { ($0["depth"] as? Int ?? 0) > tableDepth }
+    return inside.indices.compactMap { index in
+        guard nodes[index]["role"] as? String == kAXRowRole else { return nil }
+        let depth = nodes[index]["depth"] as? Int ?? 0
+        let nested = nodes[(index + 1)..<inside.endIndex].prefix { ($0["depth"] as? Int ?? 0) > depth }
         return [
-            "id": id,
             "selected": nodes[index]["selected"] as? String == "1",
             "frame": nodes[index]["frame"] ?? NSNull(),
             "texts": nested.compactMap { $0["value"] as? String },

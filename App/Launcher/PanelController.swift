@@ -4,6 +4,8 @@ import os
 
 @MainActor
 final class PanelController: NSObject, NSWindowDelegate {
+    private static let visitDelay: TimeInterval = 0.1
+
     private let panel = LauncherPanel()
     private let header = SearchHeader()
     private let results = ResultsTableView()
@@ -60,6 +62,13 @@ final class PanelController: NSObject, NSWindowDelegate {
                 if case .application = item.kind { "Open Application" } else { nil }
             }
         }
+        let workspace = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
+            workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.runningAppsChanged() }
+            }
+        }
+        runningAppsChanged()
         Task { await refreshApps() }
     }
 
@@ -106,8 +115,6 @@ final class PanelController: NSObject, NSWindowDelegate {
             log.error("panel.show failed: no screen")
             return
         }
-        runningBundleIDs = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
-        showResults()
         panel.setFrame(PanelFrame.frame(for: screen), display: false)
         panel.ignoresMouseEvents = false
         panel.alphaValue = 1
@@ -125,23 +132,28 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 
     private func refreshApps() async {
-        guard let records = await appIndex.refresh() else { return }
+        guard let records = await appIndex.refreshIfChanged() else { return }
         apps = records.map(RootItem.init(app:))
         showResults()
+    }
+
+    private func runningAppsChanged() {
+        runningBundleIDs = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+        results.updateRunning(runningBundleIDs)
     }
 
     private func showResults() {
         let sections = search.sections(
             for: header.field.stringValue, items: commands + apps, frecency: frecency, now: Date()
         )
-        results.show(sections, runningBundleIDs: runningBundleIDs)
+        results.show(sections)
         results.isHidden = sections.isEmpty
         emptyState.isHidden = !sections.isEmpty
     }
 
-    /// Times each typed key from its event to the drawn list, the spec's `keystroke_render_ms`.
     private func searchTextChanged() {
         showResults()
+        results.displayIfNeeded()
         guard let event = NSApp.currentEvent, event.type == .keyDown else { return }
         let elapsed = (ProcessInfo.processInfo.systemUptime - event.timestamp) * 1000
         let length = header.field.stringValue.count
@@ -170,16 +182,16 @@ final class PanelController: NSObject, NSWindowDelegate {
             }
         }
         send(.close(.default, at: Date()))
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.visitDelay) { [weak self] in
             self?.recordVisit(item.id)
         }
     }
 
-    /// the target app records the visit 100 ms after the open, with the search text at that moment.
     private func recordVisit(_ item: ItemID) {
         let term = header.field.stringValue
         let record = FrecencyRecord.visit(frecency[item], item: item, term: term, at: Date())
         frecency[item] = record
+        showResults()
         log.notice("frecency.visit item=\(item.raw, privacy: .public) term=\(term, privacy: .public)")
         Task { [frecencyStore, log] in
             do {
