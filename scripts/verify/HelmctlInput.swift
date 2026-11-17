@@ -85,10 +85,13 @@ func key(_ options: Options) {
 }
 
 func type(_ options: Options) {
-    guard options.words.count == 2 else { fail("usage: helmctl type <text> [--into <bundle id>]") }
+    guard options.words.count == 2 else { fail("usage: helmctl type <text> [--into <bundle id>] [--gap-ms <n>]") }
     let pid = helmPID(options)
     requireKeyTarget(options, helm: pid)
-    postText(options.words[1])
+    for character in options.words[1] {
+        postText(String(character))
+        Thread.sleep(forTimeInterval: options.gap)
+    }
     Thread.sleep(forTimeInterval: 0.15)
     emit(["typed": options.words[1], "panel_visible": panelOnScreen(pid), "frontmost": frontmostBundleID()])
 }

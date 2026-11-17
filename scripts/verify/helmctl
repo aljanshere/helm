@@ -6,7 +6,7 @@
 #   snap                             Helm's process, windows, panel placement, frontmost app, and pointer screen as JSON
 #   hotkey [--type <text>] [--gap-ms <n>]  press the launcher hotkey (ctrl+opt+cmd+f19), then type <text> after n ms
 #   key <combo> [--into <bundle id>] press keys such as esc or opt+e; into Helm's panel unless --into names the frontmost app
-#   type <text> [--into <bundle id>] type text, with the same target rule as key
+#   type <text> [--into <bundle id>] [--gap-ms <n>]  type text n ms apart, with the same target rule as key
 #   click <x> <y>                    click at global coordinates (origin top left) on a Helm or TextEdit window only
 #   warp <screen>                    move the pointer to the center of screen <screen> (0 is the primary screen)
 #   activate <bundle id>             bring an app to the front and time how long the panel takes to hide
