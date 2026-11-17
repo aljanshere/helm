@@ -2,4 +2,5 @@
 .build/
 DerivedData/
 *.xcodeproj/
+.audit/
 .DS_Store
