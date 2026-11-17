@@ -1,0 +1,9 @@
+included:
+  - App
+  - Sources
+  - Tests
+  - scripts/verify
+  - Package.swift
+excluded:
+  - .build
+  - DerivedData
