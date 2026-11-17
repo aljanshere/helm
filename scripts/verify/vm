@@ -71,7 +71,8 @@ case "$command" in
   tree) ax tree "${1:?usage: vm tree <process>}" ;;
   shot)
     out=${1:?usage: vm shot <out.png>}
-    guest 'screencapture -x /tmp/shot.png && cat /tmp/shot.png' > "$out" && echo "saved $out" ;;
+    guest 'screencapture -x /tmp/shot.png && cat /tmp/shot.png' > "$out.part" || { rm -f "$out.part"; exit 1; }
+    mv "$out.part" "$out" && echo "saved $out" ;;
   sh) guest "$@" ;;
   *) sed -n '2,19p' "$0"; exit 2 ;;
 esac
