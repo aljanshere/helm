@@ -147,6 +147,62 @@ func elapsedMS(since start: UInt64) -> Double {
     Double(DispatchTime.now().uptimeNanoseconds - start) / 1e6
 }
 
+/// Types each script line into the open panel with `--gap-ms` (default 50) between keys and clears it with Esc, then
+/// reads Helm's `keystroke_render_ms` log lines for the run.
+func perfKeystroke(_ options: Options) {
+    guard let path = options.script, let script = try? String(contentsOfFile: path, encoding: .utf8) else {
+        fail("usage: helmctl perf keystroke --script <file> [--gap-ms <n>]")
+    }
+    guard let pid = helmPID(options) else { fail("\(options.bundleID) is not running") }
+    let lines = script.split(separator: "\n").map(String.init).filter { !$0.isEmpty }
+    let gap = options.gap > 0 ? options.gap : 0.05
+    let start = Date()
+    if !panelOnScreen(pid) {
+        post(combo(launcherHotkey))
+        guard waitUntil(timeout: 1, { panelOnScreen(pid) }) else { fail("the panel did not show") }
+    }
+    for line in lines {
+        for character in line {
+            guard panelOnScreen(pid) else { fail("the panel hid during the run; stopped typing") }
+            postText(String(character))
+            Thread.sleep(forTimeInterval: gap)
+        }
+        post(combo("esc"))
+        Thread.sleep(forTimeInterval: 0.2)
+    }
+    post(combo("esc"))
+    Thread.sleep(forTimeInterval: 1)
+    let samples = logMessages(since: start, category: "perf", pid: pid)
+        .compactMap { metric("keystroke_render_ms", in: $0) }
+    emit([
+        "keystrokes": lines.joined().count,
+        "n": samples.count,
+        "p50_ms": percentile(0.5, of: samples) ?? -1,
+        "p95_ms": percentile(0.95, of: samples) ?? -1,
+        "max_ms": samples.max() ?? -1,
+        "gap_ms": gap * 1000,
+        "samples_ms": samples
+    ])
+}
+
+func logMessages(since start: Date, category: String, pid: Int) -> [String] {
+    let formatter = DateFormatter()
+    formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+    let process = Process()
+    let pipe = Pipe()
+    process.executableURL = URL(fileURLWithPath: "/usr/bin/log")
+    process.arguments = [
+        "show", "--style", "ndjson", "--start", formatter.string(from: start),
+        "--predicate", "subsystem == \"com.aljan.helm\" AND category == \"\(category)\""
+    ]
+    process.standardOutput = pipe
+    do { try process.run() } catch { fail("log show failed: \(error)") }
+    let output = pipe.fileHandleForReading.readDataToEndOfFile()
+    process.waitUntilExit()
+    return output.split(separator: UInt8(ascii: "\n")).compactMap { LogEntry(ndjson: Data($0)) }
+        .filter { $0.processID == pid }.map(\.message)
+}
+
 func perfHotkey(_ options: Options) {
     guard let pid = helmPID(options), let window = panel(of: pid) else { fail("Helm and its panel are not running") }
     let hotkey = combo(launcherHotkey)

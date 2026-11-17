@@ -28,7 +28,7 @@ func axTree(_ element: AXUIElement, depth: Int, into nodes: inout [[String: Any]
     guard depth < 16, nodes.count < 500 else { return }
     var node: [String: Any] = ["depth": depth, "role": axText(element, kAXRoleAttribute) ?? ""]
     let attributes = [("id", "AXIdentifier"), ("title", kAXTitleAttribute), ("description", kAXDescriptionAttribute),
-                      ("value", kAXValueAttribute)]
+                      ("value", kAXValueAttribute), ("selected", kAXSelectedAttribute)]
     for (key, attribute) in attributes {
         if let text = axText(element, attribute), !text.isEmpty { node[key] = text }
     }
@@ -56,8 +56,28 @@ func ax(_ options: Options) {
     var output: [String: Any] = ["pid": pid, "elements": nodes]
     if options.words[1] == "panel" {
         output["search"] = nodes.first { $0["id"] as? String == "helm.search" }.map { $0["value"] ?? "" } ?? NSNull()
+        output["sections"] = listEntries(nodes, idPrefix: "helm.section.").map { $0["texts"] ?? [] }
+        output["rows"] = listEntries(nodes, idPrefix: "helm.row.")
     }
     emit(output)
+}
+
+/// Each node whose id starts with `idPrefix`, with the texts and images of the nodes nested under it.
+func listEntries(_ nodes: [[String: Any]], idPrefix: String) -> [[String: Any]] {
+    nodes.indices.compactMap { index in
+        guard let id = nodes[index]["id"] as? String, id.hasPrefix(idPrefix),
+              let depth = nodes[index]["depth"] as? Int else { return nil }
+        let nested = nodes[(index + 1)...].prefix { ($0["depth"] as? Int ?? 0) > depth }
+        return [
+            "id": id,
+            "selected": nodes[index]["selected"] as? String == "1",
+            "frame": nodes[index]["frame"] ?? NSNull(),
+            "texts": nested.compactMap { $0["value"] as? String },
+            "images": nested.filter { $0["role"] as? String == kAXImageRole }.map { image in
+                ["description": image["description"] ?? "", "frame": image["frame"] ?? NSNull()]
+            }
+        ]
+    }
 }
 
 func shot(_ options: Options) {

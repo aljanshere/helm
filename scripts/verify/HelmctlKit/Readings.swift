@@ -59,6 +59,12 @@ public struct Placement: Sendable {
     }
 }
 
+/// The number in a log message's `name=<number>` field, such as 3.21 for `keystroke_render_ms` in
+/// `keystroke_render_ms=3.21 query_length=4`.
+public func metric(_ name: String, in message: String) -> Double? {
+    message.split(separator: " ").first { $0.hasPrefix("\(name)=") }.flatMap { Double($0.dropFirst(name.count + 1)) }
+}
+
 /// The nearest-rank percentile, such as `percentile(0.95, of: samples)` for p95.
 public func percentile(_ fraction: Double, of samples: [Double]) -> Double? {
     guard !samples.isEmpty else { return nil }

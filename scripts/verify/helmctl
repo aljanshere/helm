@@ -14,6 +14,7 @@
 #   shot <out.png> [--into <id>]     capture Helm's panel (or the app's front window) and copy it to <out.png> here
 #   perf idle --seconds <n>          phys_footprint, CPU percent, and idle wakeups per second as JSON
 #   perf hotkey --n <count>          hotkey to panel on screen, p50 and p95 over <count> opens, as JSON
+#   perf keystroke --script <file>   type each line into the panel (copied into the VM), p50 and p95 keystroke_render_ms
 # Every command takes --bundle-id <id> (default com.aljan.helm.verify).
 set -euo pipefail
 dir=$(cd "$(dirname "$0")" && pwd)
@@ -39,7 +40,16 @@ if [ "${1:-}" = "launch" ] && [ -d "${2:-}" ]; then
     guest "mkdir -p $(printf '%q' "$(dirname "$app")") && rm -rf $(printf '%q' "$app") && tar -C $(printf '%q' "$(dirname "$app")") -xf -"
 fi
 quoted=""
-for arg in "$@"; do quoted+=" $(printf '%q' "$arg")"; done
+previous=""
+for arg in "$@"; do
+  if [ "$previous" = "--script" ] && [ -f "$arg" ]; then
+    script=$(cd "$(dirname "$arg")" && pwd)/$(basename "$arg")
+    guest "mkdir -p $(printf '%q' "$(dirname "$script")") && cat > $(printf '%q' "$script")" < "$arg"
+    arg=$script
+  fi
+  quoted+=" $(printf '%q' "$arg")"
+  previous=$arg
+done
 status=0
 guest "$bin/helmctl$quoted" || status=$?
 if [ "$status" = 0 ] && [ "${1:-}" = "shot" ]; then
