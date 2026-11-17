@@ -7,8 +7,14 @@ import os
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let appLog = Logger(subsystem: "com.aljan.helm", category: "app")
     private let perfLog = Logger(subsystem: "com.aljan.helm", category: "perf")
+    private let policy = ActivationPolicy()
+    private let statusItem = StatusItemController()
     private var panelController: PanelController?
     private var hotkeyCenter: HotkeyCenter?
+    private var settings: SettingsStore?
+    private var hotkeyKey = SettingKey.launcherHotkey
+    private var settingsWindow: SettingsWindowController?
+    private var appearanceObservation: NSKeyValueObservation?
 
     static func main() {
         let app = NSApplication.shared
@@ -20,20 +26,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         let bundleIdentifier = Bundle.main.bundleIdentifier ?? "com.aljan.helm"
-        let ownPID = ProcessInfo.processInfo.processIdentifier
-        let others = NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier)
-            .filter { $0.processIdentifier != ownPID }
-        guard others.isEmpty else {
-            appLog.notice("already running, exiting")
-            exit(0)
-        }
+        exitIfAlreadyRunning(bundleIdentifier)
         let environment = ProcessInfo.processInfo.environment
         let frecencyStore: FrecencyRepository
         let frecency: [ItemID: FrecencyRecord]
+        let settings: SettingsStore
         do {
             let dataDirectory = try DataDirectory.resolve(environment: environment, bundleIdentifier: bundleIdentifier)
-            frecencyStore = FrecencyRepository(try HelmDatabase.open(in: dataDirectory))
+            let database = try HelmDatabase.open(in: dataDirectory)
+            frecencyStore = FrecencyRepository(database)
             frecency = try frecencyStore.all()
+            settings = try SettingsStore(database)
         } catch {
             exitWithFault("data directory failed: \(error.localizedDescription)")
         }
@@ -48,21 +51,103 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } catch {
             exitWithFault("font registration failed: \(error.localizedDescription)")
         }
-        let hotkeyText = environment["HELM_LAUNCHER_HOTKEY"] ?? "opt+space"
+        hotkeyKey = launcherHotkeyKey(defaultFrom: environment)
+        let hotkey = settings.value(hotkeyKey)
+        let controller = PanelController(
+            frecencyStore: frecencyStore, frecency: frecency, settings: settings, policy: policy
+        )
+        do {
+            let center = try HotkeyCenter { controller.hotkeyPressed() }
+            try center.register(hotkey)
+            hotkeyCenter = center
+        } catch {
+            exitWithFault("hotkey \(hotkey?.description ?? "none") failed to register: \(error)")
+        }
+        panelController = controller
+        self.settings = settings
+        statusItem.isShown = settings.value(.showMenuBarIcon)
+        appearanceObservation = Tokens.logAppearanceChanges(to: appLog)
+        perfLog.notice("""
+            launcher.ready launcher_ready_ms=\(Self.millisecondsSinceProcessStart()) \
+            hotkey=\(hotkey?.description ?? "none", privacy: .public)
+            """)
+    }
+
+    private func exitIfAlreadyRunning(_ bundleIdentifier: String) {
+        let ownPID = ProcessInfo.processInfo.processIdentifier
+        let others = NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier)
+            .filter { $0.processIdentifier != ownPID }
+        guard others.isEmpty else {
+            appLog.notice("already running, exiting")
+            exit(0)
+        }
+    }
+
+    private func launcherHotkeyKey(defaultFrom environment: [String: String]) -> SettingKey<KeyCombo?> {
+        guard let hotkeyText = environment["HELM_LAUNCHER_HOTKEY"] else { return .launcherHotkey }
         guard let hotkey = KeyCombo(hotkeyText) else {
             exitWithFault("HELM_LAUNCHER_HOTKEY \(hotkeyText) is not a key combination like ctrl+opt+cmd+f19")
         }
-        let controller = PanelController(frecencyStore: frecencyStore, frecency: frecency)
-        do {
-            hotkeyCenter = try HotkeyCenter(combo: hotkey) { controller.hotkeyPressed() }
-        } catch {
-            exitWithFault("hotkey \(hotkey) failed to register: \(error)")
+        return .launcherHotkey(default: hotkey)
+    }
+
+    @objc func openLauncher(_ sender: Any?) {
+        panelController?.open()
+    }
+
+    @objc func openSettings(_ sender: Any?) {
+        guard let controller = settingsWindow ?? makeSettingsWindow() else { return }
+        settingsWindow = controller
+        policy.update { $0.open("settings") }
+        panelController?.close()
+        controller.showWindow(nil)
+        // AppKit counts Helm active until the hidden launcher hands focus back, and until then it sends no
+        // activation. Plain `activate()` then defers to the app the user was in, so Settings would open behind it.
+        DispatchQueue.main.async {
+            NSApp.activate(ignoringOtherApps: true)
+            controller.window?.makeKeyAndOrderFront(nil)
         }
-        panelController = controller
-        perfLog.notice("""
-            launcher.ready launcher_ready_ms=\(Self.millisecondsSinceProcessStart()) \
-            hotkey=\(hotkey.description, privacy: .public)
-            """)
+        appLog.notice("settings.shown")
+    }
+
+    private func makeSettingsWindow() -> SettingsWindowController? {
+        guard let settings else { return nil }
+        let page = GeneralPage(
+            hotkey: settings.value(hotkeyKey),
+            setHotkey: { [unowned self] combo in save(hotkey: combo) },
+            setShowMenuBarIcon: { [unowned self] isOn in
+                save(isOn, for: .showMenuBarIcon)
+                statusItem.isShown = isOn
+            },
+            setPopToRootTimeout: { [unowned self] seconds in save(seconds, for: .popToRootTimeout) },
+            showMenuBarIcon: settings.value(.showMenuBarIcon),
+            popToRootTimeout: settings.value(.popToRootTimeout)
+        )
+        return SettingsWindowController(page: page) { [unowned self] in
+            settingsWindow = nil
+            policy.update { $0.close("settings") }
+            appLog.notice("settings.closed")
+        }
+    }
+
+    private func save(hotkey combo: KeyCombo?) -> Bool {
+        do {
+            try hotkeyCenter?.register(combo)
+        } catch {
+            appLog.error("hotkey \(combo?.description ?? "none", privacy: .public) failed to register: \(error)")
+            return false
+        }
+        save(combo, for: hotkeyKey)
+        appLog.notice("hotkey.registered \(combo?.description ?? "none", privacy: .public)")
+        return true
+    }
+
+    private func save<Value>(_ value: Value, for key: SettingKey<Value>) {
+        do {
+            try settings?.set(value, for: key)
+        } catch {
+            appLog.error("setting \(key.name, privacy: .public) failed to save: \(error)")
+        }
     }
 
     private func exitWithFault(_ message: String) -> Never {

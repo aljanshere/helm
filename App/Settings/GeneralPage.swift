@@ -1,0 +1,79 @@
+import HelmCore
+import os
+import ServiceManagement
+import SwiftUI
+
+struct GeneralPage: View {
+    private static let log = Logger(subsystem: "com.aljan.helm", category: "settings")
+    private static let timeoutLabels = [
+        0: "Immediately", 5: "5 seconds", 15: "15 seconds", 30: "30 seconds", 60: "1 minute", 90: "90 seconds",
+        120: "2 minutes", 180: "3 minutes"
+    ]
+
+    let hotkey: KeyCombo?
+    let setHotkey: (KeyCombo?) -> Bool
+    let setShowMenuBarIcon: (Bool) -> Void
+    let setPopToRootTimeout: (Int) -> Void
+    @State var showMenuBarIcon: Bool
+    @State var popToRootTimeout: Int
+    @State private var launchAtLogin = false
+
+    var body: some View {
+        Form {
+            LabeledContent("Helm Hotkey") {
+                HotkeyRecorderView(saved: hotkey, onSave: setHotkey)
+                    .fixedSize()
+                    // The Form aligns rows on text baselines and the AppKit recorder has none, so it centers on the
+                    // label's capitals instead of hanging from its baseline.
+                    .alignmentGuide(.firstTextBaseline) { dimensions in
+                        dimensions[VerticalAlignment.center]
+                            + NSFont.systemFont(ofSize: NSFont.systemFontSize).capHeight / 2
+                    }
+            }
+            Toggle("Launch at Login", isOn: $launchAtLogin)
+                .accessibilityIdentifier("helm.settings.launchAtLogin")
+            Toggle("Show Menu Bar Icon", isOn: $showMenuBarIcon)
+                .accessibilityIdentifier("helm.settings.showMenuBarIcon")
+            Picker("Pop to Root Search", selection: $popToRootTimeout) {
+                ForEach(SettingKey<Int>.popToRootTimeoutChoices, id: \.self) { seconds in
+                    Text(Self.timeoutLabels[seconds] ?? "\(seconds) seconds").tag(seconds)
+                }
+            }
+            .accessibilityIdentifier("helm.settings.popToRootTimeout")
+        }
+        .formStyle(.grouped)
+        .frame(width: 480)
+        .fixedSize()
+        .onAppear { launchAtLogin = SMAppService.mainApp.status == .enabled }
+        .onChange(of: launchAtLogin) { _, isOn in setLaunchAtLogin(isOn) }
+        .onChange(of: showMenuBarIcon) { _, isOn in setShowMenuBarIcon(isOn) }
+        .onChange(of: popToRootTimeout) { _, seconds in setPopToRootTimeout(seconds) }
+    }
+
+    /// The user can change the login item in System Settings, so the switch shows the status macOS reports.
+    private func setLaunchAtLogin(_ isOn: Bool) {
+        let service = SMAppService.mainApp
+        guard isOn != (service.status == .enabled) else { return }
+        do {
+            if isOn {
+                try service.register()
+            } else {
+                try service.unregister()
+            }
+        } catch {
+            Self.log.error("login_item \(isOn ? "register" : "unregister", privacy: .public) failed: \(error)")
+        }
+        Self.log.notice("login_item status=\(Self.name(of: service.status), privacy: .public)")
+        launchAtLogin = service.status == .enabled
+    }
+
+    private static func name(of status: SMAppService.Status) -> String {
+        switch status {
+        case .enabled: "enabled"
+        case .notRegistered: "notRegistered"
+        case .requiresApproval: "requiresApproval"
+        case .notFound: "notFound"
+        @unknown default: "unknown"
+        }
+    }
+}

@@ -11,6 +11,11 @@ final class ToastPill: NSView {
     private let indicator = NSView()
     private let title = NSTextField(labelWithString: "")
     private var dismissal: DispatchWorkItem?
+    var onHiddenChange: (Bool) -> Void = { _ in }
+
+    override var isHidden: Bool {
+        didSet { onHiddenChange(isHidden) }
+    }
 
     init() {
         super.init(frame: .zero)
