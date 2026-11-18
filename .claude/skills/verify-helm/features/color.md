@@ -1,0 +1,35 @@
+# Color picker and typed colors
+
+A root query that parses as `#RGB`, `#RRGGBB`, `#RRGGBBAA`, `rgb()`, `rgba()`, `hsl()`, or `hsla()` shows a **Color** section above Results with one 124-high row: a swatch, the uppercase hex, and the RGB and HSL forms. ↵ on it copies the hex and shows the HUD "Copied Color <hex>". The **Pick Color** command hides the panel and shows the system loupe (`NSColorSampler`). A click copies the color under it as `#RRGGBB` and shows the same HUD. Esc in the loupe changes nothing.
+
+## Sub-features
+
+- `color-row` is the inline Color section for a typed color, first above Results and the fallbacks.
+- `color-copy` is ↵ (or ⌘K, Copy Hex) on the row: the pasteboard gets the hex, the HUD shows, the panel hides.
+- `pick-color` is the Pick Color command: loupe, click, pasteboard, HUD.
+- `pick-cancel` is Esc in the loupe: no pasteboard change, no HUD.
+
+## How to get to it (user POV)
+
+- Type `#4FA3F8` or `hsl(210, 100%, 50%)` at root.
+- Type `pick color` at root and press ↵, or give Pick Color an alias or hotkey with ⌘K, Configure Command.
+
+## Driving it with helmctl
+
+Preconditions:
+
+- The baseline in [index.md](./index.md) holds.
+- For a pick, a known color is on screen: `helmctl swatch FF6363 300 300 --seconds 90 &` in the background shows a 160-point sRGB square at top-left 300,300 from the driver process. Its JSON gives the `center` to click. Kill the background job when the lane ends.
+
+- **Color row.** `helmctl hotkey --type '#4FA3F8' --gap-ms 20`. `ax panel` `sections` starts with `Color`; the first row's texts are `#4FA3F8`, `rgb(79, 163, 248)`, and `hsl(210, 92%, 64%)`, with one image (the swatch). The row's AX frame is 124 high.
+- **Copy.** `helmctl key return`, then `helmctl pb get` reads `#4FA3F8`, and `helmctl watch helm.hud` or a `shot` within 1 s shows the HUD.
+- **Pick.** `helmctl hotkey --type 'pick color' --gap-ms 20`, `helmctl key return`, then `helmctl click <center x> <center y>` on the swatch. `pb get` reads the swatch hex within 1 per channel, and the HUD reads `Copied Color #FF6363`.
+- **Cancel.** Same, but `helmctl key esc` in place of the click. `pb get` keeps its earlier value and the log has `color.sampler cancelled`.
+- **No prompt.** During a pick with the `com.aljan.helm.verify-noperm` build, `helmctl snap` and `scripts/verify/vm shot` show no alert window from `UserNotificationCenter` or `tccd`.
+- **Perf.** With the launcher hidden, `helmctl perf sampler --n 10` times ↵ on Pick Color to the loupe on screen. `helmctl perf keystroke --script scripts/verify/color-queries.txt` mixes colors and plain words.
+
+## Gotchas
+
+- `key` and `type` refuse to post while no Helm window shows, and the panel hides when the loupe opens, so `click` and `key esc` reach the loupe only because the loupe takes every event while it shows.
+- `click` allows a swatch window by its title `helmctl swatch`, so the click lands on the swatch through the loupe.
+- Trunk builds before H08 show only fallbacks for `#4FA3F8`, and have no Pick Color.

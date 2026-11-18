@@ -368,7 +368,8 @@ enum Helmctl {
             "ax": ax, "shot": shot, "pb": pasteboard, "watch": watch, "perf idle": perfIdle,
             "perf hotkey": perfHotkey, "perf keystroke": perfKeystroke, "perf cmdk": perfCmdK,
             "perf settings": perfSettings, "appearance": appearance, "press": press, "seed prefs": seedPreferences,
-            "seed quicklinks": seedQuicklinks, "perf push": perfPush, "perf argfocus": perfArgFocus, "drag": drag
+            "seed quicklinks": seedQuicklinks, "perf push": perfPush, "perf argfocus": perfArgFocus, "drag": drag,
+            "swatch": swatch, "perf sampler": perfSampler
         ]
         let options = Options(Array(CommandLine.arguments.dropFirst()))
         let name = options.words.prefix(["perf", "seed"].contains(options.words.first) ? 2 : 1).joined(separator: " ")
