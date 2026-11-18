@@ -41,7 +41,7 @@ func postText(_ text: String) {
 }
 
 func requireKeyTarget(_ options: Options, helm pid: Int?) {
-    let helmVisible = panelOnScreen(pid)
+    let helmVisible = panelOnScreen(pid) || notesOnScreen(pid)
     guard let target = options.into else {
         guard helmVisible else { fail("refusing to post: no Helm window is on screen") }
         return
@@ -81,8 +81,8 @@ func key(_ options: Options) {
     let before = panelOnScreen(pid)
     post(pressed)
     let changedMS = waitForPanelChange(pid, from: before, timeout: 0.3)
-    emit(["posted": pressed.description, "panel_visible": panelOnScreen(pid), "changed_ms": changedMS ?? NSNull(),
-          "frontmost": frontmostBundleID()])
+    emit(["posted": pressed.description, "panel_visible": panelOnScreen(pid), "notes_visible": notesOnScreen(pid),
+          "changed_ms": changedMS ?? NSNull(), "frontmost": frontmostBundleID()])
 }
 
 func type(_ options: Options) {
