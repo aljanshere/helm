@@ -589,7 +589,7 @@ The notes window is the one place where a whole window's content is SwiftUI (`No
 - A lone number shows no row, so "1" still finds 1Password.
 - ↵ **Copy Answer** with a HUD "Copied to Clipboard". ⇧⌘C **Copy Expression**.
 - The parser is Helm's own recursive-descent parser in `HelmCore`. `NSExpression` is not used, because it raises Objective-C exceptions on bad input.
-- Currency: `<number> <code> in|to <code>` (ISO 4217, for example `100 usd in azn`). Rates come from a free, keyless exchange-rate API, fetched at most once a day and cached in the database. With no network, the last cached rates are used and the row says "rates from <date>". With no cache, the row is not shown. The H11 owner picks the API and records it in the PR.
+- Currency: `<number> <code> in|to <code>` (ISO 4217, for example `100 usd in azn`). Rates come from a free, keyless exchange-rate API, fetched at most once a day and cached in the database. With no network, the last cached rates are used and the row says "rates from <date>". With no cache, the row is not shown. The API is ExchangeRate-API's open endpoint `https://open.er-api.com/v6/latest/USD`, whose terms require attribution. A currency row shows a 13-point secondary note line centered under the answer: "Rates by ExchangeRate-API", prefixed by "rates from <date> · " when the rates are a day old [U]. Helm fetches at launch, then from one timer that fires when the cached rates turn a day old, or a day after a failed fetch.
 
 ### Window management
 

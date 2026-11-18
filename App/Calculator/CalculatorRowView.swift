@@ -6,6 +6,7 @@ final class CalculatorRowView: NSTableRowView {
 
     private let expression = NSTextField(labelWithString: "")
     private let answer = NSTextField(labelWithString: "")
+    private let note = NSTextField(labelWithString: "")
     private let arrow = NSImageView()
     private let fill = CALayer()
     private var isHovered = false
@@ -20,7 +21,13 @@ final class CalculatorRowView: NSTableRowView {
         arrow.contentTintColor = Tokens.textTertiary
         expression.setAccessibilityIdentifier("helm.calculator.expression")
         answer.setAccessibilityIdentifier("helm.calculator.answer")
-        for view in [expression, arrow, answer] as [NSView] {
+        note.setAccessibilityIdentifier("helm.calculator.note")
+        note.font = Tokens.inter(size: 13, weight: 400)
+        note.textColor = Tokens.textSecondary
+        note.alignment = .center
+        note.lineBreakMode = .byTruncatingTail
+        note.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        for view in [expression, arrow, answer, note] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
@@ -42,7 +49,10 @@ final class CalculatorRowView: NSTableRowView {
             expression.centerYAnchor.constraint(equalTo: centerYAnchor),
             answer.leadingAnchor.constraint(equalTo: arrow.trailingAnchor, constant: Tokens.headerPadding),
             answer.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Tokens.headerPadding),
-            answer.centerYAnchor.constraint(equalTo: centerYAnchor)
+            answer.centerYAnchor.constraint(equalTo: centerYAnchor),
+            note.leadingAnchor.constraint(equalTo: answer.leadingAnchor),
+            note.trailingAnchor.constraint(equalTo: answer.trailingAnchor),
+            note.topAnchor.constraint(equalTo: answer.bottomAnchor, constant: 4)
         ])
     }
 
@@ -54,6 +64,14 @@ final class CalculatorRowView: NSTableRowView {
         updateFill(fading: false)
         expression.stringValue = text
         answer.stringValue = result.answer
+        guard case .currency = result else {
+            note.stringValue = ""
+            note.isHidden = true
+            return
+        }
+        // ExchangeRate-API's terms for the open endpoint require this attribution wherever its rates show.
+        note.stringValue = [result.note, "Rates by ExchangeRate-API"].compactMap(\.self).joined(separator: " · ")
+        note.isHidden = false
     }
 
     override var isSelected: Bool {

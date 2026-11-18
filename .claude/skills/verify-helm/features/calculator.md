@@ -31,4 +31,5 @@ Preconditions:
 
 - The panel keeps the query after a hide. Clear it with `helmctl key cmd+a` and `helmctl key delete` before the next query, because `esc` on an empty field hides the panel.
 - `helmctl type` posts `*`, `^`, `(`, `)`, `+`, and `%` with shift since PR #17. Older drivers type them wrong.
-- Currency conversion is not built yet, so `100 usd in azn` shows no row.
+- Currency rows need rates in the lane's database. Helm fetches them at launch, so the VM needs network on the first launch; with no cache and no network, `100 usd in azn` shows no row. The note label carries `helm.calculator.note`.
+- Seed old rates with `sqlite3 <data>/helm.sqlite "UPDATE currency_rates SET fetched_at = '2026-11-01 00:00:00.000', updated_at = '2026-11-01 00:00:00.000'"` while Helm is quit.

@@ -21,7 +21,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     let hud = HUDWindow()
     let log = Logger(subsystem: "com.aljan.helm", category: "panel")
     let perfLog = Logger(subsystem: "com.aljan.helm", category: "perf")
-    private let search = RootSearch()
+    var search = RootSearch()
     private let appIndex = AppIndex()
     let commands = AllCommands.registry.commands.values.map(RootItem.init(command:))
     let frecencyStore: FrecencyRepository
