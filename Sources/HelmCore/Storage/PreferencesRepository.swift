@@ -122,14 +122,12 @@ public final class PreferencesRepository {
         return true
     }
 
-    /// Who already holds `combo`, other than `item` itself.
-    public func owner(of combo: KeyCombo, other item: ItemID, launcher: KeyCombo?) -> HotkeyOwner? {
+    public func owner(of combo: KeyCombo, excluding item: ItemID, launcher: KeyCombo?) -> HotkeyOwner? {
         if combo == launcher { return .launcher }
         return all.values.first { $0.hotkey == combo && $0.item != item }.map { .item($0.item) }
     }
 
-    /// The alias's holder other than `item`.
-    public func owner(of alias: Alias, other item: ItemID) -> ItemID? {
+    public func owner(of alias: Alias, excluding item: ItemID) -> ItemID? {
         all.values.first { $0.alias == alias && $0.item != item }?.item
     }
 }

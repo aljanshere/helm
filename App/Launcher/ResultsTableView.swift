@@ -53,7 +53,6 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         rows.indices.contains(table.selectedRow) ? rows[table.selectedRow].item : nil
     }
 
-    /// Selects `kept` when it is still listed, else the first item.
     func show(_ sections: [ResultSection], keeping kept: ItemID? = nil) {
         rows = sections.flatMap { [.header($0.title)] + $0.rows.map(Row.item) }
         table.reloadData()

@@ -1,11 +1,9 @@
 import AppKit
 import HelmCore
 
-/// Favorites, aliases, hotkeys, and the enabled switch, edited from ⌘K and from the Settings Commands page.
 extension PanelController {
     private static let aliasRule = "Use lowercase letters, digits, and spaces"
 
-    /// Every root item A to Z, for the Settings Commands page.
     var rootItems: [RootItem] {
         (commands + apps).sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }
@@ -14,7 +12,6 @@ extension PanelController {
         preferences.all
     }
 
-    /// Runs an item from its own hotkey. That launch records no frecency visit.
     func launch(_ id: ItemID) {
         guard let item = (commands + apps).first(where: { $0.id == id }), case .application(let app) = item.kind else {
             log.error("hotkey.launch unknown item=\(id.raw, privacy: .public)")
@@ -45,11 +42,10 @@ extension PanelController {
         }
     }
 
-    /// Returns an error to show, or nil once saved. Empty text clears the alias.
     func setAlias(_ text: String, for item: ItemID) -> String? {
         let alias = Alias(text)
         guard alias != nil || text.trimmingCharacters(in: .whitespaces).isEmpty else { return Self.aliasRule }
-        if let alias, let owner = preferences.owner(of: alias, other: item) { return "Used by \(title(of: owner))" }
+        if let alias, let owner = preferences.owner(of: alias, excluding: item) { return "Used by \(title(of: owner))" }
         var changed = preferences[item]
         changed.alias = alias
         return change { try preferences.save([changed]) } ? nil : "Failed to Save"
@@ -62,16 +58,14 @@ extension PanelController {
         return change { try preferences.save([changed]) }
     }
 
-    /// Who holds `combo` already, by name, and whether Overwrite may take it from them.
-    func hotkeyOwner(of combo: KeyCombo, other item: ItemID) -> (name: String, canOverwrite: Bool)? {
-        switch preferences.owner(of: combo, other: item, launcher: hotkeys.current) {
+    func hotkeyOwner(of combo: KeyCombo, excluding item: ItemID) -> (name: String, canOverwrite: Bool)? {
+        switch preferences.owner(of: combo, excluding: item, launcher: hotkeys.current) {
         case .launcher: ("Helm Hotkey", false)
         case .item(let owner): (title(of: owner), true)
         case nil: nil
         }
     }
 
-    /// Saves `combo` for `item`, taking it from any other item that holds it.
     @discardableResult
     func setHotkey(_ combo: KeyCombo?, for item: ItemID) -> Bool {
         var released = combo.flatMap { combo in
@@ -126,7 +120,7 @@ extension PanelController {
     private func showHotkeyEditor(for item: RootItem) {
         let hotkey = preferences[item.id].hotkey
         let editor = InlineHotkeyRecorder(itemTitle: item.title, hotkey: hotkey) { [unowned self] combo in
-            if let combo, let owner = hotkeyOwner(of: combo, other: item.id) {
+            if let combo, let owner = hotkeyOwner(of: combo, excluding: item.id) {
                 log.notice("""
                     hotkey.conflict keys=\(combo.description, privacy: .public) \
                     owner=\(owner.name, privacy: .public)
@@ -141,7 +135,6 @@ extension PanelController {
         actionList.showEditor(editor, height: InlineHotkeyRecorder.height)
     }
 
-    /// The recorder is still handling its key, so the editor closes on the next turn.
     private func saveHotkey(_ combo: KeyCombo?, for item: ItemID) {
         guard setHotkey(combo, for: item) else { return }
         let keys = combo?.description ?? "none"

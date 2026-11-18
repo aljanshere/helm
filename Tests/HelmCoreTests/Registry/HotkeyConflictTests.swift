@@ -19,21 +19,21 @@ struct HotkeyConflictTests {
 
     @Test func aFreeComboHasNoOwner() throws {
         let free = try #require(KeyCombo("ctrl+opt+cmd+f16"))
-        #expect(repository.owner(of: free, other: chess, launcher: launcher) == nil)
+        #expect(repository.owner(of: free, excluding: chess, launcher: launcher) == nil)
     }
 
     @Test func aComboAnotherItemHoldsNamesThatItem() throws {
         let combo = try #require(calculatorKeys)
-        #expect(repository.owner(of: combo, other: chess, launcher: launcher) == .item(calculator))
+        #expect(repository.owner(of: combo, excluding: chess, launcher: launcher) == .item(calculator))
     }
 
     @Test func anItemDoesNotConflictWithItsOwnHotkey() throws {
         let combo = try #require(calculatorKeys)
-        #expect(repository.owner(of: combo, other: calculator, launcher: launcher) == nil)
+        #expect(repository.owner(of: combo, excluding: calculator, launcher: launcher) == nil)
     }
 
     @Test func theLauncherHotkeyConflicts() throws {
         let combo = try #require(launcher)
-        #expect(repository.owner(of: combo, other: chess, launcher: launcher) == .launcher)
+        #expect(repository.owner(of: combo, excluding: chess, launcher: launcher) == .launcher)
     }
 }

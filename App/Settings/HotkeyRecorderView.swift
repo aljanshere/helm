@@ -17,12 +17,9 @@ struct HotkeyRecorderView: NSViewRepresentable {
 }
 
 final class RecorderField: NSView {
-    /// Told when any recorder starts or stops taking keys, so Helm can pause its own hotkeys meanwhile.
     static var onRecordingChange: (Bool) -> Void = { _ in }
 
-    /// Esc with no pending keys. When set, the recorder hands Esc here instead of dropping focus.
     var onEscape: (() -> Void)?
-    /// When set, the recorder keeps focus after it saves or refuses keys and calls this instead.
     var onEnd: (() -> Void)?
 
     private let onSave: (KeyCombo?) -> Bool
@@ -112,7 +109,6 @@ final class RecorderField: NSView {
         Self.onRecordingChange(recording)
     }
 
-    /// Shows keys another hotkey owns in red until the next key.
     func showConflict(_ combo: KeyCombo) {
         conflict = combo
         render()

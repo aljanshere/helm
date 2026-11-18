@@ -160,7 +160,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             setEnabled: { panelController.setEnabled($0, for: $1) },
             setAlias: panelController.setAlias,
             setHotkey: { combo, item in
-                if let combo, panelController.hotkeyOwner(of: combo, other: item) != nil { return false }
+                if let combo, panelController.hotkeyOwner(of: combo, excluding: item) != nil { return false }
                 return panelController.setHotkey(combo, for: item)
             },
             preferences: panelController.itemPreferences

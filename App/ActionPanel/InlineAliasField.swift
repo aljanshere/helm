@@ -1,12 +1,10 @@
 import AppKit
 import HelmCore
 
-/// The ⌘K editor behind Set Alias. ↵ saves (an empty field clears the alias), Esc goes back to the actions.
 final class InlineAliasField: NSView, NSTextFieldDelegate {
     static let height: CGFloat = 112
     private static let hint = "Lowercase letters, digits, and spaces"
 
-    /// Returns an error to show, or nil once the alias is saved.
     var onSubmit: (String) -> String? = { _ in nil }
     var onBack: () -> Void = {}
 

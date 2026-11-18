@@ -15,7 +15,6 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
     private let list = NSStackView()
     private let scroll = NSScrollView()
     private let hairline = NSBox()
-    /// The root sections, then one entry per open submenu.
     private var stack: [[ActionSection]] = []
     private var rows: [ActionRowView] = []
     private var selection = 0
@@ -102,7 +101,6 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
         return render(sections)
     }
 
-    /// Shows an inline editor in place of the list until `closeEditor`. The editor takes focus itself.
     func showEditor(_ editor: NSView, height: CGFloat) {
         closeEditor()
         self.editor = editor
@@ -165,7 +163,6 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
         return true
     }
 
-    /// A submenu opens in place. Every other action goes to `onRun`.
     private func run(_ action: Action) {
         guard case .submenu(let sections) = action.kind else {
             onRun(action)

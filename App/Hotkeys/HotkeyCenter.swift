@@ -2,8 +2,6 @@ import Carbon.HIToolbox
 import HelmCore
 import os
 
-/// Registers the launcher hotkey and every item hotkey with Carbon. While a hotkey recorder has focus every hotkey is
-/// paused, so the recorder receives the keys instead of Carbon.
 @MainActor
 final class HotkeyCenter {
     enum Target: Equatable {
@@ -23,8 +21,7 @@ final class HotkeyCenter {
     private let onPress: (Target) -> Void
     private var launcherRef: EventHotKeyRef?
     private var itemRefs: [EventHotKeyRef] = []
-    /// `EventHotKeyID.id` of `itemTargets[n]` is `n + 2`.
-    private var itemTargets: [ItemID] = []
+    private var itemTargets: [UInt32: ItemID] = [:]
     private var items: [ItemID: KeyCombo] = [:]
     private(set) var current: KeyCombo?
     private(set) var isPaused = false
@@ -50,12 +47,11 @@ final class HotkeyCenter {
     private func pressed(_ id: UInt32) {
         if id == Self.launcherID {
             onPress(.launcher)
-        } else if itemTargets.indices.contains(Int(id) - 2) {
-            onPress(.item(itemTargets[Int(id) - 2]))
+        } else if let item = itemTargets[id] {
+            onPress(.item(item))
         }
     }
 
-    /// Sets the launcher hotkey. A combo Carbon refuses throws and keeps the previous one, even while paused.
     func register(_ combo: KeyCombo?) throws {
         // Carbon refuses a second registration of the same keys.
         guard combo != current else { return }
@@ -95,8 +91,9 @@ final class HotkeyCenter {
     private func registerItemRefs() {
         for (item, combo) in items.sorted(by: { $0.key.raw < $1.key.raw }) {
             do {
-                itemRefs.append(try Self.register(combo, id: UInt32(itemTargets.count + 2)))
-                itemTargets.append(item)
+                let id = Self.launcherID + 1 + UInt32(itemTargets.count)
+                itemRefs.append(try Self.register(combo, id: id))
+                itemTargets[id] = item
             } catch {
                 log.error("""
                     item hotkey \(combo.description, privacy: .public) for \(item.raw, privacy: .public) \
@@ -109,7 +106,7 @@ final class HotkeyCenter {
     private func unregisterItems() {
         itemRefs.forEach { UnregisterEventHotKey($0) }
         itemRefs = []
-        itemTargets = []
+        itemTargets = [:]
     }
 
     private static func register(_ combo: KeyCombo, id: UInt32) throws -> EventHotKeyRef {

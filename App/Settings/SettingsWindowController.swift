@@ -15,7 +15,6 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             general.tabItem { Label("General", systemImage: "gearshape") }
             commands.tabItem { Label("Commands", systemImage: "command") }
         })
-        // The window follows the selected page's size, as the Commands table is wider than General.
         content.sizingOptions = .preferredContentSize
         window.contentViewController = content
         window.center()

@@ -1,7 +1,6 @@
 import AppKit
 import HelmCore
 
-/// The alias after a row's title: height 18, minimum width 18, padding 6, radius 6, `surfaceToken` fill.
 final class AliasBadge: NSView {
     private let label = NSTextField(labelWithString: "")
 

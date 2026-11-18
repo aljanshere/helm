@@ -1,7 +1,6 @@
 import Foundation
 import SQLite3
 
-/// Installed apps as Helm names them, `app:<bundle id>`, with a lowercase alias stem from the app name.
 func installedApps() -> [(item: String, stem: String)] {
     let folders = ["/Applications", "/Applications/Utilities", "/System/Applications", "/System/Applications/Utilities"]
     let apps = folders.flatMap { folder in
@@ -16,8 +15,6 @@ func installedApps() -> [(item: String, stem: String)] {
     return apps.filter { seen.insert($0.item).inserted }.sorted { $0.item < $1.item }
 }
 
-/// Writes aliases and favorites into the `item_preferences` table of a data folder Helm has already opened once, so
-/// the table exists. Helm reads it at its next launch.
 func seedPreferences(_ options: Options) {
     guard options.words == ["seed", "prefs"], let directory = options.dataDirectory else {
         fail("usage: helmctl seed prefs --data <dir> --aliases <n> --favorites <n>")

@@ -54,8 +54,6 @@ public struct RootSearch: Sendable {
         ].filter { !$0.rows.isEmpty }
     }
 
-    /// An alias matches by exact text or prefix only, so an item whose alias starts with the query joins the results
-    /// even when no other field matches.
     private func results(
         for query: String, items: [RootItem], frecency: [ItemID: FrecencyRecord],
         preferences: [ItemID: ItemPreferences], now: Date

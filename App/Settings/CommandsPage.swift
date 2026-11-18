@@ -2,7 +2,6 @@ import AppKit
 import HelmCore
 import SwiftUI
 
-/// Every root item with its enabled switch, alias, and hotkey.
 struct CommandsPage: View {
     private struct Row: Identifiable {
         let item: RootItem
@@ -11,7 +10,6 @@ struct CommandsPage: View {
 
     let items: [RootItem]
     let setEnabled: (Bool, ItemID) -> Void
-    /// Returns an error to show, or nil once saved.
     let setAlias: (String, ItemID) -> String?
     let setHotkey: (KeyCombo?, ItemID) -> Bool
     @State var preferences: [ItemID: ItemPreferences]

@@ -1,8 +1,6 @@
 import AppKit
 import HelmCore
 
-/// The ⌘K editor behind Set Hotkey, built on the Settings recorder. Keys another Helm command owns show in red with
-/// the owner's name and an Overwrite button. The launcher's keys show in red with no Overwrite.
 final class InlineHotkeyRecorder: NSView {
     enum Outcome {
         case saved
@@ -20,7 +18,6 @@ final class InlineHotkeyRecorder: NSView {
     private let overwrite = NSButton(title: "Overwrite", target: nil, action: nil)
     private var pending: KeyCombo?
 
-    /// `save` stores the keys, or reports who holds them.
     init(itemTitle: String, hotkey: KeyCombo?, save: @escaping (KeyCombo?) -> Outcome) {
         var report: (KeyCombo?, Outcome) -> Bool = { _, _ in false }
         recorder = RecorderField(saved: hotkey) { combo in report(combo, save(combo)) }
