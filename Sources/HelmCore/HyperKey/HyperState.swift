@@ -17,6 +17,8 @@ public enum HyperEvent: Equatable, Sendable {
     case hyperUp(at: Date)
     case otherKeyDown
     case otherKeyUp
+    /// The tap was re-enabled after a timeout or missed F18 up, so the held state can no longer be trusted.
+    case reset
 }
 
 public struct HyperOutput: Equatable, Sendable {
@@ -33,6 +35,8 @@ extension HyperState {
     public func reduce(_ event: HyperEvent, includeShift: Bool) -> (HyperState, HyperOutput) {
         let hyper: Modifiers = includeShift ? [.ctrl, .opt, .cmd, .shift] : [.ctrl, .opt, .cmd]
         switch (self, event) {
+        case (_, .reset):
+            return (.initial, HyperOutput())
         case (.released, .hyperDown(let now)):
             return (.held(since: now, usedWithKey: false), HyperOutput())
         case (.held, .hyperDown):

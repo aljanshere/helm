@@ -74,6 +74,17 @@ struct HyperStateTests {
         #expect(run([.otherKeyDown, .hyperUp(at: at(0))]) == [HyperOutput(), HyperOutput()])
     }
 
+    @Test func resetWhileHeldReleasesWithoutModifiersOrToggle() {
+        let outputs = run([.hyperDown(at: at(0)), .otherKeyDown, .reset, .otherKeyDown, .otherKeyUp,
+                           .hyperUp(at: at(0.1))])
+        #expect(Array(outputs[2...]) == Array(repeating: HyperOutput(), count: 4))
+    }
+
+    @Test func quickPressAfterResetTogglesAgain() {
+        let outputs = run([.hyperDown(at: at(0)), .reset, .hyperDown(at: at(5)), .hyperUp(at: at(5.1))])
+        #expect(outputs[3].togglesCapsLock)
+    }
+
     @Test func nextQuickPressTogglesAgain() {
         let outputs = run([.hyperDown(at: at(0)), .otherKeyDown, .hyperUp(at: at(0.1)),
                            .hyperDown(at: at(1)), .hyperUp(at: at(1.1))])
