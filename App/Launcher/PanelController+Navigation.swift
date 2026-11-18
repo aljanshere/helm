@@ -11,8 +11,10 @@ extension PanelController {
         navigation.top == nil ? header.field.stringValue : ""
     }
 
-    func openCommand(_ command: CommandID, byHotkey: Bool) {
-        if let system = SystemCommand(command) { return runSystemCommand(system) }
+    /// `didRun` follows only a command that runs, so a cancelled confirmation records no visit.
+    func openCommand(_ command: CommandID, byHotkey: Bool, didRun: @escaping () -> Void = {}) {
+        if let system = SystemCommand(command) { return runSystemCommand(system, didRun: didRun) }
+        didRun()
         guard let screen = quicklinkScreen(for: command) else {
             log.error("command.open unknown command=\(command.raw, privacy: .public)")
             return
