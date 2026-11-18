@@ -3,18 +3,11 @@ import Foundation
 enum Units {
     /// Converts `<number> <unit> in|to <unit>`. Returns nil when the query is not that shape or names an unknown unit.
     static func convert(_ query: String) -> CalcResult? {
-        guard let first = query.utf8.first, first == UInt8(ascii: "-") || first == UInt8(ascii: ".")
-            || (first >= 48 && first <= 57) else { return nil }
-        let words = query.split(whereSeparator: \.isWhitespace)
-        guard words.count == 3 || words.count == 4, ["in", "to"].contains(words[words.count - 2].lowercased()),
-              let target = unit(named: words[words.count - 1]) else { return nil }
-        let source = words[0..<words.count - 2].joined()
-        guard let unitStart = source.firstIndex(where: { !"-.0123456789".contains($0) }),
-              let value = Double(source[..<unitStart]),
-              let unit = unit(named: source[unitStart...]) else { return nil }
+        guard let conversion = Conversion(query), let target = unit(named: conversion.target),
+              let unit = unit(named: conversion.source) else { return nil }
         // Built-in units are private subclasses, so compare families by base unit, not by dynamic type.
         guard type(of: unit).baseUnit() == type(of: target).baseUnit() else { return .error(.incompatibleUnits) }
-        let converted = Measurement(value: value, unit: unit).converted(to: target).value
+        let converted = Measurement(value: conversion.value, unit: unit).converted(to: target).value
         return .quantity(converted, symbol: target.symbol)
     }
 
@@ -93,5 +86,26 @@ enum Units {
     private static func linear<Family: Dimension>(_: Family.Type, _ symbol: String, _ coefficient: Double)
         -> Dimension {
         Family(symbol: symbol, converter: UnitConverterLinear(coefficient: coefficient))
+    }
+}
+
+/// `<number> <name> in|to <name>`, shared by units and currencies.
+struct Conversion {
+    let value: Double
+    let source: Substring
+    let target: Substring
+
+    init?(_ query: String) {
+        guard let first = query.utf8.first, first == UInt8(ascii: "-") || first == UInt8(ascii: ".")
+            || (first >= 48 && first <= 57) else { return nil }
+        let words = query.split(whereSeparator: \.isWhitespace)
+        guard words.count == 3 || words.count == 4, ["in", "to"].contains(words[words.count - 2].lowercased())
+        else { return nil }
+        let source = words[0..<words.count - 2].joined()
+        guard let nameStart = source.firstIndex(where: { !"-.0123456789".contains($0) }),
+              let value = Double(source[..<nameStart]) else { return nil }
+        self.value = value
+        self.source = Substring(source[nameStart...])
+        target = words[words.count - 1]
     }
 }
