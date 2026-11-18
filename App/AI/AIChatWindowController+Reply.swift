@@ -92,6 +92,8 @@ extension AIChatWindowController {
                     """)
                 if attempt == 1, active?.reply.hasStarted == false {
                     showToast("\(provider.name) \(what), Retrying", style: .warning)
+                    // The pause keeps the warning readable and gives a busy server a moment.
+                    guard (try? await Task.sleep(for: Self.retryDelay)) != nil, active != nil else { return }
                     continue
                 }
                 showToast("\(provider.name) \(what)", style: .failure)

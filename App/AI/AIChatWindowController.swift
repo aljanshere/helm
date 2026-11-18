@@ -31,6 +31,7 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate, NSTabl
     }
 
     static let listWidth: CGFloat = 232
+    static let retryDelay = Duration.seconds(1)
 
     let repository: ChatRepository
     let settings: SettingsStore

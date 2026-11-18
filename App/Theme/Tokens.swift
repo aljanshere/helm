@@ -74,7 +74,6 @@ enum Tokens {
         }
     }
 
-    /// Code blocks in AI Chat.
     static func mono(size: CGFloat) -> NSFont {
         guard let font = NSFont(name: "JetBrainsMono-Regular", size: size) else {
             preconditionFailure("JetBrainsMono-Regular is not registered")

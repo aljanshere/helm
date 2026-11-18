@@ -39,3 +39,4 @@ Each feature file starts with an H1 and one paragraph on the user-visible behavi
 - [Settings and menu bar](./settings.md) covers ⌘, the status item menu, and the General page.
 - [Quicklinks and pushed screens](./quicklinks.md) covers creating, opening, editing, and deleting quicklinks, and popping screens.
 - [Quicklink arguments and fallbacks](./arguments-fallbacks.md) covers inline argument fields, alias plus space, the shake, placeholders, and the fallback section and its Settings.
+- [AI Chat](./ai-chat.md) covers Quick AI, Ask AI, streaming, chats across a relaunch, retry toasts, the Keychain key, Claude Code sessions, and the stubs.

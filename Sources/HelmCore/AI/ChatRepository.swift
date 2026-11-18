@@ -18,7 +18,7 @@ public struct ChatThread: Equatable, Sendable {
     public var updatedAt: Date
     /// The `claude` CLI session this chat resumes; nil until Claude Code first replies.
     public var sessionID: String?
-    /// The folder Claude Code runs in.
+    /// Claude Code's working folder.
     public var folder: String
 
     /// A chat is named after the first line of its first message.
