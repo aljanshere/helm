@@ -37,6 +37,20 @@ struct LinkTemplateTests {
         #expect(throws: LinkTemplate.ParseError.unclosedBrace) { try LinkTemplate("https://a.example/{argument") }
     }
 
+    @Test func aLinkThatDoesNotParseOpensAsLiteralText() {
+        for raw in ["https://a.example/{argument", "https://a.example/{argument}{argument}{argument}{argument}"] {
+            let template = LinkTemplate(lenient: raw)
+            #expect(template.arguments.isEmpty)
+            #expect(PlaceholderResolver(clipboard: nil).resolve(template, arguments: []) == raw)
+        }
+        #expect(LinkTemplate(lenient: "/tmp/{argument}").arguments.count == 1)
+    }
+
+    @Test func onlyALinkWithClipboardUsesTheClipboard() throws {
+        #expect(try LinkTemplate("/tmp/{clipboard}.txt").usesClipboard)
+        #expect(try !LinkTemplate("/tmp/{argument}.txt").usesClipboard)
+    }
+
     @Test func bracesThatAreNoPlaceholderStayText() throws {
         #expect(try LinkTemplate("a{json}b").parts == [.text("a{json}b")])
     }

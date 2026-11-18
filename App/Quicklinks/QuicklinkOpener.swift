@@ -8,8 +8,10 @@ enum QuicklinkOpener {
 
     @MainActor
     static func open(_ quicklink: Quicklink, arguments: [String]) async throws {
-        let resolver = PlaceholderResolver(clipboard: NSPasteboard.general.string(forType: .string))
-        let link = resolver.resolve(try LinkTemplate(quicklink.link), arguments: arguments)
+        let template = LinkTemplate(lenient: quicklink.link)
+        // Reading the pasteboard can raise macOS's paste alert, so only a link that uses it reads it.
+        let clipboard = template.usesClipboard ? NSPasteboard.general.string(forType: .string) : nil
+        let link = PlaceholderResolver(clipboard: clipboard).resolve(template, arguments: arguments)
         guard let url = Quicklink.url(for: link) else { throw OpenError(description: "\(link) is not a URL or path") }
         let configuration = NSWorkspace.OpenConfiguration()
         guard let bundleID = quicklink.openWith else {

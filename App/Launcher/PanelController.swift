@@ -35,7 +35,8 @@ final class PanelController: NSObject, NSWindowDelegate {
     /// Commands, apps, and quicklinks, rebuilt when one of them changes rather than on every keystroke.
     private(set) var items: [RootItem] = []
     /// The rows of root search's `Use "<term>" with…` section.
-    private(set) var fallbackIDs: Set<ItemID> = []
+    var fallbackIDs: Set<ItemID> = []
+    private(set) var shownQuery = ""
     var navigation = NavigationStack<any PushedScreen>()
     private var runningBundleIDs: Set<String> = []
     private var state = PanelState.initial
@@ -217,7 +218,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         IconCache.shared.removeAll()
         apps = records.map(RootItem.init(app:))
         rebuildItems()
-        if navigation.top == nil { showResults() }
+        if navigation.top == nil { showResults(keeping: results.selectedItem?.id) }
     }
 
     func rebuildItems() {
@@ -230,13 +231,12 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 
     func showResults(keeping kept: ItemID? = nil) {
+        shownQuery = header.field.stringValue
         let sections = search.sections(
             for: header.field.stringValue, items: items, frecency: frecency, preferences: preferences.all, now: Date()
         )
         results.preferences = preferences.all
-        let fallbacks = sections.filter { if case .fallback = $0.kind { true } else { false } }
-        fallbackIDs = Set(fallbacks.flatMap(\.rows).map(\.id))
-        results.show(sections, keeping: kept)
+        showRootSections(sections, keeping: kept)
         // A preference change on a pushed screen refreshes root search, which stays hidden under the screen.
         let isPushed = navigation.top != nil
         results.isHidden = sections.isEmpty || isPushed

@@ -65,6 +65,22 @@ public struct LinkTemplate: Equatable, Sendable {
         self.arguments = arguments
     }
 
+    /// A link that does not parse, such as one saved before placeholders with an unclosed brace or 4 arguments,
+    /// stays literal text, so it still opens as it did.
+    public init(lenient raw: String) {
+        guard let template = try? LinkTemplate(raw) else {
+            self.raw = raw
+            parts = [.text(raw)]
+            arguments = []
+            return
+        }
+        self = template
+    }
+
+    public var usesClipboard: Bool {
+        parts.contains(.placeholder(.clipboard))
+    }
+
     /// A link that starts with "/" or "~" is a file or folder path; anything else is a URL.
     public var isPath: Bool {
         let text = raw.drop { $0 == " " }

@@ -10,7 +10,9 @@ extension PanelController {
               let owner = preferences.all.values.first(where: { $0.alias == alias && $0.isEnabled })?.item,
               let item = items.first(where: { $0.id == owner }), !item.arguments.isEmpty else { return false }
         header.field.stringValue = String(text.dropLast())
-        showResults(keeping: item.id)
+        // When the rows already show the alias's results, selecting the item skips a search and a full table reload.
+        let isShown = shownQuery == header.field.stringValue && !fallbackIDs.contains(item.id)
+        if !isShown || !results.select(item.id) { showResults(keeping: item.id) }
         _ = header.moveFocus(by: 1)
         panel.displayIfNeeded()
         guard let event = NSApp.currentEvent, event.type == .keyDown else { return true }
@@ -26,7 +28,7 @@ extension PanelController {
             return [header.field.stringValue.trimmingCharacters(in: .whitespaces)]
         }
         let values = header.arguments.item == quicklink.itemID ? header.arguments.values : []
-        let arguments = (try? LinkTemplate(quicklink.link))?.arguments ?? []
+        let arguments = LinkTemplate(lenient: quicklink.link).arguments
         let missing = arguments.indices.contains { index in
             arguments[index].isRequired
                 && (values.indices.contains(index) ? values[index] : "").trimmingCharacters(in: .whitespaces).isEmpty
@@ -43,13 +45,20 @@ extension PanelController {
         }
     }
 
+    /// The table reports a selection change only for another item, so the same item moving between Results and the
+    /// fallback section reports its own, as that shows or hides its argument fields.
+    func showRootSections(_ sections: [ResultSection], keeping kept: ItemID?) {
+        let before = results.selectedItem.map { (id: $0.id, isFallback: fallbackIDs.contains($0.id)) }
+        let fallbacks = sections.filter { if case .fallback = $0.kind { true } else { false } }
+        fallbackIDs = Set(fallbacks.flatMap(\.rows).map(\.id))
+        results.show(sections, keeping: kept)
+        guard let before, results.selectedItem?.id == before.id,
+              fallbackIDs.contains(before.id) != before.isFallback else { return }
+        selectionChanged()
+    }
+
     func shake() {
-        let origin = panel.frame.origin
-        let animation = CAKeyframeAnimation()
-        animation.values = [0, -12, 12, -8, 8, -4, 4, 0].map { NSValue(point: NSPoint(x: origin.x + $0, y: origin.y)) }
-        animation.duration = 0.3
-        panel.animations = ["frameOrigin": animation]
-        panel.animator().setFrameOrigin(origin)
+        panel.shake()
         log.notice("panel.shake")
     }
 }
