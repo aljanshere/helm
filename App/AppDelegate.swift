@@ -101,8 +101,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Opening Helm.app again shows the launcher: the way back in with no hotkey and no menu bar icon.
+    /// Opening Helm.app again shows the launcher: the way back in with no hotkey and no menu bar icon. While
+    /// Settings shows, it brings Settings forward instead, as a Dock click on any app does.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if flag, settingsWindow != nil {
+            openSettings(nil)
+            return false
+        }
         panelController?.open()
         return false
     }

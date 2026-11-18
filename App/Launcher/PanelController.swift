@@ -163,7 +163,10 @@ final class PanelController: NSObject, NSWindowDelegate {
             log.error("panel.show failed: no screen")
             return
         }
-        policy.update { $0.panelShows = true }
+        // Turning `.accessory` while Helm is the active app makes macOS deactivate Helm, so the panel would resign
+        // key and hide. Over Helm's own active Settings window the panel keeps the regular policy.
+        let overOtherApp = !NSApp.isActive
+        policy.update { $0.panelShows = overOtherApp }
         panel.setFrame(PanelFrame.frame(for: screen), display: false)
         panel.ignoresMouseEvents = false
         panel.alphaValue = 1

@@ -1,4 +1,4 @@
-/// Helm is `.accessory` unless a regular window is open. While the launcher shows, it
+/// Helm is `.accessory` unless a regular window is open. While the launcher shows over another app, it
 /// stays `.accessory`, so the panel never pulls the user to a regular window's Space.
 public struct PolicyTokens: Equatable, Sendable {
     public enum Policy: String, Sendable {
