@@ -336,7 +336,7 @@ The footer is two floating glass pills, not a bar. The footer area is 44 high, a
 | Action button | Height 28, minimum width 28, padding 6, gap 4, title Inter 12, icon 18 by 18, hover `fg5` |
 | Toast | Replaces the left pill with the same pill shape; styles pending (spinner), success (green glow), and failure (red glow) |
 | Toast timing | Success and failure are gone 3 s after they show, the last 200 ms a fade; pending stays until replaced |
-| HUD | A pill in its own window at level 101, shown with `orderFrontRegardless` after the panel hides, centered horizontally on the panel's screen with its bottom edge 100 points above the screen's bottom. It stays 1.2 s, then fades out over 200 ms. The 1.2 s is the target app 2.11.1's default `autoCloseAfterMs` for a HUD with no actions, read from its frontend bundle (`startup-*.js`, the `Huds` component) [I, static]. The 100-point gap and the 200 ms fade are not measured live [U, check on Aljan's Mac] |
+| HUD | A pill in its own window at level 101, shown with `orderFrontRegardless` after the panel hides, centered horizontally on the panel's screen with the 36-point pill's bottom edge 158 points above the bottom of the screen frame. It stays fully visible 1.2 s, then fades out over about 1 s with an ease-out curve. Measured live on the target app 2.11.1 on 2026-11-18: its HUD window is 218x52 with its bottom 150 points above the screen frame's bottom, alpha 1 from 0.08 s to 1.27 s after ↵, alpha 0 at 2.25 s [V]. The 8-point shadow margin inside that window is inferred from 52 − 36 [I] |
 
 ### ⌘K action panel
 
@@ -347,7 +347,7 @@ The footer is two floating glass pills, not a bar. The footer area is 44 high, a
 | Maximum height | 280; the panel fits its rows up to that height |
 | Radius | 18 |
 | Anchor | Its bottom-right corner sits 8 points inside the launcher panel's bottom-right corner [V live] |
-| Search field | Height 40, padding 16, placeholder "Search for actions…"; "Search…" inside a submenu [V]; it sits at the bottom of the panel, under a 1-point hairline, as in the target app 1.x [U, not measured live on 2.11.1] |
+| Search field | Height 40, padding 16, placeholder "Search for actions…"; "Search…" inside a submenu [V]; it sits at the bottom of the panel, under a 1-point hairline; on the target app 2.11.1 the field is 350x40 and its bottom edge is the visible panel's bottom edge [V, measured live 2026-11-18] |
 | Row height | 36, title on the left, shortcut keycaps on the right |
 | Destructive actions | Red title, confirmation alert before running |
 | Filtering | Fuzzy; while filtering, sections flatten into one list without titles |
