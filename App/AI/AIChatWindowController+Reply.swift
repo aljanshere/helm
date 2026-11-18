@@ -73,7 +73,8 @@ extension AIChatWindowController {
         active?.task = task
     }
 
-    /// A request that fails before the reply starts is retried once with a warning toast.
+    /// A request that fails before the reply starts is retried once with a warning toast. A 401 is a wrong key, which
+    /// a retry cannot fix, so it fails at once.
     private func stream(_ invocation: ChatInvocation, from provider: any ChatProvider) async {
         for attempt in 1...2 {
             do {
@@ -90,7 +91,7 @@ extension AIChatWindowController {
                     ai.request.failed provider=\(provider.name, privacy: .public) \
                     status=\(failure.status ?? 0) attempt=\(attempt) reason=\(failure.reason, privacy: .public)
                     """)
-                if attempt == 1, active?.reply.hasStarted == false {
+                if attempt == 1, failure.status != 401, active?.reply.hasStarted == false {
                     showToast("\(provider.name) \(what), Retrying", style: .warning)
                     // The pause keeps the warning readable and gives a busy server a moment.
                     guard (try? await Task.sleep(for: Self.retryDelay)) != nil, active != nil else { return }
