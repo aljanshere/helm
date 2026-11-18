@@ -11,21 +11,23 @@ final class PanelController: NSObject, NSWindowDelegate {
     private let results = ResultsTableView()
     private let emptyState = EmptyStateView()
     private let footer = FooterPills()
-    private let toast = ToastPill()
+    let toast = ToastPill()
     private let aboutPill = AboutPill()
     private let actionPanel = ActionPanelWindow()
-    private let actionList = ActionPanelViewController()
+    let actionList = ActionPanelViewController()
     private let hud = HUDWindow()
-    private let log = Logger(subsystem: "com.aljan.helm", category: "panel")
+    let log = Logger(subsystem: "com.aljan.helm", category: "panel")
     private let perfLog = Logger(subsystem: "com.aljan.helm", category: "perf")
     private let search = RootSearch()
     private let appIndex = AppIndex()
-    private let commands = AllCommands.registry.commands.values.map(RootItem.init(command:))
+    let commands = AllCommands.registry.commands.values.map(RootItem.init(command:))
     private let frecencyStore: FrecencyRepository
+    let preferences: PreferencesRepository
+    let hotkeys: HotkeyCenter
     private let settings: SettingsStore
     private let policy: ActivationPolicy
     private var frecency: [ItemID: FrecencyRecord]
-    private var apps: [RootItem] = []
+    private(set) var apps: [RootItem] = []
     private var runningBundleIDs: Set<String> = []
     private var state = PanelState.initial
     private var popToRootTimer: Timer?
@@ -33,10 +35,12 @@ final class PanelController: NSObject, NSWindowDelegate {
     private var previousApp: NSRunningApplication?
 
     init(
-        frecencyStore: FrecencyRepository, frecency: [ItemID: FrecencyRecord], settings: SettingsStore,
-        policy: ActivationPolicy
+        frecencyStore: FrecencyRepository, frecency: [ItemID: FrecencyRecord], preferences: PreferencesRepository,
+        hotkeys: HotkeyCenter, settings: SettingsStore, policy: ActivationPolicy
     ) {
         self.frecencyStore = frecencyStore
+        self.preferences = preferences
+        self.hotkeys = hotkeys
         self.frecency = frecency
         self.settings = settings
         self.policy = policy
@@ -67,6 +71,7 @@ final class PanelController: NSObject, NSWindowDelegate {
             }
         }
         runningAppsChanged()
+        registerItemHotkeys()
         Task { await refreshApps() }
     }
 
@@ -179,6 +184,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     private func hide() {
         panel.removeChildWindow(actionPanel)
         actionPanel.orderOut(nil)
+        actionList.closeEditor()
         toast.dismiss()
         panel.ignoresMouseEvents = true
         panel.alphaValue = 0
@@ -199,11 +205,13 @@ final class PanelController: NSObject, NSWindowDelegate {
         results.updateRunning(runningBundleIDs)
     }
 
-    private func showResults() {
+    func showResults(keeping kept: ItemID? = nil) {
         let sections = search.sections(
-            for: header.field.stringValue, items: commands + apps, frecency: frecency, now: Date()
+            for: header.field.stringValue, items: commands + apps, frecency: frecency, preferences: preferences.all,
+            now: Date()
         )
-        results.show(sections)
+        results.preferences = preferences.all
+        results.show(sections, keeping: kept)
         results.isHidden = sections.isEmpty
         emptyState.isHidden = !sections.isEmpty
     }
@@ -222,7 +230,10 @@ final class PanelController: NSObject, NSWindowDelegate {
 extension PanelController {
     private func sections(for item: RootItem?) -> [ActionSection] {
         guard let item, case .application(let app) = item.kind else { return [] }
-        return AppAction.sections(for: app, isRunning: app.bundleID.map(runningBundleIDs.contains) ?? false)
+        return AppAction.sections(
+            for: app, isRunning: app.bundleID.map(runningBundleIDs.contains) ?? false,
+            isFavorite: preferences[item.id].favoriteOrder != nil
+        )
     }
 
     private var selectedActions: [Action] {
@@ -250,7 +261,9 @@ extension PanelController {
         return true
     }
 
+    /// An inline editor gets every key first, and its recorder refuses the reserved combos itself.
     private func handleActionPanelKeys(_ keys: KeyCombo) -> Bool {
+        guard !actionList.isEditing else { return false }
         if ShortcutTable.shortcut(for: keys) == .toggleActionPanel {
             closeActionPanel()
             return true
@@ -271,11 +284,13 @@ extension PanelController {
         log.notice("action_panel.shown actions=\(sections.flatMap(\.actions).count)")
     }
 
-    private func closeActionPanel() {
+    func closeActionPanel() {
         guard actionPanel.isVisible else { return }
         panel.makeKey()
         panel.removeChildWindow(actionPanel)
         actionPanel.orderOut(nil)
+        // Dropping the editor stops its recorder's pending save, so hidden keys never save later.
+        actionList.closeEditor()
     }
 
     private func run(_ action: Action, on item: RootItem) {
@@ -299,10 +314,12 @@ extension PanelController {
             send(.commandRan(closesWindow: true, at: Date()))
         case .resetRanking:
             resetRanking(item.id)
+        default:
+            runPreferenceAction(appAction, on: item)
         }
     }
 
-    private func open(_ item: RootItem, _ app: AppRecord) {
+    func open(_ item: RootItem, _ app: AppRecord, recordsVisit: Bool = true) {
         Task { [weak self, log] in
             do {
                 try await NSWorkspace.shared.openApplication(at: app.url, configuration: .init())
@@ -310,6 +327,7 @@ extension PanelController {
                 log.error("open \(app.url.path, privacy: .public) failed: \(error, privacy: .public)")
                 return
             }
+            guard recordsVisit else { return }
             try? await Task.sleep(for: .seconds(Self.visitDelay))
             self?.recordVisit(item.id)
         }

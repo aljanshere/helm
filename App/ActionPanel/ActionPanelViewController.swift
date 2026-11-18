@@ -14,9 +14,11 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
     private let field = NSTextField()
     private let list = NSStackView()
     private let scroll = NSScrollView()
-    private var sections: [ActionSection] = []
+    private let hairline = NSBox()
+    private var stack: [[ActionSection]] = []
     private var rows: [ActionRowView] = []
     private var selection = 0
+    private var editor: NSView?
 
     override func loadView() {
         let surface = PanelSurface(cornerRadius: ActionPanelWindow.cornerRadius)
@@ -41,7 +43,6 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
         scroll.autohidesScrollers = true
         scroll.automaticallyAdjustsContentInsets = false
 
-        let hairline = NSBox()
         hairline.boxType = .custom
         hairline.borderWidth = 0
         hairline.fillColor = Tokens.separator
@@ -80,22 +81,61 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
         field.cell?.isScrollable = true
         field.font = font
         field.textColor = Tokens.textPrimary
-        field.placeholderAttributedString = NSAttributedString(string: "Search for actions…", attributes: [
-            .font: font, .foregroundColor: Tokens.textPlaceholder, .kern: 0.1
-        ])
         field.delegate = self
         field.setAccessibilityIdentifier("helm.actionPanel.search")
+        setPlaceholder("Search for actions…")
+    }
+
+    private func setPlaceholder(_ text: String) {
+        field.placeholderAttributedString = NSAttributedString(string: text, attributes: [
+            .font: Tokens.inter(size: 13, weight: 400), .foregroundColor: Tokens.textPlaceholder, .kern: 0.1
+        ])
     }
 
     func show(_ sections: [ActionSection]) -> CGFloat {
-        self.sections = sections
+        closeEditor()
+        stack = [sections]
+        setPlaceholder("Search for actions…")
         field.stringValue = ""
         view.window?.makeFirstResponder(field)
         return render(sections)
     }
 
+    func showEditor(_ editor: NSView, height: CGFloat) {
+        closeEditor()
+        self.editor = editor
+        for subview in [scroll, hairline, field] as [NSView] { subview.isHidden = true }
+        editor.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(editor)
+        NSLayoutConstraint.activate([
+            editor.topAnchor.constraint(equalTo: view.topAnchor),
+            editor.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            editor.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            editor.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        ])
+        resize(to: height)
+    }
+
+    var isEditing: Bool { editor != nil }
+
+    func closeEditor() {
+        guard let editor else { return }
+        editor.removeFromSuperview()
+        self.editor = nil
+        for subview in [scroll, hairline, field] as [NSView] { subview.isHidden = false }
+        view.window?.makeFirstResponder(field)
+        refilter()
+    }
+
     func controlTextDidChange(_ notification: Notification) {
-        let height = render(ActionFilter.filter(sections, by: field.stringValue))
+        refilter()
+    }
+
+    private func refilter() {
+        resize(to: render(ActionFilter.filter(stack.last ?? [], by: field.stringValue)))
+    }
+
+    private func resize(to height: CGFloat) {
         guard let window = view.window else { return }
         window.setFrame(NSRect(origin: window.frame.origin, size: NSSize(width: window.frame.width, height: height)),
                         display: true)
@@ -104,21 +144,36 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         guard !textView.hasMarkedText() else { return false }
         if selector == #selector(cancelOperation(_:)) {
-            if field.stringValue.isEmpty {
-                onClose()
-            } else {
+            if !field.stringValue.isEmpty {
                 field.stringValue = ""
-                controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+                refilter()
+            } else if stack.count > 1 {
+                stack.removeLast()
+                setPlaceholder(stack.count > 1 ? "Search…" : "Search for actions…")
+                refilter()
+            } else {
+                onClose()
             }
             return true
         }
         switch SearchHeader.shortcut(in: textView, for: selector) {
         case .previousRow: select(selection - 1)
         case .nextRow: select(selection + 1)
-        case .primaryAction: if rows.indices.contains(selection) { onRun(rows[selection].action) }
+        case .primaryAction: if rows.indices.contains(selection) { run(rows[selection].action) }
         default: return false
         }
         return true
+    }
+
+    private func run(_ action: Action) {
+        guard case .submenu(let sections) = action.kind else {
+            onRun(action)
+            return
+        }
+        stack.append(sections)
+        field.stringValue = ""
+        setPlaceholder("Search…")
+        refilter()
     }
 
     private func render(_ visible: [ActionSection]) -> CGFloat {
@@ -138,7 +193,7 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
                 let rowIndex = rows.count
                 row.onClick = { [unowned self] in
                     select(rowIndex)
-                    onRun(action)
+                    run(action)
                 }
                 rows.append(row)
                 add(row, height: Self.rowHeight)

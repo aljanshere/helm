@@ -16,6 +16,8 @@ struct Options {
     var dataDirectory: String?
     var seconds = 120.0
     var count = 50
+    var aliases = 0
+    var favorites = 0
     var into: String?
     var thenType: String?
     var gap = 0.0
@@ -45,6 +47,8 @@ struct Options {
             case "--seconds": seconds = number(of: word)
             case "--gap-ms": gap = number(of: word) / 1000
             case "--n": count = Int(number(of: word).rounded(.up))
+            case "--aliases": aliases = Int(number(of: word))
+            case "--favorites": favorites = Int(number(of: word))
             default: words.append(word)
             }
         }
@@ -355,10 +359,10 @@ enum Helmctl {
             "hotkey": hotkey, "key": key, "type": type, "click": click, "warp": warp, "activate": activate,
             "ax": ax, "shot": shot, "pb": pasteboard, "watch": watch, "perf idle": perfIdle,
             "perf hotkey": perfHotkey, "perf keystroke": perfKeystroke, "perf cmdk": perfCmdK,
-            "perf settings": perfSettings, "appearance": appearance, "press": press
+            "perf settings": perfSettings, "appearance": appearance, "press": press, "seed prefs": seedPreferences
         ]
         let options = Options(Array(CommandLine.arguments.dropFirst()))
-        let name = options.words.prefix(options.words.first == "perf" ? 2 : 1).joined(separator: " ")
+        let name = options.words.prefix(["perf", "seed"].contains(options.words.first) ? 2 : 1).joined(separator: " ")
         guard let command = commands[name] else {
             fail("usage: helmctl \(commands.keys.sorted().joined(separator: "|")) [--bundle-id <id>]")
         }

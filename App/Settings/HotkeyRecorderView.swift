@@ -4,23 +4,44 @@ import SwiftUI
 
 struct HotkeyRecorderView: NSViewRepresentable {
     let saved: KeyCombo?
-    let onSave: (KeyCombo?) -> Bool
+    var accessibilityIdentifier = "helm.settings.hotkey"
+    /// Returns why the keys were refused, such as "Used by Safari", or nil once they are saved.
+    let onSave: (KeyCombo?) -> String?
 
     func makeNSView(context: Context) -> RecorderField {
-        RecorderField(saved: saved, onSave: onSave)
+        var refuse: (KeyCombo, String) -> Void = { _, _ in }
+        let field = RecorderField(saved: saved) { combo in
+            guard let reason = onSave(combo) else { return true }
+            if let combo { refuse(combo, reason) }
+            return false
+        }
+        refuse = { [unowned field] combo, reason in field.showConflict(combo, reason: reason) }
+        field.setAccessibilityIdentifier(accessibilityIdentifier)
+        return field
     }
 
     func updateNSView(_ field: RecorderField, context: Context) {}
 }
 
 final class RecorderField: NSView {
+    static var onRecordingChange: (Bool) -> Void = { _ in }
+
+    var onEscape: (() -> Void)?
+    var onEnd: (() -> Void)?
+    var onKey: () -> Void = {}
+
     private let onSave: (KeyCombo?) -> Bool
     private let caps = NSStackView()
     private let placeholder = NSTextField(
         labelWithAttributedString: NSAttributedString(string: "Record Hotkey", attributes: Tokens.secondaryText)
     )
+    private let refusal = NSTextField(labelWithString: "")
     private var model: HotkeyRecorderModel
     private var saveTimer: Timer?
+    private var conflict: KeyCombo?
+    private var reason: String?
+    private var isRecording = false
+    private var keyObservers: [NSObjectProtocol] = []
 
     init(saved: KeyCombo?, onSave: @escaping (KeyCombo?) -> Bool) {
         model = HotkeyRecorderModel(saved: saved)
@@ -34,12 +55,14 @@ final class RecorderField: NSView {
         setAccessibilityLabel("Helm Hotkey")
         setAccessibilityIdentifier("helm.settings.hotkey")
         caps.spacing = 4
-        for view in [caps, placeholder] {
+        refusal.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        for view in [caps, placeholder, refusal] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
             NSLayoutConstraint.activate([
                 view.centerXAnchor.constraint(equalTo: centerXAnchor),
-                view.centerYAnchor.constraint(equalTo: centerYAnchor)
+                view.centerYAnchor.constraint(equalTo: centerYAnchor),
+                view.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -12)
             ])
         }
         render()
@@ -55,25 +78,74 @@ final class RecorderField: NSView {
 
     override func updateLayer() {
         let focused = window?.firstResponder === self
-        layer?.borderColor = (focused ? NSColor.controlAccentColor : Tokens.border).cgColor
+        let color = conflict != nil ? Tokens.red : focused ? NSColor.controlAccentColor : Tokens.border
+        layer?.borderColor = color.cgColor
     }
 
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
     }
 
+    /// A click on the keycaps or the message lands on the field, so a table cell asks the field, not a label.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        super.hitTest(point) == nil ? nil : self
+    }
+
+    /// A table lets only its own controls take focus from a click, so the Commands page's recorder cells say yes here.
+    override func validateProposedFirstResponder(_ responder: NSResponder, for event: NSEvent?) -> Bool {
+        true
+    }
+
     override func becomeFirstResponder() -> Bool {
         needsDisplay = true
+        setRecording(window?.isKeyWindow == true)
         return true
     }
 
     override func resignFirstResponder() -> Bool {
         needsDisplay = true
+        setRecording(false)
         return true
     }
 
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+        keyObservers.forEach(NotificationCenter.default.removeObserver)
+        keyObservers = []
+        guard let newWindow else {
+            saveTimer?.invalidate()
+            setRecording(false)
+            return
+        }
+        keyObservers = [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification].map { name in
+            NotificationCenter.default.addObserver(forName: name, object: newWindow, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.setRecording(newWindow.isKeyWindow && newWindow.firstResponder === self)
+                }
+            }
+        }
+    }
+
+    private func setRecording(_ recording: Bool) {
+        guard recording != isRecording else { return }
+        isRecording = recording
+        Self.onRecordingChange(recording)
+    }
+
+    /// Shows the refused keys in red, and `reason` in their place when the field has no message line of its own.
+    func showConflict(_ combo: KeyCombo, reason: String? = nil) {
+        conflict = combo
+        self.reason = reason
+        render()
+    }
+
     override func keyDown(with event: NSEvent) {
-        receive(.key(KeyCombo(event: event)))
+        let combo = KeyCombo(event: event)
+        if let onEscape, combo == KeyCombo("esc"), model.candidate == nil {
+            onEscape()
+            return
+        }
+        receive(.key(combo))
     }
 
     /// ⌘ keys arrive here before `keyDown`, and the main menu would take ⌘, and ⌘Q otherwise.
@@ -88,6 +160,11 @@ final class RecorderField: NSView {
     }
 
     private func receive(_ event: HotkeyRecorderModel.Event) {
+        if case .key = event {
+            conflict = nil
+            reason = nil
+            onKey()
+        }
         let previous = model.saved
         if model.receive(event, at: Date()), !onSave(model.saved) {
             model = HotkeyRecorderModel(saved: previous)
@@ -109,15 +186,26 @@ final class RecorderField: NSView {
 
     /// Gives up focus, so ⌘W and ⌘Q reach the window and the main menu again.
     private func endRecording() {
-        window?.makeFirstResponder(nil)
+        guard let onEnd else {
+            window?.makeFirstResponder(nil)
+            return
+        }
+        onEnd()
     }
 
     private func render() {
-        let shown = model.shown
-        var views = Keycap.caps(for: KeyCombo(keyCode: shown.keyCode ?? 0, modifiers: shown.modifiers))
-        if shown.keyCode == nil { views.removeLast() }
+        let shown = conflict.map { ($0.modifiers, Optional($0.keyCode)) } ?? model.shown
+        var views = Keycap.caps(for: KeyCombo(keyCode: shown.1 ?? 0, modifiers: shown.0))
+        if shown.1 == nil { views.removeLast() }
+        if reason != nil { views = [] }
         caps.setViews(views, in: .center)
-        placeholder.isHidden = !views.isEmpty
-        setAccessibilityValue(model.candidate?.description ?? model.saved?.description ?? "")
+        refusal.attributedStringValue = NSAttributedString(string: reason ?? "", attributes: Tokens.errorText)
+        refusal.isHidden = reason == nil
+        placeholder.isHidden = !views.isEmpty || reason != nil
+        toolTip = reason
+        needsDisplay = true
+        setAccessibilityValue(
+            reason ?? conflict?.description ?? model.candidate?.description ?? model.saved?.description ?? ""
+        )
     }
 }

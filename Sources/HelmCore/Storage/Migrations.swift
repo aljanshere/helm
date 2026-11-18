@@ -3,7 +3,8 @@ import GRDB
 enum Migrations {
     static let all: [(id: String, migrate: @Sendable (Database) throws -> Void)] = [
         ("frecency_v1", FrecencyRepository.createTable),
-        ("settings_v1", SettingsStore.createTable)
+        ("settings_v1", SettingsStore.createTable),
+        ("preferences_v1", PreferencesRepository.createTable)
     ]
 
     static var migrator: DatabaseMigrator {

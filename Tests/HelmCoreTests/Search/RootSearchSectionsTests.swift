@@ -99,4 +99,64 @@ struct RootSearchSectionsTests {
         let after = search.sections(for: "c", items: apps, frecency: [chess.id: learned], now: now)
         #expect(after.first?.rows.first?.title == "Chess")
     }
+
+    private func item(_ title: String) throws -> RootItem {
+        try #require((apps + commands).first { $0.title == title })
+    }
+
+    @Test func favoritesComeFirstInFavoriteOrderAndShowNowhereElse() throws {
+        let chess = try item("Chess")
+        let mail = try item("Mail")
+        let preferences = [
+            chess.id: ItemPreferences(item: chess.id, favoriteOrder: 2),
+            mail.id: ItemPreferences(item: mail.id, favoriteOrder: 1)
+        ]
+        let sections = search.sections(
+            for: "", items: apps + commands, frecency: frecency(["Chess": 3]), preferences: preferences, now: now
+        )
+        #expect(sections.map(\.title) == ["Favorites", "Commands", "Applications"])
+        #expect(titles(sections)["Favorites"] == ["Mail", "Chess"])
+        let shown = sections.flatMap(\.rows).map(\.id)
+        #expect(shown.count == Set(shown).count)
+    }
+
+    @Test func itemsBoundToAHotkeyAreNotSuggested() throws {
+        let chess = try item("Chess")
+        let preferences = [chess.id: ItemPreferences(item: chess.id, hotkey: KeyCombo("ctrl+opt+cmd+f17"))]
+        let sections = search.sections(
+            for: "", items: apps, frecency: frecency(["Chess": 3, "Maps": 1]), preferences: preferences, now: now
+        )
+        #expect(titles(sections)["Suggestions"] == ["Maps"])
+    }
+
+    @Test func disabledItemsLeaveEverySection() throws {
+        let chess = try item("Chess")
+        let preferences = [chess.id: ItemPreferences(item: chess.id, favoriteOrder: 1, isEnabled: false)]
+        let root = search.sections(
+            for: "", items: apps, frecency: frecency(["Chess": 3]), preferences: preferences, now: now
+        )
+        #expect(!root.flatMap(\.rows).contains { $0.id == chess.id })
+        let typed = search.sections(for: "chess", items: apps, frecency: [:], preferences: preferences, now: now)
+        #expect(!typed.flatMap(\.rows).contains { $0.id == chess.id })
+    }
+
+    @Test(arguments: ["cc", "c", "CC"])
+    func anAliasOrItsPrefixPutsItsItemFirst(query: String) throws {
+        let calculator = try item("Calculator")
+        let preferences = [calculator.id: ItemPreferences(item: calculator.id, alias: Alias("cc"))]
+        let sections = search.sections(
+            for: query, items: apps + [Self.app("C")], frecency: frecency(["Chess": 5]), preferences: preferences,
+            now: now
+        )
+        let first = sections.first?.rows.first?.title
+        #expect(first == (query == "c" ? "C" : "Calculator"))
+        #expect(sections.first?.rows.dropFirst(query == "c" ? 1 : 0).first?.title == "Calculator")
+    }
+
+    @Test func anAliasMatchesItsItemEvenWhenNoOtherFieldDoes() throws {
+        let calculator = try item("Calculator")
+        let preferences = [calculator.id: ItemPreferences(item: calculator.id, alias: Alias("zq"))]
+        let sections = search.sections(for: "zq", items: apps, frecency: [:], preferences: preferences, now: now)
+        #expect(sections.first?.rows.map(\.title) == ["Calculator"])
+    }
 }

@@ -4,14 +4,19 @@ import SwiftUI
 final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private let onClose: () -> Void
 
-    init(page: GeneralPage, onClose: @escaping () -> Void) {
+    init(general: GeneralPage, commands: CommandsPage, onClose: @escaping () -> Void) {
         self.onClose = onClose
         let window = NSWindow(
             contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false
         )
         window.title = "Helm Settings"
         window.isReleasedWhenClosed = false
-        window.contentViewController = NSHostingController(rootView: page)
+        let content = NSHostingController(rootView: TabView {
+            general.tabItem { Label("General", systemImage: "gearshape") }
+            commands.tabItem { Label("Commands", systemImage: "command") }
+        })
+        content.sizingOptions = .preferredContentSize
+        window.contentViewController = content
         window.center()
         super.init(window: window)
         window.delegate = self

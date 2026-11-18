@@ -10,6 +10,15 @@ final class ResultRowView: NSTableRowView {
     private let fill = CALayer()
     private var iconURL: URL?
     private var isHovered = false
+    // The badge and keycaps are added on first use, so the rows of items with neither lay out as before H05.
+    private var badge: AliasBadge?
+    private var hotkeyCaps: NSStackView?
+    private var hotkey: KeyCombo?
+    // The badge sits by frame in the room this constant leaves, so a row that gains or loses an alias on reuse
+    // changes one constant instead of swapping constraints.
+    private lazy var subtitleLeading = subtitle.leadingAnchor.constraint(
+        equalTo: title.trailingAnchor, constant: Tokens.rowIconGap
+    )
 
     init() {
         super.init(frame: .zero)
@@ -25,6 +34,7 @@ final class ResultRowView: NSTableRowView {
             addSubview(view)
         }
         NSLayoutConstraint.activate([
+            subtitleLeading,
             icon.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Tokens.rowPadding),
             icon.centerYAnchor.constraint(equalTo: centerYAnchor),
             icon.widthAnchor.constraint(equalToConstant: Tokens.rowIconSize),
@@ -33,12 +43,35 @@ final class ResultRowView: NSTableRowView {
             runningDot.topAnchor.constraint(equalTo: icon.bottomAnchor, constant: 5),
             title.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: Tokens.rowIconGap),
             title.centerYAnchor.constraint(equalTo: centerYAnchor),
-            subtitle.leadingAnchor.constraint(equalTo: title.trailingAnchor, constant: Tokens.rowIconGap),
             subtitle.centerYAnchor.constraint(equalTo: centerYAnchor),
             typeLabel.leadingAnchor.constraint(greaterThanOrEqualTo: subtitle.trailingAnchor, constant: 16),
             typeLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Tokens.rowPadding),
             typeLabel.centerYAnchor.constraint(equalTo: centerYAnchor)
         ])
+    }
+
+    private func makeBadge() -> AliasBadge {
+        let badge = AliasBadge()
+        addSubview(badge)
+        self.badge = badge
+        return badge
+    }
+
+    private func makeHotkeyCaps() -> NSStackView {
+        let caps = NSStackView()
+        caps.spacing = 2
+        caps.setAccessibilityElement(true)
+        caps.setAccessibilityRole(.group)
+        caps.setAccessibilityIdentifier("helm.rowHotkey")
+        caps.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(caps)
+        NSLayoutConstraint.activate([
+            caps.trailingAnchor.constraint(equalTo: typeLabel.leadingAnchor, constant: -Tokens.rowPadding),
+            caps.leadingAnchor.constraint(greaterThanOrEqualTo: title.trailingAnchor, constant: 16),
+            caps.centerYAnchor.constraint(equalTo: centerYAnchor)
+        ])
+        hotkeyCaps = caps
+        return caps
     }
 
     @available(*, unavailable)
@@ -49,10 +82,24 @@ final class ResultRowView: NSTableRowView {
         set { runningDot.isHidden = !newValue }
     }
 
-    func configure(_ item: RootItem) {
+    func configure(_ item: RootItem, preferences: ItemPreferences?) {
         isHovered = false
         updateFill(fading: false)
         title.attributedStringValue = NSAttributedString(string: item.title, attributes: Tokens.bodyText)
+        let alias = preferences?.alias
+        if badge?.alias != alias, badge != nil || alias != nil {
+            let badge = badge ?? makeBadge()
+            badge.alias = alias
+            let room = alias == nil ? 0 : Tokens.rowPadding + badge.width
+            subtitleLeading.constant = Tokens.rowIconGap + room
+        }
+        if hotkey != preferences?.hotkey {
+            hotkey = preferences?.hotkey
+            let caps = hotkeyCaps ?? makeHotkeyCaps()
+            caps.setViews(hotkey.map(Keycap.caps(for:)) ?? [], in: .center)
+            caps.setAccessibilityValue(hotkey?.description)
+        }
+        hotkeyCaps?.isHidden = !isSelected || hotkey == nil
         subtitle.attributedStringValue = NSAttributedString(
             string: item.subtitle ?? "", attributes: Tokens.secondaryText
         )
@@ -74,7 +121,10 @@ final class ResultRowView: NSTableRowView {
     }
 
     override var isSelected: Bool {
-        didSet { updateFill(fading: false) }
+        didSet {
+            updateFill(fading: false)
+            hotkeyCaps?.isHidden = !isSelected || hotkey == nil
+        }
     }
 
     override func layout() {
@@ -83,6 +133,11 @@ final class ResultRowView: NSTableRowView {
         CATransaction.setDisableActions(true)
         fill.frame = bounds
         CATransaction.commit()
+        guard let badge, !badge.isHidden else { return }
+        badge.frame = NSRect(
+            x: title.frame.maxX + Tokens.rowPadding, y: ((bounds.height - AliasBadge.height) / 2).rounded(),
+            width: badge.width, height: AliasBadge.height
+        )
     }
 
     override func updateTrackingAreas() {

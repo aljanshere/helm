@@ -2,7 +2,7 @@ import FuzzyMatch
 import Foundation
 
 public enum MatchField: Sendable {
-    case title, subtitle, keyword, bundleID
+    case alias, title, subtitle, keyword, bundleID
 }
 
 public struct Match: Equatable, Sendable {

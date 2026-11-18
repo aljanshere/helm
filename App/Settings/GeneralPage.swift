@@ -11,7 +11,7 @@ struct GeneralPage: View {
     ]
 
     let hotkey: KeyCombo?
-    let setHotkey: (KeyCombo?) -> Bool
+    let setHotkey: (KeyCombo?) -> String?
     let setShowMenuBarIcon: (Bool) -> Void
     let setPopToRootTimeout: (Int) -> Void
     @State var showMenuBarIcon: Bool
