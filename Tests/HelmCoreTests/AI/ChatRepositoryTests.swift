@@ -51,11 +51,21 @@ struct ChatRepositoryTests {
     @Test func sessionAndFolderPersist() throws {
         let repository = try ChatRepository(database)
         let chat = try repository.createChat(folder: "~", at: start)
+        try repository.setFolder("/tmp", for: chat.id)
         try repository.setSession("abc", for: chat.id)
         try repository.setFolder("/tmp", for: chat.id)
         let reopened = try ChatRepository(database)
         #expect(reopened[chat.id]?.sessionID == "abc")
         #expect(reopened[chat.id]?.folder == "/tmp")
+    }
+
+    @Test func aNewFolderDropsTheSession() throws {
+        let repository = try ChatRepository(database)
+        let chat = try repository.createChat(folder: "~", at: start)
+        try repository.setSession("abc", for: chat.id)
+        try repository.setFolder("/tmp", for: chat.id)
+        #expect(repository[chat.id]?.sessionID == nil)
+        #expect(try ChatRepository(database)[chat.id]?.sessionID == nil)
     }
 
     @Test func deletingAChatDeletesItsMessages() throws {

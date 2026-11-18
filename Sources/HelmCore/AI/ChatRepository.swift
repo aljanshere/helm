@@ -184,8 +184,17 @@ public final class ChatRepository {
         try update(chat, column: "session_id", value: sessionID) { $0.sessionID = sessionID }
     }
 
+    /// Claude Code keeps its sessions per working folder, so a new folder drops the session to resume.
     public func setFolder(_ folder: String, for chat: ChatID) throws {
-        try update(chat, column: "folder", value: folder) { $0.folder = folder }
+        guard let index = chats.firstIndex(where: { $0.id == chat }) else { throw MissingChat() }
+        guard chats[index].folder != folder else { return }
+        try writer.write { db in
+            try db.execute(
+                sql: "UPDATE ai_chats SET folder = ?, session_id = NULL WHERE id = ?", arguments: [folder, chat.raw]
+            )
+        }
+        chats[index].folder = folder
+        chats[index].sessionID = nil
     }
 
     public func delete(_ chat: ChatID) throws {
