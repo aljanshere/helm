@@ -8,7 +8,10 @@ func combo(_ text: String) -> KeyCombo {
 let functionKeyCodes = Set((1...20).compactMap { KeyCombo.keyCodes["f\($0)"] })
 
 /// Function keys carry the fn flag, as a real keyboard sends them; without it Carbon never matches an F19 hotkey.
-func postKey(_ keyCode: UInt16, modifiers: Modifiers = [], text: String? = nil, directions: [Bool] = [true, false]) {
+func postKey(
+    _ keyCode: UInt16, modifiers: Modifiers = [], text: String? = nil, directions: [Bool] = [true, false],
+    isRepeat: Bool = false
+) {
     var flags = [(Modifiers.ctrl, CGEventFlags.maskControl), (.opt, .maskAlternate), (.shift, .maskShift),
                  (.cmd, .maskCommand)].filter { modifiers.contains($0.0) }.reduce(CGEventFlags()) { $0.union($1.1) }
     if functionKeyCodes.contains(keyCode) { flags.insert(.maskSecondaryFn) }
@@ -17,6 +20,7 @@ func postKey(_ keyCode: UInt16, modifiers: Modifiers = [], text: String? = nil, 
             fail("could not create a key event")
         }
         event.flags = flags
+        if isRepeat { event.setIntegerValueField(.keyboardEventAutorepeat, value: 1) }
         if let text {
             let units = Array(text.utf16)
             event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)

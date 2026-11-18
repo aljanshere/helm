@@ -34,7 +34,7 @@
 #   perf sampler --n <count>         with the launcher hidden: hotkey, type "pick color", ↵ to the loupe on screen, then Esc; p50 and p95 over <count> picks
 #   hid mapping                      every keyboard service's UserKeyMapping from hidutil, in hex, and how many are Helm's Caps Lock to F18
 #   capslock                         whether Caps Lock is on
-#   tap listen --key '<steps>' [--into <bundle id>]  post steps such as 'f18:down j f18:up' and print the keys apps receive, with their modifiers
+#   tap listen --key '<steps>' [--into <bundle id>]  post steps such as 'f18:down j f18:up' (:repeat posts an auto-repeat down) and print the keys apps receive, with their modifiers
 # Every command takes --bundle-id <id> (default com.aljan.helm.verify).
 set -euo pipefail
 dir=$(cd "$(dirname "$0")" && pwd)

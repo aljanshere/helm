@@ -47,8 +47,8 @@ func capsLock(_ options: Options) {
     emit(["on": CGEventSource.flagsState(.hidSystemState).contains(.maskAlphaShift)])
 }
 
-/// Each step is a key combination, optionally with `:down` or `:up`, such as `f18:down j f18:up`. A listen-only
-/// tap after every session tap, Helm's included, records what apps receive.
+/// Each step is a key combination, optionally with `:down`, `:repeat` (an auto-repeat down) or `:up`, such as
+/// `f18:down j f18:up`. A listen-only tap after every session tap, Helm's included, records what apps receive.
 func tapListen(_ options: Options) {
     guard options.words == ["tap", "listen"], let keys = options.keys else {
         fail("usage: helmctl tap listen --key '<step> <step> ...' --into <bundle id>")
@@ -58,11 +58,11 @@ func tapListen(_ options: Options) {
         let parts = step.split(separator: ":").map(String.init)
         let directions: [Bool] = switch parts.dropFirst().first {
         case nil: [true, false]
-        case "down": [true]
+        case "down", "repeat": [true]
         case "up": [false]
-        default: fail("\(step) is not <combo>, <combo>:down, or <combo>:up")
+        default: fail("\(step) is not <combo>, <combo>:down, <combo>:repeat, or <combo>:up")
         }
-        return (combo(parts[0]), directions)
+        return (combo(parts[0]), directions, parts.dropFirst().first == "repeat")
     }
     let mask = [CGEventType.keyDown, .keyUp].reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }
     guard let tap = CGEvent.tapCreate(
@@ -73,8 +73,8 @@ func tapListen(_ options: Options) {
         }, userInfo: nil
     ) else { fail("macOS refused the listen tap") }
     CFRunLoopAddSource(CFRunLoopGetCurrent(), CFMachPortCreateRunLoopSource(nil, tap, 0), .commonModes)
-    for (pressed, directions) in steps {
-        postKey(pressed.keyCode, modifiers: pressed.modifiers, directions: directions)
+    for (pressed, directions, isRepeat) in steps {
+        postKey(pressed.keyCode, modifiers: pressed.modifiers, directions: directions, isRepeat: isRepeat)
         RunLoop.current.run(until: Date().addingTimeInterval(0.05))
     }
     RunLoop.current.run(until: Date().addingTimeInterval(0.5))
