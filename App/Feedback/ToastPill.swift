@@ -2,7 +2,15 @@ import AppKit
 
 final class ToastPill: NSView {
     enum Style {
-        case success, failure
+        case success, warning, failure
+
+        var color: NSColor {
+            switch self {
+            case .success: Tokens.green
+            case .warning: Tokens.yellow
+            case .failure: Tokens.red
+            }
+        }
     }
 
     private static let duration: TimeInterval = 3
@@ -52,7 +60,7 @@ final class ToastPill: NSView {
 
     func show(_ text: String, style: Style) {
         dismissal?.cancel()
-        let color = style == .success ? Tokens.green : Tokens.red
+        let color = style.color
         effectiveAppearance.performAsCurrentDrawingAppearance {
             indicator.layer?.backgroundColor = color.cgColor
             indicator.layer?.shadowColor = color.cgColor

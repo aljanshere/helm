@@ -298,7 +298,7 @@ extension PanelController {
     }
 
     private func handle(_ shortcut: Shortcut) -> Bool {
-        if handleOnForm(shortcut) || moveArgumentFocus(shortcut) { return true }
+        if handleOnForm(shortcut) || moveArgumentFocus(shortcut) || shortcut == .nextField && quickAI() { return true }
         switch shortcut {
         case .previousRow: activeList?.moveSelection(by: -1)
         case .nextRow: activeList?.moveSelection(by: 1)

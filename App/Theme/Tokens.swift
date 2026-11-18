@@ -14,6 +14,8 @@ enum Tokens {
     static let selection10 = foreground(0.1)
     static let green = appearanceColor(dark: 0x59D499, light: 0x006B4F)
     static let red = appearanceColor(dark: 0xFF6363, light: 0xB12424)
+    // [U] the target app's warning yellow, not measured live.
+    static let yellow = appearanceColor(dark: 0xFFC531, light: 0x9A6700)
 
     static let windowRadius: CGFloat = 26
     static let headerHeight: CGFloat = 64
@@ -61,13 +63,23 @@ enum Tokens {
     }
 
     static func registerFonts() throws {
-        guard let url = Bundle.main.url(forResource: "InterVariable", withExtension: "ttf") else {
-            throw CocoaError(.fileNoSuchFile)
+        for name in ["InterVariable", "JetBrainsMono-Regular"] {
+            guard let url = Bundle.main.url(forResource: name, withExtension: "ttf") else {
+                throw CocoaError(.fileNoSuchFile)
+            }
+            var error: Unmanaged<CFError>?
+            guard CTFontManagerRegisterFontsForURL(url as CFURL, .process, &error) else {
+                throw error?.takeRetainedValue() ?? CocoaError(.fileReadUnknown)
+            }
         }
-        var error: Unmanaged<CFError>?
-        guard CTFontManagerRegisterFontsForURL(url as CFURL, .process, &error) else {
-            throw error?.takeRetainedValue() ?? CocoaError(.fileReadUnknown)
+    }
+
+    /// Code blocks in AI Chat.
+    static func mono(size: CGFloat) -> NSFont {
+        guard let font = NSFont(name: "JetBrainsMono-Regular", size: size) else {
+            preconditionFailure("JetBrainsMono-Regular is not registered")
         }
+        return font
     }
 
     static func inter(size: CGFloat, weight: CGFloat) -> NSFont {

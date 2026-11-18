@@ -1,0 +1,167 @@
+import AppKit
+import HelmCore
+
+extension AIChatWindowController {
+    func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+        let isNewline = selector == #selector(NSResponder.insertNewline(_:))
+        let isLineBreak = selector == #selector(NSResponder.insertLineBreak(_:))
+        guard isNewline || isLineBreak else { return false }
+        if isLineBreak || NSApp.currentEvent?.modifierFlags.contains(.shift) == true {
+            textView.insertText("\n", replacementRange: textView.selectedRange())
+        } else {
+            send(textView.string)
+        }
+        return true
+    }
+
+    func send(_ raw: String) {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        guard active == nil else {
+            NSSound.beep()
+            return
+        }
+        let chat: ChatID
+        do {
+            chat = try selected ?? repository.createChat(folder: "~").id
+            try repository.append(.user, text, to: chat)
+        } catch {
+            log.error("ai.message.save failed: \(error, privacy: .public)")
+            showToast("Failed to Save Message", style: .failure)
+            return
+        }
+        input.string = ""
+        select(chat)
+        log.notice("ai.sent chat=\(chat.raw, privacy: .public) lines=\(text.split(separator: "\n").count)")
+        startReply(in: chat)
+    }
+
+    private func startReply(in chatID: ChatID) {
+        guard let chat = repository[chatID], let choice = currentChoice,
+              let config = providers.first(where: { $0.id == choice.providerID }) else {
+            showToast("Add an AI Provider in Settings", style: .failure)
+            return
+        }
+        if config.kind == .claudeCode, environment.claudeExecutable == nil {
+            showToast("Claude Code Is Not Installed", style: .failure)
+            return
+        }
+        let provider: any ChatProvider
+        do {
+            let apiKey = config.kind == .claudeCode ? nil : try keychain.key(for: config.id)
+            provider = try config.provider(
+                model: choice.model, apiKey: apiKey, baseURLOverride: environment.baseURLOverride,
+                claudeExecutable: environment.claudeExecutable ?? URL(fileURLWithPath: "/usr/bin/false"),
+                folder: URL(fileURLWithPath: (chat.folder as NSString).expandingTildeInPath)
+            )
+        } catch let error as AIProviderConfig.SetupError {
+            showToast(error.message, style: .failure)
+            return
+        } catch {
+            log.error("ai.key.read failed: \(error, privacy: .public)")
+            showToast("Failed to Read the API Key", style: .failure)
+            return
+        }
+        let invocation = provider.invocation(history: ChatMessage.turns(messages), sessionID: chat.sessionID)
+        active = ActiveReply(chat: chatID, provider: provider.name)
+        log.notice("ai.reply.started provider=\(provider.name, privacy: .public) resumes=\(chat.sessionID != nil)")
+        let task = Task { [weak self] in
+            guard let self else { return }
+            await stream(invocation, from: provider)
+        }
+        active?.task = task
+    }
+
+    /// A request that fails before the reply starts is retried once with a warning toast.
+    private func stream(_ invocation: ChatInvocation, from provider: any ChatProvider) async {
+        for attempt in 1...2 {
+            do {
+                for try await batch in ProviderClient.stream(invocation, parser: provider.makeParser()) {
+                    apply(batch)
+                    guard active != nil else { return }
+                }
+                if active != nil { apply(.init(events: [.failed("The reply ended early.")], arrived: 0)) }
+                return
+            } catch let failure as ProviderClient.RequestFailure {
+                guard active != nil else { return }
+                let what = failure.status.map { "Error \($0)" } ?? "Is Not Reachable"
+                log.error("""
+                    ai.request.failed provider=\(provider.name, privacy: .public) \
+                    status=\(failure.status ?? 0) attempt=\(attempt) reason=\(failure.reason, privacy: .public)
+                    """)
+                if attempt == 1, active?.reply.hasStarted == false {
+                    showToast("\(provider.name) \(what), Retrying", style: .warning)
+                    continue
+                }
+                showToast("\(provider.name) \(what)", style: .failure)
+                active = nil
+                return
+            } catch {
+                return
+            }
+        }
+    }
+
+    private func apply(_ batch: ProviderClient.Batch) {
+        guard var current = active else { return }
+        var saved = false
+        for step in batch.events.flatMap({ current.reply.apply($0) }) where perform(step, in: current) {
+            saved = true
+        }
+        active = current.reply.isDone ? nil : current
+        guard selected == current.chat else { return }
+        if saved {
+            reloadMessages()
+            chatList.reloadData()
+        } else {
+            transcript.showDraft(current.reply.draft)
+        }
+        transcript.displayIfNeeded()
+        log.notice("ai.text_drawn length=\(self.transcript.text.count)")
+        guard !current.drawnText, !current.reply.draft.isEmpty || saved, batch.arrived > 0 else { return }
+        active?.drawnText = true
+        let elapsed = (ProcessInfo.processInfo.systemUptime - batch.arrived) * 1000
+        perfLog.notice("ai_first_token_ms=\(elapsed, format: .fixed(precision: 2))")
+    }
+
+    /// Returns true when the step saved a message.
+    private func perform(_ step: ChatReply.Step, in current: ActiveReply) -> Bool {
+        switch step {
+        case .session(let id):
+            do {
+                try repository.setSession(id, for: current.chat)
+            } catch {
+                log.error("ai.session.save failed: \(error, privacy: .public)")
+            }
+        case .save(let role, let text):
+            do {
+                try repository.append(role, text, to: current.chat)
+                return true
+            } catch {
+                log.error("ai.message.save failed: \(error, privacy: .public)")
+                showToast("Failed to Save Reply", style: .failure)
+            }
+        case .finished:
+            log.notice("ai.reply.finished chat=\(current.chat.raw, privacy: .public)")
+        case .failed(let message):
+            log.error("ai.reply.failed provider=\(current.provider, privacy: .public) \(message, privacy: .public)")
+            showToast("\(current.provider): \(message)", style: .failure)
+        }
+        return false
+    }
+
+    /// Closing the window stops the reply and keeps the text that arrived.
+    func stopReply() {
+        guard var current = active else { return }
+        active = nil
+        current.task?.cancel()
+        for case let .save(role, text) in current.reply.apply(.failed("Stopped")) {
+            do {
+                try repository.append(role, text, to: current.chat)
+            } catch {
+                log.error("ai.message.save failed: \(error, privacy: .public)")
+            }
+        }
+        log.notice("ai.reply.stopped chat=\(current.chat.raw, privacy: .public)")
+    }
+}
