@@ -1472,11 +1472,11 @@ These questions were settled before the plan. None has a branch or SHA, because 
 
 - **Spotlight query API.** `/tmp/helm-proto/mdq.swift` on 2026-11-17, macOS 27.2.1, M4 Pro. `MDQuery` with `MDQuerySetMaxCount(200)`, synchronous and warm, took 13 to 35 ms for 1 or 2 letter queries and 100 to 250 ms for "read" and "package.json". The first cold run took 1.6 s. `NSMetadataQuery` worked on 27.2.1 but took 5.1 s for "re" and has no maximum count. The "zero results on 26.5" report did not reproduce. Decision is `MDQuery`, async, cancelled on each keystroke, in Search Files only. H16 copies the script into `scripts/proto/`.
 - **Pasteboard access.** `/tmp/helm-proto/pb.swift` read `NSPasteboard.accessBehavior` as `alwaysAllow` (2) for the terminal.
+- **Helm's background pasteboard read (H18).** On 2026-11-18 in `helm-vm` (macOS 27.2), Helm Verify at `6ee6692` logged `clipboard.access_behavior=2` (`alwaysAllow`) at launch. Copying text in TextEdit stored it within 8 ms of the poll, and macOS showed no alert or prompt: the window list held no alert window, and the whole-screen capture `/tmp/helm-verify-evidence/h18/h18-access-first-read.png` shows none.
 - **the target app window behavior.** `/tmp/probe-full.swift` and `/tmp/probe6.swift`, driven with `CGEvent` and `CGWindowListCopyWindowInfo` against the target app 2.11.1 on three screens. the target app never activates itself. It opens on the screen under the pointer, centered on `screen.frame`, with the top gap `0.27 × (height − 475)` (137 points on 1512 by 982, 163 on 1920 by 1080). The hotkey toggles it. Esc clears text first and hides second. Another app activating hides it. ⌘K is a 350-wide child window at layer 8, anchored 8 points inside the bottom-right corner. Results are in `target-focus-screens.md`.
 
 These stay unproven, and the PR named settles each one:
 
-- What macOS 27.2.1 does on Helm's first background pasteboard read (H18, first Build box).
 - Whether `.headerView` matches the target app's launcher backdrop (H01 review gate).
 - The ⌘K search field position and the HUD position and duration (H03, first Build box).
 - What Carbon does when Helm and the target app both register ⌥Space (Aljan quits the target app for daily use; verify runs avoid it with `ctrl+opt+cmd+f19`).

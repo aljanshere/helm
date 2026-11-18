@@ -434,6 +434,7 @@ When the panel hides, Helm schedules a pop to root. The delay starts as the time
 | ↵ | Primary action |
 | ⌘↵ | Secondary action |
 | ⇧⌘↵ | Third action, such as Paste and Keep Window Open |
+| ⌥↵ | Paste as plain text |
 | ↑, ↓, ⌃P, ⌃N | Previous or next row |
 | ←, → | Previous or next cell in a grid; elsewhere the field moves its cursor |
 | ⌘↑, ⌘↓ | Previous or next section |
@@ -689,7 +690,8 @@ H12 ships these choices, each [U], not measured live in the target app:
 - **Actions.** ↵ **Paste** (moves the entry to the top), ⌘↵ **Copy to Clipboard**, ⌥↵ **Paste as Plain Text**, ⌘. **Pin**, ⌃X **Delete**, ⌃⇧X **Delete All** (with confirmation).
 - **Retention.** 1 day, 7 days, 1 month, 3 months (default), 1 year, or unlimited. Pinned entries never expire. Helm deletes expired entries at launch and every 24 hours.
 - **Search.** FTS5 over the entry text.
-- **Pasteboard privacy.** macOS 26 added `NSPasteboard.accessBehavior` and can alert when an app reads the pasteboard without a paste action. The terminal reads `alwaysAllow` on 27.2.1 [V]. What macOS does on Helm's first programmatic read is [U, H18]. If macOS alerts, the Clipboard settings page shows the current access behavior and how to allow it in System Settings.
+- **Pasteboard privacy.** macOS 26 added `NSPasteboard.accessBehavior` and can alert when an app reads the pasteboard without a paste action. The terminal reads `alwaysAllow` on 27.2.1 [V]. Helm reads `alwaysAllow` too, and macOS shows no alert on its background reads (H18, `helm-vm` on 27.2, 2026-11-18) [V]. The Clipboard settings page shows the current access behavior, and how to allow Helm in System Settings when it is not allowed.
+- **Helm's own writes.** A paste's write carries `org.nspasteboard.TransientType`, and the restore that follows is skipped by its `changeCount`, so neither enters the history. A copy that lands less than 500 ms before a Helm paste is overwritten before the watcher reads it, so it is not stored, though the restore puts it back on the pasteboard.
 - **Permissions.** Accessibility for Paste. Copy works without it.
 
 ### Snippets
@@ -726,7 +728,7 @@ H12 ships these choices, each [U], not measured live in the target app:
 | Paste in emoji, clipboard history, and snippets | Accessibility | First Paste | Permission screen; Copy still works |
 | Snippet expansion | Input Monitoring and Accessibility | Turning on **Expand Keywords** | No expansion; the Snippets page shows why |
 | Hyper key | Accessibility | Turning on the Hyper key | The switch stays off |
-| Clipboard history | Pasteboard access, behavior [U] | First background read | See Clipboard history |
+| Clipboard history | None; macOS allows background reads on 27.2 [V] | Never | See Clipboard history |
 | AI chat | Network only | Never | Failure toast |
 
 Helm is signed with one stable identity, so macOS keeps these grants across rebuilds. An ad-hoc signature changes on every build and macOS drops the grants each time.
@@ -791,6 +793,8 @@ CREATE TABLE clipboard_representations (
 ) STRICT, WITHOUT ROWID;
 
 CREATE VIRTUAL TABLE clipboard_fts USING fts5(text, content='clipboard_entries', content_rowid='rowid');
+-- Insert and delete triggers keep clipboard_fts in step; an entry's text never changes.
+-- title holds the first line, the file name, or "Image", so the list never reads text.
 
 CREATE TABLE snippets (
 	id TEXT NOT NULL PRIMARY KEY,
