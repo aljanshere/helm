@@ -140,7 +140,10 @@ final class ChatTranscriptView: NSScrollView, NSTextViewDelegate {
                     Tokens.inter(size: 14, weight: 400), toHaveTrait: .italicFontMask
                 )
             }
-            if let link = run.link { attributes[.link] = link }
+            // A reply could link file: or app URL schemes, which a click would open.
+            if let link = run.link, ["http", "https", "mailto"].contains(link.scheme?.lowercased()) {
+                attributes[.link] = link
+            }
             result.append(NSAttributedString(string: String(parsed[run.range].characters), attributes: attributes))
         }
         return result

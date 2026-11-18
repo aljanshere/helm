@@ -56,7 +56,7 @@ public struct AIProviderConfig: Codable, Equatable, Identifiable, Sendable {
                 model: model == Self.claudeCodeDefaultModel ? nil : model
             )
         }
-        guard let url = baseURLOverride ?? URL(string: baseURL), url.scheme != nil else {
+        guard let url = baseURLOverride ?? URL(string: baseURL), Self.isSafe(url) else {
             throw SetupError(message: "\(name) Has No Valid Base URL")
         }
         let key = apiKey.flatMap { $0.isEmpty ? nil : $0 }
@@ -65,6 +65,15 @@ public struct AIProviderConfig: Codable, Equatable, Identifiable, Sendable {
         }
         guard let key else { throw SetupError(message: "Add an API Key for \(name) in Settings") }
         return AnthropicProvider(apiKey: key, model: model, baseURL: url)
+    }
+
+    /// The key travels in a header, so plain http is allowed only to this Mac.
+    static func isSafe(_ url: URL) -> Bool {
+        switch url.scheme?.lowercased() {
+        case "https": url.host() != nil
+        case "http": ["localhost", "127.0.0.1", "::1"].contains(url.host()?.lowercased())
+        default: false
+        }
     }
 }
 

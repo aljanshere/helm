@@ -133,6 +133,14 @@ struct AIProviderConfigTests {
             )
         }
     }
+
+    @Test(arguments: ["http://api.example.com/v1", "ftp://localhost/v1", "file:///tmp/v1", "https:///v1"])
+    func anUnsafeBaseURLIsASetupError(baseURL: String) {
+        let config = AIProviderConfig(id: "o", kind: .openAICompatible, name: "Open", baseURL: baseURL, models: ["m"])
+        #expect(throws: AIProviderConfig.SetupError(message: "Open Has No Valid Base URL")) {
+            try config.provider(model: "m", apiKey: "k", baseURLOverride: nil, claudeExecutable: claude, folder: folder)
+        }
+    }
 }
 
 struct ChatMarkdownTests {
