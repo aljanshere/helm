@@ -42,29 +42,35 @@ if [ "$(cat "$bin/helmctl.hash" 2> /dev/null)" != "$hash" ]; then
   echo "$hash" > "$bin/helmctl.hash"
 fi
 guest() { "$dir/vmssh" -- "$@"; }
+# In a UTF-8 locale bash 3.2's %q escapes only part of a multibyte character, and tart exec turns the invalid UTF-8
+# left behind into U+FFFD. In the C locale %q escapes every non-ASCII byte, so the command crosses as plain ASCII.
+quote() (
+  LC_ALL=C
+  printf %q "$1"
+)
 if [ "$(guest "cat $bin/helmctl.hash 2> /dev/null" || true)" != "$hash" ]; then
   tar -C "$bin" -cf - helmctl helmctl.hash | guest "mkdir -p $bin && tar -C $bin -xf -"
 fi
 if [ "${1:-}" = "launch" ] && [ -d "${2:-}" ]; then
   app=$(cd "$2" && pwd)
   tar -C "$(dirname "$app")" -cf - "$(basename "$app")" |
-    guest "mkdir -p $(printf '%q' "$(dirname "$app")") && rm -rf $(printf '%q' "$app") && tar -C $(printf '%q' "$(dirname "$app")") -xf -"
+    guest "mkdir -p $(quote "$(dirname "$app")") && rm -rf $(quote "$app") && tar -C $(quote "$(dirname "$app")") -xf -"
 fi
 quoted=""
 previous=""
 for arg in "$@"; do
   if [ "$previous" = "--script" ] && [ -f "$arg" ]; then
     script=/tmp/helm-verify/scripts/$(basename "$arg")
-    guest "mkdir -p /tmp/helm-verify/scripts && cat > $(printf '%q' "$script")" < "$arg"
+    guest "mkdir -p /tmp/helm-verify/scripts && cat > $(quote "$script")" < "$arg"
     arg=$script
   fi
-  quoted+=" $(printf '%q' "$arg")"
+  quoted+=" $(quote "$arg")"
   previous=$arg
 done
 status=0
 guest "$bin/helmctl$quoted" || status=$?
 if [ "$status" = 0 ] && [ "${1:-}" = "shot" ]; then
   mkdir -p "$(dirname "$2")"
-  guest "cat $(printf '%q' "$2")" > "$2"
+  guest "cat $(quote "$2")" > "$2"
 fi
 exit "$status"
