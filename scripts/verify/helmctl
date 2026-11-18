@@ -20,6 +20,7 @@
 #   perf hotkey --n <count>          hotkey to panel on screen, p50 and p95 over <count> opens, as JSON
 #   perf keystroke --script <file>   type each line into the panel (copied to the VM's /tmp), p50 and p95 keystroke_render_ms
 #   perf settings --n <count>        ⌘, in the launcher to the Settings window on screen, p50 and p95 over <count> opens
+#   perf window --hotkey <combo> --n <count>  the hotkey to the Helm window it shows (such as opt+n for notes) on screen, after one untimed open
 #   appearance dark|light           set the system appearance; teardown puts back the one the lane started with
 #   seed prefs --data <dir> --aliases <n> --favorites <n>  write aliases and favorites for installed apps into a data folder Helm opened once
 #   seed quicklinks --data <dir> --count <n> [--fallback]  write n quicklinks into a data folder Helm opened once (relaunch to read them); --fallback gives each one argument, the alias fb<i>, and a fallback order
@@ -31,6 +32,9 @@
 #   windows                          every on-screen window with its owner process name, as JSON
 #   caret                            the focused field's frame and its field editor's rect for the selection, as JSON
 #   perf sampler --n <count>         with the launcher hidden: hotkey, type "pick color", ↵ to the loupe on screen, then Esc; p50 and p95 over <count> picks
+#   hid mapping                      every keyboard service's UserKeyMapping from hidutil, in hex, and how many are Helm's Caps Lock to F18
+#   capslock                         whether Caps Lock is on
+#   tap listen --key '<steps>' [--into <bundle id>]  post steps such as 'f18:down j f18:up' and print the keys apps receive, with their modifiers
 # Every command takes --bundle-id <id> (default com.aljan.helm.verify).
 set -euo pipefail
 dir=$(cd "$(dirname "$0")" && pwd)

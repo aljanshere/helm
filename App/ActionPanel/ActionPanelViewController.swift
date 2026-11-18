@@ -1,5 +1,6 @@
 import AppKit
 import HelmCore
+import NotesUI
 
 final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
     private static let fieldHeight: CGFloat = 40
@@ -21,7 +22,7 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
     private var editor: NSView?
 
     override func loadView() {
-        let surface = PanelSurface(cornerRadius: ActionPanelWindow.cornerRadius)
+        let surface = NSView()
         surface.setAccessibilityElement(true)
         surface.setAccessibilityRole(.group)
         surface.setAccessibilityIdentifier("helm.actionPanel")
@@ -69,7 +70,7 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
             field.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -Self.fieldPadding),
             field.centerYAnchor.constraint(equalTo: surface.bottomAnchor, constant: -Self.fieldHeight / 2)
         ])
-        view = surface
+        view = PanelSurface(cornerRadius: ActionPanelWindow.cornerRadius, content: surface)
     }
 
     private func configureField() {

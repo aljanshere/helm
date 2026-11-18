@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let policy = ActivationPolicy()
     private let statusItem = StatusItemController()
     private var panelController: PanelController?
+    private var notes: NotesController?
     private var hotkeyCenter: HotkeyCenter?
     private var settings: SettingsStore?
     private var settingsWindow: SettingsWindowController?
@@ -17,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var currency: CurrencyRatesRepository?
     private var currencyRefresh: Task<Void, Never>?
     private var currencyTimer: Timer?
+    private let hyperKey = HyperKeyController(thread: EventTapThread())
 
     static func main() {
         let app = NSApplication.shared
@@ -44,15 +46,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             preferences = try PreferencesRepository(database)
             quicklinks = try QuicklinksRepository(database)
             currency = try CurrencyRatesRepository(database)
+            notes = try NotesController(dataDirectory: dataDirectory)
         } catch {
             exitWithFault("data directory failed: \(error.localizedDescription)")
         }
         NSApp.mainMenu = MainMenu.make()
-        appLog.notice("""
-            permissions accessibility=\(AXIsProcessTrusted()) \
-            input_monitoring=\(CGPreflightListenEventAccess()) \
-            screen_recording=\(CGPreflightScreenCaptureAccess())
-            """)
+        logPermissions()
         do {
             try Tokens.registerFonts()
         } catch {
@@ -66,11 +65,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             hotkeys: center, settings: settings, policy: policy
         )
         WindowManagementCommands.forgetWindowsOfQuitApps()
-        panelController?.search.rates = currency?.rates
-        // After a failed fetch, each panel show retries, and the repository holds retries to one an hour.
-        panelController?.onShow = { [unowned self] in refreshCurrency() }
-        refreshCurrency()
+        startCurrency()
         self.settings = settings
+        panelController?.onNotesCommand = { [unowned self] in notes?.run($0) }
+        // A crash leaves the mapping set, so every launch puts it back in line with the setting.
+        hyperKey.apply(enabled: settings.value(.hyperKeyEnabled), includeShift: settings.value(.hyperKeyIncludeShift))
         // With no working hotkey, the menu bar item is the way into Settings to pick another one.
         statusItem.isShown = !hotkeyRegistered || settings.value(.showMenuBarIcon)
         appearanceObservation = Tokens.logAppearanceChanges(to: appLog)
@@ -127,6 +126,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 
+    private func startCurrency() {
+        panelController?.search.rates = currency?.rates
+        // After a failed fetch, each panel show retries, and the repository holds retries to one an hour.
+        panelController?.onShow = { [unowned self] in refreshCurrency() }
+        refreshCurrency()
+    }
+
     /// Single-flight: a refresh asked for while one runs is dropped, so two fetches never overlap.
     private func refreshCurrency() {
         guard currencyRefresh == nil, let currency else { return }
@@ -178,15 +184,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
+    /// A Caps Lock left mapped to F18 with no tap to read it would do nothing.
+    func applicationWillTerminate(_ notification: Notification) {
+        hyperKey.apply(enabled: false, includeShift: false)
+    }
+
     @objc func openLauncher(_ sender: Any?) {
         panelController?.open()
+    }
+
+    @objc func toggleNotes(_ sender: Any?) {
+        notes?.run(.toggle)
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        notes?.terminate(sender) ?? .terminateNow
     }
 
     @objc func openSettings(_ sender: Any?) {
         guard let controller = settingsWindow ?? makeSettingsWindow() else { return }
         settingsWindow = controller
         policy.update { $0.open("settings") }
-        panelController?.close()
+        panelController?.closeForHelmWindow()
         controller.showWindow(nil)
         // AppKit counts Helm active until the hidden launcher hands focus back, and until then it sends no
         // activation. Plain `activate()` then defers to the app the user was in, so Settings would open behind it.
@@ -224,7 +243,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             orderFallbacks: panelController.orderFallbacks,
             preferences: panelController.itemPreferences
         )
-        return SettingsWindowController(general: general, commands: commands) { [unowned self] in
+        return SettingsWindowController(
+            general: general, commands: commands, hyperKey: makeHyperKeyPage(settings)
+        ) { [unowned self] in
             settingsWindow = nil
             policy.update { $0.close("settings") }
             appLog.notice("settings.closed")
@@ -262,7 +283,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         appLog.fault("\(message, privacy: .public)")
         exit(1)
     }
+}
 
+extension AppDelegate {
     private static func millisecondsSinceProcessStart() -> Int {
         var info = kinfo_proc()
         var size = MemoryLayout<kinfo_proc>.stride
@@ -271,5 +294,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let start = info.kp_proc.p_un.__p_starttime
         let started = Double(start.tv_sec) + Double(start.tv_usec) / 1_000_000
         return Int((Date().timeIntervalSince1970 - started) * 1000)
+    }
+
+    private func logPermissions() {
+        appLog.notice("""
+            permissions accessibility=\(AXIsProcessTrusted()) \
+            input_monitoring=\(CGPreflightListenEventAccess()) \
+            screen_recording=\(CGPreflightScreenCaptureAccess())
+            """)
+    }
+
+    private func makeHyperKeyPage(_ settings: SettingsStore) -> HyperKeyPage {
+        HyperKeyPage(
+            setEnabled: { [unowned self] isOn, includeShift in
+                save(includeShift, for: .hyperKeyIncludeShift)
+                let turnedOn = hyperKey.apply(enabled: isOn, includeShift: includeShift)
+                save(turnedOn, for: .hyperKeyEnabled)
+                return turnedOn
+            },
+            isEnabled: settings.value(.hyperKeyEnabled),
+            includeShift: settings.value(.hyperKeyIncludeShift)
+        )
     }
 }

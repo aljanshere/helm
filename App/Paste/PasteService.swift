@@ -3,10 +3,12 @@ import Carbon.HIToolbox
 import HelmCore
 import os
 
-/// Pastes text into another app by writing it to the general pasteboard and posting ⌘V. Posting needs Accessibility,
-/// which the caller checks first. The pasteboard gets back what it held before, so a paste never changes it.
+/// Pastes text into another app or one of Helm's windows by writing it to the general pasteboard and posting ⌘V.
+/// Posting needs Accessibility, which the caller checks first. The pasteboard gets back what it held before, so a
+/// paste never changes it.
 @MainActor
 enum PasteService {
+    typealias Target = PasteTarget<NSWindow, NSRunningApplication>
     private static let log = Logger(subsystem: "com.aljan.helm", category: "paste")
     private static let transientType = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
     /// How long the target app has to read the pasteboard after ⌘V before the old contents come back.
@@ -15,10 +17,24 @@ enum PasteService {
     private static let focusPoll: Duration = .milliseconds(10)
     private static var pendingRestore = PasteRestore<[[NSPasteboard.PasteboardType: Data]]>()
 
-    /// Call after the panel hid. Returns, once the pasteboard is restored, false when `app` never became frontmost
-    /// with Helm's windows out of key.
+    /// Where keys go right now: Helm's own key window, or the frontmost app when it is not Helm.
+    static func currentTarget() -> Target? {
+        let front = NSWorkspace.shared.frontmostApplication
+        return Target(keyWindow: NSApp.keyWindow, otherApp: front?.processIdentifier == getpid() ? nil : front)
+    }
+
+    static func name(of target: Target?) -> String {
+        switch target {
+        case .window(let window): "window:\(window.title)"
+        case .app(let app): app.bundleIdentifier ?? "none"
+        case nil: "none"
+        }
+    }
+
+    /// Call after the panel hid and handed focus back. Returns, once the pasteboard is restored, false when `target`
+    /// never got the keyboard.
     @discardableResult
-    static func paste(_ text: String, into app: NSRunningApplication) async -> Bool {
+    static func paste(_ text: String, into target: Target) async -> Bool {
         let pasteboard = NSPasteboard.general
         let saved = pendingRestore.contentsToSave(changeCount: pasteboard.changeCount) { savedItems(of: pasteboard) }
         pasteboard.clearContents()
@@ -27,24 +43,37 @@ enum PasteService {
         pasteboard.setString(text, forType: .string)
         pasteboard.setData(Data(), forType: transientType)
         let ticket = pendingRestore.wrote(saved, changeCount: pasteboard.changeCount)
-        if !app.isActive { app.activate() }
-        let isKey = await waitUntilKey(app)
+        let isKey = await waitUntilKeys(reach: target)
         if isKey {
             postCommandV()
-            log.notice("paste.posted app=\(app.bundleIdentifier ?? "none", privacy: .public)")
+            log.notice("paste.posted target=\(name(of: target), privacy: .public)")
         } else {
-            log.error("paste.failed app=\(app.bundleIdentifier ?? "none", privacy: .public) never became key")
+            log.error("paste.failed target=\(name(of: target), privacy: .public) never became key")
         }
         try? await Task.sleep(for: restoreDelay)
         restore(pendingRestore.finish(ticket, changeCount: pasteboard.changeCount), to: pasteboard)
         return isKey
     }
 
-    private static func waitUntilKey(_ app: NSRunningApplication) async -> Bool {
+    /// Gives `target` the keyboard. The launcher calls it on hide.
+    static func focus(_ target: Target) {
+        switch target {
+        case .window(let window):
+            if window.isVisible { window.makeKey() }
+        case .app(let app):
+            // Hiding the launcher hands key to a floating Helm window such as notes, which keeps it from the app.
+            if NSApp.keyWindow != nil { NSApp.deactivate() }
+            if !app.isActive { app.activate() }
+        }
+    }
+
+    private static func waitUntilKeys(reach target: Target) async -> Bool {
         let deadline = ProcessInfo.processInfo.systemUptime + focusTimeout
         while ProcessInfo.processInfo.systemUptime < deadline {
             let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
-            if front == app.processIdentifier, NSApp.keyWindow == nil { return true }
+            if target.hasKeys(keyWindow: NSApp.keyWindow, isFrontmost: { $0.processIdentifier == front }) {
+                return true
+            }
             try? await Task.sleep(for: focusPoll)
         }
         return false

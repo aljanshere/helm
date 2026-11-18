@@ -19,6 +19,7 @@ final class StatusItemController {
             let menu = NSMenu()
             menu.items = [
                 NSMenuItem(title: "Open Helm", action: #selector(AppDelegate.openLauncher(_:)), keyEquivalent: ""),
+                NSMenuItem(title: "Toggle Notes", action: #selector(AppDelegate.toggleNotes(_:)), keyEquivalent: ""),
                 .separator(),
                 AboutMenu.settingsItem(),
                 AboutMenu.quitItem()
