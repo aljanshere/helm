@@ -13,6 +13,7 @@ struct FallbacksTests {
     private let named = quicklink("Open Named", #"file:///tmp/{argument name="name"}.txt"#)
     private let docs = quicklink("Docs")
     private let twoArguments = quicklink("Two", "https://a.example/{argument}/{argument}")
+    private let plain = quicklink("Plain", "https://a.example/")
 
     private func sections(
         _ query: String, _ orders: [(RootItem, Double)], disabled: Set<ItemID> = []
@@ -59,6 +60,16 @@ struct FallbacksTests {
         )
         #expect(result.last?.kind == .fallback(term: "what is helm"))
         #expect(result.last?.rows.map(\.title) == ["Ask AI"])
+    }
+
+    @Test func theSettingsListShowsOnlyEnabledItemsThatTakeTheQuery() {
+        let preferences = Dictionary(uniqueKeysWithValues: [(google, 2.0, false), (named, 3, true),
+                                                            (twoArguments, 1, true), (plain, 4, true)]
+            .map { item, order, isEnabled in
+                (item.id, ItemPreferences(item: item.id, isEnabled: isEnabled, fallbackOrder: order))
+            })
+        let ordered = Fallbacks.ordered(items: [google, named, plain, twoArguments], preferences: preferences)
+        #expect(ordered.map(\.title) == ["Open Named"])
     }
 
     @Test func anEmptyQueryHasNoFallbackSection() {

@@ -24,8 +24,7 @@ struct CommandsPage: View {
     }
 
     private var fallbackRows: [Row] {
-        items.compactMap { item in preferences[item.id]?.fallbackOrder.map { (row: Row(item: item), order: $0) } }
-            .sorted { $0.order < $1.order }.map(\.row)
+        Fallbacks.ordered(items: items, preferences: preferences).map(Row.init)
     }
 
     var body: some View {

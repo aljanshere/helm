@@ -69,7 +69,7 @@ public struct RootItem: Sendable {
         self.init(
             id: quicklink.itemID, title: quicklink.name, subtitle: subtitle, keywords: [], icon: icon,
             kind: .quicklink(quicklink.id), bundleID: nil,
-            arguments: (try? LinkTemplate(quicklink.link))?.arguments ?? []
+            arguments: LinkTemplate(lenient: quicklink.link).arguments
         )
     }
 
