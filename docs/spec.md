@@ -497,7 +497,7 @@ Helm copies the target app's model exactly [V].
 
 With an empty query, the sections are **Favorites** (by favorite order), **Suggestions** (at most 5 items with a score above 1 that are neither favorites nor bound to a hotkey, by frecency), **Commands** (A to Z), and **Applications** (A to Z). No item shows twice.
 
-With a typed query, the sections are the inline results (**Calculator** or **Color**), then **Results**, then `Use "<term>" with…`. The fallback section lists every enabled fallback command, by fallback order, that is not already in Results. The Calculator row is hidden when a Results title or alias starts with the query.
+With a typed query, the sections are the inline results (**Calculator**, then **Color** [U]; no query parses as both today), then **Results**, then `Use "<term>" with…`. The fallback section lists every enabled fallback command, by fallback order, that is not already in Results. The Calculator row is hidden when a Results title or alias starts with the query.
 
 ## Command configuration
 
@@ -549,8 +549,14 @@ With a typed query, the sections are the inline results (**Calculator** or **Col
 ### Color picker
 
 - **Pick Color** is a no-view command. Helm hides the panel and shows the system loupe with `NSColorSampler`. A pick copies the color as uppercase `#RRGGBB` and shows the HUD "Copied Color #RRGGBB". Esc in the loupe cancels with no change.
-- In root search, a query that parses as `#RGB`, `#RRGGBB`, `#RRGGBBAA`, `rgb()`, `rgba()`, or `hsl()` shows a 124-high **Color** row with a swatch and the hex, RGB, and HSL forms. ↵ copies the hex.
-- Permissions: none [I]. H08 confirms that the loupe needs no Screen Recording grant.
+- In root search, a query that parses as `#RGB`, `#RRGGBB`, `#RRGGBBAA`, `rgb()`, `rgba()`, `hsl()`, or `hsla()` shows a 124-high **Color** row with a swatch and the hex, RGB, and HSL forms. ↵ copies the hex.
+- Permissions: none. Measured on 2026-11-18 in `helm-vm` with a build that holds no Screen Recording grant: the pick read `#FF6363` and no permission alert showed. The loupe runs in AppKit's own `ColorSampler.xpc` process [V].
+- H08 picked these details without a live the target app check [U, not measured live]:
+  - The Color row shows an 84-point swatch, then the hex in 20-point text over the RGB and HSL forms.
+  - ↵ on the row hides the panel and shows the same HUD as a pick, "Copied Color <hex>". A translucent color copies as `#RRGGBBAA`.
+  - ⌘K on the row lists only **Copy Hex**, because a typed color is not a saved item: no favorite, alias, hotkey, or ranking.
+  - A pick reads the color in sRGB, and a wide-gamut channel clamps to the nearest byte.
+  - Pick Color run from its own hotkey shows the loupe without opening the panel.
 
 ### System commands
 

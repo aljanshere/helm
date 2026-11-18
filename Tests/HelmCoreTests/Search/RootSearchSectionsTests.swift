@@ -211,6 +211,30 @@ struct RootSearchSectionsTests {
         let sections = search.sections(for: "2x2 ", items: apps, frecency: [:], preferences: preferences, now: now)
         #expect(!sections.contains { $0.kind == .calculator })
     }
+
+    @Test func aTypedColorShowsItsOwnSectionAboveResults() {
+        let notes = RootItem(
+            quicklink: Quicklink(id: QuicklinkID("n"), name: "#4FA3F8 notes", link: "https://a.example"),
+            icon: .symbol("link")
+        )
+        let sections = search.sections(for: "#4FA3F8", items: apps + [notes], frecency: [:], now: now)
+        #expect(sections.map(\.title) == ["Color", "Results"])
+        #expect(sections.first?.rows.map(\.kind.typeLabel) == ["Color"])
+        #expect(sections.first?.rows.first?.title == "#4FA3F8")
+        #expect(titles(sections)["Results"] == ["#4FA3F8 notes"])
+    }
+
+    @Test(arguments: ["#ggg", "chess", ""])
+    func aQueryThatIsNoColorShowsNoColorSection(query: String) {
+        let sections = search.sections(for: query, items: apps, frecency: [:], now: now)
+        #expect(!sections.contains { $0.kind == .color })
+    }
+
+    @Test(arguments: ["2+2*3", "#4FA3F8"])
+    func anInlineQueryShowsOnlyItsOwnSection(query: String) {
+        let kinds = search.sections(for: query, items: apps, frecency: [:], now: now).map(\.kind)
+        #expect(kinds.contains(.calculator) != kinds.contains(.color))
+    }
 }
 
 private struct CalculatorRowMissing: Error {}

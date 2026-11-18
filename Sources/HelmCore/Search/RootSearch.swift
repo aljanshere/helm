@@ -1,7 +1,7 @@
 import Foundation
 
 public enum SectionKind: Equatable, Sendable {
-    case calculator, favorites, suggestions, commands, applications, results
+    case calculator, color, favorites, suggestions, commands, applications, results
     case fallback(term: String)
 }
 
@@ -102,8 +102,10 @@ public struct RootSearch: Sendable {
         }.sorted { $0.key < $1.key }.map(\.item)
         let term = query.trimmingCharacters(in: .whitespaces)
         let fallbacks = Fallbacks.section(term: term, items: items, preferences: preferences, results: ranked)
-        return ([calculator(for: term, results: ranked, items: items, preferences: preferences, now: now)]
-            + [ResultSection(kind: .results, title: "Results", rows: ranked)] + [fallbacks].compactMap { $0 })
+        let calculation = calculator(for: term, results: ranked, items: items, preferences: preferences, now: now)
+        let color = ColorValue(query).map { ResultSection(kind: .color, title: "Color", rows: [RootItem(color: $0)]) }
+        return ([calculation, color, ResultSection(kind: .results, title: "Results", rows: ranked), fallbacks]
+            .compactMap { $0 })
             .filter { !$0.rows.isEmpty }
     }
 

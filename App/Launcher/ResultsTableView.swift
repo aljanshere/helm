@@ -19,6 +19,8 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     private var spareRows: [ResultRowView] = []
     private var spareHeaders: [SectionHeaderView] = []
     private var spareCalculatorRows: [CalculatorRowView] = []
+    /// Root search shows at most one Color row, so one view serves every query.
+    private lazy var colorRow = ColorRowView()
     var onSelectionChange: () -> Void = {}
     private var isReloading = false
 
@@ -123,6 +125,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         switch rows[row].item?.kind {
         case nil: Tokens.sectionHeaderHeight
         case .calculator: CalculatorRowView.height
+        case .color: ColorRowView.height
         default: Tokens.rowHeight
         }
     }
@@ -138,6 +141,10 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
                 let view = spareCalculatorRows.popLast() ?? CalculatorRowView()
                 view.configure(expression: item.title, result: result)
                 return view
+            }
+            if case .color(let color) = item.kind {
+                colorRow.configure(color)
+                return colorRow
             }
             let view = spareRows.popLast() ?? ResultRowView()
             view.configure(item, preferences: preferences[item.id])

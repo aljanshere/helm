@@ -60,6 +60,9 @@ enum ItemAction: String {
             main = [open.action(title: "Open Command")]
         case .quicklink:
             main = [open.action(title: "Open Quicklink")] + [ItemAction.edit, .duplicate, .delete].map { $0.action() }
+        case .color:
+            // A typed color is no saved item, so it has nothing to configure or rank.
+            return [ActionSection(title: item.title, actions: [open.action(title: "Copy Hex")])]
         }
         let configure: [ItemAction] = [.toggleFavorite] + (isFavorite ? [.moveFavoriteUp, .moveFavoriteDown] : [])
             + [.configure, .disable]

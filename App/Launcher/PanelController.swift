@@ -364,6 +364,8 @@ extension PanelController {
         case (.open, .quicklink(let id)), (.edit, .quicklink(let id)), (.duplicate, .quicklink(let id)),
              (.delete, .quicklink(let id)):
             runQuicklinkAction(itemAction, on: id)
+        case (.open, .color(let color)):
+            copyColor(color, on: panel.screen?.frame)
         case (.showInFinder, .application(let app)):
             send(.commandRan(closesWindow: true, at: Date()))
             NSWorkspace.shared.activateFileViewerSelecting([app.url])
@@ -375,8 +377,6 @@ extension PanelController {
             let running = app.bundleID.map(NSRunningApplication.runningApplications(withBundleIdentifier:)) ?? []
             running.forEach { _ = itemAction == .quit ? $0.terminate() : $0.forceTerminate() }
             send(.commandRan(closesWindow: true, at: Date()))
-        case (.resetRanking, _):
-            resetRanking(item.id)
         default:
             runPreferenceAction(itemAction, on: item)
         }

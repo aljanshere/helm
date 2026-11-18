@@ -20,6 +20,8 @@ public enum ItemKind: Sendable {
     case quicklink(QuicklinkID)
     /// The inline Calculator row; its title is the expression.
     case calculator(CalcResult)
+    /// The inline row for a query that parses as a color. It is never ranked, so it has no type priority.
+    case color(ColorValue)
 
     public var typeLabel: String {
         switch self {
@@ -27,6 +29,7 @@ public enum ItemKind: Sendable {
         case .command: "Command"
         case .quicklink: "Quicklink"
         case .calculator: "Calculator"
+        case .color: "Color"
         }
     }
 
@@ -35,7 +38,7 @@ public enum ItemKind: Sendable {
         case .application: 5
         case .command: 4
         case .quicklink: 3
-        case .calculator: 0
+        case .calculator, .color: 0
         }
     }
 }
@@ -80,6 +83,13 @@ public struct RootItem: Sendable {
         self.init(
             id: ItemID("calculator"), title: expression, subtitle: nil, keywords: [],
             icon: .symbol("plus.forwardslash.minus"), kind: .calculator(result), bundleID: nil
+        )
+    }
+
+    public init(color: ColorValue) {
+        self.init(
+            id: ItemID("color:\(color.hex)"), title: color.hex, subtitle: nil, keywords: [],
+            icon: .symbol("paintpalette"), kind: .color(color), bundleID: nil
         )
     }
 
