@@ -66,6 +66,7 @@ All input goes through `helmctl` and lands in the VM. `--bundle-id <id>` works o
 | `helmctl perf hotkey\|cmdk\|settings\|push\|argfocus --n <count>`, `perf keystroke --script <file>`, `perf idle --seconds <n>` | Timing and resource probes as JSON with p50 and p95. |
 | `helmctl swatch <RRGGBB> <x> <y> [--seconds <n>]` | Shows a solid sRGB square from the driver process for Pick Color to read. Run it in the background. |
 | `helmctl windows` | Every on-screen window with its owner process name, as JSON. |
+| `helmctl caret` | The focused field's frame and the field editor's rect for its selection (`AXBoundsForRange`), as JSON. The rect's `y` reads one line height above the drawn caret, so the caret's top is `y + height`. |
 | `helmctl perf sampler --n <count>` | ↵ on Pick Color to the loupe on screen, then Esc, as JSON with p50 and p95. |
 | `helmctl quit` | Quits Helm Verify and reports how long it took. |
 
