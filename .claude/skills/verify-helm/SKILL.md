@@ -68,7 +68,8 @@ The feature recipes live in [features/index.md](features/index.md). Read the ind
 ### Quirks
 
 - Leave a gap of at least 10 ms between the hotkey and the first typed key. Keys sent sooner reach TextEdit, because the panel is not key yet (issue #3). Use `hotkey --type <text> --gap-ms 10` or a separate `type` call.
-- `helmctl type` mangles non-ASCII. It types ASCII letters, digits, and symbols on the US layout, with shift where needed. A non-ASCII character is posted as key code 0 (`a`) carrying a Unicode string, which some fields read as `a`. For non-ASCII, use `pb set` plus `key cmd+v`.
+- `helmctl type` types ASCII letters, digits, and symbols as US-layout keys, with shift where needed, and posts any other character as a Unicode string. It refuses an argument that is not valid UTF-8.
+- TextEdit capitalizes the first word of a sentence, so `type 'ə x'` reads back as `Ə x`. Start the text with an uppercase word when you compare it.
 - `helmctl click` posts only mouse down and up, with no mouse move first, so hover states and tracking areas do not fire.
 - `shot` and `perf keystroke --script` paths must be absolute. `shot` writes the same path in the VM and on the host.
 - `helmctl` recompiles itself with `swiftc` on the host, and recopies itself into the VM, the first time after its sources change, so that call is slower.
