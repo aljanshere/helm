@@ -205,7 +205,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let controller = settingsWindow ?? makeSettingsWindow() else { return }
         settingsWindow = controller
         policy.update { $0.open("settings") }
-        panelController?.close()
+        panelController?.closeForHelmWindow()
         controller.showWindow(nil)
         // AppKit counts Helm active until the hidden launcher hands focus back, and until then it sends no
         // activation. Plain `activate()` then defers to the app the user was in, so Settings would open behind it.

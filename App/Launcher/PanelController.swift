@@ -99,8 +99,9 @@ final class PanelController: NSObject, NSWindowDelegate {
         send(.hotkey(Date()))
     }
 
-    func close() {
-        send(.close(.default, at: Date()))
+    /// Hides the launcher for a Helm window that takes the keyboard, such as Settings.
+    func closeForHelmWindow() {
+        send(.helmWindowOpened(at: Date()))
     }
 
     /// Opening ⌘K or the confirm alert orders the child in before it takes key, so a launcher resign while a child
@@ -138,6 +139,10 @@ final class PanelController: NSObject, NSWindowDelegate {
         switch effect {
         case .show: show()
         case .hide: hide()
+        case .handFocusBack:
+            guard let pasteTarget else { return }
+            PasteService.focus(pasteTarget)
+            log.notice("panel.focus_back target=\(PasteService.name(of: pasteTarget), privacy: .public)")
         case .clearSearch:
             header.field.stringValue = ""
             refreshSearch()

@@ -31,7 +31,8 @@ enum PasteService {
         }
     }
 
-    /// Call after the panel hid. Returns, once the pasteboard is restored, false when `target` never got the keyboard.
+    /// Call after the panel hid and handed focus back. Returns, once the pasteboard is restored, false when `target`
+    /// never got the keyboard.
     @discardableResult
     static func paste(_ text: String, into target: Target) async -> Bool {
         let pasteboard = NSPasteboard.general
@@ -42,7 +43,6 @@ enum PasteService {
         pasteboard.setString(text, forType: .string)
         pasteboard.setData(Data(), forType: transientType)
         let ticket = pendingRestore.wrote(saved, changeCount: pasteboard.changeCount)
-        focus(target)
         let isKey = await waitUntilKeys(reach: target)
         if isKey {
             postCommandV()
@@ -55,7 +55,8 @@ enum PasteService {
         return isKey
     }
 
-    private static func focus(_ target: Target) {
+    /// Gives `target` the keyboard. The launcher calls it on hide.
+    static func focus(_ target: Target) {
         switch target {
         case .window(let window):
             if window.isVisible { window.makeKey() }

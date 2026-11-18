@@ -27,7 +27,7 @@ enum NotesCommand: CaseIterable {
 
 extension PanelController {
     func runNotesCommand(_ command: NotesCommand) {
-        send(.commandRan(closesWindow: true, at: Date()))
+        send(.helmWindowOpened(at: Date()))
         onNotesCommand(command)
     }
 }
