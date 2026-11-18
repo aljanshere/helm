@@ -18,9 +18,16 @@ public struct CommandID: Hashable, Sendable {
     }
 }
 
+/// A color token from the spec's color table.
+public enum TileColor: Hashable, Sendable {
+    case red
+}
+
 public enum IconRef: Hashable, Sendable {
     case file(URL)
     case symbol(String)
+    /// A built-in command's white symbol on a tile filled with its color token.
+    case tile(symbol: String, color: TileColor)
 }
 
 public struct Command: Sendable {

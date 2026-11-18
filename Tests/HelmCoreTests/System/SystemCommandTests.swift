@@ -57,10 +57,31 @@ struct SystemCommandTests {
         #expect(SystemCommand.AppleEvent.emptyTrash.target == "com.apple.finder")
     }
 
-    @Test func commandsCarrySystemSubtitleSymbolIconAndKeywords() {
+    @Test func loginwindowEventsCarryTheCoreEventCodes() {
+        #expect(SystemCommand.AppleEvent.restart.script
+            == "tell application id \"com.apple.loginwindow\" to «event aevtrrst»")
+        #expect(SystemCommand.AppleEvent.shutDown.script
+            == "tell application id \"com.apple.loginwindow\" to «event aevtrsdn»")
+        #expect(SystemCommand.AppleEvent.logOut.script
+            == "tell application id \"com.apple.loginwindow\" to «event aevtrlgo»")
+        #expect(SystemCommand.AppleEvent.emptyTrash.script == "tell application id \"com.apple.finder\" to empty trash")
+    }
+
+    /// Compiling resolves each target's dictionary without sending the event.
+    @Test(arguments: [
+        SystemCommand.AppleEvent.sleep, .restart, .shutDown, .logOut, .emptyTrash, .toggleAppearance
+    ])
+    func scriptCompiles(event: SystemCommand.AppleEvent) throws {
+        var error: NSDictionary?
+        let script = try #require(NSAppleScript(source: event.script))
+        let compiled = script.compileAndReturnError(&error)
+        #expect(compiled, "\(String(describing: error))")
+    }
+
+    @Test func commandsCarrySystemSubtitleRedTileAndKeywords() {
         let mute = SystemCommand.toggleMute.command
         #expect(mute.subtitle == "System")
-        #expect(mute.icon == .symbol("speaker.slash.fill"))
+        #expect(mute.icon == .tile(symbol: "speaker.slash.fill", color: .red))
         #expect(mute.keywords.contains("volume"))
         #expect(SystemCommand.restart.command.keywords == ["reboot"])
         #expect(SystemCommand.lockScreen.command.keywords.isEmpty)

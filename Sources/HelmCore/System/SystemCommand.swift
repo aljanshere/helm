@@ -40,6 +40,20 @@ public enum SystemCommand: String, CaseIterable, Sendable {
             case .emptyTrash: "com.apple.finder"
             }
         }
+
+        /// The AppleScript that sends the event; loginwindow takes the raw `kAERestart`, `kAEShutDown`, and
+        /// `kAEReallyLogOut` codes.
+        public var script: String {
+            let body = switch self {
+            case .sleep: "sleep"
+            case .restart: "«event aevtrrst»"
+            case .shutDown: "«event aevtrsdn»"
+            case .logOut: "«event aevtrlgo»"
+            case .emptyTrash: "empty trash"
+            case .toggleAppearance: "tell appearance preferences to set dark mode to not dark mode"
+            }
+            return "tell application id \"\(target)\" to \(body)"
+        }
     }
 
     public static let table = allCases.map(\.command)
@@ -117,6 +131,6 @@ public enum SystemCommand: String, CaseIterable, Sendable {
     }
 
     public var command: Command {
-        Command(id: id, title: title, subtitle: "System", icon: .symbol(symbol), keywords: keywords)
+        Command(id: id, title: title, subtitle: "System", icon: .tile(symbol: symbol, color: .red), keywords: keywords)
     }
 }

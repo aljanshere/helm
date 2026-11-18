@@ -117,6 +117,9 @@ final class ResultRowView: NSTableRowView {
         case .symbol(let name):
             iconURL = nil
             icon.image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
+        case .tile(let symbol, let color):
+            iconURL = nil
+            icon.image = TileIcon.image(symbol: symbol, color: color)
         }
     }
 

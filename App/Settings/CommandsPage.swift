@@ -117,6 +117,7 @@ struct CommandsPage: View {
         switch item.icon {
         case .file(let url): NSWorkspace.shared.icon(forFile: url.path)
         case .symbol(let name): NSImage(systemSymbolName: name, accessibilityDescription: nil) ?? NSImage()
+        case .tile(let symbol, let color): TileIcon.image(symbol: symbol, color: color)
         }
     }
 }
