@@ -19,6 +19,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     private var spareRows: [ResultRowView] = []
     private var spareHeaders: [SectionHeaderView] = []
     var onSelectionChange: () -> Void = {}
+    private var isReloading = false
 
     init() {
         super.init(frame: .zero)
@@ -54,12 +55,15 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     }
 
     func show(_ sections: [ResultSection], keeping kept: ItemID? = nil) {
-        let before = (row: table.selectedRow, item: selectedItem?.id)
+        let before = selectedItem?.id
         rows = sections.flatMap { [.header($0.title)] + $0.rows.map(Row.item) }
+        // reloadData can move the selection to the first row before the kept item is selected again, so the reload
+        // reports one change at the end, and only for another item.
+        isReloading = true
         table.reloadData()
         select(rows.firstIndex { kept != nil && $0.item?.id == kept } ?? rows.firstIndex { $0.item != nil })
-        // The table sends no change when the new rows put another item at the selected index.
-        if table.selectedRow == before.row, selectedItem?.id != before.item { onSelectionChange() }
+        isReloading = false
+        if selectedItem?.id != before { onSelectionChange() }
     }
 
     func updateRunning(_ bundleIDs: Set<String>) {
@@ -95,7 +99,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     private func select(_ row: Int?) {
         guard let row else {
             table.deselectAll(nil)
-            onSelectionChange()
+            if !isReloading { onSelectionChange() }
             return
         }
         table.selectRowIndexes([row], byExtendingSelection: false)
@@ -140,6 +144,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     }
 
     func tableViewSelectionDidChange(_ notification: Notification) {
+        guard !isReloading else { return }
         onSelectionChange()
     }
 }
