@@ -21,7 +21,7 @@ extension PanelController {
     /// Runs a no-view system command; a destructive one asks first, over the panel, even from its own hotkey.
     func runSystemCommand(_ command: SystemCommand) {
         closeActionPanel()
-        guard let message = confirmationMessage(for: command) else { return execute(command) }
+        guard let message = command.confirmationMessage else { return execute(command) }
         open()
         confirmAlert.onCancel = { [unowned self] in
             dismissAlert()
@@ -33,17 +33,6 @@ extension PanelController {
         }
         confirmAlert.show(title: command.title, message: message, confirmTitle: command.title, over: panel)
         log.notice("alert.shown title=\(command.title, privacy: .public)")
-    }
-
-    private func confirmationMessage(for command: SystemCommand) -> String? {
-        guard command.needsConfirmation else { return nil }
-        return switch command {
-        case .restart: "Are you sure you want to restart your computer?"
-        case .shutDown: "Are you sure you want to shut down your computer?"
-        case .logOut: "Are you sure you want to log out?"
-        case .emptyTrash: "Are you sure you want to permanently erase the items in the Trash?"
-        default: nil
-        }
     }
 
     private func execute(_ command: SystemCommand) {

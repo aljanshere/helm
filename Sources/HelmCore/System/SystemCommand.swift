@@ -1,7 +1,7 @@
 import Foundation
 
 /// The ten no-view system commands. The App layer runs each one's `mechanism`, after a confirmation alert when
-/// `needsConfirmation` is true.
+/// `confirmationMessage` is set.
 public enum SystemCommand: String, CaseIterable, Sendable {
     case lockScreen = "lock-screen"
     case sleep
@@ -123,12 +123,18 @@ public enum SystemCommand: String, CaseIterable, Sendable {
         }
     }
 
-    public var needsConfirmation: Bool {
+    /// The question the confirmation alert asks before the command runs; nil runs it at once.
+    public var confirmationMessage: String? {
         switch self {
-        case .restart, .shutDown, .logOut, .emptyTrash: true
-        default: false
+        case .restart: "Are you sure you want to restart your computer?"
+        case .shutDown: "Are you sure you want to shut down your computer?"
+        case .logOut: "Are you sure you want to log out?"
+        case .emptyTrash: "Are you sure you want to permanently erase the items in the Trash?"
+        case .lockScreen, .sleep, .sleepDisplays, .startScreenSaver, .toggleSystemAppearance, .toggleMute: nil
         }
     }
+
+    public var needsConfirmation: Bool { confirmationMessage != nil }
 
     public var command: Command {
         Command(id: id, title: title, subtitle: "System", icon: .tile(symbol: symbol, color: .red), keywords: keywords)

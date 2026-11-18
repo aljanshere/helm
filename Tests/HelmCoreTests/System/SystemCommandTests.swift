@@ -31,6 +31,11 @@ struct SystemCommandTests {
         #expect(confirmed == [.restart, .shutDown, .logOut, .emptyTrash])
     }
 
+    @Test(arguments: [SystemCommand.restart, .shutDown, .logOut, .emptyTrash])
+    func eachConfirmedCommandAsksAQuestion(command: SystemCommand) {
+        #expect(command.confirmationMessage?.hasPrefix("Are you sure you want to") == true)
+    }
+
     @Test func aFailingChildThrowsItsStderrText() async {
         let error = await #expect(throws: SystemCommandError.self) {
             try await ChildProcess.run(
