@@ -40,7 +40,8 @@ enum SystemCommandRunner {
                 // osascript prefixes the error with the script range, as in "0:34: execution error: ".
                 let reason = (text.components(separatedBy: "error: ").last ?? text)
                     .trimmingCharacters(in: .whitespacesAndNewlines)
-                continuation.resume(throwing: SystemCommandError(reason))
+                let fallback = "\(executable.lastPathComponent) Stopped with Status \(process.terminationStatus)"
+                continuation.resume(throwing: SystemCommandError(reason.isEmpty ? fallback : reason))
             }
             do {
                 try process.run()
