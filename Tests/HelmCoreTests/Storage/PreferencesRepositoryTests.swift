@@ -11,7 +11,7 @@ struct PreferencesRepositoryTests {
 
     init() throws {
         database = try DatabaseQueue()
-        try Migrations.migrator.migrate(database)
+        try Migrations.migrator.migrate(database, upTo: "quicklinks_v1")
     }
 
     @Test func everyFieldRoundTripsThroughANewRepository() throws {
@@ -109,5 +109,19 @@ struct PreferencesRepositoryTests {
         preferences.isEnabled = true
         try repository.save([preferences])
         #expect(try PreferencesRepository(database)[chess] == ItemPreferences(item: chess, alias: Alias("ch")))
+    }
+
+    @Test func aNewFallbackGoesLastAndAReorderSurvivesARelaunch() throws {
+        let repository = try PreferencesRepository(database)
+        for item in [calculator, chess, notes] { try repository.setFallback(true, for: item) }
+        func order(_ repository: PreferencesRepository) -> [ItemID] {
+            repository.all.values.compactMap { preferences in preferences.fallbackOrder.map { (preferences.item, $0) } }
+                .sorted { $0.1 < $1.1 }.map(\.0)
+        }
+        #expect(order(repository) == [calculator, chess, notes])
+
+        try repository.orderFallbacks([notes, calculator, chess])
+        try repository.setFallback(false, for: chess)
+        #expect(try order(PreferencesRepository(database)) == [notes, calculator])
     }
 }
