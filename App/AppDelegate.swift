@@ -219,6 +219,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.async {
             NSApp.activate(ignoringOtherApps: true)
             controller.window?.makeKeyAndOrderFront(nil)
+            // AppKit focuses the hotkey recorder, which would record ⌘W and ⌘Q instead of closing the window.
+            controller.window?.makeFirstResponder(nil)
         }
         appLog.notice("settings.shown")
     }
