@@ -37,7 +37,9 @@ public enum WindowCommand: CaseIterable, Sendable {
         if let tile = Self.tiles[self] { return Self.place(tile, in: visible) }
         switch self {
         case .maximize: return visible
-        case .center: return Self.centered(window.size, in: visible)
+        case .center:
+            let size = CGSize(width: min(window.width, visible.width), height: min(window.height, visible.height))
+            return Self.centered(size, in: visible)
         case .reasonableSize:
             let size = CGSize(
                 width: min((visible.width * 0.6).rounded(), Self.reasonableSizeCap.width),
@@ -80,17 +82,19 @@ public enum WindowCommand: CaseIterable, Sendable {
     }
 
     /// Keeps the frame relative to its visible frame on the neighbor screen. Screens are ordered left to right,
-    /// then top to bottom, and the order wraps around.
+    /// then top to bottom, and the order wraps around. The offset and the size are each rounded once, so a move to
+    /// a larger screen and back lands on the starting frame.
     private static func move(_ window: CGRect, from source: CGRect, by step: Int, among screens: [CGRect]) -> CGRect? {
         let ordered = screens.sorted { ($0.minX, -$0.maxY) < ($1.minX, -$1.maxY) }
         guard let index = ordered.firstIndex(of: source) else { return nil }
         let target = ordered[(index + step + ordered.count) % ordered.count]
-        let unit = CGRect(
-            x: (window.minX - source.minX) / source.width,
-            y: (window.minY - source.minY) / source.height,
-            width: window.width / source.width,
-            height: window.height / source.height
+        let scaleX = target.width / source.width
+        let scaleY = target.height / source.height
+        return CGRect(
+            x: target.minX + ((window.minX - source.minX) * scaleX).rounded(),
+            y: target.minY + ((window.minY - source.minY) * scaleY).rounded(),
+            width: (window.width * scaleX).rounded(),
+            height: (window.height * scaleY).rounded()
         )
-        return place(unit, in: target)
     }
 }

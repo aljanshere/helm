@@ -119,6 +119,29 @@ struct WindowCommandTests {
         #expect(frame == CGRect(x: 1639, y: 958, width: 1016, height: 660))
     }
 
+    @Test func nextThenPreviousDisplayLandsOnTheStartingFrame() throws {
+        let small = CGRect(x: 0, y: 0, width: 1512, height: 941)
+        let large = CGRect(x: 1512, y: 0, width: 1920, height: 1080)
+        let start = CGRect(x: 1512, y: 148, width: 1001, height: 555)
+        let moved = try #require(WindowCommand.nextDisplay.frame(window: start, screens: [small, large]))
+        #expect(WindowCommand.previousDisplay.frame(window: moved, screens: [small, large]) == start)
+
+        for left in stride(from: 0, to: 700, by: 37) {
+            for width in stride(from: 200, to: 1300, by: 53) {
+                let window = CGRect(x: left, y: left / 3, width: width, height: width * 3 / 5)
+                let there = try #require(WindowCommand.nextDisplay.frame(window: window, screens: [small, large]))
+                #expect(WindowCommand.previousDisplay.frame(window: there, screens: [small, large]) == window)
+            }
+        }
+    }
+
+    @Test func centerShrinksAWindowLargerThanTheScreen() {
+        let visible = CGRect(x: 0, y: 82, width: 1600, height: 888)
+        let window = CGRect(x: -100, y: 0, width: 2000, height: 700)
+        let frame = WindowCommand.center.frame(window: window, screens: [visible])
+        #expect(frame == CGRect(x: 0, y: 176, width: 1600, height: 700))
+    }
+
     @Test func aWindowAcrossTwoScreensBelongsToTheOneHoldingMoreOfIt() {
         let straddling = CGRect(x: 1400, y: 800, width: 600, height: 400)
         let frame = WindowCommand.leftHalf.frame(window: straddling, screens: threeScreens)
