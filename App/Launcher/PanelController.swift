@@ -21,7 +21,8 @@ final class PanelController: NSObject, NSWindowDelegate {
     let hud = HUDWindow()
     let log = Logger(subsystem: "com.aljan.helm", category: "panel")
     let perfLog = Logger(subsystem: "com.aljan.helm", category: "perf")
-    private let search = RootSearch()
+    var search = RootSearch()
+    var onShow: () -> Void = {}
     private let appIndex = AppIndex()
     let commands = AllCommands.registry.commands.values.map(RootItem.init(command:))
     let frecencyStore: FrecencyRepository
@@ -197,6 +198,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         focusTop()
         log.notice("panel.shown previous=\(self.previousApp?.bundleIdentifier ?? "none", privacy: .public)")
         Task { await refreshApps() }
+        onShow()
     }
 
     private func hide() {
@@ -287,18 +289,18 @@ extension PanelController {
     }
 
     /// ⌘↵ submits a form. Esc pops it here too, because a dropdown has no field editor to send `cancelOperation:`.
-    private func handleOnForm(_ shortcut: Shortcut) -> Bool {
-        guard let form = navigation.top?.content as? FormScreenController else { return false }
-        switch shortcut {
-        case .secondaryAction: form.submit()
-        case .escape: escape(searchHasText: false)
+    private func handleOnScreen(_ shortcut: Shortcut) -> Bool {
+        switch (navigation.top?.content, shortcut) {
+        case (let form as FormScreenController, .secondaryAction): form.submit()
+        case (is FormScreenController, .escape): escape(searchHasText: false)
+        case (let screen as PermissionScreen, .primaryAction): screen.openSettings()
         default: return false
         }
         return true
     }
 
     private func handle(_ shortcut: Shortcut) -> Bool {
-        if handleOnForm(shortcut) || moveArgumentFocus(shortcut) { return true }
+        if handleOnScreen(shortcut) || moveArgumentFocus(shortcut) { return true }
         switch shortcut {
         case .previousRow: activeList?.moveSelection(by: -1)
         case .nextRow: activeList?.moveSelection(by: 1)
@@ -368,11 +370,9 @@ extension PanelController {
             send(.commandRan(closesWindow: true, at: Date()))
             NSWorkspace.shared.activateFileViewerSelecting([app.url])
         case (.copyPath, .application(let app)):
-            let screen = panel.screen?.frame
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(app.url.path, forType: .string)
-            send(.commandRan(closesWindow: true, at: Date()))
-            if let screen { hud.show("Copied Path", on: screen) }
+            copy(app.url.path, hud: "Copied Path")
+        case (.copyAnswer, .calculator(let result)), (.copyExpression, .calculator(let result)):
+            copyCalculation(itemAction, result: result, expression: item.title)
         case (.quit, .application(let app)), (.forceQuit, .application(let app)):
             let running = app.bundleID.map(NSRunningApplication.runningApplications(withBundleIdentifier:)) ?? []
             running.forEach { _ = itemAction == .quit ? $0.terminate() : $0.forceTerminate() }
