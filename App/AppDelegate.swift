@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var currency: CurrencyRatesRepository?
     private var currencyRefresh: Task<Void, Never>?
     private var currencyTimer: Timer?
+    private let hyperKey = HyperKeyController(thread: EventTapThread())
 
     static func main() {
         let app = NSApplication.shared
@@ -48,11 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             exitWithFault("data directory failed: \(error.localizedDescription)")
         }
         NSApp.mainMenu = MainMenu.make()
-        appLog.notice("""
-            permissions accessibility=\(AXIsProcessTrusted()) \
-            input_monitoring=\(CGPreflightListenEventAccess()) \
-            screen_recording=\(CGPreflightScreenCaptureAccess())
-            """)
+        logPermissions()
         do {
             try Tokens.registerFonts()
         } catch {
@@ -71,6 +68,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panelController?.onShow = { [unowned self] in refreshCurrency() }
         refreshCurrency()
         self.settings = settings
+        // A crash leaves the mapping set, so every launch puts it back in line with the setting.
+        hyperKey.apply(enabled: settings.value(.hyperKeyEnabled), includeShift: settings.value(.hyperKeyIncludeShift))
         // With no working hotkey, the menu bar item is the way into Settings to pick another one.
         statusItem.isShown = !hotkeyRegistered || settings.value(.showMenuBarIcon)
         appearanceObservation = Tokens.logAppearanceChanges(to: appLog)
@@ -178,6 +177,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
+    /// A Caps Lock left mapped to F18 with no tap to read it would do nothing.
+    func applicationWillTerminate(_ notification: Notification) {
+        hyperKey.apply(enabled: false, includeShift: false)
+    }
+
     @objc func openLauncher(_ sender: Any?) {
         panelController?.open()
     }
@@ -224,7 +228,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             orderFallbacks: panelController.orderFallbacks,
             preferences: panelController.itemPreferences
         )
-        return SettingsWindowController(general: general, commands: commands) { [unowned self] in
+        return SettingsWindowController(
+            general: general, commands: commands, hyperKey: makeHyperKeyPage(settings)
+        ) { [unowned self] in
             settingsWindow = nil
             policy.update { $0.close("settings") }
             appLog.notice("settings.closed")
@@ -271,5 +277,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let start = info.kp_proc.p_un.__p_starttime
         let started = Double(start.tv_sec) + Double(start.tv_usec) / 1_000_000
         return Int((Date().timeIntervalSince1970 - started) * 1000)
+    }
+}
+
+extension AppDelegate {
+    private func logPermissions() {
+        appLog.notice("""
+            permissions accessibility=\(AXIsProcessTrusted()) \
+            input_monitoring=\(CGPreflightListenEventAccess()) \
+            screen_recording=\(CGPreflightScreenCaptureAccess())
+            """)
+    }
+
+    private func makeHyperKeyPage(_ settings: SettingsStore) -> HyperKeyPage {
+        HyperKeyPage(
+            setEnabled: { [unowned self] isOn, includeShift in
+                save(includeShift, for: .hyperKeyIncludeShift)
+                let turnedOn = hyperKey.apply(enabled: isOn, includeShift: includeShift)
+                save(turnedOn, for: .hyperKeyEnabled)
+                return turnedOn
+            },
+            isEnabled: settings.value(.hyperKeyEnabled),
+            includeShift: settings.value(.hyperKeyIncludeShift)
+        )
     }
 }
