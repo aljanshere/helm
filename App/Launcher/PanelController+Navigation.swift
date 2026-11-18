@@ -11,13 +11,41 @@ extension PanelController {
         navigation.top == nil ? header.field.stringValue : ""
     }
 
-    func openCommand(_ command: CommandID, byHotkey: Bool) {
-        guard let screen = quicklinkScreen(for: command) else {
+    /// Returns whether the command pushed a screen, which a no-view command such as Pick Color or Restart does not.
+    /// `didRun` follows only a command that runs, so a cancelled confirmation records no visit.
+    /// A fallback passes the root search text as `query`, which the screen opens with in its field.
+    @discardableResult
+    func openCommand(
+        _ command: CommandID, byHotkey: Bool, query: String? = nil, didRun: @escaping () -> Void = {}
+    ) -> Bool {
+        if let system = SystemCommand(command) {
+            runSystemCommand(system, didRun: didRun)
+            return false
+        }
+        didRun()
+        if command == ColorCommands.pick {
+            log.notice("command.open command=\(command.raw, privacy: .public) hotkey=\(byHotkey)")
+            pickColor()
+            return false
+        }
+        if let window = WindowManagementCommands.command(for: command) {
+            return runWindowCommand(window, id: command, byHotkey: byHotkey)
+        }
+        if command == EmojiCommands.search.id {
+            log.notice("command.open command=\(command.raw, privacy: .public) hotkey=\(byHotkey)")
+            openEmojiGrid(byHotkey: byHotkey)
+            return true
+        }
+        guard let screen = quicklinkScreen(for: command) ?? fileScreen(for: command) else {
             log.error("command.open unknown command=\(command.raw, privacy: .public)")
-            return
+            return false
         }
         log.notice("command.open command=\(command.raw, privacy: .public) hotkey=\(byHotkey)")
         push(screen, command: command, byHotkey: byHotkey)
+        guard let query, let list = screen as? ListScreenController else { return true }
+        header.field.stringValue = query
+        list.filter(query)
+        return true
     }
 
     func push(_ screen: any PushedScreen, command: CommandID, byHotkey: Bool = false) {
@@ -46,6 +74,11 @@ extension PanelController {
         perfLog.notice("push_render_ms=\(elapsed, format: .fixed(precision: 2)) command=\(raw, privacy: .public)")
     }
 
+    func escape(searchHasText: Bool) {
+        guard !quickLook.isShowing else { return quickLook.close() }
+        send(.escape(EscapeContext(searchHasText: searchHasText, navigation: navigation.context), at: Date()))
+    }
+
     func popScreen() {
         guard let (popped, text) = navigation.pop() else { return }
         cancelAlert()
@@ -63,6 +96,7 @@ extension PanelController {
         cancelAlert()
         navigation.popToRoot().forEach { $0.content.view.removeFromSuperview() }
         header.field.stringValue = ""
+        header.arguments.clear()
         showTop()
     }
 
@@ -87,7 +121,7 @@ extension PanelController {
         )
         if let top { screenPill.show(top) }
         updateLeftPill()
-        updateFooter()
+        selectionChanged()
         focusTop()
     }
 
@@ -105,13 +139,20 @@ extension PanelController {
         screenPill.isHidden = !toast.isHidden || !isPushed
     }
 
-    func updateFooter() {
+    /// A fallback row gets the query as its argument, so it shows no argument fields.
+    func selectionChanged() {
+        let item = activeList?.selectedItem
+        quickLook.close(unlessPreviewing: item)
+        let isFallback = navigation.top == nil && item.map { fallbackIDs.contains($0.id) } == true
+        header.showArguments(isFallback ? [] : item?.arguments ?? [], for: item)
         if let form = navigation.top?.content as? FormScreenController {
             footer.primaryTitle = form.submitTitle
             footer.primaryKeys = ShortcutTable.keys(for: .secondaryAction)
             return
         }
-        footer.primaryTitle = selectedActions.first?.title
+        let isPermission = navigation.top?.content is PermissionScreen
+        let gridTitle = (navigation.top?.content as? GridScreenController)?.primaryTitle
+        footer.primaryTitle = isPermission ? "Open System Settings" : gridTitle ?? selectedActions.first?.title
         footer.primaryKeys = ShortcutTable.keys(for: .primaryAction)
     }
 }

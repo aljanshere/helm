@@ -245,7 +245,7 @@ struct ClipboardEntry: Sendable {
     var pinnedPosition: Double?
 }
 struct Snippet: Sendable { let id: String; var name: String; var text: String; var keyword: String?; var language: SnippetLanguage }
-struct EmojiRecord: Sendable { let value: String; let name: String; let keywords: [String]; let category: EmojiCategory }
+struct EmojiRecord: Sendable { let value: String; let name: String; let keywords: [String]; let category: EmojiCategory; let rank: Int? }
 enum WindowCommand: CaseIterable, Sendable { /* see Window management */ }
 struct WindowRecord: Sendable { let pid: pid_t; let windowNumber: CGWindowID; let title: String; let appName: String; let isMinimized: Bool }
 struct MenuItemRecord: Sendable { let path: [String]; let shortcut: KeyCombo?; let isEnabled: Bool }
@@ -392,7 +392,7 @@ A built-in command's icon is a white SF Symbol on a 22 by 22 tile with radius 6,
 6. The search field becomes first responder with its text selected.
 7. Helm cancels the pop-to-root timer.
 
-The panel is built once at launch and kept ordered out at alpha 0, so showing it does no layout work beyond the frame change. Keys typed right after the hotkey reach the search field because the panel becomes key inside the hotkey handler, before the next event is read [I, H01]. Today they need a gap of at least 10 ms after the hotkey ([#3](https://github.com/aljanshere/helm/issues/3)).
+The panel is built once at launch and kept ordered out at alpha 0, so showing it does no layout work beyond the frame change. Keys typed right after the hotkey reach the search field because the panel becomes key inside the hotkey handler, before the next event is read [I, H01]. Keys that arrive less than about 5 ms after the hotkey reach the previous app instead [V, 2026-11-18]. No human types that fast. Catching them needs an always-on key tap, which waits for H17 ([#3](https://github.com/aljanshere/helm/issues/3), closed).
 
 ### Hide triggers
 
@@ -432,7 +432,9 @@ When the panel hides, Helm schedules a pop to root. The delay starts as the time
 | ⌥Space | Toggle the launcher (default, configurable) |
 | ↵ | Primary action |
 | ⌘↵ | Secondary action |
+| ⇧⌘↵ | Third action, such as Paste and Keep Window Open |
 | ↑, ↓, ⌃P, ⌃N | Previous or next row |
+| ←, → | Previous or next cell in a grid; elsewhere the field moves its cursor |
 | ⌘↑, ⌘↓ | Previous or next section |
 | Esc | See the Escape table |
 | ⌘Esc | Pop to root |
@@ -452,6 +454,7 @@ When the panel hides, Helm schedules a pop to root. The delay starts as the time
 | ⌘Y | Quick Look |
 | ⌘P | Open the filter dropdown |
 | Tab | Quick AI from root search, or the next argument field |
+| ⇧Tab | The previous argument field |
 
 `LauncherPanel.performKeyEquivalent` and the search field's `control(_:textView:doCommandBy:)` read one shortcut table. Neither handles a key while the field editor `hasMarkedText()`, so Return, arrows, and Esc reach the input method during composition.
 
@@ -496,7 +499,7 @@ Helm copies the target app's model exactly [V].
 
 With an empty query, the sections are **Favorites** (by favorite order), **Suggestions** (at most 5 items with a score above 1 that are neither favorites nor bound to a hotkey, by frecency), **Commands** (A to Z), and **Applications** (A to Z). No item shows twice.
 
-With a typed query, the sections are the inline results (**Calculator** or **Color**), then **Results**, then `Use "<term>" with…`. The fallback section lists every enabled fallback command, by fallback order, that is not already in Results. The Calculator row is hidden when a Results title or alias starts with the query.
+With a typed query, the sections are the inline results (**Calculator**, then **Color** [U]; no query parses as both today), then **Results**, then `Use "<term>" with…`. The fallback section lists every enabled fallback command, by fallback order, that is not already in Results. The Calculator row is hidden when a Results title or alias starts with the query.
 
 ## Command configuration
 
@@ -535,11 +538,27 @@ With a typed query, the sections are the inline results (**Calculator** or **Col
 - Search Quicklinks actions: **Open** (↵), **Edit** (⌘E), **Duplicate** (⌘D), **Delete** (⌃X, with confirmation).
 - H06 picked these details without a live the target app check [U, not measured live]: the Open With dropdown starts with **Default** (the link's default app), then the default browser, the other browsers, and every other installed app, because a file link needs an app such as TextEdit. The form hides the search field and shows the back button. An empty required field shows "<Field> is required". Create pops to root with the toast "Created Quicklink"; Edit pops one screen with "Saved Quicklink"; Duplicate shows "Duplicated Quicklink"; Delete asks "Delete Quicklink" / "Are you sure you want to delete “<name>”?" with a red **Delete** and **Cancel**, then shows "Deleted Quicklink". Search Quicklinks lists every quicklink under a **Quicklinks** section, A to Z, with the link as subtitle and the placeholder "Search…". With an empty query, root search lists quicklinks in the **Commands** section.
 
+- H07 picked these details without a live the target app check [U, not measured live]:
+  - An argument field's placeholder is the argument's `name` as written, or "Argument" for a plain `{argument}`. A name used twice in one link is one argument; each plain `{argument}` is its own. An argument with `default="…"` is optional and takes its default when empty.
+  - In a URL link every filled-in value (arguments, `{clipboard}`, dates, `{uuid}`) is percent-encoded with only the RFC 3986 unreserved characters left as is, so a space becomes `%20`. A path link (starting with `/` or `~`) gets the values as typed.
+  - `{date}` is the medium date style, `{time}` the short time style, `{datetime}` both, and `{day}` the weekday name, all in the user's locale. `{uuid}` is uppercase.
+  - With argument fields showing, the search field shrinks to its text and its placeholder becomes the item's title. The fields keep their values while the same item stays selected and clear after a run. Backspace in an empty argument field moves to the field before it. Tab on the last field stays there.
+  - The shake moves the panel ±12 points and back over 0.3 s.
+  - A quicklink run from its own hotkey opens with its argument defaults (empty when there is none), without asking.
+  - Search Quicklinks shows the argument fields too. A link with an unclosed brace or more than 3 arguments does not save, and a failure toast says why.
+  - The Commands page shows the fallback switch only for an item that takes the query, and lists the fallbacks below the table, where a drag sets their order.
+
 ### Color picker
 
 - **Pick Color** is a no-view command. Helm hides the panel and shows the system loupe with `NSColorSampler`. A pick copies the color as uppercase `#RRGGBB` and shows the HUD "Copied Color #RRGGBB". Esc in the loupe cancels with no change.
-- In root search, a query that parses as `#RGB`, `#RRGGBB`, `#RRGGBBAA`, `rgb()`, `rgba()`, or `hsl()` shows a 124-high **Color** row with a swatch and the hex, RGB, and HSL forms. ↵ copies the hex.
-- Permissions: none [I]. H08 confirms that the loupe needs no Screen Recording grant.
+- In root search, a query that parses as `#RGB`, `#RRGGBB`, `#RRGGBBAA`, `rgb()`, `rgba()`, `hsl()`, or `hsla()` shows a 124-high **Color** row with a swatch and the hex, RGB, and HSL forms. ↵ copies the hex.
+- Permissions: none. Measured on 2026-11-18 in `helm-vm` with a build that holds no Screen Recording grant: the pick read `#FF6363` and no permission alert showed. The loupe runs in AppKit's own `ColorSampler.xpc` process [V].
+- H08 picked these details without a live the target app check [U, not measured live]:
+  - The Color row shows an 84-point swatch, then the hex in 20-point text over the RGB and HSL forms.
+  - ↵ on the row hides the panel and shows the same HUD as a pick, "Copied Color <hex>". A translucent color copies as `#RRGGBBAA`.
+  - ⌘K on the row lists only **Copy Hex**, because a typed color is not a saved item: no favorite, alias, hotkey, or ranking.
+  - A pick reads the color in sRGB, and a wide-gamut channel clamps to the nearest byte.
+  - Pick Color run from its own hotkey shows the loupe without opening the panel.
 
 ### System commands
 
@@ -556,7 +575,7 @@ With a typed query, the sections are the inline results (**Calculator** or **Col
 | Toggle System Appearance | Apple Event to System Events, `appearance preferences` | No |
 | Toggle Mute | Core Audio mute property of the default output device | No |
 
-All are no-view commands. Each hides the panel and runs. A failure shows a failure toast with the error text. Apple Events need the Automation permission, which macOS asks for on first use. `Info.plist` carries `NSAppleEventsUsageDescription`. Every mechanism is [U] on 27.2.1 until H09 runs it.
+All are no-view commands. Each hides the panel and runs. A failure shows a failure toast with the error text. Because the panel is already hidden, that toast is the HUD pill, as for a quicklink that fails to open [U, not measured live]. The four confirmed commands ask in the confirm alert, titled with the command and with a red button of the same name, also when run from their own hotkey, which shows the panel under the alert [U, not measured live]. Every system command's icon tile is red [U, not measured live]. Apple Events go through `/usr/bin/osascript` in a child process, so a slow Finder never blocks the main thread. Apple Events need the Automation permission, which macOS asks for on first use. `Info.plist` carries `NSAppleEventsUsageDescription`. Every mechanism is [U] on 27.2.1 until H09 runs it.
 
 ### Floating notes
 
@@ -569,17 +588,20 @@ The notes window is the one place where a whole window's content is SwiftUI (`No
 ### Calculator
 
 - An inline **Calculator** row in root search, 124 high, with the expression on the left and the answer on the right.
-- Grammar: numbers with `.` decimals, `+`, `-`, `*`, `x`, `/`, `^`, `%`, parentheses, unary minus, the functions `sqrt`, `abs`, `round`, `floor`, `ceil`, `sin`, `cos`, `tan`, `log`, and `ln`, and the constants `pi` and `e`.
-- Percentages: `20% of 50`, `50 + 10%`, and `50 - 10%`.
-- Units: `<number> <unit> in|to <unit>` over Foundation `Measurement` for length, mass, volume, temperature, speed, area, duration, and information storage.
+- Grammar: numbers with `.` decimals, `+`, `-`, `*`, `x`, `/`, `^`, `%`, `mod`, parentheses, unary minus, the functions `sqrt`, `abs`, `round`, `floor`, `ceil`, `sin`, `cos`, `tan`, `log`, and `ln`, and the constants `pi` and `e`.
+- Percentages: `20% of 50`, `50 + 10%`, and `50 - 10%`. A `%` followed by an operator, `of`, or the end is a percent.
+- Modulo: `7 mod 3` and `7 % 3` give `1`. A `%` followed by a number, a constant, a function, or `(` is modulo. It binds like `×` and `÷`. The result takes the sign of the dividend (`-7 mod 3` is `-1`). `x mod 0` shows no row.
+- Implicit multiplication: an operand followed directly by `(` or a constant multiplies, with the precedence of `×`: `2(3)`, `(2)(3)`, and `2 (3+1)` give `6`, `6`, and `8`; `2pi` gives `6.28318530718`. `3e` and `3 e` are 3 × e. A digit followed by `e` or `E`, an optional sign, and digits is scientific notation, as in the target app: `1e-20`, `1e5`, and `2E+3` are single numbers. `0x10` is a hex literal, which is unsupported, so it shows no row.
+- Arithmetic runs in `Double`. Whole numbers are exact up to 2^53, so answers there show every digit. Past 2^53 a result is the nearest `Double`, so `2^53+1` shows `9007199254740992`. Larger numbers show 15 significant digits, and fractions show 12.
+- Units: `<number> <unit> in|to <unit>` over Foundation `Measurement` for length, mass, volume, temperature, speed, area, duration (milliseconds to days and weeks), and information storage. Information units keep case: `Mb` is megabits, `MB` and `mb` are megabytes. The number in a unit or currency query may use scientific notation (`1e5 m in km`), and a result past the `Double` range shows "Too large".
 - A lone number shows no row, so "1" still finds 1Password.
-- ↵ **Copy Answer** with a HUD "Copied to Clipboard". ⇧⌘C **Copy Expression**.
+- ↵ **Copy Answer** with a HUD "Copied to Clipboard". ⇧⌘C **Copy Expression**. On an error row such as `1/0`, ↵ copies nothing, shows no HUD, and shakes the panel [U].
 - The parser is Helm's own recursive-descent parser in `HelmCore`. `NSExpression` is not used, because it raises Objective-C exceptions on bad input.
-- Currency: `<number> <code> in|to <code>` (ISO 4217, for example `100 usd in azn`). Rates come from a free, keyless exchange-rate API, fetched at most once a day and cached in the database. With no network, the last cached rates are used and the row says "rates from <date>". With no cache, the row is not shown. The H11 owner picks the API and records it in the PR.
+- Currency: `<number> <code> in|to <code>` (ISO 4217, for example `100 usd in azn`). Rates come from a free, keyless exchange-rate API, fetched at most once a day and cached in the database. With no network, the last cached rates are used and the row says "rates from <date>". With no cache, the row is not shown. The API is ExchangeRate-API's open endpoint `https://open.er-api.com/v6/latest/USD`, whose terms require attribution. A currency row shows a 13-point secondary note line centered under the answer: "Rates by ExchangeRate-API", prefixed by "rates from <date> · " when the rates are a day old [U]. Helm fetches at launch, then from one timer that fires when the cached rates turn a day old. After a failed fetch, each panel show tries again, at most once an hour, until a fetch succeeds.
 
 ### Window management
 
-Commands act on the focused window of the frontmost app (the app that was frontmost before Helm showed). The target rectangle is the window's screen `visibleFrame`, which excludes the menu bar and the Dock.
+Commands act on the focused window of the frontmost app (the app that was frontmost before Helm showed, which is Helm itself when its Settings window was in front). The target rectangle is the window's screen `visibleFrame`, which excludes the menu bar and the Dock.
 
 | Command | Frame in the visible frame `V` |
 |---|---|
@@ -589,7 +611,7 @@ Commands act on the focused window of the frontmost app (the app that was frontm
 | First Two Thirds, Last Two Thirds | Two thirds of the width |
 | Top Left, Top Right, Bottom Left, Bottom Right Quarter | Half by half |
 | Maximize | `V` |
-| Center | Current size, centered in `V` |
+| Center | Current size, at most `V`, centered in `V` |
 | Reasonable Size | 60% of `V`, at most 1025 by 900, centered |
 | Next Display, Previous Display | Same relative frame on the next or previous screen |
 | Restore | The frame before Helm's first change to this window |
@@ -597,6 +619,15 @@ Commands act on the focused window of the frontmost app (the app that was frontm
 Each command hides the panel, then sets position and size through `AXUIElement`. Helm turns off the app's `AXEnhancedUserInterface` around the change and restores it, because that attribute makes some apps animate and land on the wrong frame. `Restore` frames live in memory and are lost when Helm quits. The frame math is a pure function in `HelmCore`.
 
 Permission: Accessibility. When Helm is not trusted, the command pushes a permission screen with **Open System Settings**. Helm polls `AXIsProcessTrusted()` every 0.3 s while that screen shows and runs the command once trust arrives.
+
+H12 ships these choices, each [U], not measured live in the target app:
+
+- Command titles follow the target app's manual ("Left Half", "Top Left Quarter", "Next Display"), with the subtitle "Window Management". The row icons are SF Symbols Helm picked.
+- Restore applies the remembered frame once and forgets it, so a second Restore does nothing until Helm moves the window again.
+- With no focused window in the frontmost app, the command shows the HUD "No Focused Window".
+- When the window refuses the move, as a full-screen window does, the command shows the HUD "Could Not Move Window" and Restore keeps its earlier frame. Restore forgets the frame of a window that closed.
+- The permission screen reads "Helm Needs Accessibility Access", and ↵ runs **Open System Settings**. On macOS 27 the button opens Privacy & Security at the "Device Control and Data Access" list.
+- Settings has a Permissions tab with Accessibility's status, read again each time Helm becomes active rather than polled.
 
 ### Window switcher
 
@@ -616,13 +647,13 @@ Permission: Accessibility. When Helm is not trusted, the command pushes a permis
 ### Emoji and symbols
 
 - **Search Emoji & Symbols** is a grid of 8 columns with sections by category and a **Frequently Used** section first, ordered by frecency.
-- Search matches the emoji name and its CLDR keywords.
+- Search matches the emoji name and its CLDR keywords. Emoji I used come first, by frecency. The rest rank by match: exact name, then a name match on one of the 100 most used emoji, then name prefix, exact keyword, name words, and keyword words; inside a match the more used emoji comes first.
 - Actions: ↵ **Paste** into the previous app, ⌘↵ **Copy**, ⇧⌘↵ **Paste and Keep Window Open**.
-- Data: `Resources/emoji.json`, generated from Unicode `emoji-test.txt` and CLDR English annotations by `scripts/gen-emoji.swift` and committed. Symbols (arrows, math, currency, and the ⌘⌥⇧⌃ keys) come from a short committed list.
+- Data: `Resources/emoji.json`, generated from Unicode `emoji-test.txt` and CLDR English annotations, with each emoji's `rank` from Unicode's emoji frequency list (2019), by `scripts/gen-emoji.swift` and committed. Symbols (arrows, math, currency, and the ⌘⌥⇧⌃ keys) come from a short committed list.
 - The grid is an `NSCollectionView`. Helm draws one emoji at launch to load the emoji font, so the first grid open does not wait for font fallback.
 - No skin tone picker in v1.
 
-**Paste into the previous app.** `PasteService` writes the value to the general pasteboard, hides the panel, waits until the previous app's window is key, and posts ⌘V with `CGEvent`. Posting events needs Accessibility. Without it, Paste pushes the same permission screen as window management, and Copy still works. Snippet expansion asks `PasteService` to restore the previous pasteboard contents 300 ms after the paste, and marks its own write with `org.nspasteboard.TransientType` so clipboard history skips it.
+**Paste into the previous app.** `PasteService` writes the value to the general pasteboard, hides the panel, waits until the previous app's window is key, and posts ⌘V with `CGEvent`. Posting events needs Accessibility. Without it, Paste pushes the same permission screen as window management, and Copy still works. Every paste leaves the clipboard as it was: `PasteService` marks its write with `org.nspasteboard.TransientType` so clipboard history skips it, and restores the previous pasteboard contents 300 ms after ⌘V. It skips the restore when another write landed in between, so a newer copy is never lost. Paste and Keep Window Open shows the panel again after the restore, so the ⌘V reaches the previous app first.
 
 ### File search
 

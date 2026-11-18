@@ -14,6 +14,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         let content = NSHostingController(rootView: TabView {
             general.tabItem { Label("General", systemImage: "gearshape") }
             commands.tabItem { Label("Commands", systemImage: "command") }
+            PermissionsPage().tabItem { Label("Permissions", systemImage: "lock.shield") }
         })
         content.sizingOptions = .preferredContentSize
         window.contentViewController = content

@@ -9,11 +9,11 @@ protocol PushedScreen: NSViewController {
     var icon: HelmCore.IconRef { get }
 }
 
-final class ListScreenController: NSViewController, PushedScreen {
+class ListScreenController: NSViewController, PushedScreen {
     let navigationTitle: String
     let icon: HelmCore.IconRef
     let results = ResultsTableView()
-    private let emptyState = EmptyStateView()
+    let emptyState = EmptyStateView()
     private let sectionTitle: String
     private let matcher = Matcher()
     private var items: [RootItem] = []
@@ -63,7 +63,11 @@ final class ListScreenController: NSViewController, PushedScreen {
                     ? lhs.match.score > rhs.match.score
                     : lhs.item.title.localizedStandardCompare(rhs.item.title) == .orderedAscending
             }.map(\.item)
-        let sections = rows.isEmpty ? [] : [ResultSection(kind: .results, title: sectionTitle, rows: rows)]
+        show(rows, section: sectionTitle, keeping: kept)
+    }
+
+    func show(_ rows: [RootItem], section title: String, keeping kept: ItemID?) {
+        let sections = rows.isEmpty ? [] : [ResultSection(kind: .results, title: title, rows: rows)]
         loadViewIfNeeded()
         results.show(sections, keeping: kept)
         results.isHidden = rows.isEmpty

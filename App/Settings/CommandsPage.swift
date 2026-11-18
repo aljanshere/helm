@@ -12,6 +12,8 @@ struct CommandsPage: View {
     let setEnabled: (Bool, ItemID) -> Void
     let setAlias: (String, ItemID) -> String?
     let setHotkey: (KeyCombo?, ItemID) -> String?
+    let setFallback: (Bool, ItemID) -> [ItemID: ItemPreferences]
+    let orderFallbacks: ([ItemID]) -> [ItemID: ItemPreferences]
     @State var preferences: [ItemID: ItemPreferences]
     @State private var filter = ""
     @FocusState private var filterFocused: Bool
@@ -19,6 +21,10 @@ struct CommandsPage: View {
     private var rows: [Row] {
         let text = filter.trimmingCharacters(in: .whitespaces)
         return items.filter { text.isEmpty || $0.title.localizedStandardContains(text) }.map(Row.init)
+    }
+
+    private var fallbackRows: [Row] {
+        Fallbacks.ordered(items: items, preferences: preferences).map(Row.init)
     }
 
     var body: some View {
@@ -60,10 +66,31 @@ struct CommandsPage: View {
                         .accessibilityIdentifier("helm.commands.enabled.\(row.id)")
                 }
                 .width(70)
+                TableColumn("Fallback") { row in
+                    if row.item.takesQuery {
+                        Toggle("Fallback", isOn: fallbackBinding(row.item.id))
+                            .labelsHidden()
+                            .accessibilityIdentifier("helm.commands.fallback.\(row.id)")
+                    }
+                }
+                .width(70)
             }
+            Text("Fallback Commands").font(.headline)
+            List {
+                ForEach(fallbackRows) { row in
+                    Text(row.item.title).accessibilityIdentifier("helm.commands.fallbackOrder.\(row.id)")
+                }
+                .onMove { source, destination in
+                    var order = fallbackRows.map(\.item.id)
+                    order.move(fromOffsets: source, toOffset: destination)
+                    preferences = orderFallbacks(order)
+                }
+            }
+            .frame(height: 120)
+            .accessibilityIdentifier("helm.commands.fallbacks")
         }
         .padding(20)
-        .frame(width: 800, height: 480)
+        .frame(width: 860, height: 640)
         // The tab view sets focus after its page appears, so the search field asks on the next turn.
         .onAppear { DispatchQueue.main.async { filterFocused = true } }
     }
@@ -79,10 +106,17 @@ struct CommandsPage: View {
         })
     }
 
+    private func fallbackBinding(_ item: ItemID) -> Binding<Bool> {
+        Binding(get: { preferences[item]?.fallbackOrder != nil }, set: { isOn in
+            preferences = setFallback(isOn, item)
+        })
+    }
+
     private func icon(for item: RootItem) -> NSImage {
         switch item.icon {
         case .file(let url): NSWorkspace.shared.icon(forFile: url.path)
         case .symbol(let name): NSImage(systemSymbolName: name, accessibilityDescription: nil) ?? NSImage()
+        case .tile(let symbol, let color): TileIcon.image(symbol: symbol, color: color)
         }
     }
 }

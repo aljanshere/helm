@@ -18,7 +18,11 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     var preferences: [ItemID: ItemPreferences] = [:]
     private var spareRows: [ResultRowView] = []
     private var spareHeaders: [SectionHeaderView] = []
+    private var spareCalculatorRows: [CalculatorRowView] = []
+    /// Root search shows at most one Color row, so one view serves every query.
+    private lazy var colorRow = ColorRowView()
     var onSelectionChange: () -> Void = {}
+    private var isReloading = false
 
     init() {
         super.init(frame: .zero)
@@ -54,9 +58,15 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     }
 
     func show(_ sections: [ResultSection], keeping kept: ItemID? = nil) {
+        let before = selectedItem?.id
         rows = sections.flatMap { [.header($0.title)] + $0.rows.map(Row.item) }
+        // reloadData can move the selection to the first row before the kept item is selected again, so the reload
+        // reports one change at the end, and only for another item.
+        isReloading = true
         table.reloadData()
         select(rows.firstIndex { kept != nil && $0.item?.id == kept } ?? rows.firstIndex { $0.item != nil })
+        isReloading = false
+        if selectedItem?.id != before { onSelectionChange() }
     }
 
     func updateRunning(_ bundleIDs: Set<String>) {
@@ -89,10 +99,17 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         }
     }
 
+    /// Returns false when `item` is not among the rows.
+    func select(_ item: ItemID) -> Bool {
+        guard let row = rows.firstIndex(where: { $0.item?.id == item }) else { return false }
+        select(row)
+        return true
+    }
+
     private func select(_ row: Int?) {
         guard let row else {
             table.deselectAll(nil)
-            onSelectionChange()
+            if !isReloading { onSelectionChange() }
             return
         }
         table.selectRowIndexes([row], byExtendingSelection: false)
@@ -105,7 +122,12 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     }
 
     func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
-        rows[row].item == nil ? Tokens.sectionHeaderHeight : Tokens.rowHeight
+        switch rows[row].item?.kind {
+        case nil: Tokens.sectionHeaderHeight
+        case .calculator: CalculatorRowView.height
+        case .color: ColorRowView.height
+        default: Tokens.rowHeight
+        }
     }
 
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
@@ -115,6 +137,15 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
             view.configure(title)
             return view
         case .item(let item):
+            if case .calculator(let result) = item.kind {
+                let view = spareCalculatorRows.popLast() ?? CalculatorRowView()
+                view.configure(expression: item.title, result: result)
+                return view
+            }
+            if case .color(let color) = item.kind {
+                colorRow.configure(color)
+                return colorRow
+            }
             let view = spareRows.popLast() ?? ResultRowView()
             view.configure(item, preferences: preferences[item.id])
             view.showsRunning = isRunning(item)
@@ -126,6 +157,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     func tableView(_ tableView: NSTableView, didRemove rowView: NSTableRowView, forRow row: Int) {
         if let view = rowView as? ResultRowView { spareRows.append(view) }
         if let view = rowView as? SectionHeaderView { spareHeaders.append(view) }
+        if let view = rowView as? CalculatorRowView { spareCalculatorRows.append(view) }
     }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
@@ -137,6 +169,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     }
 
     func tableViewSelectionDidChange(_ notification: Notification) {
+        guard !isReloading else { return }
         onSelectionChange()
     }
 }

@@ -31,8 +31,9 @@ func post(_ combo: KeyCombo) {
 
 func postText(_ text: String) {
     for character in text {
-        if let keyCode = KeyCombo.keyCodes[character == " " ? "space" : String(character)] {
-            postKey(keyCode)
+        let typed = typedKey(character)
+        if let keyCode = KeyCombo.keyCodes[typed.key] {
+            postKey(keyCode, modifiers: typed.shift ? .shift : [])
         } else {
             postKey(0, text: String(character))
         }
@@ -108,8 +109,9 @@ func click(_ options: Options) {
     }) else { fail("no window at \(left),\(top)") }
     let pid = helmPID(options)
     let allowed = [pid].compactMap { $0 } + helmProcesses("com.apple.TextEdit").map { Int($0.processIdentifier) }
-    guard allowed.contains(hit.ownerPID) else {
-        fail("refusing to click: the window at \(left),\(top) belongs to pid \(hit.ownerPID), not Helm or TextEdit")
+    guard allowed.contains(hit.ownerPID) || hit.name == swatchTitle else {
+        fail("refusing to click: the window at \(left),\(top) belongs to pid \(hit.ownerPID), not Helm, TextEdit, " +
+             "or a swatch")
     }
     let before = panelOnScreen(pid)
     for type in [CGEventType.leftMouseDown, .leftMouseUp] {
@@ -121,6 +123,35 @@ func click(_ options: Options) {
     let changedMS = waitForPanelChange(pid, from: before, timeout: 1)
     emit(["clicked_window": json(hit), "panel_visible": panelOnScreen(pid), "changed_ms": changedMS ?? NSNull(),
           "frontmost": frontmostBundleID()])
+}
+
+/// Presses at the first point, moves to the second in small steps, and releases, so a list's drag to reorder starts.
+func drag(_ options: Options) {
+    let numbers = options.words.dropFirst().compactMap(Double.init)
+    guard options.words.count == 5, numbers.count == 4 else { fail("usage: helmctl drag <x1> <y1> <x2> <y2>") }
+    let from = CGPoint(x: numbers[0], y: numbers[1])
+    let target = CGPoint(x: numbers[2], y: numbers[3])
+    guard let hit = windowRecords(.optionOnScreenOnly).first(where: {
+        (0...panelLayer).contains($0.layer) && $0.frame.contains(from) && $0.alpha > 0
+    }), hit.ownerPID == helmPID(options) else { fail("refusing to drag: no Helm window at \(from.x),\(from.y)") }
+    func mouse(_ type: CGEventType, at point: CGPoint) {
+        let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)
+        event?.setIntegerValueField(.mouseEventClickState, value: 1)
+        event?.post(tap: .cghidEventTap)
+    }
+    CGWarpMouseCursorPosition(from)
+    mouse(.leftMouseDown, at: from)
+    Thread.sleep(forTimeInterval: 0.3)
+    let steps = 30
+    for step in 1...steps {
+        let fraction = Double(step) / Double(steps)
+        mouse(.leftMouseDragged, at: CGPoint(x: from.x + (target.x - from.x) * fraction,
+                                             y: from.y + (target.y - from.y) * fraction))
+        Thread.sleep(forTimeInterval: 0.02)
+    }
+    Thread.sleep(forTimeInterval: 0.3)
+    mouse(.leftMouseUp, at: target)
+    emit(["dragged_window": json(hit), "from": [from.x, from.y], "to": [target.x, target.y]])
 }
 
 func warp(_ options: Options) {

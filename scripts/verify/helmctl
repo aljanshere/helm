@@ -7,7 +7,7 @@
 #   hotkey [--type <text>] [--gap-ms <n>]  press the launcher hotkey (ctrl+opt+cmd+f19), then type <text> after n ms
 #   key <combo> [--into <bundle id>] press keys such as esc or opt+e; into Helm's panel unless --into names the frontmost app
 #   type <text> [--into <bundle id>] [--gap-ms <n>]  type text n ms apart, with the same target rule as key
-#   click <x> <y>                    click at global coordinates (origin top left) on a Helm or TextEdit window only
+#   click <x> <y>                    click at global coordinates (origin top left) on a Helm, TextEdit, or swatch window only
 #   warp <screen>                    move the pointer to the center of screen <screen> (0 is the primary screen)
 #   activate <bundle id>             bring an app to the front and time how long the panel takes to hide
 #   ax panel | ax app <bundle id>    the Accessibility tree of Helm's windows, menu bar item, and open menus, or of an app, as JSON
@@ -22,8 +22,14 @@
 #   perf settings --n <count>        ⌘, in the launcher to the Settings window on screen, p50 and p95 over <count> opens
 #   appearance dark|light           set the system appearance; teardown puts back the one the lane started with
 #   seed prefs --data <dir> --aliases <n> --favorites <n>  write aliases and favorites for installed apps into a data folder Helm opened once
-#   seed quicklinks --data <dir> --count <n>  write n quicklinks into a data folder Helm opened once (relaunch to read them)
+#   seed quicklinks --data <dir> --count <n> [--fallback]  write n quicklinks into a data folder Helm opened once (relaunch to read them); --fallback gives each one argument, the alias fb<i>, and a fallback order
 #   perf push --n <count> [--type <query>]  type <query> (default "search quicklinks") at root, then ↵ and Esc <count> times; p50 and p95 push_render_ms
+#   perf argfocus --n <count> [--type <alias>]  type <alias> (default fb0) and a space, then Esc, <count> times; p50 and p95 argument_focus_ms
+#   watch panel --key <combo> [--seconds <n>]  post the key, then sample the panel's x every 5 ms (a shake moves it and brings it back)
+#   drag <x1> <y1> <x2> <y2>         press on a Helm window, move in steps, and release, such as a drag to reorder in Settings
+#   swatch <RRGGBB> <x> <y> [--seconds <n>]  show a solid 160-point sRGB square at global top-left x,y from this process for n s (default 120); run it in the background
+#   windows                          every on-screen window with its owner process name, as JSON
+#   perf sampler --n <count>         with the launcher hidden: hotkey, type "pick color", ↵ to the loupe on screen, then Esc; p50 and p95 over <count> picks
 # Every command takes --bundle-id <id> (default com.aljan.helm.verify).
 set -euo pipefail
 dir=$(cd "$(dirname "$0")" && pwd)
@@ -31,6 +37,8 @@ if [ "${1:-}" = "teardown" ]; then
   lane=${2:?usage: helmctl teardown <lane>}
   trap '"$dir/lock.sh" release "$lane" || exit 1' EXIT
 fi
+# snap is the read-only doctor check other lanes run while they wait, so it must not keep the holder's lock alive.
+[ "${1:-}" = snap ] || "$dir/lock.sh" renew
 bin=/tmp/helm-verify/bin
 sources=("$dir"/helmctl.swift "$dir"/Helmctl*.swift "$dir"/HelmctlKit/*.swift "$dir/../../Sources/HelmCore/KeyCombo.swift")
 hash=$(cat "${sources[@]}" | shasum -a 256 | cut -d ' ' -f 1)
@@ -40,29 +48,35 @@ if [ "$(cat "$bin/helmctl.hash" 2> /dev/null)" != "$hash" ]; then
   echo "$hash" > "$bin/helmctl.hash"
 fi
 guest() { "$dir/vmssh" -- "$@"; }
+# In a UTF-8 locale bash 3.2's %q escapes only part of a multibyte character, and tart exec turns the invalid UTF-8
+# left behind into U+FFFD. In the C locale %q escapes every non-ASCII byte, so the command crosses as plain ASCII.
+quote() (
+  LC_ALL=C
+  printf %q "$1"
+)
 if [ "$(guest "cat $bin/helmctl.hash 2> /dev/null" || true)" != "$hash" ]; then
   tar -C "$bin" -cf - helmctl helmctl.hash | guest "mkdir -p $bin && tar -C $bin -xf -"
 fi
 if [ "${1:-}" = "launch" ] && [ -d "${2:-}" ]; then
   app=$(cd "$2" && pwd)
   tar -C "$(dirname "$app")" -cf - "$(basename "$app")" |
-    guest "mkdir -p $(printf '%q' "$(dirname "$app")") && rm -rf $(printf '%q' "$app") && tar -C $(printf '%q' "$(dirname "$app")") -xf -"
+    guest "mkdir -p $(quote "$(dirname "$app")") && rm -rf $(quote "$app") && tar -C $(quote "$(dirname "$app")") -xf -"
 fi
 quoted=""
 previous=""
 for arg in "$@"; do
   if [ "$previous" = "--script" ] && [ -f "$arg" ]; then
     script=/tmp/helm-verify/scripts/$(basename "$arg")
-    guest "mkdir -p /tmp/helm-verify/scripts && cat > $(printf '%q' "$script")" < "$arg"
+    guest "mkdir -p /tmp/helm-verify/scripts && cat > $(quote "$script")" < "$arg"
     arg=$script
   fi
-  quoted+=" $(printf '%q' "$arg")"
+  quoted+=" $(quote "$arg")"
   previous=$arg
 done
 status=0
 guest "$bin/helmctl$quoted" || status=$?
 if [ "$status" = 0 ] && [ "${1:-}" = "shot" ]; then
   mkdir -p "$(dirname "$2")"
-  guest "cat $(printf '%q' "$2")" > "$2"
+  guest "cat $(quote "$2")" > "$2"
 fi
 exit "$status"

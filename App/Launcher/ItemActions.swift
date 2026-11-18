@@ -3,17 +3,20 @@ import HelmCore
 enum ItemAction: String {
     case open, showInFinder, copyPath, quit, forceQuit, edit, duplicate, delete, resetRanking
     case toggleFavorite, moveFavoriteUp, moveFavoriteDown, configure, setAlias, setHotkey, disable
+    case copyAnswer, copyExpression
 
     private static let titles: [ItemAction: String] = [
         .showInFinder: "Show in Finder", .copyPath: "Copy Path", .quit: "Quit Application",
         .forceQuit: "Force Quit Application", .edit: "Edit Quicklink", .duplicate: "Duplicate Quicklink",
         .delete: "Delete Quicklink", .resetRanking: "Reset Ranking", .toggleFavorite: "Add to Favorites",
         .moveFavoriteUp: "Move Up in Favorites", .moveFavoriteDown: "Move Down in Favorites",
-        .configure: "Configure Command", .setAlias: "Set Alias", .setHotkey: "Set Hotkey", .disable: "Disable Command"
+        .configure: "Configure Command", .setAlias: "Set Alias", .setHotkey: "Set Hotkey", .disable: "Disable Command",
+        .copyAnswer: "Copy Answer", .copyExpression: "Copy Expression"
     ]
 
     private static let shortcuts: [ItemAction: Shortcut] = [
         .open: .primaryAction, .showInFinder: .secondaryAction, .copyPath: .copy, .edit: .edit,
+        .copyAnswer: .primaryAction, .copyExpression: .copy,
         .duplicate: .duplicate, .delete: .delete, .toggleFavorite: .toggleFavorite,
         .moveFavoriteUp: .moveFavoriteUp, .moveFavoriteDown: .moveFavoriteDown, .disable: .disableCommand
     ]
@@ -46,13 +49,22 @@ enum ItemAction: String {
     }
 
     static func sections(for item: RootItem, isRunning: Bool, isFavorite: Bool) -> [ActionSection] {
-        let main: [Action] = switch item.kind {
+        let main: [Action]
+        switch item.kind {
+        case .calculator:
+            // The Calculator row is no command, so it has nothing to favorite, configure, or rank.
+            return [ActionSection(title: "Calculator", actions: [copyAnswer.action(), copyExpression.action()])]
         case .application:
-            [open.action(title: "Open Application")] + appActions(isRunning: isRunning).map { $0.action() }
+            main = [open.action(title: "Open Application")] + appActions(isRunning: isRunning).map { $0.action() }
         case .command:
-            [open.action(title: "Open Command")]
+            main = [open.action(title: "Open Command")]
         case .quicklink:
-            [open.action(title: "Open Quicklink")] + [ItemAction.edit, .duplicate, .delete].map { $0.action() }
+            main = [open.action(title: "Open Quicklink")] + [ItemAction.edit, .duplicate, .delete].map { $0.action() }
+        case .file(let file):
+            return [ActionSection(title: item.title, actions: FileActions.actions(for: file))]
+        case .color:
+            // A typed color is no saved item, so it has nothing to configure or rank.
+            return [ActionSection(title: item.title, actions: [open.action(title: "Copy Hex")])]
         }
         let configure: [ItemAction] = [.toggleFavorite] + (isFavorite ? [.moveFavoriteUp, .moveFavoriteDown] : [])
             + [.configure, .disable]

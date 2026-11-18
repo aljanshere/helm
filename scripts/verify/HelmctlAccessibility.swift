@@ -113,12 +113,18 @@ func watch(_ options: Options) {
     guard options.words.count == 2 else { fail("usage: helmctl watch <ax id> [--key <combo>] [--seconds <n>]") }
     let id = options.words[1]
     guard let pid = helmPID(options) else { fail("\(options.bundleID) is not running") }
+    let panelX = panel(of: pid)?.frame.minX
     if let keys = options.keys {
         let pressed = combo(keys)
         requireKeyTarget(options, helm: pid)
         post(pressed)
     }
     let start = DispatchTime.now().uptimeNanoseconds
+    if id == "panel" {
+        guard let panelX else { fail("the panel is not on screen") }
+        watchPanelOrigin(pid, from: panelX, since: start, seconds: options.seconds)
+        return
+    }
     var seenAt: Double?
     var lastSeenAt: Double?
     var goneAt: Double?
@@ -142,6 +148,23 @@ func watch(_ options: Options) {
         "last_seen_ms": lastSeenAt ?? NSNull(),
         "gone_ms": goneAt ?? NSNull(), "visible_ms": goneAt.flatMap { gone in seenAt.map { gone - $0 } } ?? NSNull(),
         "poll_cost_ms_max": pollCosts.max() ?? -1
+    ])
+}
+
+/// Samples the panel's x every 5 ms, so a shake shows as the x leaving its start and coming back.
+func watchPanelOrigin(_ pid: Int, from startX: Double, since start: UInt64, seconds: Double) {
+    var origins: [Double] = []
+    var lastMovedAt: Double?
+    while elapsedMS(since: start) < seconds * 1000 {
+        guard let left = panel(of: pid)?.frame.minX else { break }
+        origins.append(left)
+        if left != startX { lastMovedAt = elapsedMS(since: start) }
+        usleep(5000)
+    }
+    emit([
+        "start_x": startX, "min_x": origins.min() ?? startX, "max_x": origins.max() ?? startX,
+        "end_x": origins.last ?? NSNull(),
+        "samples": origins.count, "last_moved_ms": lastMovedAt ?? NSNull(), "panel_visible": panelOnScreen(pid)
     ])
 }
 
@@ -170,7 +193,7 @@ func shot(_ options: Options) {
     guard options.words.count == 2 else { fail("usage: helmctl shot <out.png> [--into <bundle id>]") }
     let out = options.words[1]
     let owner = options.into.map { helmProcesses($0).first.map { Int($0.processIdentifier) } } ?? helmPID(options)
-    let layers = options.into == nil ? [panelLayer, hudLayer] : [0]
+    let layers = options.into == nil ? [0, panelLayer, hudLayer] : [0]
     guard let owner else { fail("no on-screen window to capture") }
     let windows = windowRecords(.optionOnScreenOnly).filter { $0.ownerPID == owner && layers.contains($0.layer) }
     guard let first = windows.first else { fail("no on-screen window to capture") }

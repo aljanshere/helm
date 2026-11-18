@@ -28,6 +28,23 @@ public final class QuicklinksRepository {
             """)
     }
 
+    /// A fresh install gets Search Google as its only fallback. Runs once, as migration `quicklinks_v2_seed`.
+    nonisolated static func seedSearchGoogle(_ db: Database) throws {
+        let now = Date()
+        let id = QuicklinkID.make(at: now)
+        try db.execute(
+            sql: """
+                INSERT INTO quicklinks (id, name, link, open_with, created_at, updated_at)
+                VALUES (?, 'Search Google', ?, NULL, ?, ?)
+                """,
+            arguments: [id.raw, "https://www.google.com/search?q={argument name=\"query\"}", now, now]
+        )
+        try db.execute(
+            sql: "INSERT INTO item_preferences (item_id, fallback_order) VALUES (?, 1)",
+            arguments: ["quicklink:\(id.raw)"]
+        )
+    }
+
     public subscript(id: QuicklinkID) -> Quicklink? {
         all.first { $0.id == id }
     }

@@ -25,6 +25,7 @@ struct Options {
     var gap = 0.0
     var script: String?
     var keys: String?
+    var fallback = false
 
     init(_ arguments: [String]) {
         var rest = arguments[...]
@@ -55,6 +56,8 @@ struct Options {
             default: words.append(word)
             }
         }
+        fallback = words.contains("--fallback")
+        words.removeAll { $0 == "--fallback" }
     }
 }
 
@@ -365,9 +368,12 @@ enum Helmctl {
             "ax": ax, "shot": shot, "pb": pasteboard, "watch": watch, "perf idle": perfIdle,
             "perf hotkey": perfHotkey, "perf keystroke": perfKeystroke, "perf cmdk": perfCmdK,
             "perf settings": perfSettings, "appearance": appearance, "press": press, "seed prefs": seedPreferences,
-            "seed quicklinks": seedQuicklinks, "perf push": perfPush
+            "seed quicklinks": seedQuicklinks, "perf push": perfPush, "perf argfocus": perfArgFocus, "drag": drag,
+            "swatch": swatch, "perf sampler": perfSampler, "windows": windows
         ]
-        let options = Options(Array(CommandLine.arguments.dropFirst()))
+        let argv = UnsafeBufferPointer(start: CommandLine.unsafeArgv, count: Int(CommandLine.argc)).dropFirst()
+        guard let arguments = utf8Arguments(argv) else { fail("an argument is not valid UTF-8 text") }
+        let options = Options(arguments)
         let name = options.words.prefix(["perf", "seed"].contains(options.words.first) ? 2 : 1).joined(separator: " ")
         guard let command = commands[name] else {
             fail("usage: helmctl \(commands.keys.sorted().joined(separator: "|")) [--bundle-id <id>]")

@@ -20,6 +20,9 @@ Aljan checks multi-screen behavior by hand on his own Mac.
 
 - `scripts/verify/vm create` clones `mac-test-base` into `helm-vm` once. `scripts/verify/vm up` and `vm down`
   start and stop it. At most two Tart VMs run at once. Leave the `aside-*` VMs alone.
+- A second VM, `helm-vm2`, takes functional lanes in parallel. Set `HELM_VM=helm-vm2` for every `vm`, `vmssh`,
+  `lock.sh`, `grant-tcc.sh`, and `helmctl` call of that lane; each VM has its own lock. Perf lanes run only in
+  `helm-vm`, so two perf runs never share the host.
 - `scripts/verify/build-app.sh <sha> [--bundle-id <id>]` builds `/tmp/helm-verify/<sha>/Helm.app`
   with bundle identifier `com.aljan.helm.verify` by default.
 - `scripts/verify/grant-tcc.sh <Helm.app>` grants Accessibility, Input Monitoring, and Screen Recording to that
@@ -29,8 +32,9 @@ Aljan checks multi-screen behavior by hand on his own Mac.
 - `scripts/verify/helmctl <command>` runs the driver inside `helm-vm`: `launch <app> --data <dir>`, `quit`,
   `teardown <lane>`, `snap`, `hotkey`, `key`, `type`, `click`, `warp`, `activate`, `ax panel`, `ax app`, `shot`,
   `pb get`, `pb set <text>`, `watch <ax id> --key <combo>`, `perf idle --seconds <n>`, `perf hotkey --n <count>`,
-  `perf keystroke --script <file>`, `perf cmdk --n <count>`, `perf push --n <count>`, and
-  `seed quicklinks --data <dir> --count <n>`. The header of
+  `perf keystroke --script <file>`, `perf cmdk --n <count>`, `perf push --n <count>`, `perf argfocus --n <count>`,
+  `watch panel --key <combo>`, `drag <x1> <y1> <x2> <y2>`, and
+  `seed quicklinks --data <dir> --count <n> [--fallback]`. The header of
   `scripts/verify/helmctl` lists each one.
   `key` and `type` post only into Helm's visible panel or into the `--into` app while it is frontmost.
 - `HelmctlKit` holds helmctl's pure readings (log lines, window entries, placement, percentiles), tested by
