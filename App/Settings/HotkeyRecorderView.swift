@@ -86,6 +86,11 @@ final class RecorderField: NSView {
         window?.makeFirstResponder(self)
     }
 
+    /// A click on the keycaps or the message lands on the field, so a table cell asks the field, not a label.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        super.hitTest(point) == nil ? nil : self
+    }
+
     /// A table lets only its own controls take focus from a click, so the Commands page's recorder cells say yes here.
     override func validateProposedFirstResponder(_ responder: NSResponder, for event: NSEvent?) -> Bool {
         true
