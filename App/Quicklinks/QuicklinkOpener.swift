@@ -1,0 +1,29 @@
+import AppKit
+import HelmCore
+
+enum QuicklinkOpener {
+    struct OpenError: Error, CustomStringConvertible {
+        let description: String
+    }
+
+    @MainActor
+    static func open(_ quicklink: Quicklink) async throws {
+        guard let url = quicklink.url else { throw OpenError(description: "\(quicklink.link) is not a URL or path") }
+        let configuration = NSWorkspace.OpenConfiguration()
+        guard let bundleID = quicklink.openWith else {
+            _ = try await NSWorkspace.shared.open(url, configuration: configuration)
+            return
+        }
+        guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {
+            throw OpenError(description: "\(bundleID) is not installed")
+        }
+        _ = try await NSWorkspace.shared.open([url], withApplicationAt: app, configuration: configuration)
+    }
+
+    @MainActor
+    static func icon(for quicklink: Quicklink) -> HelmCore.IconRef {
+        let app = quicklink.openWith.flatMap(NSWorkspace.shared.urlForApplication(withBundleIdentifier:))
+        return app.map(HelmCore.IconRef.file)
+            ?? .symbol("link")
+    }
+}

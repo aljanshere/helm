@@ -5,7 +5,7 @@ extension PanelController {
     private static let aliasRule = "Use lowercase letters, digits, and spaces"
 
     var rootItems: [RootItem] {
-        (commands + apps).sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+        items.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }
 
     var itemPreferences: [ItemID: ItemPreferences] {
@@ -13,15 +13,24 @@ extension PanelController {
     }
 
     func launch(_ id: ItemID) {
-        guard let item = (commands + apps).first(where: { $0.id == id }), case .application(let app) = item.kind else {
+        guard let item = items.first(where: { $0.id == id }) else {
             log.error("hotkey.launch unknown item=\(id.raw, privacy: .public)")
             return
         }
         log.notice("hotkey.launch item=\(id.raw, privacy: .public)")
-        open(item, app, recordsVisit: false)
+        switch item.kind {
+        case .application(let app):
+            open(item, app, recordsVisit: false)
+        case .command(let command):
+            openCommand(command, byHotkey: true)
+            open()
+        case .quicklink(let quicklink):
+            guard let quicklink = quicklinks[quicklink] else { return }
+            openQuicklink(quicklink, recordsVisit: false)
+        }
     }
 
-    func runPreferenceAction(_ action: AppAction, on item: RootItem) {
+    func runPreferenceAction(_ action: ItemAction, on item: RootItem) {
         switch action {
         case .toggleFavorite:
             closeActionPanel()
@@ -29,7 +38,7 @@ extension PanelController {
         case .moveFavoriteUp, .moveFavoriteDown:
             closeActionPanel()
             let offset = action == .moveFavoriteUp ? -1 : 1
-            let visible = Set((commands + apps).map(\.id).filter { preferences[$0].isEnabled })
+            let visible = Set(items.map(\.id).filter { preferences[$0].isEnabled })
             change(keeping: item.id) { _ = try preferences.moveFavorite(item.id, by: offset, among: visible) }
         case .disable:
             closeActionPanel()
@@ -92,7 +101,7 @@ extension PanelController {
     }
 
     private func title(of item: ItemID) -> String {
-        (commands + apps).first { $0.id == item }?.title ?? item.raw
+        items.first { $0.id == item }?.title ?? item.raw
     }
 
     @discardableResult

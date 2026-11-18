@@ -1,0 +1,65 @@
+import HelmCore
+
+enum ItemAction: String {
+    case open, showInFinder, copyPath, quit, forceQuit, edit, duplicate, delete, resetRanking
+    case toggleFavorite, moveFavoriteUp, moveFavoriteDown, configure, setAlias, setHotkey, disable
+
+    private static let titles: [ItemAction: String] = [
+        .showInFinder: "Show in Finder", .copyPath: "Copy Path", .quit: "Quit Application",
+        .forceQuit: "Force Quit Application", .edit: "Edit Quicklink", .duplicate: "Duplicate Quicklink",
+        .delete: "Delete Quicklink", .resetRanking: "Reset Ranking", .toggleFavorite: "Add to Favorites",
+        .moveFavoriteUp: "Move Up in Favorites", .moveFavoriteDown: "Move Down in Favorites",
+        .configure: "Configure Command", .setAlias: "Set Alias", .setHotkey: "Set Hotkey", .disable: "Disable Command"
+    ]
+
+    private static let shortcuts: [ItemAction: Shortcut] = [
+        .open: .primaryAction, .showInFinder: .secondaryAction, .copyPath: .copy, .edit: .edit,
+        .duplicate: .duplicate, .delete: .delete, .toggleFavorite: .toggleFavorite,
+        .moveFavoriteUp: .moveFavoriteUp, .moveFavoriteDown: .moveFavoriteDown, .disable: .disableCommand
+    ]
+
+    func action(isFavorite: Bool = false) -> Action {
+        let title = self == .toggleFavorite && isFavorite ? "Remove from Favorites" : Self.titles[self] ?? rawValue
+        return action(title: title)
+    }
+
+    private func action(title: String) -> Action {
+        let shortcut = Self.shortcuts[self].map(ShortcutTable.keys(for:))
+        return Action(
+            id: rawValue, title: title, shortcut: shortcut, style: self == .delete ? .destructive : .regular,
+            kind: kind
+        )
+    }
+
+    private var kind: ActionKind {
+        switch self {
+        case .configure:
+            .submenu([ActionSection(title: nil, actions: [Self.setAlias.action(), Self.setHotkey.action()])])
+        case .setAlias: .inline(.aliasField)
+        case .setHotkey: .inline(.hotkeyRecorder)
+        default: .perform
+        }
+    }
+
+    private static func appActions(isRunning: Bool) -> [ItemAction] {
+        [.showInFinder, .copyPath] + (isRunning ? [.quit, .forceQuit] : [])
+    }
+
+    static func sections(for item: RootItem, isRunning: Bool, isFavorite: Bool) -> [ActionSection] {
+        let main: [Action] = switch item.kind {
+        case .application:
+            [open.action(title: "Open Application")] + appActions(isRunning: isRunning).map { $0.action() }
+        case .command:
+            [open.action(title: "Open Command")]
+        case .quicklink:
+            [open.action(title: "Open Quicklink")] + [ItemAction.edit, .duplicate, .delete].map { $0.action() }
+        }
+        let configure: [ItemAction] = [.toggleFavorite] + (isFavorite ? [.moveFavoriteUp, .moveFavoriteDown] : [])
+            + [.configure, .disable]
+        return [
+            ActionSection(title: item.title, actions: main),
+            ActionSection(title: nil, actions: configure.map { $0.action(isFavorite: isFavorite) }),
+            ActionSection(title: nil, actions: [ItemAction.resetRanking.action()])
+        ]
+    }
+}

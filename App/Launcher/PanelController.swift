@@ -6,28 +6,35 @@ import os
 final class PanelController: NSObject, NSWindowDelegate {
     private static let visitDelay: TimeInterval = 0.1
 
-    private let panel = LauncherPanel()
-    private let header = SearchHeader()
-    private let results = ResultsTableView()
-    private let emptyState = EmptyStateView()
-    private let footer = FooterPills()
+    let panel = LauncherPanel()
+    let surface = PanelSurface()
+    let header = SearchHeader()
+    let results = ResultsTableView()
+    let emptyState = EmptyStateView()
+    let footer = FooterPills()
     let toast = ToastPill()
-    private let aboutPill = AboutPill()
+    let aboutPill = AboutPill()
+    let screenPill = ScreenPill()
     private let actionPanel = ActionPanelWindow()
     let actionList = ActionPanelViewController()
-    private let hud = HUDWindow()
+    let confirmAlert = ConfirmAlert()
+    let hud = HUDWindow()
     let log = Logger(subsystem: "com.aljan.helm", category: "panel")
-    private let perfLog = Logger(subsystem: "com.aljan.helm", category: "perf")
+    let perfLog = Logger(subsystem: "com.aljan.helm", category: "perf")
     private let search = RootSearch()
     private let appIndex = AppIndex()
     let commands = AllCommands.registry.commands.values.map(RootItem.init(command:))
-    private let frecencyStore: FrecencyRepository
+    let frecencyStore: FrecencyRepository
     let preferences: PreferencesRepository
+    let quicklinks: QuicklinksRepository
     let hotkeys: HotkeyCenter
     private let settings: SettingsStore
     private let policy: ActivationPolicy
-    private var frecency: [ItemID: FrecencyRecord]
+    var frecency: [ItemID: FrecencyRecord]
     private(set) var apps: [RootItem] = []
+    /// Commands, apps, and quicklinks, rebuilt when one of them changes rather than on every keystroke.
+    private(set) var items: [RootItem] = []
+    var navigation = NavigationStack<any PushedScreen>()
     private var runningBundleIDs: Set<String> = []
     private var state = PanelState.initial
     private var popToRootTimer: Timer?
@@ -36,17 +43,18 @@ final class PanelController: NSObject, NSWindowDelegate {
 
     init(
         frecencyStore: FrecencyRepository, frecency: [ItemID: FrecencyRecord], preferences: PreferencesRepository,
-        hotkeys: HotkeyCenter, settings: SettingsStore, policy: ActivationPolicy
+        quicklinks: QuicklinksRepository, hotkeys: HotkeyCenter, settings: SettingsStore, policy: ActivationPolicy
     ) {
         self.frecencyStore = frecencyStore
         self.preferences = preferences
+        self.quicklinks = quicklinks
         self.hotkeys = hotkeys
         self.frecency = frecency
         self.settings = settings
         self.policy = policy
         super.init()
-        let surface = makeSurface()
-        toast.onHiddenChange = { [unowned self] isHidden in aboutPill.isHidden = !isHidden }
+        makeSurface()
+        toast.onHiddenChange = { [unowned self] _ in updateLeftPill() }
         panel.contentView = surface
         surface.layoutSubtreeIfNeeded()
         panel.delegate = self
@@ -54,16 +62,17 @@ final class PanelController: NSObject, NSWindowDelegate {
         actionPanel.contentViewController = actionList
         actionPanel.delegate = self
         actionPanel.onKeys = { [unowned self] keys in handleActionPanelKeys(keys) }
+        confirmAlert.delegate = self
         actionList.onRun = { [unowned self] action in
             if let actionPanelItem { run(action, on: actionPanelItem) }
         }
         actionList.onClose = { [unowned self] in closeActionPanel() }
-        header.onEscape = { [unowned self] in
-            send(.escape(EscapeContext(searchHasText: !header.field.stringValue.isEmpty), at: Date()))
-        }
+        header.onEscape = { [unowned self] in escape(searchHasText: !header.field.stringValue.isEmpty) }
+        header.onBack = { [unowned self] in popScreen() }
+        header.onDeleteInEmptyField = { [unowned self] in send(.backspaceInEmptyField(navigation.context)) }
         header.onChange = { [unowned self] in searchTextChanged() }
         header.onShortcut = { [unowned self] shortcut in handle(shortcut) }
-        results.onSelectionChange = { [unowned self] in footer.primaryTitle = selectedActions.first?.title }
+        results.onSelectionChange = { [unowned self] in updateFooter() }
         let workspace = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
             workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -72,12 +81,12 @@ final class PanelController: NSObject, NSWindowDelegate {
         }
         runningAppsChanged()
         registerItemHotkeys()
+        rebuildItems()
         Task { await refreshApps() }
     }
 
-    private func makeSurface() -> PanelSurface {
-        let surface = PanelSurface()
-        for view in [header, emptyState, results, footer, aboutPill, toast] as [NSView] {
+    private func makeSurface() {
+        for view in [header, emptyState, results, footer, aboutPill, screenPill, toast] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             surface.addSubview(view)
         }
@@ -98,9 +107,10 @@ final class PanelController: NSObject, NSWindowDelegate {
             toast.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: Tokens.footerInset),
             toast.bottomAnchor.constraint(equalTo: surface.bottomAnchor, constant: -Tokens.footerInset),
             aboutPill.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: Tokens.footerInset),
-            aboutPill.bottomAnchor.constraint(equalTo: surface.bottomAnchor, constant: -Tokens.footerInset)
+            aboutPill.bottomAnchor.constraint(equalTo: surface.bottomAnchor, constant: -Tokens.footerInset),
+            screenPill.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: Tokens.footerInset),
+            screenPill.bottomAnchor.constraint(equalTo: surface.bottomAnchor, constant: -Tokens.footerInset)
         ])
-        return surface
     }
 
     func hotkeyPressed() {
@@ -116,36 +126,43 @@ final class PanelController: NSObject, NSWindowDelegate {
         send(.close(.default, at: Date()))
     }
 
-    /// Opening ⌘K orders its panel in before it takes key, so a launcher resign while ⌘K shows is a resign to its
-    /// own child. A ⌘K resign is read on the next turn, once AppKit has picked the new key window.
+    /// Opening ⌘K or the confirm alert orders the child in before it takes key, so a launcher resign while a child
+    /// shows is a resign to its own child. A child's resign is read on the next turn, once AppKit has picked the new
+    /// key window.
     func windowDidResignKey(_ notification: Notification) {
-        guard notification.object as? NSWindow === actionPanel else {
-            send(.resignedKey(toOwnChildWindow: actionPanel.isVisible, at: Date()))
+        guard let child = notification.object as? NSWindow, child !== panel else {
+            send(.resignedKey(toOwnChildWindow: actionPanel.isVisible || confirmAlert.isVisible, at: Date()))
             return
         }
         DispatchQueue.main.async { [self] in
-            guard !panel.isKeyWindow else {
-                closeActionPanel()
-                return
-            }
+            if panel.isKeyWindow, child === actionPanel { closeActionPanel() }
+            if panel.isKeyWindow, child === confirmAlert { cancelAlert() }
+            // Delete from ⌘K hands key from the ⌘K panel to the launcher and on to the alert in one turn.
+            guard !panel.isKeyWindow, !confirmAlert.isKeyWindow else { return }
             send(.resignedKey(toOwnChildWindow: false, at: Date()))
         }
     }
 
-    private func send(_ event: PanelEvent) {
+    func send(_ event: PanelEvent) {
         let timeout = TimeInterval(settings.value(.popToRootTimeout))
         let (next, effects) = state.reduce(event, popToRootTimeout: timeout)
         state = next
         effects.forEach(run)
     }
 
+    func escape(searchHasText: Bool) {
+        send(.escape(EscapeContext(searchHasText: searchHasText, navigation: navigation.context), at: Date()))
+    }
+
     private func run(_ effect: PanelEffect) {
         switch effect {
         case .show: show()
         case .hide: hide()
-        case .clearSearch, .popToRoot:
+        case .clearSearch:
             header.field.stringValue = ""
-            showResults()
+            refreshSearch()
+        case .popToRoot: popToRoot()
+        case .popScreen: popScreen()
         case .scheduleTimer(let date):
             popToRootTimer?.invalidate()
             let timer = Timer(fire: date, interval: 0, repeats: false) { [weak self] _ in
@@ -176,7 +193,8 @@ final class PanelController: NSObject, NSWindowDelegate {
         panel.ignoresMouseEvents = false
         panel.alphaValue = 1
         panel.makeKeyAndOrderFront(nil)
-        header.field.selectText(nil)
+        hotkeys.holdPopToRoot(true)
+        focusTop()
         log.notice("panel.shown previous=\(self.previousApp?.bundleIdentifier ?? "none", privacy: .public)")
         Task { await refreshApps() }
     }
@@ -185,11 +203,13 @@ final class PanelController: NSObject, NSWindowDelegate {
         panel.removeChildWindow(actionPanel)
         actionPanel.orderOut(nil)
         actionList.closeEditor()
+        confirmAlert.dismiss()
         toast.dismiss()
         panel.ignoresMouseEvents = true
         panel.alphaValue = 0
         panel.orderOut(nil)
         policy.update { $0.panelShows = false }
+        hotkeys.holdPopToRoot(false)
         log.notice("panel.hidden")
     }
 
@@ -197,7 +217,12 @@ final class PanelController: NSObject, NSWindowDelegate {
         guard let records = await appIndex.refreshIfChanged() else { return }
         IconCache.shared.removeAll()
         apps = records.map(RootItem.init(app:))
-        showResults()
+        rebuildItems()
+        if navigation.top == nil { showResults() }
+    }
+
+    func rebuildItems() {
+        items = commands + apps + quicklinkRootItems
     }
 
     private func runningAppsChanged() {
@@ -207,37 +232,49 @@ final class PanelController: NSObject, NSWindowDelegate {
 
     func showResults(keeping kept: ItemID? = nil) {
         let sections = search.sections(
-            for: header.field.stringValue, items: commands + apps, frecency: frecency, preferences: preferences.all,
-            now: Date()
+            for: header.field.stringValue, items: items, frecency: frecency, preferences: preferences.all, now: Date()
         )
         results.preferences = preferences.all
         results.show(sections, keeping: kept)
-        results.isHidden = sections.isEmpty
-        emptyState.isHidden = !sections.isEmpty
+        // A preference change on a pushed screen refreshes root search, which stays hidden under the screen.
+        let isPushed = navigation.top != nil
+        results.isHidden = sections.isEmpty || isPushed
+        emptyState.isHidden = !sections.isEmpty || isPushed
+    }
+
+    private func refreshSearch() {
+        guard let list = navigation.top?.content as? ListScreenController else {
+            showResults()
+            return
+        }
+        list.filter(header.field.stringValue)
     }
 
     private func searchTextChanged() {
-        showResults()
-        results.displayIfNeeded()
+        refreshSearch()
+        activeList?.displayIfNeeded()
         guard let event = NSApp.currentEvent, event.type == .keyDown else { return }
         let elapsed = (ProcessInfo.processInfo.systemUptime - event.timestamp) * 1000
         let length = header.field.stringValue.count
         perfLog.notice("keystroke_render_ms=\(elapsed, format: .fixed(precision: 2)) query_length=\(length)")
     }
-
 }
 
 extension PanelController {
     private func sections(for item: RootItem?) -> [ActionSection] {
-        guard let item, case .application(let app) = item.kind else { return [] }
-        return AppAction.sections(
-            for: app, isRunning: app.bundleID.map(runningBundleIDs.contains) ?? false,
-            isFavorite: preferences[item.id].favoriteOrder != nil
+        guard let item else { return [] }
+        let isRunning = if case .application(let app) = item.kind {
+            app.bundleID.map(runningBundleIDs.contains) ?? false
+        } else {
+            false
+        }
+        return ItemAction.sections(
+            for: item, isRunning: isRunning, isFavorite: preferences[item.id].favoriteOrder != nil
         )
     }
 
-    private var selectedActions: [Action] {
-        sections(for: results.selectedItem).flatMap(\.actions)
+    var selectedActions: [Action] {
+        sections(for: activeList?.selectedItem).flatMap(\.actions)
     }
 
     private func run(_ keys: KeyCombo, on item: RootItem?) -> Bool {
@@ -247,16 +284,29 @@ extension PanelController {
         return true
     }
 
-    private func handle(_ shortcut: Shortcut) -> Bool {
+    /// ⌘↵ submits a form. Esc pops it here too, because a dropdown has no field editor to send `cancelOperation:`.
+    private func handleOnForm(_ shortcut: Shortcut) -> Bool {
+        guard let form = navigation.top?.content as? FormScreenController else { return false }
         switch shortcut {
-        case .previousRow: results.moveSelection(by: -1)
-        case .nextRow: results.moveSelection(by: 1)
-        case .previousSection: results.moveSection(by: -1)
-        case .nextSection: results.moveSection(by: 1)
+        case .secondaryAction: form.submit()
+        case .escape: escape(searchHasText: false)
+        default: return false
+        }
+        return true
+    }
+
+    private func handle(_ shortcut: Shortcut) -> Bool {
+        if handleOnForm(shortcut) { return true }
+        switch shortcut {
+        case .previousRow: activeList?.moveSelection(by: -1)
+        case .nextRow: activeList?.moveSelection(by: 1)
+        case .previousSection: activeList?.moveSection(by: -1)
+        case .nextSection: activeList?.moveSection(by: 1)
         case .closeWindow: send(.close(.default, at: Date()))
+        case .popToRoot: send(.popToRootRequested)
         case .toggleActionPanel: openActionPanel()
         case .toggleAboutMenu: aboutPill.showMenu()
-        default: return run(ShortcutTable.keys(for: shortcut), on: results.selectedItem)
+        default: return run(ShortcutTable.keys(for: shortcut), on: activeList?.selectedItem)
         }
         return true
     }
@@ -273,7 +323,7 @@ extension PanelController {
 
     /// ⌘K keeps the item it opened on, because an app rescan while it shows resets the launcher's selection.
     private func openActionPanel() {
-        actionPanelItem = results.selectedItem
+        actionPanelItem = activeList?.selectedItem
         let sections = sections(for: actionPanelItem)
         guard !sections.isEmpty else { return }
         let height = actionList.show(sections)
@@ -293,33 +343,45 @@ extension PanelController {
         actionList.closeEditor()
     }
 
+    func dismissAlert() {
+        confirmAlert.dismiss()
+        panel.makeKey()
+    }
+
     private func run(_ action: Action, on item: RootItem) {
-        guard case .application(let app) = item.kind, let appAction = AppAction(rawValue: action.id) else { return }
+        guard let itemAction = ItemAction(rawValue: action.id) else { return }
         log.notice("action.run id=\(action.id, privacy: .public) item=\(item.id.raw, privacy: .public)")
-        switch appAction {
-        case .open:
+        switch (itemAction, item.kind) {
+        case (.open, .application(let app)):
             open(item, app)
-        case .showInFinder:
+        case (.open, .command(let command)):
+            recordVisit(item.id, term: rootSearchTerm)
+            openCommand(command, byHotkey: false)
+        case (.open, .quicklink(let id)), (.edit, .quicklink(let id)), (.duplicate, .quicklink(let id)),
+             (.delete, .quicklink(let id)):
+            runQuicklinkAction(itemAction, on: id)
+        case (.showInFinder, .application(let app)):
             send(.commandRan(closesWindow: true, at: Date()))
             NSWorkspace.shared.activateFileViewerSelecting([app.url])
-        case .copyPath:
+        case (.copyPath, .application(let app)):
             let screen = panel.screen?.frame
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(app.url.path, forType: .string)
             send(.commandRan(closesWindow: true, at: Date()))
             if let screen { hud.show("Copied Path", on: screen) }
-        case .quit, .forceQuit:
+        case (.quit, .application(let app)), (.forceQuit, .application(let app)):
             let running = app.bundleID.map(NSRunningApplication.runningApplications(withBundleIdentifier:)) ?? []
-            running.forEach { _ = appAction == .quit ? $0.terminate() : $0.forceTerminate() }
+            running.forEach { _ = itemAction == .quit ? $0.terminate() : $0.forceTerminate() }
             send(.commandRan(closesWindow: true, at: Date()))
-        case .resetRanking:
+        case (.resetRanking, _):
             resetRanking(item.id)
         default:
-            runPreferenceAction(appAction, on: item)
+            runPreferenceAction(itemAction, on: item)
         }
     }
 
     func open(_ item: RootItem, _ app: AppRecord, recordsVisit: Bool = true) {
+        let term = rootSearchTerm
         Task { [weak self, log] in
             do {
                 try await NSWorkspace.shared.openApplication(at: app.url, configuration: .init())
@@ -329,42 +391,8 @@ extension PanelController {
             }
             guard recordsVisit else { return }
             try? await Task.sleep(for: .seconds(Self.visitDelay))
-            self?.recordVisit(item.id)
+            self?.recordVisit(item.id, term: term)
         }
         send(.commandRan(closesWindow: true, at: Date()))
-    }
-
-    private func resetRanking(_ item: ItemID) {
-        closeActionPanel()
-        send(.commandRan(closesWindow: false, at: Date()))
-        Task { [weak self, frecencyStore, log] in
-            do {
-                try await frecencyStore.delete(item)
-            } catch {
-                log.error("frecency.delete failed item=\(item.raw, privacy: .public): \(error, privacy: .public)")
-                self?.toast.show("Failed to Reset Ranking", style: .failure)
-                return
-            }
-            guard let self else { return }
-            frecency[item] = nil
-            showResults()
-            toast.show("Ranking Reset", style: .success)
-            log.notice("frecency.reset item=\(item.raw, privacy: .public)")
-        }
-    }
-
-    private func recordVisit(_ item: ItemID) {
-        let term = header.field.stringValue
-        let record = FrecencyRecord.visit(frecency[item], item: item, term: term, at: Date())
-        frecency[item] = record
-        showResults()
-        log.notice("frecency.visit item=\(item.raw, privacy: .public) term=\(term, privacy: .public)")
-        Task { [frecencyStore, log] in
-            do {
-                try await frecencyStore.save(record)
-            } catch {
-                log.error("frecency.save failed item=\(item.raw, privacy: .public): \(error, privacy: .public)")
-            }
-        }
     }
 }

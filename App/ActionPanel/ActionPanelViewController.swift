@@ -236,7 +236,9 @@ private final class ActionRowView: NSView {
         layer?.cornerRadius = 8
         layer?.cornerCurve = .continuous
         let title = NSTextField(
-            labelWithAttributedString: NSAttributedString(string: action.title, attributes: Tokens.bodyText)
+            labelWithAttributedString: NSAttributedString(
+                string: action.title, attributes: action.style == .destructive ? Tokens.errorText : Tokens.bodyText
+            )
         )
         title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         let keys = NSStackView(views: action.shortcut.map(Keycap.caps(for:)) ?? [])

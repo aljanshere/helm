@@ -4,6 +4,7 @@ import os
 
 final class FooterPills: NSView {
     private let title = NSTextField(labelWithString: "")
+    private let primaryCaps = NSStackView(views: Keycap.caps(for: ShortcutTable.keys(for: .primaryAction)))
 
     init() {
         super.init(frame: .zero)
@@ -12,7 +13,8 @@ final class FooterPills: NSView {
             labelWithAttributedString: NSAttributedString(string: "Actions", attributes: Tokens.actionText)
         )
         actions.setAccessibilityIdentifier("helm.footer.actions")
-        let primaryButton = Self.button([title, Keycap("↵")])
+        primaryCaps.spacing = Tokens.buttonTitlePadding
+        let primaryButton = Self.button([title, primaryCaps])
         let actionsButton = Self.button([actions] + Keycap.caps(for: ShortcutTable.keys(for: .toggleActionPanel)))
         let content = NSStackView(views: [primaryButton, actionsButton])
         content.spacing = 0
@@ -47,6 +49,14 @@ final class FooterPills: NSView {
         }
     }
 
+    /// ↵ for a row's primary action, ⌘↵ for a form's submit.
+    var primaryKeys = ShortcutTable.keys(for: .primaryAction) {
+        didSet {
+            guard primaryKeys != oldValue else { return }
+            primaryCaps.setViews(Keycap.caps(for: primaryKeys), in: .leading)
+        }
+    }
+
     private static func button(_ views: [NSView]) -> NSStackView {
         let button = NSStackView(views: views)
         button.spacing = Tokens.buttonTitlePadding
@@ -55,6 +65,49 @@ final class FooterPills: NSView {
             top: 0, left: Tokens.buttonPadding + Tokens.buttonTitlePadding, bottom: 0, right: Tokens.buttonPadding
         )
         return button
+    }
+}
+
+final class ScreenPill: NSView {
+    private let icon = SymbolImageView()
+    private let title = NSTextField(labelWithString: "")
+
+    init() {
+        super.init(frame: .zero)
+        icon.imageScaling = .scaleProportionallyUpOrDown
+        title.setAccessibilityIdentifier("helm.footer.screen")
+        let content = NSStackView(views: [icon, title])
+        content.spacing = Tokens.buttonTitlePadding * 2
+        content.edgeInsets = NSEdgeInsets(
+            top: 0, left: Tokens.pillPadding + Tokens.buttonPadding, bottom: 0,
+            right: Tokens.pillPadding + Tokens.buttonPadding
+        )
+        let glass = NSGlassEffectView()
+        glass.cornerRadius = Tokens.pillHeight / 2
+        glass.contentView = content
+        glass.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(glass)
+        NSLayoutConstraint.activate([
+            icon.widthAnchor.constraint(equalToConstant: 18),
+            icon.heightAnchor.constraint(equalToConstant: 18),
+            glass.topAnchor.constraint(equalTo: topAnchor),
+            glass.bottomAnchor.constraint(equalTo: bottomAnchor),
+            glass.leadingAnchor.constraint(equalTo: leadingAnchor),
+            glass.trailingAnchor.constraint(equalTo: trailingAnchor),
+            heightAnchor.constraint(equalToConstant: Tokens.pillHeight)
+        ])
+        isHidden = true
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    func show(_ screen: any PushedScreen) {
+        title.attributedStringValue = NSAttributedString(string: screen.navigationTitle, attributes: Tokens.actionText)
+        switch screen.icon {
+        case .symbol(let name): icon.image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
+        case .file(let url): icon.image = NSWorkspace.shared.icon(forFile: url.path)
+        }
     }
 }
 

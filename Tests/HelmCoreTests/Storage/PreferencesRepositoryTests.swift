@@ -23,6 +23,16 @@ struct PreferencesRepositoryTests {
         #expect(try PreferencesRepository(database)[calculator] == saved)
     }
 
+    @Test func removeFreesTheAliasAndHotkeyForAnotherItem() throws {
+        let hotkey = KeyCombo("ctrl+opt+cmd+f17")
+        let repository = try PreferencesRepository(database)
+        try repository.save([ItemPreferences(item: calculator, alias: Alias("cc"), hotkey: hotkey)])
+        try repository.remove(calculator)
+        #expect(repository[calculator] == ItemPreferences(item: calculator))
+        try repository.save([ItemPreferences(item: chess, alias: Alias("cc"), hotkey: hotkey)])
+        #expect(try PreferencesRepository(database).all.keys.sorted { $0.raw < $1.raw } == [chess])
+    }
+
     @Test func anItemWithNoRowReadsAsEnabledWithNothingSet() throws {
         #expect(try PreferencesRepository(database)[chess] == ItemPreferences(item: chess))
     }

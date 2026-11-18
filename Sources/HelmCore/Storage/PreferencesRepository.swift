@@ -94,6 +94,14 @@ public final class PreferencesRepository {
         for preferences in changes { all[preferences.item] = preferences }
     }
 
+    /// Frees the alias and hotkey of an item that no longer exists.
+    public func remove(_ item: ItemID) throws {
+        try writer.write { db in
+            try db.execute(sql: "DELETE FROM item_preferences WHERE item_id = ?", arguments: [item.raw])
+        }
+        all[item] = nil
+    }
+
     public var favorites: [ItemID] {
         all.values.compactMap { preferences in preferences.favoriteOrder.map { (preferences.item, $0) } }
             .sorted { $0.1 < $1.1 }.map(\.0)

@@ -5,7 +5,7 @@ import os
 @MainActor
 final class HotkeyCenter {
     enum Target: Equatable {
-        case launcher
+        case launcher, popToRoot
         case item(ItemID)
     }
 
@@ -16,10 +16,12 @@ final class HotkeyCenter {
 
     private static let signature = OSType(0x484C_4D31)
     private static let launcherID: UInt32 = 1
+    private static let popToRootID = UInt32.max
 
     private let log = Logger(subsystem: "com.aljan.helm", category: "hotkeys")
     private let onPress: (Target) -> Void
     private var launcherRef: EventHotKeyRef?
+    private var popToRootRef: EventHotKeyRef?
     private var itemRefs: [EventHotKeyRef] = []
     private var itemTargets: [UInt32: ItemID] = [:]
     private var items: [ItemID: KeyCombo] = [:]
@@ -47,8 +49,25 @@ final class HotkeyCenter {
     private func pressed(_ id: UInt32) {
         if id == Self.launcherID {
             onPress(.launcher)
+        } else if id == Self.popToRootID {
+            onPress(.popToRoot)
         } else if let item = itemTargets[id] {
             onPress(.item(item))
+        }
+    }
+
+    /// macOS opens its Games overlay on ⌘Esc before the panel sees the key, so Helm holds ⌘Esc as a hotkey only
+    /// while the panel shows.
+    func holdPopToRoot(_ holds: Bool) {
+        if let popToRootRef {
+            UnregisterEventHotKey(popToRootRef)
+            self.popToRootRef = nil
+        }
+        guard holds else { return }
+        do {
+            popToRootRef = try Self.register(ShortcutTable.keys(for: .popToRoot), id: Self.popToRootID)
+        } catch {
+            log.error("⌘Esc failed to register: \(error)")
         }
     }
 

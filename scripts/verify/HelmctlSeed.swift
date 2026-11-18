@@ -59,3 +59,75 @@ func seedPreferences(_ options: Options) {
     sqlite3_exec(database, "COMMIT", nil, nil, nil)
     emit(["path": path, "aliases": options.aliases, "favorites": options.favorites])
 }
+
+func seedQuicklinks(_ options: Options) {
+    guard options.words == ["seed", "quicklinks"], let directory = options.dataDirectory, options.seedCount > 0 else {
+        fail("usage: helmctl seed quicklinks --data <dir> --count <n>")
+    }
+    let path = "\(directory)/helm.sqlite"
+    var database: OpaquePointer?
+    guard FileManager.default.fileExists(atPath: path),
+          sqlite3_open_v2(path, &database, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK else {
+        fail("\(path) is missing: launch Helm with --data \(directory) once first")
+    }
+    defer { sqlite3_close(database) }
+    let insert = """
+        INSERT INTO quicklinks (id, name, link, open_with, created_at, updated_at)
+        VALUES (?, ?, ?, NULL, '2026-01-01 00:00:00.000', '2026-01-01 00:00:00.000')
+        """
+    var statement: OpaquePointer?
+    guard sqlite3_prepare_v2(database, insert, -1, &statement, nil) == SQLITE_OK else {
+        fail("quicklinks is missing in \(path): \(String(cString: sqlite3_errmsg(database)))")
+    }
+    defer { sqlite3_finalize(statement) }
+    let words = ["alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel", "india", "juliet"]
+    sqlite3_exec(database, "BEGIN", nil, nil, nil)
+    for index in 0..<options.seedCount {
+        let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+        let name = "Seed \(words[index % words.count]) \(index)"
+        sqlite3_bind_text(statement, 1, String(format: "SEED%022d", index), -1, transient)
+        sqlite3_bind_text(statement, 2, name, -1, transient)
+        sqlite3_bind_text(statement, 3, "https://example.com/\(index)", -1, transient)
+        guard sqlite3_step(statement) == SQLITE_DONE else {
+            fail("seeding \(name) failed: \(String(cString: sqlite3_errmsg(database)))")
+        }
+        sqlite3_reset(statement)
+    }
+    sqlite3_exec(database, "COMMIT", nil, nil, nil)
+    emit(["path": path, "quicklinks": options.seedCount])
+}
+
+/// ↵ on a view command at root to its screen drawn, read from Helm's `push_render_ms` lines. Esc pops back to root,
+/// which gives the query back, so each ↵ pushes the same command again.
+func perfPush(_ options: Options) {
+    guard let pid = helmPID(options) else { fail("\(options.bundleID) is not running") }
+    if !panelOnScreen(pid) {
+        post(combo(launcherHotkey))
+        guard waitUntil(timeout: 1, { panelOnScreen(pid) }) else { fail("the panel did not show") }
+        Thread.sleep(forTimeInterval: 0.05)
+    }
+    for character in options.thenType ?? "search quicklinks" {
+        postText(String(character))
+        Thread.sleep(forTimeInterval: 0.03)
+    }
+    let push = {
+        Thread.sleep(forTimeInterval: 0.3)
+        post(combo("return"))
+        Thread.sleep(forTimeInterval: 0.3)
+        guard panelOnScreen(pid) else { fail("the panel hid after ↵: the top row is not a view command") }
+        post(combo("esc"))
+    }
+    push()
+    Thread.sleep(forTimeInterval: 1.1)
+    let start = Date()
+    (0..<options.count).forEach { _ in push() }
+    Thread.sleep(forTimeInterval: 1)
+    let samples = logMessages(since: start, category: "perf", pid: pid).compactMap { metric("push_render_ms", in: $0) }
+    emit([
+        "n": samples.count,
+        "p50_ms": percentile(0.5, of: samples) ?? -1,
+        "p95_ms": percentile(0.95, of: samples) ?? -1,
+        "max_ms": samples.max() ?? -1,
+        "samples_ms": samples
+    ])
+}
