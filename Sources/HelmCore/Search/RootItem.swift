@@ -59,7 +59,8 @@ public struct RootItem: Sendable {
     public init(command: Command) {
         self.init(
             id: ItemID("cmd:\(command.id.raw)"), title: command.title, subtitle: command.subtitle,
-            keywords: command.keywords, icon: command.icon, kind: .command(command.id), bundleID: nil
+            keywords: command.keywords, icon: command.icon, kind: .command(command.id), bundleID: nil,
+            takesQuery: command.takesQuery
         )
     }
 
@@ -74,7 +75,7 @@ public struct RootItem: Sendable {
 
     private init(
         id: ItemID, title: String, subtitle: String?, keywords: [String], icon: IconRef, kind: ItemKind,
-        bundleID: String?, arguments: [LinkTemplate.Argument] = []
+        bundleID: String?, arguments: [LinkTemplate.Argument] = [], takesQuery: Bool = false
     ) {
         self.id = id
         self.title = title
@@ -83,6 +84,7 @@ public struct RootItem: Sendable {
         self.icon = icon
         self.kind = kind
         self.arguments = arguments
+        self.takesQuery = takesQuery || arguments.count == 1
         var fields: [(MatchField, String)] = [(.title, title)]
         if let subtitle, subtitle != title { fields.append((.subtitle, subtitle)) }
         fields += keywords.map { (.keyword, $0) }
@@ -90,6 +92,7 @@ public struct RootItem: Sendable {
         foldedBundleID = bundleID.map(Matcher.fold)
     }
 
-    /// A quicklink with exactly one argument can be a fallback, which receives the query as that argument.
-    public var takesQuery: Bool { arguments.count == 1 }
+    /// A fallback receives the query: a quicklink with exactly one argument as that argument, or a command that
+    /// takes the query, such as Ask AI.
+    public let takesQuery: Bool
 }

@@ -29,12 +29,18 @@ public struct Command: Sendable {
     public let subtitle: String?
     public let icon: IconRef
     public let keywords: [String]
+    /// A command that takes the query, such as Ask AI, can be a fallback.
+    public let takesQuery: Bool
 
-    public init(id: CommandID, title: String, subtitle: String? = nil, icon: IconRef, keywords: [String] = []) {
+    public init(
+        id: CommandID, title: String, subtitle: String? = nil, icon: IconRef, keywords: [String] = [],
+        takesQuery: Bool = false
+    ) {
         self.id = id
         self.title = title
         self.subtitle = subtitle
         self.icon = icon
         self.keywords = keywords
+        self.takesQuery = takesQuery
     }
 }
