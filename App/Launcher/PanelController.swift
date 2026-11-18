@@ -105,11 +105,12 @@ final class PanelController: NSObject, NSWindowDelegate {
 
     /// Opening ⌘K or the confirm alert orders the child in before it takes key, so a launcher resign while a child
     /// shows is a resign to its own child. A child's resign is read on the next turn, once AppKit has picked the new
-    /// key window.
+    /// key window. With neither child showing, a resign while the preview shows may be to the preview.
     func windowDidResignKey(_ notification: Notification) {
-        if notification.object as? NSWindow === panel, quickLook.url != nil { return takeKeyBackFromQuickLook() }
         guard let child = notification.object as? NSWindow, child !== panel else {
-            send(.resignedKey(toOwnChildWindow: actionPanel.isVisible || confirmAlert.isVisible, at: Date()))
+            let toOwnChildWindow = actionPanel.isVisible || confirmAlert.isVisible
+            if !toOwnChildWindow, quickLook.isShowing { return takeKeyBackFromQuickLook() }
+            send(.resignedKey(toOwnChildWindow: toOwnChildWindow, at: Date()))
             return
         }
         DispatchQueue.main.async { [self] in
