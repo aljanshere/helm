@@ -609,6 +609,14 @@ Each command hides the panel, then sets position and size through `AXUIElement`.
 
 Permission: Accessibility. When Helm is not trusted, the command pushes a permission screen with **Open System Settings**. Helm polls `AXIsProcessTrusted()` every 0.3 s while that screen shows and runs the command once trust arrives.
 
+H12 ships these choices, each [U], not measured live in the target app:
+
+- Command titles follow the target app's manual ("Left Half", "Top Left Quarter", "Next Display"), with the subtitle "Window Management". The row icons are SF Symbols Helm picked.
+- Restore applies the remembered frame once and forgets it, so a second Restore does nothing until Helm moves the window again.
+- With no focused window in the frontmost app, the command shows the HUD "No Focused Window".
+- The permission screen reads "Helm Needs Accessibility Access", and ↵ runs **Open System Settings**. On macOS 27 the button opens Privacy & Security at the "Device Control and Data Access" list.
+- Settings has a Permissions tab with Accessibility's status, read again each time Helm becomes active rather than polled.
+
 ### Window switcher
 
 - **Switch Windows** lists windows on the current Space in front-to-back order from `CGWindowListCopyWindowInfo` (layer 0), then minimized windows. Each row is the window title with the app icon and the app name as subtitle.
