@@ -2,7 +2,7 @@ import AppKit
 import HelmCore
 
 /// The messages of one chat in one read-only text view. The reply that is streaming is drawn after the saved
-/// messages, and each delta redraws only that tail. A tool row shows collapsed and opens on click.
+/// messages, and each delta redraws only its last block. A tool row shows collapsed and opens on click.
 final class ChatTranscriptView: NSScrollView, NSTextViewDelegate {
     private static let toolScheme = "helm-tool"
 
@@ -12,6 +12,11 @@ final class ChatTranscriptView: NSScrollView, NSTextViewDelegate {
     private var expandedTools: Set<String> = []
     /// Where the streaming reply starts in the text storage.
     private var savedLength = 0
+    /// The streaming reply's open block: where it starts in `draft` (UTF-8) and in the text storage. Blocks before it
+    /// are final, so each delta parses and draws only from there.
+    private var openDraftOffset = 0
+    private var openLocation = 0
+    private var closedBlocks = 0
 
     init() {
         super.init(frame: .zero)
@@ -37,29 +42,44 @@ final class ChatTranscriptView: NSScrollView, NSTextViewDelegate {
 
     func show(_ messages: [ChatMessage], draft: String) {
         self.messages = messages
-        self.draft = draft
         let storage = NSMutableAttributedString()
         for message in messages { storage.append(render(message)) }
         savedLength = storage.length
-        storage.append(renderReply(draft))
         textView.textStorage?.setAttributedString(storage)
-        scrollToBottom()
+        self.draft = ""
+        showDraft(draft)
     }
 
+    /// `draft` extends the draft shown last, or is empty after the reply was saved.
     func showDraft(_ draft: String) {
         guard let storage = textView.textStorage else { return }
+        if self.draft.isEmpty {
+            openDraftOffset = 0
+            closedBlocks = 0
+            let label = NSAttributedString(string: draft.isEmpty ? "" : "AI\n", attributes: Self.label)
+            storage.replaceCharacters(in: NSRange(savedLength..<storage.length), with: label)
+            openLocation = savedLength + label.length
+        }
         self.draft = draft
-        storage.replaceCharacters(in: NSRange(location: savedLength, length: storage.length - savedLength),
-                                  with: renderReply(draft))
-        scrollToBottom()
-    }
-
-    private func scrollToBottom() {
+        let utf8 = draft.utf8
+        let split = ChatMarkdown.split(draft[utf8.index(utf8.startIndex, offsetBy: openDraftOffset)...])
+        let closed = NSMutableAttributedString()
+        for block in split.closed { closed.append(renderNext(block)) }
+        let tail = NSMutableAttributedString(attributedString: closed)
+        if let open = split.open { tail.append(renderNext(open, counts: false)) }
+        if !draft.isEmpty { tail.append(NSAttributedString(string: "\n\n", attributes: Self.body)) }
+        storage.replaceCharacters(in: NSRange(openLocation..<storage.length), with: tail)
+        openLocation += closed.length
+        openDraftOffset = utf8.distance(from: utf8.startIndex, to: split.openStart)
         textView.scrollToEndOfDocument(nil)
     }
 
-    private func renderReply(_ draft: String) -> NSAttributedString {
-        draft.isEmpty ? NSAttributedString() : render(role: .assistant, body: Self.markdown(draft))
+    /// A block after the first starts on a new line, as in `markdown(_:)`.
+    private func renderNext(_ block: ChatMarkdown.Block, counts: Bool = true) -> NSAttributedString {
+        let result = NSMutableAttributedString(string: closedBlocks > 0 ? "\n" : "", attributes: Self.body)
+        result.append(Self.render(block))
+        if counts { closedBlocks += 1 }
+        return result
     }
 
     private func render(_ message: ChatMessage) -> NSAttributedString {
@@ -114,12 +134,16 @@ final class ChatTranscriptView: NSScrollView, NSTextViewDelegate {
         let result = NSMutableAttributedString()
         for (index, block) in ChatMarkdown.blocks(text).enumerated() {
             if index > 0 { result.append(NSAttributedString(string: "\n", attributes: body)) }
-            switch block {
-            case .code(let code): result.append(NSAttributedString(string: code, attributes: Self.code))
-            case .prose(let prose): result.append(inline(prose))
-            }
+            result.append(render(block))
         }
         return result
+    }
+
+    private static func render(_ block: ChatMarkdown.Block) -> NSAttributedString {
+        switch block {
+        case .code(let code): NSAttributedString(string: code, attributes: Self.code)
+        case .prose(let prose): inline(prose)
+        }
     }
 
     private static func inline(_ prose: String) -> NSAttributedString {

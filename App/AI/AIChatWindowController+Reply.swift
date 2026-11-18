@@ -120,7 +120,7 @@ extension AIChatWindowController {
             transcript.showDraft(current.reply.draft)
         }
         transcript.displayIfNeeded()
-        log.notice("ai.text_drawn length=\(self.transcript.text.count)")
+        log.notice("ai.text_drawn length=\(self.transcript.text.utf16.count)")
         guard !current.drawnText, !current.reply.draft.isEmpty || saved, batch.arrived > 0 else { return }
         active?.drawnText = true
         let elapsed = (ProcessInfo.processInfo.systemUptime - batch.arrived) * 1000

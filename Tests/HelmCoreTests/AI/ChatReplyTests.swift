@@ -152,4 +152,20 @@ struct ChatMarkdownTests {
     @Test func anOpenFenceWhileStreamingRunsToTheEnd() {
         #expect(ChatMarkdown.blocks("Hi\n```\nlet a") == [.prose("Hi"), .code("let a")])
     }
+
+    @Test func aBlankLineEndsAProseBlockAndStaysInIt() {
+        #expect(ChatMarkdown.blocks("One\nline.\n\nTwo") == [.prose("One\nline.\n"), .prose("Two")])
+    }
+
+    @Test func parsingOnlyFromOpenStartWhileStreamingGivesTheBlocksOfTheWholeText() {
+        let text = "Intro **bold**\nsame paragraph\n\n\nNext.\n```swift\nlet a = 1\n\nb\n```\n\nAfter `code`.\n\nEnd"
+        var closed: [ChatMarkdown.Block] = []
+        var start = text.startIndex
+        for end in text.indices.dropFirst() + [text.endIndex] {
+            let split = ChatMarkdown.split(text[start..<end])
+            closed += split.closed
+            start = split.openStart
+            #expect(closed + (split.open.map { [$0] } ?? []) == ChatMarkdown.blocks(String(text[..<end])))
+        }
+    }
 }
