@@ -13,6 +13,8 @@ final class ResultRowView: NSTableRowView {
     private var iconURL: URL?
     private var isHovered = false
     private var hotkey: KeyCombo?
+    private var withBadge: [NSLayoutConstraint] = []
+    private var withoutBadge: [NSLayoutConstraint] = []
 
     init() {
         super.init(frame: .zero)
@@ -27,23 +29,29 @@ final class ResultRowView: NSTableRowView {
         hotkeyCaps.setAccessibilityElement(true)
         hotkeyCaps.setAccessibilityRole(.group)
         hotkeyCaps.setAccessibilityIdentifier("helm.rowHotkey")
-        let texts = NSStackView(views: [title, badge, subtitle])
-        texts.spacing = Tokens.rowIconGap
-        texts.setCustomSpacing(Tokens.rowPadding, after: title)
-        for view in [icon, runningDot, texts, hotkeyCaps, typeLabel] as [NSView] {
+        for view in [icon, runningDot, title, badge, subtitle, hotkeyCaps, typeLabel] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
-        NSLayoutConstraint.activate([
+        withoutBadge = [subtitle.leadingAnchor.constraint(equalTo: title.trailingAnchor, constant: Tokens.rowIconGap)]
+        withBadge = [
+            subtitle.leadingAnchor.constraint(equalTo: badge.trailingAnchor, constant: Tokens.rowIconGap),
+            hotkeyCaps.leadingAnchor.constraint(greaterThanOrEqualTo: badge.trailingAnchor, constant: 16)
+        ]
+        NSLayoutConstraint.activate(withoutBadge + [
             icon.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Tokens.rowPadding),
             icon.centerYAnchor.constraint(equalTo: centerYAnchor),
             icon.widthAnchor.constraint(equalToConstant: Tokens.rowIconSize),
             icon.heightAnchor.constraint(equalToConstant: Tokens.rowIconSize),
             runningDot.centerXAnchor.constraint(equalTo: icon.centerXAnchor),
             runningDot.topAnchor.constraint(equalTo: icon.bottomAnchor, constant: 5),
-            texts.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: Tokens.rowIconGap),
-            texts.centerYAnchor.constraint(equalTo: centerYAnchor),
-            hotkeyCaps.leadingAnchor.constraint(greaterThanOrEqualTo: texts.trailingAnchor, constant: 16),
+            title.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: Tokens.rowIconGap),
+            title.centerYAnchor.constraint(equalTo: centerYAnchor),
+            badge.leadingAnchor.constraint(equalTo: title.trailingAnchor, constant: Tokens.rowPadding),
+            badge.centerYAnchor.constraint(equalTo: centerYAnchor),
+            subtitle.centerYAnchor.constraint(equalTo: centerYAnchor),
+            hotkeyCaps.leadingAnchor.constraint(greaterThanOrEqualTo: title.trailingAnchor, constant: 16),
+            hotkeyCaps.leadingAnchor.constraint(greaterThanOrEqualTo: subtitle.trailingAnchor, constant: 16),
             hotkeyCaps.centerYAnchor.constraint(equalTo: centerYAnchor),
             typeLabel.leadingAnchor.constraint(equalTo: hotkeyCaps.trailingAnchor, constant: Tokens.rowPadding),
             typeLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Tokens.rowPadding),
@@ -63,7 +71,14 @@ final class ResultRowView: NSTableRowView {
         isHovered = false
         updateFill(fading: false)
         title.attributedStringValue = NSAttributedString(string: item.title, attributes: Tokens.bodyText)
-        badge.alias = preferences?.alias
+        if badge.alias != preferences?.alias {
+            let hadBadge = badge.alias != nil
+            badge.alias = preferences?.alias
+            if hadBadge != (badge.alias != nil) {
+                NSLayoutConstraint.deactivate(hadBadge ? withBadge : withoutBadge)
+                NSLayoutConstraint.activate(hadBadge ? withoutBadge : withBadge)
+            }
+        }
         if hotkey != preferences?.hotkey {
             hotkey = preferences?.hotkey
             hotkeyCaps.setViews(hotkey.map(Keycap.caps(for:)) ?? [], in: .center)

@@ -22,6 +22,7 @@ final class AliasBadge: NSView {
         setAccessibilityElement(true)
         setAccessibilityRole(.staticText)
         setAccessibilityIdentifier("helm.aliasBadge")
+        isHidden = true
     }
 
     @available(*, unavailable)
