@@ -80,6 +80,28 @@ struct HotkeyRecorderModelTests {
         #expect(model.saved == f19)
     }
 
+    @Test(arguments: [
+        "shift+a", "cmd+q", "cmd+w", "cmd+h", "cmd+m", "cmd+tab", "cmd+space", "cmd+c", "cmd+v", "cmd+x", "cmd+a",
+        "cmd+z", "cmd+k", "cmd+,", "shift+cmd+k", "ctrl+p"
+    ])
+    func aRefusedComboSavesNothing(_ text: String) throws {
+        var model = HotkeyRecorderModel(saved: f19)
+        _ = model.receive(try key("ctrl+opt+cmd+f18"), at: now)
+        let refused = model.receive(try key(text), at: now + 0.1)
+        let late = model.receive(.tick, at: now + 5)
+        #expect(!refused)
+        #expect(!late)
+        #expect(model.saved == f19)
+    }
+
+    @Test func theDefaultHotkeySavesThoughThePanelTableListsIt() throws {
+        var model = HotkeyRecorderModel(saved: f19)
+        _ = model.receive(try key("opt+space"), at: now)
+        let late = model.receive(.tick, at: now + 5)
+        #expect(late)
+        #expect(model.saved == KeyCombo("opt+space"))
+    }
+
     @Test func aBareFunctionKeySaves() throws {
         var model = HotkeyRecorderModel(saved: f19)
         _ = model.receive(try key("f5"), at: now)

@@ -1,7 +1,8 @@
 import Foundation
 
 /// The hotkey recorder shows keys live and saves 1.5 s after the last key, or at once on ↵. Backspace clears the
-/// hotkey, and Esc drops the pending keys. Modifiers alone show but never save, and only F1–F20 save without one.
+/// hotkey, and Esc drops the pending keys. Modifiers alone show but never save. Only F1–F20 save without ⌘, ⌃ or ⌥,
+/// and a reserved combo drops the pending keys.
 public struct HotkeyRecorderModel: Equatable, Sendable {
     public enum Event: Equatable, Sendable {
         case modifiers(Modifiers), key(KeyCombo), tick
@@ -31,18 +32,20 @@ public struct HotkeyRecorderModel: Equatable, Sendable {
             commit(nil)
             return true
         case .key(Self.cancel):
-            candidate = nil
-            saveAt = nil
+            stop()
             return false
         case .key(Self.save):
-            guard let candidate else { return false }
+            guard let candidate else {
+                stop()
+                return false
+            }
             commit(candidate)
             return true
         case .key(let combo):
-            // A bare key other than F1–F20 would fire while typing in every app, and an unnamed key cannot be
-            // stored and read back.
-            guard !combo.modifiers.isEmpty || KeyCombo.functionKeyCodes.contains(combo.keyCode),
-                  KeyCombo.keyNames[combo.keyCode] != nil else { return false }
+            guard Self.accepts(combo) else {
+                stop()
+                return false
+            }
             candidate = combo
             saveAt = now.addingTimeInterval(Self.saveDelay)
             return false
@@ -60,8 +63,26 @@ public struct HotkeyRecorderModel: Equatable, Sendable {
         return (saved?.modifiers ?? [], saved?.keyCode)
     }
 
+    /// A key with no ⌘, ⌃ or ⌥ other than F1–F20 would fire while typing in every app, the panel's own shortcuts
+    /// and the standard app keys would stop working, and an unnamed key cannot be stored and read back.
+    private static func accepts(_ combo: KeyCombo) -> Bool {
+        guard KeyCombo.keyNames[combo.keyCode] != nil, !reserved.contains(combo) else { return false }
+        let hasModifier = !combo.modifiers.isDisjoint(with: [.cmd, .ctrl, .opt])
+        return hasModifier || KeyCombo.functionKeyCodes.contains(combo.keyCode)
+    }
+
+    private static let reserved: Set<KeyCombo> = {
+        let panel = ShortcutTable.bindings.filter { $0.shortcut != .toggleLauncher }.map(\.keys)
+        let system = ["q", "w", "h", "m", "tab", "space", "c", "v", "x", "a", "z"].compactMap { KeyCombo("cmd+\($0)") }
+        return Set(panel + system)
+    }()
+
     private mutating func commit(_ combo: KeyCombo?) {
         saved = combo
+        stop()
+    }
+
+    private mutating func stop() {
         candidate = nil
         saveAt = nil
     }
