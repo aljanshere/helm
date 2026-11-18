@@ -65,6 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             frecencyStore: frecencyStore, frecency: frecency, preferences: preferences, quicklinks: quicklinks,
             hotkeys: center, settings: settings, policy: policy
         )
+        WindowManagementCommands.forgetWindowsOfQuitApps()
         panelController?.search.rates = currency?.rates
         // After a failed fetch, each panel show retries, and the repository holds retries to one an hour.
         panelController?.onShow = { [unowned self] in refreshCurrency() }

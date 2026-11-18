@@ -19,6 +19,9 @@ extension PanelController {
             pickColor()
             return false
         }
+        if let window = WindowManagementCommands.command(for: command) {
+            return runWindowCommand(window, id: command, byHotkey: byHotkey)
+        }
         guard let screen = quicklinkScreen(for: command) else {
             log.error("command.open unknown command=\(command.raw, privacy: .public)")
             return false
@@ -128,7 +131,8 @@ extension PanelController {
             footer.primaryKeys = ShortcutTable.keys(for: .secondaryAction)
             return
         }
-        footer.primaryTitle = selectedActions.first?.title
+        let isPermission = navigation.top?.content is PermissionScreen
+        footer.primaryTitle = isPermission ? "Open System Settings" : selectedActions.first?.title
         footer.primaryKeys = ShortcutTable.keys(for: .primaryAction)
     }
 }
