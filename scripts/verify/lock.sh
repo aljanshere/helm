@@ -7,13 +7,14 @@ mkdir -p "$(dirname "$lock")"
 # A lock idle this long is stale. Subagents share their parent's process, so a dead owner pid alone misses a crashed
 # subagent; every helmctl call renews the lock.
 idle_minutes=15
-# The owner is the first non-shell ancestor (the agent or terminal), because each tool call runs in a fresh shell.
+# The owner is the first ancestor that is not a shell or a command wrapper such as timeout (the agent or terminal),
+# because each tool call runs in a fresh shell.
 owner_pid() {
   local pid=$PPID name
   while name=$(ps -o comm= -p "$pid" 2> /dev/null); do
     name=${name##*/}
     case "${name#-}" in
-      sh | bash | zsh | dash | rtk) pid=$(ps -o ppid= -p "$pid" | tr -d ' ') ;;
+      sh | bash | zsh | dash | rtk | timeout | gtimeout | env | nohup | time | caffeinate) pid=$(ps -o ppid= -p "$pid" | tr -d ' ') ;;
       *) echo "$pid"; return ;;
     esac
   done
@@ -54,7 +55,7 @@ case "${1:-}" in
     rm -rf "$lock"
     echo "lock: released by $name" ;;
   renew)
-    read -r holder pid < "$lock/owner" 2> /dev/null || exit 0
+    { read -r holder pid < "$lock/owner"; } 2> /dev/null || exit 0
     if [ "$pid" != "$(owner_pid)" ]; then
       echo "lock: held by $holder (pid $pid), not this caller; not renewed" >&2
       exit 1
