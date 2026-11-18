@@ -1,7 +1,7 @@
 import Foundation
 
 public enum SectionKind: Sendable {
-    case suggestions, commands, applications, results
+    case favorites, suggestions, commands, applications, results
 }
 
 public struct ResultSection: Sendable {
@@ -19,43 +19,71 @@ public struct RootSearch: Sendable {
         self.matcher = matcher
     }
 
-    /// Empty sections are left out, and no item shows twice.
+    /// Empty sections are left out, disabled items never show, and no item shows twice.
     public func sections(
-        for query: String, items: [RootItem], frecency: [ItemID: FrecencyRecord], now: Date
+        for query: String, items: [RootItem], frecency: [ItemID: FrecencyRecord],
+        preferences: [ItemID: ItemPreferences] = [:], now: Date
     ) -> [ResultSection] {
-        Matcher.normalize(query).isEmpty
-            ? rootSections(items: items, frecency: frecency, now: now)
-            : results(for: query, items: items, frecency: frecency, now: now)
+        let anyDisabled = preferences.values.contains { !$0.isEnabled }
+        let enabled = anyDisabled ? items.filter { preferences[$0.id]?.isEnabled ?? true } : items
+        return Matcher.normalize(query).isEmpty
+            ? rootSections(items: enabled, frecency: frecency, preferences: preferences, now: now)
+            : results(for: query, items: enabled, frecency: frecency, preferences: preferences, now: now)
     }
 
-    private func rootSections(items: [RootItem], frecency: [ItemID: FrecencyRecord], now: Date) -> [ResultSection] {
+    private func rootSections(
+        items: [RootItem], frecency: [ItemID: FrecencyRecord], preferences: [ItemID: ItemPreferences], now: Date
+    ) -> [ResultSection] {
+        let favorites = items.compactMap { item in preferences[item.id]?.favoriteOrder.map { (item: item, order: $0) } }
+            .sorted { $0.order != $1.order ? $0.order < $1.order : isAlphabetical($0.item, $1.item) }.map(\.item)
+        let favored = Set(favorites.map(\.id))
         let scored = items.compactMap { item in
             frecency[item.id].map { (item: item, score: $0.score(at: now)) }
-        }.filter { $0.score > 1 }
+        }.filter { $0.score > 1 && !favored.contains($0.item.id) && preferences[$0.item.id]?.hotkey == nil }
         let suggestions = scored.sorted { lhs, rhs in
             lhs.score != rhs.score ? lhs.score > rhs.score : isAlphabetical(lhs.item, rhs.item)
         }.prefix(Self.suggestionLimit).map(\.item)
-        let suggested = Set(suggestions.map(\.id))
-        let rest = items.filter { !suggested.contains($0.id) }.sorted(by: isAlphabetical)
+        let shown = favored.union(suggestions.map(\.id))
+        let rest = items.filter { !shown.contains($0.id) }.sorted(by: isAlphabetical)
         let isCommand: (RootItem) -> Bool = { if case .command = $0.kind { true } else { false } }
         return [
+            ResultSection(kind: .favorites, title: "Favorites", rows: favorites),
             ResultSection(kind: .suggestions, title: "Suggestions", rows: suggestions),
             ResultSection(kind: .commands, title: "Commands", rows: rest.filter(isCommand)),
             ResultSection(kind: .applications, title: "Applications", rows: rest.filter { !isCommand($0) })
         ].filter { !$0.rows.isEmpty }
     }
 
+    /// An alias matches by exact text or prefix only, so an item whose alias starts with the query joins the results
+    /// even when no other field matches.
     private func results(
-        for query: String, items: [RootItem], frecency: [ItemID: FrecencyRecord], now: Date
+        for query: String, items: [RootItem], frecency: [ItemID: FrecencyRecord],
+        preferences: [ItemID: ItemPreferences], now: Date
     ) -> [ResultSection] {
-        let ranked = matcher.matches(for: query, in: items).map { item, match in
+        let normalized = Matcher.normalize(query)
+        let aliasHits = Dictionary(uniqueKeysWithValues: preferences.values.compactMap { preferences in
+            preferences.alias.flatMap { alias in
+                alias.text.hasPrefix(normalized) ? (preferences.item, alias.text == normalized) : nil
+            }
+        })
+        var matches = matcher.matches(for: query, in: items)
+        if !aliasHits.isEmpty {
+            let matched = Set(matches.map(\.item.id))
+            matches += items.filter { aliasHits[$0.id] != nil && !matched.contains($0.id) }.map { item in
+                (item: item, match: Match(field: .alias, score: 0))
+            }
+        }
+        let ranked = matches.map { item, match in
             let record = frecency[item.id]
             let term = record?.searchTermMatch(query, at: now)
+            let exactAlias = aliasHits[item.id]
             let key = RankKey(
+                exactAlias: exactAlias == true,
                 exactSearchTerm: term == .exact,
                 exactTitle: item.title.compare(
                     query.drop { $0 == " " }, options: [.caseInsensitive, .diacriticInsensitive]
                 ) == .orderedSame,
+                aliasPrefix: exactAlias != nil,
                 searchTermPrefix: term == .prefix,
                 fuzzyScore: match.score,
                 frecency: record?.score(at: now) ?? 1,
