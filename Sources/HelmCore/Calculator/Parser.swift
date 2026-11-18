@@ -7,15 +7,16 @@ indirect enum Expression: Equatable, Sendable {
 }
 
 enum BinaryOperator: Sendable {
-    case add, subtract, multiply, divide, power
+    case add, subtract, multiply, divide, remainder, power
 }
 
 /// additive       := multiplicative (("+" | "-") multiplicative)*
-/// multiplicative := unary (("*" | "x" | "/") unary | "of" unary)*   "of" only after a percent
+/// multiplicative := unary (("*" | "x" | "/" | "mod" | "%") unary | "of" unary | implicit)*
+///                   "of" only after a percent; implicit is a "(" or constant operand with no operator
 /// unary          := "-" unary | postfix
-/// postfix        := power "%"?
+/// postfix        := power "%"?   "%" is a percent unless an operand follows it, then it is modulo
 /// power          := primary ("^" unary)?
-/// primary        := number | "(" additive ")" | function "(" additive ")"
+/// primary        := number | constant | "(" additive ")" | function "(" additive ")"
 struct Parser {
     private let tokens: [Token]
     private var position = 0
@@ -43,21 +44,26 @@ struct Parser {
 
     private mutating func multiplicative() -> Expression? {
         guard var lhs = unary() else { return nil }
-        while let token = next {
-            let operation: BinaryOperator
-            switch token {
-            case .times: operation = .multiply
-            case .divide: operation = .divide
-            case .percentOf:
+        while let token = next, case let (operation, hasOperatorToken)? = Self.multiplicativeOperation(token) {
+            if token == .percentOf {
                 guard case .percent = lhs else { return nil }
-                operation = .multiply
-            default: return lhs
             }
-            position += 1
+            if hasOperatorToken { position += 1 }
             guard let rhs = unary() else { return nil }
             lhs = .binary(operation, lhs, rhs)
         }
         return lhs
+    }
+
+    /// Implicit multiplication has no operator token: the right operand starts at the token itself.
+    private static func multiplicativeOperation(_ token: Token) -> (BinaryOperator, hasOperatorToken: Bool)? {
+        switch token {
+        case .times, .percentOf: (.multiply, true)
+        case .divide: (.divide, true)
+        case .modulo, .percent: (.remainder, true)
+        case .leftParen, .constant: (.multiply, false)
+        default: nil
+        }
     }
 
     private mutating func unary() -> Expression? {
@@ -68,9 +74,17 @@ struct Parser {
 
     private mutating func postfix() -> Expression? {
         guard let base = power() else { return nil }
-        guard next == .percent else { return base }
+        guard next == .percent, !startsOperand(position + 1) else { return base }
         position += 1
         return .percent(base)
+    }
+
+    private func startsOperand(_ index: Int) -> Bool {
+        guard index < tokens.count else { return false }
+        switch tokens[index] {
+        case .number, .constant, .leftParen, .function: return true
+        default: return false
+        }
     }
 
     private mutating func power() -> Expression? {
@@ -82,7 +96,7 @@ struct Parser {
 
     private mutating func primary() -> Expression? {
         switch next {
-        case .number(let value):
+        case .number(let value), .constant(let value):
             position += 1
             return .number(value)
         case .leftParen:

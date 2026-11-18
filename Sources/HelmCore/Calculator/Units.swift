@@ -7,16 +7,26 @@ enum Units {
             || (first >= 48 && first <= 57) else { return nil }
         let words = query.split(whereSeparator: \.isWhitespace)
         guard words.count == 3 || words.count == 4, ["in", "to"].contains(words[words.count - 2].lowercased()),
-              let target = units[words[words.count - 1].lowercased()] else { return nil }
+              let target = unit(named: words[words.count - 1]) else { return nil }
         let source = words[0..<words.count - 2].joined()
         guard let unitStart = source.firstIndex(where: { !"-.0123456789".contains($0) }),
               let value = Double(source[..<unitStart]),
-              let unit = units[source[unitStart...].lowercased()] else { return nil }
+              let unit = unit(named: source[unitStart...]) else { return nil }
         // Built-in units are private subclasses, so compare families by base unit, not by dynamic type.
         guard type(of: unit).baseUnit() == type(of: target).baseUnit() else { return .error(.incompatibleUnits) }
         let converted = Measurement(value: value, unit: unit).converted(to: target).value
         return .quantity(converted, symbol: target.symbol)
     }
+
+    private static func unit(named name: Substring) -> Dimension? {
+        bits[String(name)] ?? units[name.lowercased()]
+    }
+
+    /// A lowercase `b` means bits, so `Mb` is megabits while `MB` and `mb` stay megabytes.
+    private static let bits: [String: Dimension] = [
+        "Kb": UnitInformationStorage.kilobits, "Mb": UnitInformationStorage.megabits,
+        "Gb": UnitInformationStorage.gigabits, "Tb": UnitInformationStorage.terabits
+    ]
 
     /// Custom linear units replace Foundation units whose coefficients are rounded to six digits,
     /// so `10 m/s to kmh` reads 36 and not 35.9999712.
@@ -62,6 +72,8 @@ enum Units {
             (UnitDuration.seconds, ["s", "sec", "second", "seconds"]),
             (UnitDuration.minutes, ["min", "minute", "minutes"]),
             (UnitDuration.hours, ["h", "hr", "hour", "hours"]),
+            (linear(UnitDuration.self, "d", 86_400), ["d", "day", "days"]),
+            (linear(UnitDuration.self, "wk", 604_800), ["w", "wk", "week", "weeks"]),
             (UnitInformationStorage.bits, ["bit", "bits"]),
             (UnitInformationStorage.bytes, ["byte", "bytes"]),
             (UnitInformationStorage.kilobytes, ["kb"]),

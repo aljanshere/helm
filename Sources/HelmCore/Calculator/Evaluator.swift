@@ -11,6 +11,8 @@ public enum Calculator {
         }
         do {
             return .number(try Evaluator.value(of: expression))
+        } catch .moduloByZero {
+            return nil
         } catch {
             return .error(error)
         }
@@ -57,6 +59,10 @@ enum Evaluator {
         case .divide:
             guard rhs != 0 else { throw .divisionByZero }
             return lhs / rhs
+        case .remainder:
+            guard rhs != 0 else { throw .moduloByZero }
+            // Truncating remainder: the result takes the sign of the dividend, so -7 mod 3 is -1.
+            return lhs.truncatingRemainder(dividingBy: rhs)
         case .power: return pow(lhs, rhs)
         }
     }

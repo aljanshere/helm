@@ -12,7 +12,11 @@ struct UnitsTests {
         ("1 km2 in ha", "100 ha"), ("1 acre in m2", "4046.8564224 m²"),
         ("1 lb in g", "453.59237 g"), ("1 gal in ml", "3785.411784 mL"),
         ("90 min in h", "1.5 hr"), ("2 h to s", "7200 s"),
-        ("1 gib in mb", "1073.741824 MB"), ("8 bits in bytes", "1 B")
+        ("1 gib in mb", "1073.741824 MB"), ("8 bits in bytes", "1 B"), ("1 tb in bytes", "1000000000000 B"),
+        ("100 Mb in MB", "12.5 MB"), ("1 MB in Mb", "8 Mb"), ("1 Gb in Mb", "1000 Mb"), ("8 Kb in byte", "1000 B"),
+        ("1 day in h", "24 hr"), ("2 weeks in days", "14 d"), ("36 h in days", "1.5 d"), ("1 wk in min", "10080 min"),
+        ("3 d to s", "259200 s"), ("1 w in day", "7 d"), ("48 hours in d", "2 d"),
+        ("2km in m", "2000 m"), ("5 kg to g", "5000 g"), ("3h in min", "180 min")
     ]
 
     static let unknownUnits = ["10 parsecs in m", "10 km in furlongs", "10 apples to oranges", "10 km into mi"]

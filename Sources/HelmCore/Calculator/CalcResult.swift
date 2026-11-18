@@ -5,6 +5,8 @@ public enum CalcError: Error, Equatable, Sendable {
     case domain
     case overflow
     case incompatibleUnits
+    /// `Calculator.evaluate` shows no row for `x mod 0`, so this never reaches an answer.
+    case moduloByZero
 }
 
 public enum CalcResult: Equatable, Sendable {
@@ -16,15 +18,19 @@ public enum CalcResult: Equatable, Sendable {
         switch self {
         case .number(let value): Self.format(value)
         case .quantity(let value, let symbol): "\(Self.format(value)) \(symbol)"
-        case .error(.divisionByZero): "Division by zero"
+        case .error(.divisionByZero), .error(.moduloByZero): "Division by zero"
         case .error(.domain): "Undefined"
         case .error(.overflow): "Too large"
         case .error(.incompatibleUnits): "Units do not match"
         }
     }
 
-    /// 12 significant digits hide binary rounding noise, so `sqrt(2)^2` reads `2`.
+    /// Whole numbers up to 2^53 are exact, so Copy Answer copies every digit. Larger ones are never exact,
+    /// so they keep the 15 digits a Double holds. Fractions keep 12 significant digits, which hides
+    /// binary rounding noise, so `sqrt(2)^2` reads `2`.
     private static func format(_ value: Double) -> String {
-        String(format: "%.12g", value == 0 ? 0 : value)
+        guard value == value.rounded() else { return String(format: "%.12g", value) }
+        guard abs(value) <= 0x1p53 else { return String(format: "%.15g", value) }
+        return String(Int64(value))
     }
 }

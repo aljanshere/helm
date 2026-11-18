@@ -2,7 +2,9 @@ import Foundation
 
 enum Token: Equatable, Sendable {
     case number(Double)
-    case plus, minus, times, divide, power, percent, leftParen, rightParen, percentOf
+    /// `pi` and `e`. Kept apart from numbers so `2pi` multiplies while `2 3` stays an error.
+    case constant(Double)
+    case plus, minus, times, divide, power, percent, modulo, leftParen, rightParen, percentOf
     case function(MathFunction)
 }
 
@@ -26,6 +28,11 @@ enum Lexer {
                 let start = index
                 while index < bytes.count, isDigit(bytes[index]) || bytes[index] == dot { index += 1 }
                 guard let text = String(bytes: bytes[start..<index], encoding: .ascii), let value = Double(text) else {
+                    return nil
+                }
+                // `0x10` is a hex literal, not 0 × 10. Hex is unsupported, so it is no calculation.
+                if text == "0", index + 1 < bytes.count, bytes[index] | 0x20 == UInt8(ascii: "x"),
+                   isHexDigit(bytes[index + 1]) {
                     return nil
                 }
                 tokens.append(.number(value))
@@ -53,7 +60,7 @@ enum Lexer {
     ]
 
     private static let words: [String: Token] = [
-        "x": .times, "of": .percentOf, "pi": .number(.pi), "e": .number(M_E),
+        "x": .times, "of": .percentOf, "mod": .modulo, "pi": .constant(.pi), "e": .constant(M_E),
         "sqrt": .function(.sqrt), "abs": .function(.abs), "round": .function(.round), "floor": .function(.floor),
         "ceil": .function(.ceil), "sin": .function(.sin), "cos": .function(.cos), "tan": .function(.tan),
         "log": .function(.log), "ln": .function(.naturalLog)
@@ -61,4 +68,5 @@ enum Lexer {
 
     private static func isDigit(_ byte: UInt8) -> Bool { byte >= 48 && byte <= 57 }
     private static func isLetter(_ byte: UInt8) -> Bool { (byte | 0x20) >= 97 && (byte | 0x20) <= 122 }
+    private static func isHexDigit(_ byte: UInt8) -> Bool { isDigit(byte) || (97...102).contains(byte | 0x20) }
 }
