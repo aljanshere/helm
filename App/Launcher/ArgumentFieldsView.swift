@@ -6,6 +6,8 @@ import HelmCore
 final class ArgumentFieldsView: NSStackView {
     private static let height: CGFloat = 30
     private static let padding: CGFloat = 8
+    /// 3 fields at this width leave the search field about 190 points of the 750-point panel.
+    private static let maxWidth: CGFloat = 140
     private static let font = Tokens.inter(size: 14, weight: 400)
 
     let fields: [NSTextField]
@@ -74,10 +76,14 @@ final class ArgumentFieldsView: NSStackView {
             boxes[index].isHidden = index >= arguments.count
             guard index < arguments.count else { continue }
             let title = arguments[index].name ?? "Argument"
+            let paragraph = NSMutableParagraphStyle()
+            paragraph.lineBreakMode = .byTruncatingTail
             field.placeholderAttributedString = NSAttributedString(string: title, attributes: [
-                .font: Self.font, .foregroundColor: Tokens.textPlaceholder
+                .font: Self.font, .foregroundColor: Tokens.textPlaceholder, .paragraphStyle: paragraph
             ])
-            widths[index].constant = max(60, ceil(field.placeholderAttributedString?.size().width ?? 0) + 4)
+            field.setAccessibilityLabel(title)
+            let width = ceil(field.placeholderAttributedString?.size().width ?? 0) + 4
+            widths[index].constant = min(max(60, width), Self.maxWidth)
         }
         isHidden = arguments.isEmpty
     }
