@@ -18,12 +18,15 @@ public enum ItemKind: Sendable {
     case application(AppRecord)
     case command(CommandID)
     case quicklink(QuicklinkID)
+    /// The inline Calculator row; its title is the expression.
+    case calculator(CalcResult)
 
     public var typeLabel: String {
         switch self {
         case .application: "Application"
         case .command: "Command"
         case .quicklink: "Quicklink"
+        case .calculator: "Calculator"
         }
     }
 
@@ -32,6 +35,7 @@ public enum ItemKind: Sendable {
         case .application: 5
         case .command: 4
         case .quicklink: 3
+        case .calculator: 0
         }
     }
 }
@@ -69,6 +73,13 @@ public struct RootItem: Sendable {
             id: quicklink.itemID, title: quicklink.name, subtitle: subtitle, keywords: [], icon: icon,
             kind: .quicklink(quicklink.id), bundleID: nil,
             arguments: (try? LinkTemplate(quicklink.link))?.arguments ?? []
+        )
+    }
+
+    public init(expression: String, result: CalcResult) {
+        self.init(
+            id: ItemID("calculator"), title: expression, subtitle: nil, keywords: [],
+            icon: .symbol("plus.forwardslash.minus"), kind: .calculator(result), bundleID: nil
         )
     }
 

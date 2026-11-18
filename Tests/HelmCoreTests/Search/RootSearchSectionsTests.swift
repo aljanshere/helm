@@ -169,4 +169,41 @@ struct RootSearchSectionsTests {
         let sections = search.sections(for: "zq", items: apps, frecency: [:], preferences: preferences, now: now)
         #expect(sections.first?.rows.map(\.title) == ["Calculator"])
     }
+
+    @Test func anExpressionShowsACalculatorRowFirst() throws {
+        let sections = search.sections(for: " 2+2*3 ", items: apps + commands, frecency: [:], now: now)
+        #expect(sections.first?.kind == .calculator)
+        let row = try #require(sections.first?.rows.first)
+        #expect(row.title == "2+2*3")
+        guard case .calculator(let result) = row.kind else { throw CalculatorRowMissing() }
+        #expect(result.answer == "8")
+    }
+
+    @Test(arguments: ["1", "(2+3", "saf"])
+    func aLoneNumberOrNonExpressionShowsNoCalculatorRow(query: String) {
+        let sections = search.sections(for: query, items: apps + commands, frecency: [:], now: now)
+        #expect(!sections.contains { $0.kind == .calculator })
+    }
+
+    @Test func aResultsTitleStartingWithTheQueryHidesTheCalculatorRow() {
+        let link = Quicklink(id: QuicklinkID("g"), name: "3*3 grid", link: "https://a.example")
+        let grid = RootItem(quicklink: link, icon: .symbol("link"))
+        let sections = search.sections(for: "3*3", items: apps + [grid], frecency: [:], now: now)
+        #expect(sections.first?.kind == .results)
+        #expect(sections.first?.rows.first?.title == "3*3 grid")
+        let shown = search.sections(for: "3*4", items: apps + [grid], frecency: [:], now: now)
+        #expect(shown.first?.kind == .calculator)
+    }
+
+    @Test func anAliasStartingWithTheQueryHidesTheCalculatorRow() throws {
+        let chess = try item("Chess")
+        let preferences = [chess.id: ItemPreferences(item: chess.id, alias: Alias("2 x 3 board"))]
+        let hidden = search.sections(for: "2 x 3", items: apps, frecency: [:], preferences: preferences, now: now)
+        #expect(hidden.first?.kind == .results)
+        #expect(hidden.first?.rows.first?.title == "Chess")
+        let shown = search.sections(for: "2 x 3", items: apps, frecency: [:], now: now)
+        #expect(shown.first?.kind == .calculator)
+    }
 }
+
+private struct CalculatorRowMissing: Error {}

@@ -366,11 +366,9 @@ extension PanelController {
             send(.commandRan(closesWindow: true, at: Date()))
             NSWorkspace.shared.activateFileViewerSelecting([app.url])
         case (.copyPath, .application(let app)):
-            let screen = panel.screen?.frame
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(app.url.path, forType: .string)
-            send(.commandRan(closesWindow: true, at: Date()))
-            if let screen { hud.show("Copied Path", on: screen) }
+            copy(app.url.path, hud: "Copied Path")
+        case (.copyAnswer, .calculator(let result)), (.copyExpression, .calculator(let result)):
+            copy(itemAction == .copyAnswer ? result.answer : item.title, hud: "Copied to Clipboard")
         case (.quit, .application(let app)), (.forceQuit, .application(let app)):
             let running = app.bundleID.map(NSRunningApplication.runningApplications(withBundleIdentifier:)) ?? []
             running.forEach { _ = itemAction == .quit ? $0.terminate() : $0.forceTerminate() }

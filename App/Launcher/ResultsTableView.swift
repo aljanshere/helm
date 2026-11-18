@@ -18,6 +18,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     var preferences: [ItemID: ItemPreferences] = [:]
     private var spareRows: [ResultRowView] = []
     private var spareHeaders: [SectionHeaderView] = []
+    private var spareCalculatorRows: [CalculatorRowView] = []
     var onSelectionChange: () -> Void = {}
 
     init() {
@@ -108,7 +109,11 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     }
 
     func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
-        rows[row].item == nil ? Tokens.sectionHeaderHeight : Tokens.rowHeight
+        switch rows[row].item?.kind {
+        case nil: Tokens.sectionHeaderHeight
+        case .calculator: CalculatorRowView.height
+        default: Tokens.rowHeight
+        }
     }
 
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
@@ -118,6 +123,11 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
             view.configure(title)
             return view
         case .item(let item):
+            if case .calculator(let result) = item.kind {
+                let view = spareCalculatorRows.popLast() ?? CalculatorRowView()
+                view.configure(expression: item.title, result: result)
+                return view
+            }
             let view = spareRows.popLast() ?? ResultRowView()
             view.configure(item, preferences: preferences[item.id])
             view.showsRunning = isRunning(item)
@@ -129,6 +139,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     func tableView(_ tableView: NSTableView, didRemove rowView: NSTableRowView, forRow row: Int) {
         if let view = rowView as? ResultRowView { spareRows.append(view) }
         if let view = rowView as? SectionHeaderView { spareHeaders.append(view) }
+        if let view = rowView as? CalculatorRowView { spareCalculatorRows.append(view) }
     }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {

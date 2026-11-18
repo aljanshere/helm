@@ -1,7 +1,7 @@
 import Foundation
 
 public enum SectionKind: Equatable, Sendable {
-    case favorites, suggestions, commands, applications, results
+    case calculator, favorites, suggestions, commands, applications, results
     case fallback(term: String)
 }
 
@@ -97,11 +97,23 @@ public struct RootSearch: Sendable {
             )
             return (item: item, key: key)
         }.sorted { $0.key < $1.key }.map(\.item)
-        let fallbacks = Fallbacks.section(
-            term: query.trimmingCharacters(in: .whitespaces), items: items, preferences: preferences, results: ranked
-        )
-        return ([ResultSection(kind: .results, title: "Results", rows: ranked)] + [fallbacks].compactMap { $0 })
+        let term = query.trimmingCharacters(in: .whitespaces)
+        let fallbacks = Fallbacks.section(term: term, items: items, preferences: preferences, results: ranked)
+        return ([calculator(for: term, results: ranked, aliasHits: aliasHits)]
+            + [ResultSection(kind: .results, title: "Results", rows: ranked)] + [fallbacks].compactMap { $0 })
             .filter { !$0.rows.isEmpty }
+    }
+
+    /// Hidden when a Results title or alias starts with the query, so "3*3" still finds a "3*3 grid" quicklink.
+    private func calculator(for term: String, results: [RootItem], aliasHits: [ItemID: Bool]) -> ResultSection {
+        let empty = ResultSection(kind: .calculator, title: "Calculator", rows: [])
+        guard let result = Calculator.evaluate(term) else { return empty }
+        let shadowed = results.contains { item in
+            aliasHits[item.id] != nil
+                || item.title.range(of: term, options: [.anchored, .caseInsensitive, .diacriticInsensitive]) != nil
+        }
+        guard !shadowed else { return empty }
+        return ResultSection(kind: .calculator, title: "Calculator", rows: [RootItem(expression: term, result: result)])
     }
 
     private func isAlphabetical(_ lhs: RootItem, _ rhs: RootItem) -> Bool {
