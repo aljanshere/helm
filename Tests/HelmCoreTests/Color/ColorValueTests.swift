@@ -100,4 +100,20 @@ struct ColorValueTests {
     func rejectsOtherQueries(_ text: String) {
         #expect(ColorValue(text) == nil)
     }
+
+    @Test func roundsAndClampsSampledChannels() {
+        #expect(ColorValue(unitRed: 1, green: 0.388, blue: 0.3901) == ColorValue(red: 255, green: 99, blue: 99))
+        #expect(ColorValue(unitRed: 1.07, green: -0.02, blue: 0.5) == ColorValue(red: 255, green: 0, blue: 128))
+    }
+
+    @Test func rejectsAPlainWordInUnderAMicrosecond() {
+        let runs = 100_000
+        let clock = ContinuousClock()
+        var parsed = 0
+        let elapsed = clock.measure {
+            for _ in 0..<runs where ColorValue("calendar") != nil { parsed += 1 }
+        }
+        #expect(parsed == 0)
+        #expect(elapsed / runs < .microseconds(1))
+    }
 }

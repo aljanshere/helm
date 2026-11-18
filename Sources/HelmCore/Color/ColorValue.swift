@@ -14,6 +14,12 @@ public struct ColorValue: Hashable, Sendable {
         self.alpha = alpha
     }
 
+    /// A sampled color's channels from 0 to 1. A wide-gamut channel outside that range clamps to the nearest byte.
+    public init(unitRed red: Double, green: Double, blue: Double) {
+        let byte = { (unit: Double) in UInt8((min(max(unit, 0), 1) * 255).rounded()) }
+        self.init(red: byte(red), green: byte(green), blue: byte(blue))
+    }
+
     public init?(_ text: String) {
         let text = text.trimmingCharacters(in: .whitespaces).lowercased()
         if text.hasPrefix("#") {
