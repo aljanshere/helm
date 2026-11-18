@@ -35,6 +35,14 @@ final class LauncherPanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 
+    /// System uptime of the last show, the clock of `NSEvent.timestamp`.
+    private(set) var shownAt: TimeInterval = 0
+
+    override func makeKeyAndOrderFront(_ sender: Any?) {
+        shownAt = ProcessInfo.processInfo.systemUptime
+        super.makeKeyAndOrderFront(sender)
+    }
+
     override func sendEvent(_ event: NSEvent) {
         if event.type == .keyDown {
             let editor = firstResponder as? NSTextView
