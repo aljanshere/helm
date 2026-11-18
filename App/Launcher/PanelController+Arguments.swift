@@ -44,12 +44,7 @@ extension PanelController {
     }
 
     func shake() {
-        let origin = panel.frame.origin
-        let animation = CAKeyframeAnimation()
-        animation.values = [0, -12, 12, -8, 8, -4, 4, 0].map { NSValue(point: NSPoint(x: origin.x + $0, y: origin.y)) }
-        animation.duration = 0.3
-        panel.animations = ["frameOrigin": animation]
-        panel.animator().setFrameOrigin(origin)
+        panel.shake()
         log.notice("panel.shake")
     }
 }
