@@ -22,7 +22,7 @@ Preconditions:
 - The baseline in [index.md](./index.md) holds.
 
 - **Open.** Run `helmctl hotkey`, then `helmctl key cmd+,`. `snap` lists a Settings window, and `helmctl ax panel` shows `helm.settings.hotkey`.
-- **Proof.** `helmctl shot` captures only the panel and HUD layers, not the Settings window. Run `helmctl shot /tmp/helm-verify-evidence/<lane>/settings.png --into com.aljan.helm.verify`, which captures the app's front window at layer 0, and if that fails, run `scripts/verify/vm shot /tmp/helm-verify-evidence/<lane>/settings.png` for the whole VM screen.
+- **Proof.** Run `helmctl shot /tmp/helm-verify-evidence/<lane>/settings.png`. It captures the Settings window.
 - **Status menu.** Run `helmctl press helm.statusItem`. `helmctl ax panel` lists Open Helm, Settings…, and Quit Helm. Close it with `helmctl key esc`.
 - **General switch.** Run `helmctl press helm.settings.showMenuBarIcon`. Helm's log shows the change: `scripts/verify/vm sh "log show --last 1m --predicate 'subsystem == \"com.aljan.helm\"'"`. Press it again to restore.
 

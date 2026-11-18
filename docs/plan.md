@@ -69,7 +69,7 @@ Tests alone are not sufficient verification. A PR is verified only when its unit
 
 ### Boot recipe, for every live lane
 
-`Skipped in Claude Code: one cloud VM per lane. Claude Code has no cloud VMs.` Every live lane runs in a local Tart VM named `helm-vm`, never on Aljan's own desktop, so no key or click reaches his apps. `helm-vm` is a clone of `mac-test-base` (macOS 27, `sshd` already holds Accessibility, Screen Recording, and Apple Events). `scripts/verify/vm` and `scripts/verify/vmssh` are copied from `/Users/aljan/Developer/lab/aside-handoff/vm/` with the default VM renamed to `helm-vm`; read `aside-handoff/verify-in-vm.md` for their use. Lanes run one at a time in the one VM, because they share its keyboard, pointer, and global hotkey. At most two Tart VMs run on this Mac, so leave the aside VMs alone. `Skipped in Claude Code: control-ui and control-cli. They drive web and terminal surfaces, not native AppKit.` Inside the VM, lanes drive Helm through `helmctl`, which posts `CGEvent` keys, reads `CGWindowListCopyWindowInfo`, and reads Accessibility trees. That is the method that verified the target app on 2026-11-17 in `/tmp/probe-full.swift` and `/tmp/probe6.swift`. Every `helmctl` command below runs in the VM as `scripts/verify/vm sh helmctl <args>`.
+`Skipped in Claude Code: one cloud VM per lane. Claude Code has no cloud VMs.` Every live lane runs in a local Tart VM named `helm-vm`, never on Aljan's own desktop, so no key or click reaches his apps. `helm-vm` is a clone of `mac-test-base` (macOS 27, `sshd` already holds Accessibility, Screen Recording, and Apple Events). `scripts/verify/vm` and `scripts/verify/vmssh` are copied from `/Users/aljan/Developer/lab/aside-handoff/vm/` with the default VM renamed to `helm-vm`; read `aside-handoff/verify-in-vm.md` for their use. Lanes run one at a time in the one VM, because they share its keyboard, pointer, and global hotkey. At most two Tart VMs run on this Mac, so leave the aside VMs alone. `Skipped in Claude Code: control-ui and control-cli. They drive web and terminal surfaces, not native AppKit.` Inside the VM, lanes drive Helm through `helmctl`, which posts `CGEvent` keys, reads `CGWindowListCopyWindowInfo`, and reads Accessibility trees. That is the method that verified the target app on 2026-11-17 in `/tmp/probe-full.swift` and `/tmp/probe6.swift`. Every `helmctl` command below runs on the host as `scripts/verify/helmctl <args>`, which runs the driver inside the VM.
 
 - [ ] Start the VM with `scripts/verify/vm up`. On first use, `scripts/verify/vm create` clones `mac-test-base`, and H00 grants Accessibility, Input Monitoring, and Screen Recording to `com.aljan.helm.verify` inside the VM the same way `mac-test-base` granted them to `sshd`. `com.aljan.helm.verify-noperm` stays ungranted.
 - [ ] The VM has one display. Checks that need two or more screens (H01 screen choice, H12 Next Display) are manual checks Aljan does by hand on his own Mac, and their screen math is also covered by unit tests on fake `NSScreen` frames.
@@ -1329,6 +1329,7 @@ Tests alone are not sufficient verification. A PR is verified only when its unit
 
 - [ ] Create `Sources/HelmCore/Snippets/Snippet.swift`, `Sources/HelmCore/Snippets/SnippetsRepository.swift`, `Sources/HelmCore/Snippets/KeywordBuffer.swift`, and `Sources/HelmCore/Snippets/SnippetExpander.swift`.
 - [ ] Create `Tests/HelmCoreTests/Snippets/KeywordBufferTests.swift`, `Tests/HelmCoreTests/Snippets/SnippetExpanderTests.swift`, and `Tests/HelmCoreTests/Snippets/SnippetsRepositoryTests.swift`.
+- [ ] Create `App/Snippets/SnippetHighlighter.swift`. Add `tree-sitter/swift-tree-sitter` (0.25.0) and the eight grammars in `project.yml`, pinned: tree-sitter-json 0.24.8, tree-sitter-bash 0.25.1, alex-pinkus/tree-sitter-swift `0.7.4-with-generated-files`, tree-sitter-javascript 0.25.0, tree-sitter-typescript 0.23.2, tree-sitter-python 0.25.0, DerekStride/tree-sitter-sql at gh-pages commit `2d08852` (its tags lack the generated parser), and tree-sitter-html 0.23.2. The JavaScript and Python manifests add `src/scanner.c` only when the build's working directory is the grammar's own folder, so as dependencies they fail to link; check this in the Xcode build, and if it fails, wrap the pinned sources in a local `Packages/Grammars` package that lists `parser.c` and `scanner.c`.
 - [ ] Create `App/Snippets/KeywordMonitor.swift`, `App/Snippets/SnippetCommands.swift`, and `App/Snippets/SearchSnippetsScreen.swift`.
 - [ ] Create `App/Settings/SnippetsPage.swift`.
 - [ ] Edit `App/Paste/PasteService.swift`, `App/Registry/AllCommands.swift`, and `Sources/HelmCore/Storage/Migrations.swift`.
@@ -1340,7 +1341,10 @@ Tests alone are not sufficient verification. A PR is verified only when its unit
 - [ ] `SnippetsRepository` stores snippets from migration `snippets_v1` with unique keywords.
 - [ ] `KeywordMonitor` is a listen-only key-down tap on `EventTapThread` that skips events while Helm's panel is key, posts one Backspace per keyword character, pastes the expansion, and logs `snippet_expand_ms` and `keyword_tap_us`.
 - [ ] `PasteService` gains a restore option that puts the previous pasteboard contents back 300 ms after the paste and marks its own write with `org.nspasteboard.TransientType`.
-- [ ] `SnippetCommands` registers Create Snippet and Search Snippets. `SnippetsPage` holds **Expand Keywords** and shows missing permissions.
+- [ ] `SnippetExpander` also returns the ranges of the placeholders in a snippet's text, without filling them.
+- [ ] `SnippetLanguage` in HelmCore is an enum of the nine values in the `snippets.language` CHECK, stored by `SnippetsRepository`.
+- [ ] `SnippetHighlighter` takes the text and its `SnippetLanguage`. For Plain Text it only colors placeholders. Otherwise it parses with that language's tree-sitter grammar, maps `highlights.scm` captures (keyword, string, number, comment, type, function, property) to system colors, then lays the accent color over `SnippetExpander`'s placeholder ranges. It loads a grammar and compiles its query on first use per language, because loading all eight costs about 29 MB. It logs `snippet_highlight_ms`.
+- [ ] `SnippetCommands` registers Create Snippet and Search Snippets, adds the **Language** dropdown to the form, and colors the **Snippet** field and the detail pane through `SnippetHighlighter`. Changing **Language** recolors the field at once. `SnippetsPage` holds **Expand Keywords** and shows missing permissions.
 
 **You see.**
 
@@ -1350,9 +1354,10 @@ Tests alone are not sufficient verification. A PR is verified only when its unit
 
 - [ ] `KeywordBufferTests` covers a match, each clear trigger, overlapping keywords, and the 64-character limit. Run `scripts/test.sh`.
 - [ ] `SnippetExpanderTests` covers every placeholder and the `{cursor}` offset. Run `scripts/test.sh`.
-- [ ] `SnippetsRepositoryTests` covers unique keywords, the 65,536-character limit, and keyword validation. Run `scripts/test.sh`.
+- [ ] `SnippetsRepositoryTests` covers unique keywords, the 65,536-character limit, keyword validation, and the language surviving a write and a read. Run `scripts/test.sh`.
+- [ ] `SnippetExpanderTests` also covers placeholder ranges: none, several, one inside a JSON string, and an unknown `{name}` that is not a placeholder. Run `scripts/test.sh`.
 
-**Verify, live.** Tests alone are not sufficient verification. A PR is verified only when its unit, live, and perf boxes are all checked. Ten lanes on `session model` at the PR head, per the boot recipe. Lanes type only into the scratch TextEdit document.
+**Verify, live.** Tests alone are not sufficient verification. A PR is verified only when its unit, live, and perf boxes are all checked. Eleven lanes on `session model` at the PR head, per the boot recipe. Lanes type only into the scratch TextEdit document.
 
 - [ ] Lane 1. Regression lane against trunk. Create `;sig` set to `Best, Aljan` at the head, then type `;sig` into TextEdit at trunk and head. Trunk has no snippets, so record that `;sig` stays and gate the head. Save `h19-expand.png` of the TextEdit window. Pass when the head's text ends with `Best, Aljan` and not with `;sig`.
 - [ ] Lane 2. Expand a snippet `Today {date}, clip {clipboard}` with the pasteboard set to `beta`. Save `h19-placeholders.log`. Pass when the text has today's date and `beta`.
@@ -1364,13 +1369,14 @@ Tests alone are not sufficient verification. A PR is verified only when its unit
 - [ ] Lane 8. Save a snippet with keyword `my sig`. Save `h19-keyword-invalid.png`. Pass when the form shows a keyword error.
 - [ ] Lane 9. Type `;sig` in Helm's own search field. Save `h19-own-field.png`. Pass when the field reads `;sig`.
 - [ ] Lane 10. Open the Snippets page in the ungranted build. Save `h19-permission.png`. Pass when it names Input Monitoring and Accessibility as missing.
+- [ ] Lane 11. Create a snippet `{"name": "{clipboard}", "count": 3}` with **Language** JSON and a snippet `Hi {date}` with Plain Text, then open Search Snippets on each. Save `h19-highlight-json.png` and `h19-highlight-prose.png`. Pass when the JSON pane is monospaced with colored keys, strings, and numbers and an accent `{clipboard}`, the prose pane is plain apart from an accent `{date}`, and pasting the JSON snippet gives plain text.
 
 **Verify, perf.** Tests alone are not sufficient verification. A PR is verified only when its unit, live, and perf boxes are all checked.
 
-- [ ] Metric. Keyword to expanded text (`snippet_expand_ms`, p95 over 20), tap callback time (`keyword_tap_us`, p99), dropped characters while typing, and idle CPU at trunk and head.
+- [ ] Metric. Keyword to expanded text (`snippet_expand_ms`, p95 over 20), tap callback time (`keyword_tap_us`, p99), dropped characters while typing, idle CPU at trunk and head, and `snippet_highlight_ms` (p95 over 20 highlights of a 65,536-character JSON snippet).
 - [ ] Probe. Twenty expansions and `helmctl type --into com.apple.TextEdit` of 200 characters at the head, then `perf idle` at trunk and head, interleaved.
 - [ ] Baseline. Record trunk CPU and footprint first.
-- [ ] Rule. Expansion p95 ≤ 150 ms. Tap callback p99 ≤ 1,000 µs. Zero dropped characters. CPU ≤ 0.1%. Footprint ≤ trunk + 3 MB. A value above any limit fails.
+- [ ] Rule. Expansion p95 ≤ 150 ms. Tap callback p99 ≤ 1,000 µs. Zero dropped characters. Highlight p95 ≤ 16 ms. CPU ≤ 0.1%. Idle footprint ≤ trunk + 3 MB; footprint after showing the JSON snippet ≤ trunk + 15 MB. A value above any limit fails.
 
 **Review gate.** The operator reviews before merge.
 

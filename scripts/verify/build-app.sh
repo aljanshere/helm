@@ -1,7 +1,7 @@
 #!/bin/bash
 # Usage: build-app.sh <sha> [--bundle-id <id>]
-# Builds Helm at <sha> from /tmp/helm-verify/<sha>/src (added as a worktree when missing) into
-# /tmp/helm-verify/<sha>/Helm.app, with bundle identifier <id> (default com.aljan.helm.verify).
+# Builds Helm at <sha>, shortened to 7 characters, from /tmp/helm-verify/<sha>/src (added as a worktree when
+# missing) into /tmp/helm-verify/<sha>/Helm.app, with bundle identifier <id> (default com.aljan.helm.verify).
 # Another bundle id goes to /tmp/helm-verify/<sha>/<id>/Helm.app, so it never replaces the granted build.
 set -euo pipefail
 usage() { echo "usage: build-app.sh <sha> [--bundle-id <id>]" >&2; exit 2; }
@@ -17,6 +17,8 @@ done
 [[ "$sha" =~ ^[0-9a-f]{7,40}$ ]] || { echo "build-app: <sha> must be 7 to 40 lowercase hex digits" >&2; usage; }
 [[ "$bundle_id" =~ ^[A-Za-z0-9.-]+$ ]] || { echo "build-app: bad bundle id $bundle_id" >&2; usage; }
 repo=$(cd "$(dirname "$0")/../.." && git rev-parse --path-format=absolute --git-common-dir)
+# One commit gets one folder, whatever SHA length the caller passed.
+sha=$(git --git-dir="$repo" rev-parse --verify --short=7 "$sha^{commit}")
 root=/tmp/helm-verify/$sha
 src=$root/src
 [ -d "$src" ] || git --git-dir="$repo" worktree add --detach "$src" "$sha"
