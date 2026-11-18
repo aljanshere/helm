@@ -9,14 +9,16 @@ Every live run happens in the Tart VM `helm-vm`. Nothing touches the host deskto
 
 `scripts/verify/helmctl` is a host wrapper. It compiles the driver, copies it into the VM, and runs it there. Call it as `scripts/verify/helmctl <args>`, not through `vm sh`.
 
-Other agents share this one VM, its keyboard, and its hotkey. Always take the lock before you drive, and always end with `teardown`.
+Other agents share each VM, its keyboard, and its hotkey. Always take the lock before you drive, and always end with `teardown`.
+
+Two VMs exist: `helm-vm` (the default) and `helm-vm2`. Functional lanes may use either. To use `helm-vm2`, export `HELM_VM=helm-vm2` in the same shell command as every `vm`, `vmssh`, `lock.sh`, `grant-tcc.sh`, and `helmctl` call of the lane; each VM has its own lock, so `HELM_VM=helm-vm2 scripts/verify/lock.sh status` shows that VM's holder. If the `helm-vm` lock is busy and `helm-vm2`'s is free, use `helm-vm2`. Perf lanes run only in `helm-vm`.
 
 ## Doctor
 
 Run this first, and again whenever something looks off. All of it is read-only, so it needs no lock. If the lock names a lane but `snap` shows no Helm, that lane may be between runs; wait anyway, because `lock.sh acquire` clears a lock whose owner process is gone or that no `helmctl` call (other than `snap`) renewed for 15 minutes.
 
 ```bash
-tart list | grep helm-vm              # State must be "running"
+tart list | grep helm-vm              # State must be "running" for helm-vm (and helm-vm2 if you use it)
 scripts/verify/vm status              # "running, macOS 27.x"
 scripts/verify/lock.sh status         # "free" or the lane that holds it
 scripts/verify/helmctl snap           # JSON: helm processes, windows, frontmost app, screens

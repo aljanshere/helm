@@ -1,8 +1,10 @@
 #!/bin/bash
 # Usage: lock.sh acquire <name> | release <name> | renew | status
-# One live lane drives the VM's keyboard, pointer, and global hotkey at a time.
+# One live lane drives a VM's keyboard, pointer, and global hotkey at a time. Each VM ($HELM_VM) has its own lock.
 set -euo pipefail
-lock=${HELM_VERIFY_LOCK:-/tmp/helm-verify/driver.lock}
+vm=${HELM_VM:-helm-vm}
+if [ "$vm" = helm-vm ]; then default_lock=/tmp/helm-verify/driver.lock; else default_lock=/tmp/helm-verify/driver-$vm.lock; fi
+lock=${HELM_VERIFY_LOCK:-$default_lock}
 mkdir -p "$(dirname "$lock")"
 # A lock idle this long is stale. Subagents share their parent's process, so a dead owner pid alone misses a crashed
 # subagent; every helmctl call renews the lock.
