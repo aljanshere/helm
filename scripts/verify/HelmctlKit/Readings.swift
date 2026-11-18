@@ -73,6 +73,13 @@ public func typedKey(_ character: Character) -> (key: String, shift: Bool) {
     return (String(character), false)
 }
 
+/// The C arguments as strings, or nil when one is not valid UTF-8. `CommandLine.arguments` turns such bytes into
+/// U+FFFD, which `type` would then post as text.
+public func utf8Arguments(_ arguments: some Collection<UnsafeMutablePointer<CChar>?>) -> [String]? {
+    let strings = arguments.compactMap { $0.flatMap { String(validatingCString: $0) } }
+    return strings.count == arguments.count ? strings : nil
+}
+
 /// The nearest-rank percentile, such as `percentile(0.95, of: samples)` for p95.
 public func percentile(_ fraction: Double, of samples: [Double]) -> Double? {
     guard !samples.isEmpty else { return nil }

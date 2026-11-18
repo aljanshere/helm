@@ -367,7 +367,9 @@ enum Helmctl {
             "perf settings": perfSettings, "appearance": appearance, "press": press, "seed prefs": seedPreferences,
             "seed quicklinks": seedQuicklinks, "perf push": perfPush
         ]
-        let options = Options(Array(CommandLine.arguments.dropFirst()))
+        let argv = UnsafeBufferPointer(start: CommandLine.unsafeArgv, count: Int(CommandLine.argc)).dropFirst()
+        guard let arguments = utf8Arguments(argv) else { fail("an argument is not valid UTF-8 text") }
+        let options = Options(arguments)
         let name = options.words.prefix(["perf", "seed"].contains(options.words.first) ? 2 : 1).joined(separator: " ")
         guard let command = commands[name] else {
             fail("usage: helmctl \(commands.keys.sorted().joined(separator: "|")) [--bundle-id <id>]")
