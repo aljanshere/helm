@@ -43,6 +43,18 @@ extension PanelController {
         }
     }
 
+    /// The table reports a selection change only for another item, so the same item moving between Results and the
+    /// fallback section reports its own, as that shows or hides its argument fields.
+    func showRootSections(_ sections: [ResultSection], keeping kept: ItemID?) {
+        let before = results.selectedItem.map { (id: $0.id, isFallback: fallbackIDs.contains($0.id)) }
+        let fallbacks = sections.filter { if case .fallback = $0.kind { true } else { false } }
+        fallbackIDs = Set(fallbacks.flatMap(\.rows).map(\.id))
+        results.show(sections, keeping: kept)
+        guard let before, results.selectedItem?.id == before.id,
+              fallbackIDs.contains(before.id) != before.isFallback else { return }
+        selectionChanged()
+    }
+
     func shake() {
         panel.shake()
         log.notice("panel.shake")
