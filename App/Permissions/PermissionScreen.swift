@@ -35,8 +35,8 @@ final class PermissionScreen: NSViewController, PushedScreen {
         let title = NSTextField(labelWithAttributedString: NSAttributedString(
             string: "Helm Needs \(permission.title) Access", attributes: Tokens.bodyText
         ))
-        let message = NSTextField(wrappingLabelWithString: "Turn on Helm in System Settings › Privacy & Security › "
-            + "\(permission.title). The command runs as soon as access is granted.")
+        let message = NSTextField(wrappingLabelWithString: "Turn on Helm in the list that System Settings opens. "
+            + "The command runs as soon as access is granted.")
         message.font = Tokens.inter(size: 13, weight: 400)
         message.textColor = Tokens.textSecondary
         message.alignment = .center
