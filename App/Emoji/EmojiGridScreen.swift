@@ -72,8 +72,8 @@ extension PanelController {
             push(screen, command: EmojiCommands.search.id)
             return
         }
-        guard let target = previousApp else {
-            log.error("emoji.paste no previous app")
+        guard let target = pasteTarget else {
+            log.error("emoji.paste no paste target")
             return
         }
         send(.commandRan(closesWindow: true, at: Date()))

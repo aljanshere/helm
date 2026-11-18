@@ -385,7 +385,7 @@ A built-in command's icon is a white SF Symbol on a 22 by 22 tile with radius 6,
 ### Show
 
 1. The hotkey handler runs on the main thread. If the panel is visible and key, it hides the panel instead (toggle).
-2. Helm records the frontmost application, skipping its own process. Paste actions return to this app.
+2. Helm records where the keyboard was: its own key window, such as the floating notes window, or else the frontmost application, skipping its own process. Paste actions return there.
 3. Helm resolves the screen under the mouse with `NSMouseInRect(NSEvent.mouseLocation, screen.frame, false)`. If no screen matches, it uses the first screen.
 4. Helm sets the frame. The window is 750 by 475. It is centered horizontally on `screen.frame`. The top edge sits `0.27 × (screen.frame.height − 475)` points below `screen.frame.maxY`, rounded. This gives 137 points on a 1512 by 982 screen and 163 points on a 1920 by 1080 screen [V live]. The notch safe area is not subtracted [V live]. On a screen shorter than 855 points the gap is `0.46 × (height − 475)` [I, from code].
 5. Helm sets `ignoresMouseEvents = false` and `alphaValue = 1`, then calls `makeKeyAndOrderFront(nil)`. It never calls `NSApp.activate`. The previous app keeps the menu bar.
@@ -653,7 +653,7 @@ H12 ships these choices, each [U], not measured live in the target app:
 - The grid is an `NSCollectionView`. Helm draws one emoji at launch to load the emoji font, so the first grid open does not wait for font fallback.
 - No skin tone picker in v1.
 
-**Paste into the previous app.** `PasteService` writes the value to the general pasteboard, hides the panel, waits until the previous app's window is key, and posts ⌘V with `CGEvent`. Posting events needs Accessibility. Without it, Paste pushes the same permission screen as window management, and Copy still works. Every paste leaves the clipboard as it was: `PasteService` marks its write with `org.nspasteboard.TransientType` so clipboard history skips it, and restores the previous pasteboard contents 300 ms after ⌘V. It skips the restore when another write landed in between, so a newer copy is never lost. Paste and Keep Window Open shows the panel again after the restore, so the ⌘V reaches the previous app first.
+**Paste into the previous app.** `PasteService` writes the value to the general pasteboard, hides the panel, gives the keyboard back to where it was before the panel showed, and posts ⌘V with `CGEvent`. That is a Helm window such as a note when one had the keyboard. For another app, Helm first takes the keyboard from any floating Helm window that got it back when the panel hid. Posting events needs Accessibility. Without it, Paste pushes the same permission screen as window management, and Copy still works. Every paste leaves the clipboard as it was: `PasteService` marks its write with `org.nspasteboard.TransientType` so clipboard history skips it, and restores the previous pasteboard contents 300 ms after ⌘V. It skips the restore when another write landed in between, so a newer copy is never lost. Paste and Keep Window Open shows the panel again after the restore, so the ⌘V reaches the previous app first.
 
 ### File search
 

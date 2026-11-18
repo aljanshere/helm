@@ -45,7 +45,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     private var state = PanelState.initial
     private var popToRootTimer: Timer?
     private var actionPanelItem: RootItem?
-    private(set) var previousApp: NSRunningApplication?
+    private(set) var pasteTarget: PasteService.Target?
 
     init(
         frecencyStore: FrecencyRepository, frecency: [ItemID: FrecencyRecord], preferences: PreferencesRepository,
@@ -159,9 +159,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 
     private func show() {
-        if let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != getpid() {
-            previousApp = front
-        }
+        if let target = PasteService.currentTarget() { pasteTarget = target }
         guard let screen = PanelFrame.screen(under: NSEvent.mouseLocation, in: NSScreen.screens.map(\.frame)) else {
             log.error("panel.show failed: no screen")
             return
@@ -177,7 +175,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         hotkeys.holdPopToRoot(true)
         (navigation.top?.content as? SearchFilesScreen)?.panelWillShow()
         focusTop()
-        log.notice("panel.shown previous=\(self.previousApp?.bundleIdentifier ?? "none", privacy: .public)")
+        log.notice("panel.shown previous=\(PasteService.name(of: self.pasteTarget), privacy: .public)")
         Task { await refreshApps() }
         onShow()
     }
