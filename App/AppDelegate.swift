@@ -53,10 +53,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let controller = PanelController(
             frecencyStore: frecencyStore, frecency: frecency, settings: settings, policy: policy
         )
-        startHotkey(for: controller, settings: settings, environment: environment)
+        let hotkeyRegistered = startHotkey(for: controller, settings: settings, environment: environment)
         panelController = controller
         self.settings = settings
-        statusItem.isShown = settings.value(.showMenuBarIcon)
+        // With no working hotkey, the menu bar item is the way into Settings to pick another one.
+        statusItem.isShown = !hotkeyRegistered || settings.value(.showMenuBarIcon)
         appearanceObservation = Tokens.logAppearanceChanges(to: appLog)
         perfLog.notice("""
             launcher.ready launcher_ready_ms=\(Self.millisecondsSinceProcessStart()) \
@@ -64,7 +65,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             """)
     }
 
-    private func startHotkey(for controller: PanelController, settings: SettingsStore, environment: [String: String]) {
+    /// Returns false when the hotkey failed to register, so Helm runs on without one.
+    private func startHotkey(
+        for controller: PanelController, settings: SettingsStore, environment: [String: String]
+    ) -> Bool {
         let hotkey: KeyCombo?
         do {
             hotkey = try settings.launcherHotkey(environment: environment)
@@ -81,8 +85,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         do {
             try center.register(hotkey)
         } catch {
-            exitWithFault("hotkey \(hotkey?.description ?? "none") failed to register: \(error)")
+            appLog.error("hotkey \(hotkey?.description ?? "none", privacy: .public) failed to register: \(error)")
+            return false
         }
+        return true
     }
 
     private func exitIfAlreadyRunning(_ bundleIdentifier: String) {
