@@ -64,7 +64,22 @@ final class NotesActionPanelWindow: NSPanel, NSWindowDelegate {
         isShowing = true
         parent.addChildWindow(self, ordered: .above)
         makeKeyAndOrderFront(nil)
-        Task { [weak self] in self?.isShowing = false }
+        Task { [weak self] in
+            self?.isShowing = false
+            self?.focusSearchField()
+        }
+    }
+
+    /// The search field's `onAppear` focus runs in the layout pass above, before the panel is key, and SwiftUI drops
+    /// it there, so the keys would reach no field.
+    private func focusSearchField() {
+        guard let field = contentView.flatMap(Self.editableField) else { return }
+        makeFirstResponder(field)
+    }
+
+    private static func editableField(in view: NSView) -> NSTextField? {
+        if let field = view as? NSTextField, field.isEditable { return field }
+        return view.subviews.lazy.compactMap(editableField).first
     }
 
     /// Esc on the first view, ⌘K, or a chosen action: the notes window becomes key again (panel.rs `panel_hide`).
