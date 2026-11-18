@@ -567,7 +567,7 @@ With a typed query, the sections are the inline results (**Calculator** or **Col
 | Toggle System Appearance | Apple Event to System Events, `appearance preferences` | No |
 | Toggle Mute | Core Audio mute property of the default output device | No |
 
-All are no-view commands. Each hides the panel and runs. A failure shows a failure toast with the error text. Apple Events need the Automation permission, which macOS asks for on first use. `Info.plist` carries `NSAppleEventsUsageDescription`. Every mechanism is [U] on 27.2.1 until H09 runs it.
+All are no-view commands. Each hides the panel and runs. A failure shows a failure toast with the error text. Because the panel is already hidden, that toast is the HUD pill, as for a quicklink that fails to open [U, not measured live]. The four confirmed commands ask in the confirm alert, titled with the command and with a red button of the same name, also when run from their own hotkey, which shows the panel under the alert [U, not measured live]. Every system command's icon tile is red [U, not measured live]. Apple Events go through `/usr/bin/osascript` in a child process, so a slow Finder never blocks the main thread. Apple Events need the Automation permission, which macOS asks for on first use. `Info.plist` carries `NSAppleEventsUsageDescription`. Every mechanism is [U] on 27.2.1 until H09 runs it.
 
 ### Floating notes
 
