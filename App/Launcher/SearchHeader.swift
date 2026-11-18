@@ -98,7 +98,9 @@ final class SearchHeader: NSView, NSTextFieldDelegate {
 
     private func layoutArguments() {
         arguments.fields.forEach { $0.delegate = self }
-        fitsText.priority = .defaultHigh
+        // Below the window's stay-put priority, so a long query shrinks the field instead of widening the panel.
+        fitsText.priority = .init(NSLayoutConstraint.Priority.windowSizeStayPut.rawValue - 1)
+        field.setContentCompressionResistancePriority(fitsText.priority, for: .horizontal)
         // Below required, so the hidden fields never fight the field that fills the header.
         let fitsHeader = arguments.trailingAnchor.constraint(
             lessThanOrEqualTo: trailingAnchor, constant: -Tokens.headerPadding
@@ -137,7 +139,10 @@ final class SearchHeader: NSView, NSTextFieldDelegate {
         let chain = [field] + arguments.visibleFields
         guard chain.count > 1 else { return false }
         let current = chain.firstIndex { $0.currentEditor() != nil } ?? 0
-        window?.makeFirstResponder(chain[min(max(current + offset, 0), chain.count - 1)])
+        let target = chain[min(max(current + offset, 0), chain.count - 1)]
+        // makeFirstResponder selects all, so the next Backspace would erase the whole value.
+        guard window?.makeFirstResponder(target) == true else { return true }
+        target.currentEditor()?.selectedRange = NSRange(location: (target.stringValue as NSString).length, length: 0)
         return true
     }
 
@@ -150,8 +155,11 @@ final class SearchHeader: NSView, NSTextFieldDelegate {
     }
 
     private func setPlaceholder(_ text: String) {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineBreakMode = .byTruncatingTail
         field.placeholderAttributedString = NSAttributedString(string: text, attributes: [
-            .font: Tokens.inter(size: 18, weight: 350), .foregroundColor: Tokens.textPlaceholder, .kern: -0.1
+            .font: Tokens.inter(size: 18, weight: 350), .foregroundColor: Tokens.textPlaceholder, .kern: -0.1,
+            .paragraphStyle: paragraph
         ])
     }
 
