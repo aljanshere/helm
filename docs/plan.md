@@ -65,6 +65,7 @@ Tests alone are not sufficient verification. A PR is verified only when its unit
 - [ ] A full swarm runs once, at the code-ready head. Another full swarm runs only for new behavior, a redesign, or a large new diff. A rebase, a merge-conflict resolution, or a minor fix gets a single verifier at the new head, and a wording-only change gets none. Run each full swarm per `/Users/aljan/.claude/plugins/cache/cursor-plugins/pstack/0.15.36/skills/swarm/SKILL.md`. One gates lane runs `scripts/check.sh` at the head. The ten live lanes come from the PR's **Verify, live** block. The perf lane comes from its **Verify, perf** block. Two or more audit lanes use `subagent_type` `review`, each with its own focus, read the diff and the receipts, and distrust the PR body. The root audits the receipts in the merge-ready report before the verdict.
 - [ ] Judge every finding by the execution playbook's blocking rule. The verdict is clean when none blocks. A failure on trunk behavior in a lane marked `Regression lane against trunk.` is recorded against trunk and does not block the PR. A new head gets a fresh verdict, except for results that stay valid under the patch-id rule in `playbooks/shipping.md`.
 - [ ] Stop at verified. Hand each PR to the operator once its verdict is clean and `scripts/check.sh` passes at its current head, because Helm has no CI. After the handoff, nobody pushes without the operator's go. A restack that leaves a PR's `git patch-id` unchanged keeps its verdict, per step 3 of `playbooks/shipping.md`. A changed patch gets a single verifier at the new head.
+- [ ] Measure every perf rule as 5 interleaved trunk and head runs in `helm-vm`, and gate on the median of the per-run p95. One run varies by about 4 ms in the VM, so a single run cannot pass or fail a rule. `helmctl perf keystroke` types one untimed warm-up query before the timed script, in both builds, so the cold first search after launch is not counted.
 
 ### Boot recipe, for every live lane
 
@@ -411,7 +412,7 @@ Tests alone are not sufficient verification. A PR is verified only when its unit
 - [ ] Metric. ⌘, to Settings window visible (p95 over 10), and idle footprint after Settings opened and closed once. Trunk has no Settings, so the open time exists only at the head.
 - [ ] Probe. `helmctl perf settings --n 10` at the head. `helmctl perf idle --seconds 120` at trunk and head, interleaved, with one Settings open and close before the head runs.
 - [ ] Baseline. Record trunk footprint and hotkey p95 first.
-- [ ] Rule. Settings open p95 ≤ 300 ms. Footprint after closing Settings ≤ trunk + 8 MB, which fails if the SwiftUI tree stays alive. Hotkey p95 ≤ 50 ms. A value above any limit fails.
+- [ ] Rule. Settings open p95 ≤ 300 ms. Footprint after closing Settings ≤ trunk + 12 MB, with no Settings object alive after close and no growth over 10 open and close cycles. The first Settings open loads SwiftUI once, which measured about +10 MB. Hotkey p95 ≤ 50 ms. A value above any limit fails.
 
 **Review gate.** The operator reviews before merge.
 
