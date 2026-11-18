@@ -79,6 +79,10 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate, NSTabl
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
+    deinit {
+        log.notice("ai_chat.freed")
+    }
+
     /// `keyDown` is the uptime of the key that opened the window, for `ai_window_ms`.
     func show(sending query: String?, keyDown: TimeInterval?) {
         reloadModels()
