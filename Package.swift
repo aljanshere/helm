@@ -16,7 +16,10 @@ let package = Package(
             .product(name: "GRDB", package: "GRDB.swift"),
             .product(name: "FuzzyMatch", package: "FuzzyMatch")
         ]),
-        .testTarget(name: "HelmCoreTests", dependencies: ["HelmCore"], resources: [.copy("Search/Fixtures")]),
+        .testTarget(
+            name: "HelmCoreTests", dependencies: ["HelmCore"],
+            exclude: ["AI/Fixtures"], resources: [.copy("Search/Fixtures")]
+        ),
         .target(name: "HelmctlKit", path: "scripts/verify/HelmctlKit"),
         .testTarget(name: "HelmctlKitTests", dependencies: ["HelmctlKit"])
     ]
