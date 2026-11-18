@@ -31,8 +31,9 @@ func post(_ combo: KeyCombo) {
 
 func postText(_ text: String) {
     for character in text {
-        if let keyCode = KeyCombo.keyCodes[character == " " ? "space" : String(character)] {
-            postKey(keyCode)
+        let typed = typedKey(character)
+        if let keyCode = KeyCombo.keyCodes[typed.key] {
+            postKey(keyCode, modifiers: typed.shift ? .shift : [])
         } else {
             postKey(0, text: String(character))
         }

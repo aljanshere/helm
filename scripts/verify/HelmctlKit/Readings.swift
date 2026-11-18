@@ -63,6 +63,16 @@ public func metric(_ name: String, in message: String) -> Double? {
     message.split(separator: " ").first { $0.hasPrefix("\(name)=") }.flatMap { Double($0.dropFirst(name.count + 1)) }
 }
 
+private let shiftedSymbols = Dictionary(uniqueKeysWithValues: zip("~!@#$%^&*()_+{}|:\"<>?", "`1234567890-=[]\\;',./"))
+
+/// The US-layout key name that types `character`, and whether it needs shift, such as ("a", true) for "A".
+public func typedKey(_ character: Character) -> (key: String, shift: Bool) {
+    if character == " " { return ("space", false) }
+    if character.isASCII, character.isUppercase { return (character.lowercased(), true) }
+    if let base = shiftedSymbols[character] { return (String(base), true) }
+    return (String(character), false)
+}
+
 /// The nearest-rank percentile, such as `percentile(0.95, of: samples)` for p95.
 public func percentile(_ fraction: Double, of samples: [Double]) -> Double? {
     guard !samples.isEmpty else { return nil }
