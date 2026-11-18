@@ -8,7 +8,7 @@ final class InlineAliasField: NSView, NSTextFieldDelegate {
     var onSubmit: (String) -> String? = { _ in nil }
     var onBack: () -> Void = {}
 
-    private let field = NSTextField()
+    private let field = InputField()
     private let message = NSTextField(labelWithString: "")
 
     init(itemTitle: String, alias: Alias?) {

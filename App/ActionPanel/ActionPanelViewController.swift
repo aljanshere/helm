@@ -11,7 +11,7 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
     var onRun: (Action) -> Void = { _ in }
     var onClose: () -> Void = {}
 
-    private let field = NSTextField()
+    private let field = InputField()
     private let list = NSStackView()
     private let scroll = NSScrollView()
     private let hairline = NSBox()

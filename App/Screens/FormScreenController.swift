@@ -63,7 +63,7 @@ final class FormScreenController: NSViewController, PushedScreen, NSTextFieldDel
     private func makeControl(for field: FormModel.Field) -> NSControl {
         switch field.kind {
         case .text(let placeholder):
-            let text = NSTextField(string: field.value)
+            let text = InputField(string: field.value)
             text.font = Tokens.inter(size: 13, weight: 400)
             text.placeholderString = placeholder
             text.bezelStyle = .roundedBezel
