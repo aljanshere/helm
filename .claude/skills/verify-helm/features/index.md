@@ -37,3 +37,4 @@ Each feature file starts with an H1 and one paragraph on the user-visible behavi
 - [Root search](./root-search.md) covers app results, opening an app, and the empty state.
 - [Action panel](./action-panel.md) covers ⌘K, its filter, and Copy Path.
 - [Settings and menu bar](./settings.md) covers ⌘, the status item menu, and the General page.
+- [Quicklinks and pushed screens](./quicklinks.md) covers creating, opening, editing, and deleting quicklinks, and popping screens.
