@@ -13,6 +13,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false
         )
         window.title = "Helm Settings"
+        // Tabs side by side overflow the 600-point pages once there are six; stacked labels fit.
+        window.toolbarStyle = .preference
         window.isReleasedWhenClosed = false
         let content = NSHostingController(rootView: TabView {
             general.tabItem { Label("General", systemImage: "gearshape") }

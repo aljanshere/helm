@@ -52,13 +52,14 @@ final class ClipboardHistoryScreen: ListScreenController {
             emptyState.leadingAnchor.constraint(equalTo: container.leadingAnchor),
             emptyState.trailingAnchor.constraint(equalTo: container.trailingAnchor),
             separator.topAnchor.constraint(equalTo: container.topAnchor),
-            separator.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            separator.bottomAnchor.constraint(equalTo: detail.bottomAnchor),
             separator.leadingAnchor.constraint(equalTo: results.trailingAnchor, constant: Tokens.listPadding),
             separator.widthAnchor.constraint(equalToConstant: 1),
             filterButton.topAnchor.constraint(equalTo: container.topAnchor, constant: 6),
             filterButton.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -Tokens.listPadding),
             detail.topAnchor.constraint(equalTo: filterButton.bottomAnchor, constant: 4),
-            detail.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            // The footer pills float over the bottom of the screen, so the metadata ends above them.
+            detail.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -Tokens.footerHeight),
             detail.leadingAnchor.constraint(equalTo: separator.trailingAnchor),
             detail.trailingAnchor.constraint(equalTo: container.trailingAnchor)
         ])
