@@ -31,4 +31,14 @@ struct RestoreFramesTests {
         #expect(frames.target(of: .restore, window: 1, current: screen, screens: [screen]) == nil)
         #expect(frames.target(of: .restore, window: 2, current: screen, screens: [screen]) == start)
     }
+
+    @Test func checkingClosedWindowsNeverAsksAboutAnotherApp() {
+        var frames = RestoreFrames<Int>()
+        for window in [1, 20, 21] { frames.moved(window, by: .leftHalf, from: start) }
+        var asked: [Int] = []
+        frames.forget(windowsOf: { $0 < 10 }, where: { asked.append($0); return true })
+        #expect(asked == [1])
+        #expect(frames.target(of: .restore, window: 1, current: screen, screens: [screen]) == nil)
+        #expect(frames.target(of: .restore, window: 20, current: screen, screens: [screen]) == start)
+    }
 }

@@ -61,6 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             frecencyStore: frecencyStore, frecency: frecency, preferences: preferences, quicklinks: quicklinks,
             hotkeys: center, settings: settings, policy: policy
         )
+        WindowManagementCommands.forgetWindowsOfQuitApps()
         self.settings = settings
         // With no working hotkey, the menu bar item is the way into Settings to pick another one.
         statusItem.isShown = !hotkeyRegistered || settings.value(.showMenuBarIcon)

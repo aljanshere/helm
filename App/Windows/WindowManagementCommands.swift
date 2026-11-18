@@ -37,6 +37,15 @@ enum WindowManagementCommands {
     static func command(for id: CommandID) -> WindowCommand? {
         commands[id]
     }
+
+    @MainActor static func forgetWindowsOfQuitApps() {
+        let center = NSWorkspace.shared.notificationCenter
+        center.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) {
+            guard let app = $0.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
+            let pid = app.processIdentifier
+            MainActor.assumeIsolated { restoreFrames.forget { AXWindow.pid(of: $0) == pid } }
+        }
+    }
 }
 
 /// Lost when Helm quits.
@@ -67,12 +76,13 @@ extension PanelController {
         let screen = NSScreen.main?.frame
         let name = String(describing: command)
         send(.commandRan(closesWindow: true, at: Date()))
-        restoreFrames.forget(where: AXWindow.isClosed)
         guard let pid, let window = AXWindow(focusedIn: pid), let current = window.frame else {
             log.error("window.command no focused window pid=\(pid ?? 0)")
             if let screen { hud.show("No Focused Window", on: screen) }
             return
         }
+        // Only after the target answered, so a hung app costs at most the one timeout of the lookup above.
+        restoreFrames.forget(windowsOf: { AXWindow.pid(of: $0) == pid }, where: AXWindow.isClosed)
         let screens = NSScreen.screens.map(\.visibleFrame)
         guard let frame = restoreFrames.target(of: command, window: window.element, current: current, screens: screens)
         else {

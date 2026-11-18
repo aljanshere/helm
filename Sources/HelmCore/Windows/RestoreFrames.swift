@@ -24,4 +24,10 @@ public struct RestoreFrames<Window: Hashable> {
     public mutating func forget(where isGone: (Window) -> Bool) {
         frames = frames.filter { !isGone($0.key) }
     }
+
+    /// Like `forget(where:)`, but asks `isGone` only about the windows of one app, because asking can wait on a
+    /// hung app.
+    public mutating func forget(windowsOf isInApp: (Window) -> Bool, where isGone: (Window) -> Bool) {
+        forget { isInApp($0) && isGone($0) }
+    }
 }
