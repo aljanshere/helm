@@ -31,6 +31,25 @@ struct SystemCommandTests {
         #expect(confirmed == [.restart, .shutDown, .logOut, .emptyTrash])
     }
 
+    @Test func aFailingChildThrowsItsStderrText() async {
+        let error = await #expect(throws: SystemCommandError.self) {
+            try await ChildProcess.run(
+                URL(fileURLWithPath: "/bin/sh"), ["-c", "echo '0:5: execution error: boom' >&2; exit 3"]
+            )
+        }
+        #expect(error?.errorDescription == "boom")
+    }
+
+    /// The pipe holds 64 KB, so the child writes more; its alarm ends a child blocked on a full pipe after 10 s.
+    @Test func aChildWritingMoreThanAPipeOfStderrExitsWithAllOfIt() async {
+        let error = await #expect(throws: SystemCommandError.self) {
+            try await ChildProcess.run(
+                URL(fileURLWithPath: "/usr/bin/perl"), ["-e", "alarm 10; print STDERR 'x' x 200000; exit 1"]
+            )
+        }
+        #expect(error?.errorDescription?.count == 200_000)
+    }
+
     @Test func eachCommandRunsTheSpecMechanism() {
         #expect(SystemCommand.lockScreen.mechanism == .lockScreen)
         #expect(SystemCommand.sleep.mechanism == .appleEvent(.sleep))

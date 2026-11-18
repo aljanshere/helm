@@ -1,4 +1,5 @@
 import Foundation
+import HelmCore
 
 /// `SACLockScreenImmediate` is private, so a macOS update can remove it; then Lock Screen fails instead of crashing.
 enum LockScreen {

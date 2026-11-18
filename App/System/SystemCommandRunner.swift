@@ -1,14 +1,6 @@
 import AppKit
 import HelmCore
 
-struct SystemCommandError: LocalizedError {
-    let errorDescription: String?
-
-    init(_ text: String) {
-        errorDescription = text
-    }
-}
-
 enum SystemCommandRunner {
     private static let osascript = URL(fileURLWithPath: "/usr/bin/osascript")
 
@@ -17,37 +9,10 @@ enum SystemCommandRunner {
         switch mechanism {
         case .lockScreen: try LockScreen.lock()
         case .toggleMute: try AudioMute.toggle()
-        case .appleEvent(let event): try await runProcess(osascript, ["-e", event.script])
-        case .process(let executable, let arguments): try await runProcess(executable, arguments)
+        case .appleEvent(let event): try await ChildProcess.run(osascript, ["-e", event.script])
+        case .process(let executable, let arguments): try await ChildProcess.run(executable, arguments)
         case .openApplication(let url):
             _ = try await NSWorkspace.shared.openApplication(at: url, configuration: .init())
-        }
-    }
-
-    /// A child process keeps a slow Apple Event (Finder emptying a full Trash) off the main thread.
-    private static func runProcess(_ executable: URL, _ arguments: [String]) async throws {
-        let process = Process()
-        process.executableURL = executable
-        process.arguments = arguments
-        process.standardOutput = FileHandle.nullDevice
-        let errors = Pipe()
-        process.standardError = errors
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
-            process.terminationHandler = { process in
-                guard process.terminationStatus != 0 else { return continuation.resume() }
-                let data = errors.fileHandleForReading.readDataToEndOfFile()
-                let text = String(bytes: data, encoding: .utf8) ?? ""
-                // osascript prefixes the error with the script range, as in "0:34: execution error: ".
-                let reason = (text.components(separatedBy: "error: ").last ?? text)
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
-                let fallback = "\(executable.lastPathComponent) Stopped with Status \(process.terminationStatus)"
-                continuation.resume(throwing: SystemCommandError(reason.isEmpty ? fallback : reason))
-            }
-            do {
-                try process.run()
-            } catch {
-                continuation.resume(throwing: error)
-            }
         }
     }
 }

@@ -1,4 +1,5 @@
 import CoreAudio
+import HelmCore
 
 enum AudioMute {
     static func toggle() throws {
