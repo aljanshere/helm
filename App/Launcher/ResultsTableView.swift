@@ -55,8 +55,11 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
 
     func show(_ sections: [ResultSection], keeping kept: ItemID? = nil) {
         rows = sections.flatMap { [.header($0.title)] + $0.rows.map(Row.item) }
+        let before = table.selectedRow
         table.reloadData()
         select(rows.firstIndex { kept != nil && $0.item?.id == kept } ?? rows.firstIndex { $0.item != nil })
+        // The table sends no change when the new rows put another item at the selected index.
+        if table.selectedRow == before { onSelectionChange() }
     }
 
     func updateRunning(_ bundleIDs: Set<String>) {

@@ -34,6 +34,8 @@ final class PanelController: NSObject, NSWindowDelegate {
     private(set) var apps: [RootItem] = []
     /// Commands, apps, and quicklinks, rebuilt when one of them changes rather than on every keystroke.
     private(set) var items: [RootItem] = []
+    /// The rows of root search's `Use "<term>" with…` section.
+    private(set) var fallbackIDs: Set<ItemID> = []
     var navigation = NavigationStack<any PushedScreen>()
     private var runningBundleIDs: Set<String> = []
     private var state = PanelState.initial
@@ -72,7 +74,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         header.onDeleteInEmptyField = { [unowned self] in send(.backspaceInEmptyField(navigation.context)) }
         header.onChange = { [unowned self] in searchTextChanged() }
         header.onShortcut = { [unowned self] shortcut in handle(shortcut) }
-        results.onSelectionChange = { [unowned self] in updateFooter() }
+        results.onSelectionChange = { [unowned self] in selectionChanged() }
         let workspace = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
             workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -148,10 +150,6 @@ final class PanelController: NSObject, NSWindowDelegate {
         let (next, effects) = state.reduce(event, popToRootTimeout: timeout)
         state = next
         effects.forEach(run)
-    }
-
-    func escape(searchHasText: Bool) {
-        send(.escape(EscapeContext(searchHasText: searchHasText, navigation: navigation.context), at: Date()))
     }
 
     private func run(_ effect: PanelEffect) {
@@ -235,6 +233,8 @@ final class PanelController: NSObject, NSWindowDelegate {
             for: header.field.stringValue, items: items, frecency: frecency, preferences: preferences.all, now: Date()
         )
         results.preferences = preferences.all
+        let fallbacks = sections.filter { if case .fallback = $0.kind { true } else { false } }
+        fallbackIDs = Set(fallbacks.flatMap(\.rows).map(\.id))
         results.show(sections, keeping: kept)
         // A preference change on a pushed screen refreshes root search, which stays hidden under the screen.
         let isPushed = navigation.top != nil
@@ -251,6 +251,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 
     private func searchTextChanged() {
+        if focusArgumentsOnAliasSpace() { return }
         refreshSearch()
         activeList?.displayIfNeeded()
         guard let event = NSApp.currentEvent, event.type == .keyDown else { return }
@@ -296,7 +297,7 @@ extension PanelController {
     }
 
     private func handle(_ shortcut: Shortcut) -> Bool {
-        if handleOnForm(shortcut) { return true }
+        if handleOnForm(shortcut) || moveArgumentFocus(shortcut) { return true }
         switch shortcut {
         case .previousRow: activeList?.moveSelection(by: -1)
         case .nextRow: activeList?.moveSelection(by: 1)

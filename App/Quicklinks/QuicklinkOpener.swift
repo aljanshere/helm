@@ -7,8 +7,10 @@ enum QuicklinkOpener {
     }
 
     @MainActor
-    static func open(_ quicklink: Quicklink) async throws {
-        guard let url = quicklink.url else { throw OpenError(description: "\(quicklink.link) is not a URL or path") }
+    static func open(_ quicklink: Quicklink, arguments: [String]) async throws {
+        let resolver = PlaceholderResolver(clipboard: NSPasteboard.general.string(forType: .string))
+        let link = resolver.resolve(try LinkTemplate(quicklink.link), arguments: arguments)
+        guard let url = Quicklink.url(for: link) else { throw OpenError(description: "\(link) is not a URL or path") }
         let configuration = NSWorkspace.OpenConfiguration()
         guard let bundleID = quicklink.openWith else {
             _ = try await NSWorkspace.shared.open(url, configuration: configuration)

@@ -26,7 +26,8 @@ extension PanelController {
             open()
         case .quicklink(let quicklink):
             guard let quicklink = quicklinks[quicklink] else { return }
-            openQuicklink(quicklink, recordsVisit: false)
+            // shortcut: a hotkey opens a quicklink with its argument defaults; prompting for them waits for a request.
+            openQuicklink(quicklink, arguments: [], recordsVisit: false)
         }
     }
 
@@ -66,6 +67,16 @@ extension PanelController {
         var changed = preferences[item]
         changed.isEnabled = isEnabled
         return change { try preferences.save([changed]) }
+    }
+
+    func setFallback(_ isOn: Bool, for item: ItemID) -> [ItemID: ItemPreferences] {
+        change { try preferences.setFallback(isOn, for: item) }
+        return preferences.all
+    }
+
+    func orderFallbacks(_ order: [ItemID]) -> [ItemID: ItemPreferences] {
+        change { try preferences.orderFallbacks(order) }
+        return preferences.all
     }
 
     func hotkeyOwner(of combo: KeyCombo, excluding item: ItemID) -> (name: String, canOverwrite: Bool)? {

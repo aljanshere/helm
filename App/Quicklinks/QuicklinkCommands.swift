@@ -30,7 +30,7 @@ extension PanelController {
 
     private func makeQuicklinkList() -> ListScreenController {
         let list = ListScreenController(title: "Search Quicklinks", icon: .symbol("link"), sectionTitle: "Quicklinks")
-        list.results.onSelectionChange = { [unowned self] in updateFooter() }
+        list.results.onSelectionChange = { [unowned self] in selectionChanged() }
         list.setItems(quicklinkListItems)
         return list
     }
@@ -79,6 +79,15 @@ extension PanelController {
         let name = model["name"].trimmingCharacters(in: .whitespaces)
         let link = model["link"].trimmingCharacters(in: .whitespaces)
         let openWith = model["openWith"].isEmpty ? nil : model["openWith"]
+        do {
+            _ = try LinkTemplate(link)
+        } catch LinkTemplate.ParseError.tooManyArguments {
+            toast.show("A Link Takes at Most 3 Arguments", style: .failure)
+            return
+        } catch {
+            toast.show("The Link Has an Unclosed Brace", style: .failure)
+            return
+        }
         if let id, quicklinks[id] == nil {
             log.error("quicklink.save missing id=\(id.raw, privacy: .public)")
             popScreen()
@@ -116,7 +125,12 @@ extension PanelController {
         guard let quicklink = quicklinks[id] else { return }
         closeActionPanel()
         switch action {
-        case .open: openQuicklink(quicklink, recordsVisit: true)
+        case .open:
+            guard let values = argumentValues(for: quicklink) else {
+                shake()
+                return
+            }
+            openQuicklink(quicklink, arguments: values, recordsVisit: true)
         case .edit: push(makeQuicklinkForm(editing: quicklink), command: QuicklinkCommands.create)
         case .duplicate: duplicate(quicklink)
         case .delete: confirmDelete(quicklink)
@@ -124,14 +138,14 @@ extension PanelController {
         }
     }
 
-    func openQuicklink(_ quicklink: Quicklink, recordsVisit: Bool) {
+    func openQuicklink(_ quicklink: Quicklink, arguments: [String], recordsVisit: Bool) {
         let term = rootSearchTerm
         let screen = panel.screen?.frame
         send(.commandRan(closesWindow: true, at: Date()))
         log.notice("quicklink.open id=\(quicklink.id.raw, privacy: .public)")
         Task { [weak self, log] in
             do {
-                try await QuicklinkOpener.open(quicklink)
+                try await QuicklinkOpener.open(quicklink, arguments: arguments)
             } catch {
                 log.error("quicklink.open failed id=\(quicklink.id.raw, privacy: .public): \(error, privacy: .public)")
                 if let screen { self?.hud.show("Failed to Open Quicklink", on: screen) }
@@ -193,6 +207,6 @@ extension PanelController {
             (screen.content as? ListScreenController)?.setItems(quicklinkListItems, keeping: kept)
         }
         if navigation.top == nil { showResults(keeping: kept) }
-        updateFooter()
+        selectionChanged()
     }
 }
