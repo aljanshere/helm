@@ -1,0 +1,122 @@
+import Foundation
+
+/// The ten no-view system commands. The App layer runs each one's `mechanism`, after a confirmation alert when
+/// `needsConfirmation` is true.
+public enum SystemCommand: String, CaseIterable, Sendable {
+    case lockScreen = "lock-screen"
+    case sleep
+    case sleepDisplays = "sleep-displays"
+    case restart
+    case shutDown = "shut-down"
+    case logOut = "log-out"
+    case startScreenSaver = "start-screen-saver"
+    case emptyTrash = "empty-trash"
+    case toggleSystemAppearance = "toggle-system-appearance"
+    case toggleMute = "toggle-mute"
+
+    public enum Mechanism: Hashable, Sendable {
+        /// `SACLockScreenImmediate` from the private `login.framework`.
+        case lockScreen
+        case appleEvent(AppleEvent)
+        case process(executable: URL, arguments: [String])
+        case openApplication(URL)
+        /// The Core Audio mute property of the default output device.
+        case toggleMute
+    }
+
+    public enum AppleEvent: Hashable, Sendable {
+        case sleep
+        case restart
+        case shutDown
+        case logOut
+        case emptyTrash
+        case toggleAppearance
+
+        /// The bundle identifier of the app that receives the event.
+        public var target: String {
+            switch self {
+            case .sleep, .toggleAppearance: "com.apple.systemevents"
+            case .restart, .shutDown, .logOut: "com.apple.loginwindow"
+            case .emptyTrash: "com.apple.finder"
+            }
+        }
+    }
+
+    public static let table = allCases.map(\.command)
+
+    public init?(_ id: CommandID) {
+        guard id.raw.hasPrefix("helm.") else { return nil }
+        self.init(rawValue: String(id.raw.dropFirst("helm.".count)))
+    }
+
+    public var id: CommandID { CommandID("helm.\(rawValue)") }
+
+    public var title: String {
+        switch self {
+        case .lockScreen: "Lock Screen"
+        case .sleep: "Sleep"
+        case .sleepDisplays: "Sleep Displays"
+        case .restart: "Restart"
+        case .shutDown: "Shut Down"
+        case .logOut: "Log Out"
+        case .startScreenSaver: "Start Screen Saver"
+        case .emptyTrash: "Empty Trash"
+        case .toggleSystemAppearance: "Toggle System Appearance"
+        case .toggleMute: "Toggle Mute"
+        }
+    }
+
+    public var symbol: String {
+        switch self {
+        case .lockScreen: "lock.fill"
+        case .sleep: "moon.zzz.fill"
+        case .sleepDisplays: "display"
+        case .restart: "arrow.clockwise"
+        case .shutDown: "power"
+        case .logOut: "rectangle.portrait.and.arrow.right"
+        case .startScreenSaver: "sparkles.tv"
+        case .emptyTrash: "trash.fill"
+        case .toggleSystemAppearance: "circle.lefthalf.filled"
+        case .toggleMute: "speaker.slash.fill"
+        }
+    }
+
+    public var keywords: [String] {
+        switch self {
+        case .restart: ["reboot"]
+        case .shutDown: ["power off", "turn off"]
+        case .logOut: ["sign out"]
+        case .toggleSystemAppearance: ["dark mode", "light mode", "theme"]
+        case .toggleMute: ["sound", "volume", "unmute"]
+        default: []
+        }
+    }
+
+    public var mechanism: Mechanism {
+        switch self {
+        case .lockScreen: .lockScreen
+        case .sleep: .appleEvent(.sleep)
+        case .sleepDisplays:
+            .process(executable: URL(fileURLWithPath: "/usr/bin/pmset"), arguments: ["displaysleepnow"])
+        case .restart: .appleEvent(.restart)
+        case .shutDown: .appleEvent(.shutDown)
+        case .logOut: .appleEvent(.logOut)
+        case .startScreenSaver:
+            .openApplication(URL(fileURLWithPath: "/System/Library/CoreServices/ScreenSaverEngine.app"))
+        case .emptyTrash: .appleEvent(.emptyTrash)
+        case .toggleSystemAppearance: .appleEvent(.toggleAppearance)
+        case .toggleMute: .toggleMute
+        }
+    }
+
+    public var needsConfirmation: Bool {
+        switch self {
+        case .restart, .shutDown, .logOut, .emptyTrash: true
+        default: false
+        }
+    }
+
+    public var command: Command {
+        Command(id: id, title: title, subtitle: "System", icon: .symbol(symbol), keywords: keywords)
+    }
+}
