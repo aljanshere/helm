@@ -39,6 +39,36 @@ struct EmojiDataTests {
         #expect(results("thumbs up").first == "👍")
     }
 
+    @Test(arguments: [
+        ("cry", "😢"), ("ok", "👌"), ("heart", "❤️"), ("fire", "🔥"), ("smile", "😍"), ("thumbs", "👍")
+    ])
+    func commonQueryFindsTheExpectedEmojiFirst(query: String, first: String) {
+        #expect(results(query).first == first)
+    }
+
+    @Test func anEmojiIUsedBeatsTheMostUsedOne() {
+        let frecency = [FrecencyRecord(item: ItemID("emoji:💘"), frecencyDate: 1, searchTerms: [], openedAt: .now)]
+        #expect(index.sections(for: "heart", frecency: frecency).first?.records.prefix(2).map(\.value) == ["💘", "❤️"])
+    }
+
+    @Test func frequencyRankCoversTheMostUsedEmoji() {
+        let ranked = Dictionary(uniqueKeysWithValues: Self.records.compactMap { record in
+            record.rank.map { ($0, record.value) }
+        })
+        #expect(ranked[0] == "😂" && ranked[1] == "❤️")
+        #expect(ranked.count >= 1_400)
+    }
+
+    @Test(arguments: ["cry", "ok", "heart", "fire", "smile", "thumbs"])
+    func skinTonesFollowTheirBaseEmoji(query: String) {
+        let found = index.sections(for: query, frecency: []).first?.records ?? []
+        let position = Dictionary(found.enumerated().map { ($1.name, $0) }) { first, _ in first }
+        for (offset, record) in found.enumerated() where record.name.hasSuffix("skin tone") {
+            let baseName = String(record.name.prefix { $0 != ":" })
+            #expect(position[baseName].map { $0 < offset } ?? true, "\(record.value) before \(baseName)")
+        }
+    }
+
     @Test func commandFindsTheCommandKeyInTheFirstFive() {
         #expect(results("command").prefix(5).contains("⌘"))
     }

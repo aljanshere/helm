@@ -49,16 +49,18 @@ struct EmojiIndexTests {
         #expect(index.sections(for: "fac", frecency: []).first?.records.map(\.value) == ["b", "a"])
     }
 
-    @Test func ranksExactNameThenExactKeywordThenNamePrefixThenNameWordsThenKeywordWords() {
+    @Test func ranksExactNameThenCommonNameThenNamePrefixThenExactKeywordThenNameWordsThenKeywordWords() {
         let index = EmojiIndex(records: [
             EmojiRecord(value: "keywordWords", name: "zz", keywords: ["big face"], category: .math),
             EmojiRecord(value: "nameWords", name: "the face", keywords: [], category: .math),
-            EmojiRecord(value: "namePrefix", name: "face mask", keywords: [], category: .math),
             EmojiRecord(value: "exactKeyword", name: "zebra", keywords: ["face"], category: .math),
+            EmojiRecord(value: "namePrefix", name: "face mask", keywords: [], category: .math),
+            EmojiRecord(value: "rareNameWord", name: "red face", keywords: [], category: .math, rank: 100),
+            EmojiRecord(value: "commonName", name: "red face", keywords: [], category: .math, rank: 99),
             EmojiRecord(value: "exactName", name: "face", keywords: [], category: .math)
         ])
         #expect(index.sections(for: "face", frecency: []).first?.records.map(\.value) == [
-            "exactName", "exactKeyword", "namePrefix", "nameWords", "keywordWords"
+            "exactName", "commonName", "namePrefix", "exactKeyword", "rareNameWord", "nameWords", "keywordWords"
         ])
     }
 
@@ -98,7 +100,29 @@ struct EmojiIndexTests {
         #expect(first?.records.map(\.value) == (4..<20).reversed().map(String.init))
     }
 
-    @Test func searchIgnoresFrecency() {
-        #expect(results("thumbs", frecency: [used("👍🏽", frecencyDate: 900)]) == ["👍", "👍🏽"])
+    @Test func usedEmojiComeFirstByFrecency() {
+        #expect(results("thumbs", frecency: [used("👍🏽", frecencyDate: 900)]) == ["👍🏽", "👍"])
+        #expect(results("c", frecency: [used("🎉", frecencyDate: 100), used("⌘", frecencyDate: 300)]).prefix(2)
+            == ["⌘", "🎉"])
+    }
+
+    @Test func emojiIUsedBeatsAMorePopularOne() {
+        let index = EmojiIndex(records: [
+            EmojiRecord(value: "💘", name: "heart with arrow", keywords: ["heart"], category: .smileysAndEmotion,
+                        rank: 104),
+            EmojiRecord(value: "❤️", name: "red heart", keywords: ["heart"], category: .smileysAndEmotion, rank: 1)
+        ])
+        #expect(index.sections(for: "heart", frecency: []).first?.records.map(\.value) == ["❤️", "💘"])
+        #expect(index.sections(for: "heart", frecency: [used("💘", frecencyDate: 5)]).first?.records.map(\.value)
+            == ["💘", "❤️"])
+    }
+
+    @Test func frequencyRankBreaksTiesWithinAMatch() {
+        let index = EmojiIndex(records: [
+            EmojiRecord(value: "a", name: "alpha", keywords: ["x"], category: .math),
+            EmojiRecord(value: "b", name: "beta", keywords: ["x"], category: .math, rank: 500),
+            EmojiRecord(value: "c", name: "gamma", keywords: ["x"], category: .math, rank: 300)
+        ])
+        #expect(index.sections(for: "x", frecency: []).first?.records.map(\.value) == ["c", "b", "a"])
     }
 }

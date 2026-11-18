@@ -245,7 +245,7 @@ struct ClipboardEntry: Sendable {
     var pinnedPosition: Double?
 }
 struct Snippet: Sendable { let id: String; var name: String; var text: String; var keyword: String?; var language: SnippetLanguage }
-struct EmojiRecord: Sendable { let value: String; let name: String; let keywords: [String]; let category: EmojiCategory }
+struct EmojiRecord: Sendable { let value: String; let name: String; let keywords: [String]; let category: EmojiCategory; let rank: Int? }
 enum WindowCommand: CaseIterable, Sendable { /* see Window management */ }
 struct WindowRecord: Sendable { let pid: pid_t; let windowNumber: CGWindowID; let title: String; let appName: String; let isMinimized: Bool }
 struct MenuItemRecord: Sendable { let path: [String]; let shortcut: KeyCombo?; let isEnabled: Bool }
@@ -645,9 +645,9 @@ H12 ships these choices, each [U], not measured live in the target app:
 ### Emoji and symbols
 
 - **Search Emoji & Symbols** is a grid of 8 columns with sections by category and a **Frequently Used** section first, ordered by frecency.
-- Search matches the emoji name and its CLDR keywords.
+- Search matches the emoji name and its CLDR keywords. Emoji I used come first, by frecency. The rest rank by match: exact name, then a name match on one of the 100 most used emoji, then name prefix, exact keyword, name words, and keyword words; inside a match the more used emoji comes first.
 - Actions: ↵ **Paste** into the previous app, ⌘↵ **Copy**, ⇧⌘↵ **Paste and Keep Window Open**.
-- Data: `Resources/emoji.json`, generated from Unicode `emoji-test.txt` and CLDR English annotations by `scripts/gen-emoji.swift` and committed. Symbols (arrows, math, currency, and the ⌘⌥⇧⌃ keys) come from a short committed list.
+- Data: `Resources/emoji.json`, generated from Unicode `emoji-test.txt` and CLDR English annotations, with each emoji's `rank` from Unicode's emoji frequency list (2019), by `scripts/gen-emoji.swift` and committed. Symbols (arrows, math, currency, and the ⌘⌥⇧⌃ keys) come from a short committed list.
 - The grid is an `NSCollectionView`. Helm draws one emoji at launch to load the emoji font, so the first grid open does not wait for font fallback.
 - No skin tone picker in v1.
 

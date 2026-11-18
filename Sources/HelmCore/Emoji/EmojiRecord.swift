@@ -19,12 +19,15 @@ public struct EmojiRecord: Equatable, Codable, Sendable {
     public let name: String
     public let keywords: [String]
     public let category: EmojiCategory
+    /// Place in Unicode's emoji frequency ranking, 0 most used; nil when the ranking omits it.
+    public let rank: Int?
 
-    public init(value: String, name: String, keywords: [String], category: EmojiCategory) {
+    public init(value: String, name: String, keywords: [String], category: EmojiCategory, rank: Int? = nil) {
         self.value = value
         self.name = name
         self.keywords = keywords
         self.category = category
+        self.rank = rank
     }
 
     public var itemID: ItemID { ItemID("emoji:\(value)") }

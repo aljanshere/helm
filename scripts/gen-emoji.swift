@@ -3,12 +3,15 @@
 //
 // Usage:
 //   swift scripts/gen-emoji.swift emoji-test.txt annotations.json annotationsDerived.json \
-//     > App/Resources/emoji.json
+//     emoji-frequency.html > App/Resources/emoji.json
 //
 // Sources:
 //   https://www.unicode.org/Public/emoji/latest/emoji-test.txt
 //   https://github.com/unicode-org/cldr-json, cldr-annotations-full/annotations/en/annotations.json
 //   https://github.com/unicode-org/cldr-json, cldr-annotations-derived-full/annotationsDerived/en/annotations.json
+//   https://home.unicode.org/emoji/emoji-frequency/, "Frequency of Emoji Use 2019", saved 2026-11-18.
+//     Its table lists emoji most used first; that order becomes `rank` (0 is most used). The page
+//     counts skin tones and genders under one base emoji, so only that base gets a rank.
 import Foundation
 
 // Apple Color Emoji on macOS 27.2 has no glyph for any Emoji 18.0 character.
@@ -100,6 +103,7 @@ struct Record: Encodable {
     let name: String
     let keywords: [String]
     let category: String
+    var rank: Int?
 }
 
 struct Annotation: Decodable {
@@ -121,7 +125,9 @@ func loadAnnotations(_ path: String) throws -> [String: [String]] {
 }
 
 let paths = Array(CommandLine.arguments.dropFirst())
-guard paths.count == 3 else { fail("usage: gen-emoji.swift emoji-test.txt annotations.json annotationsDerived.json") }
+guard paths.count == 4 else {
+    fail("usage: gen-emoji.swift emoji-test.txt annotations.json annotationsDerived.json emoji-frequency.html")
+}
 let annotations = try loadAnnotations(paths[1]).merging(loadAnnotations(paths[2])) { base, _ in base }
 
 func keywords(for value: String, name: String, extra: [String] = []) -> [String] {
@@ -155,6 +161,23 @@ for row in symbolTable.split(separator: "\n") {
     let extra = columns[3].split(separator: ",").map(String.init)
     let words = keywords(for: columns[0], name: columns[2], extra: extra)
     records.append(Record(value: columns[0], name: columns[2], keywords: words, category: columns[1]))
+}
+
+/// Emoji in the order of the frequency table: each `<td>` after the title holds a group number or a
+/// space-separated run of emoji.
+func loadFrequencyOrder(_ path: String) throws -> [String] {
+    let page = try String(contentsOfFile: path, encoding: .utf8)
+    guard let title = page.range(of: "Frequency of Emoji Use") else { fail("\(path) has no frequency table") }
+    let cells = page[title.upperBound...].matches(of: #/<td[^>]*>([^<]*)</td>/#).map { String($0.output.1) }
+    return cells.filter { Int($0) == nil }.flatMap { $0.split(separator: " ").map(String.init) }
+}
+
+let indexByValue = Dictionary(uniqueKeysWithValues: records.indices.map { (records[$0].value, $0) })
+let frequencyOrder = try loadFrequencyOrder(paths[3])
+guard frequencyOrder.count > 1_000 else { fail("only \(frequencyOrder.count) emoji in the frequency table") }
+for (rank, value) in frequencyOrder.enumerated() {
+    guard let index = indexByValue[value], records[index].rank == nil else { continue }
+    records[index].rank = rank
 }
 
 let encoder = JSONEncoder()
