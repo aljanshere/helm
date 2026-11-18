@@ -36,13 +36,12 @@ struct SystemCommandTests {
         #expect(command.confirmationMessage?.hasPrefix("Are you sure you want to") == true)
     }
 
-    @Test func aFailingChildThrowsItsStderrText() async {
+    @Test func aFailingOsascriptKeepsTheAppThatFailedInItsError() async {
+        let stderr = "0:47: execution error: System Events got an error: Not authorized. (-1743)"
         let error = await #expect(throws: SystemCommandError.self) {
-            try await ChildProcess.run(
-                URL(fileURLWithPath: "/bin/sh"), ["-c", "echo '0:5: execution error: boom' >&2; exit 3"]
-            )
+            try await ChildProcess.run(URL(fileURLWithPath: "/bin/sh"), ["-c", "echo '\(stderr)' >&2; exit 1"])
         }
-        #expect(error?.errorDescription == "boom")
+        #expect(error?.errorDescription == "System Events got an error: Not authorized. (-1743)")
     }
 
     /// The pipe holds 64 KB, so the child writes more; its alarm ends a child blocked on a full pipe after 10 s.

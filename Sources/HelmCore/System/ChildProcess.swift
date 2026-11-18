@@ -30,7 +30,8 @@ public enum ChildProcess {
         guard status != 0 else { return }
         let text = String(bytes: stderr, encoding: .utf8) ?? ""
         // osascript prefixes the error with the script range, as in "0:34: execution error: ".
-        let reason = (text.components(separatedBy: "error: ").last ?? text)
+        let prefix = text.range(of: "execution error: ")
+        let reason = String(prefix.map { text[$0.upperBound...] } ?? Substring(text))
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let fallback = "\(executable.lastPathComponent) Stopped with Status \(status)"
         throw SystemCommandError(reason.isEmpty ? fallback : reason)
