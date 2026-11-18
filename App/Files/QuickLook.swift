@@ -34,7 +34,6 @@ final class QuickLook: NSObject, QLPreviewPanelDataSource {
         QLPreviewPanel.shared().orderOut(nil)
     }
 
-    /// The preview belongs to the selected row, so selecting another row or leaving the screen closes it.
     func close(unlessPreviewing item: RootItem?) {
         guard let url else { return }
         if case .file(let file)? = item?.kind, file.url == url { return }
