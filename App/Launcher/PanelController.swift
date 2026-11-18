@@ -45,7 +45,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     private var state = PanelState.initial
     private var popToRootTimer: Timer?
     private var actionPanelItem: RootItem?
-    private var previousApp: NSRunningApplication?
+    private(set) var previousApp: NSRunningApplication?
 
     init(
         frecencyStore: FrecencyRepository, frecency: [ItemID: FrecencyRecord], preferences: PreferencesRepository,
@@ -229,11 +229,11 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 
     private func refreshSearch() {
-        guard let list = navigation.top?.content as? ListScreenController else {
-            showResults()
-            return
+        switch navigation.top?.content {
+        case let list as ListScreenController: list.filter(header.field.stringValue)
+        case let grid as GridScreenController: grid.filter(header.field.stringValue)
+        default: showResults()
         }
-        list.filter(header.field.stringValue)
     }
 
     private func searchTextChanged() {
@@ -283,7 +283,7 @@ extension PanelController {
     }
 
     private func handle(_ shortcut: Shortcut) -> Bool {
-        if handleOnScreen(shortcut) || moveArgumentFocus(shortcut) { return true }
+        if handleOnGrid(shortcut) || handleOnScreen(shortcut) || moveArgumentFocus(shortcut) { return true }
         switch shortcut {
         case .previousRow: activeList?.moveSelection(by: -1)
         case .nextRow: activeList?.moveSelection(by: 1)

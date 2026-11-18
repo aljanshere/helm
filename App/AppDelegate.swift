@@ -78,6 +78,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             launcher.ready launcher_ready_ms=\(Self.millisecondsSinceProcessStart()) \
             hotkey=\(self.hotkeyCenter?.current?.description ?? "none", privacy: .public)
             """)
+        warmEmoji()
+    }
+
+    /// Loads the emoji index and draws one emoji, so the first grid open does not wait for either the JSON or the
+    /// emoji font's fallback lookup.
+    private func warmEmoji() {
+        Task.detached(priority: .utility) { _ = EmojiCommands.index }
+        let image = NSImage(size: NSSize(width: 40, height: 40), flipped: false) { rect in
+            NSAttributedString(string: "😀", attributes: [.font: NSFont.systemFont(ofSize: 32)]).draw(in: rect)
+            return true
+        }
+        _ = image.cgImage(forProposedRect: nil, context: nil, hints: nil)
     }
 
     private func makeHotkeyCenter() -> HotkeyCenter {

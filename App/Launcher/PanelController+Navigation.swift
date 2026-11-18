@@ -35,6 +35,11 @@ extension PanelController {
         if let window = WindowManagementCommands.command(for: command) {
             return runWindowCommand(window, id: command, byHotkey: byHotkey)
         }
+        if command == EmojiCommands.search.id {
+            log.notice("command.open command=\(command.raw, privacy: .public) hotkey=\(byHotkey)")
+            openEmojiGrid(byHotkey: byHotkey)
+            return true
+        }
         guard let screen = quicklinkScreen(for: command) ?? fileScreen(for: command) else {
             log.error("command.open unknown command=\(command.raw, privacy: .public)")
             return false
@@ -150,7 +155,8 @@ extension PanelController {
             return
         }
         let isPermission = navigation.top?.content is PermissionScreen
-        footer.primaryTitle = isPermission ? "Open System Settings" : selectedActions.first?.title
+        let gridTitle = (navigation.top?.content as? GridScreenController)?.primaryTitle
+        footer.primaryTitle = isPermission ? "Open System Settings" : gridTitle ?? selectedActions.first?.title
         footer.primaryKeys = ShortcutTable.keys(for: .primaryAction)
     }
 }
