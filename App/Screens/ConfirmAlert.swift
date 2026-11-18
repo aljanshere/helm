@@ -39,6 +39,7 @@ final class ConfirmAlert: NSPanel {
         titleLabel.alignment = .center
         titleLabel.setAccessibilityIdentifier("helm.alert.title")
         messageLabel.alignment = .center
+        messageLabel.preferredMaxLayoutWidth = Self.width - 32
         let cancelButton = NSButton(title: "Cancel", target: self, action: #selector(cancelPressed))
         cancelButton.keyEquivalent = "\u{1b}"
         cancelButton.setAccessibilityIdentifier("helm.alert.cancel")
@@ -73,7 +74,10 @@ final class ConfirmAlert: NSPanel {
         titleLabel.attributedStringValue = NSAttributedString(string: title, attributes: [
             .font: Tokens.inter(size: 13, weight: 600), .foregroundColor: Tokens.textPrimary
         ])
-        messageLabel.attributedStringValue = NSAttributedString(string: message, attributes: Tokens.secondaryText)
+        // The shared text styles truncate a single line; the message wraps.
+        messageLabel.attributedStringValue = NSAttributedString(string: message, attributes: [
+            .font: Tokens.inter(size: 13, weight: 400), .foregroundColor: Tokens.textSecondary
+        ])
         confirmButton.attributedTitle = NSAttributedString(string: confirmTitle, attributes: [
             .font: Tokens.inter(size: 13, weight: 500), .foregroundColor: NSColor.white
         ])
