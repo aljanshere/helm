@@ -66,6 +66,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             hotkeys: center, settings: settings, policy: policy
         )
         panelController?.search.rates = currency?.rates
+        // After a failed fetch, each panel show retries, and the repository holds retries to one an hour.
+        panelController?.onShow = { [unowned self] in refreshCurrency() }
         refreshCurrency()
         self.settings = settings
         // With no working hotkey, the menu bar item is the way into Settings to pick another one.

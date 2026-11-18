@@ -29,11 +29,23 @@ public final class CurrencyRatesRepository {
             """)
     }
 
-    /// Fetches and caches new rates when the cached ones are a day old or missing. On failure it throws and keeps
-    /// the cached rates, which the Calculator row then labels with their date.
+    /// When the last fetch failed, or nil after a success. Kept in memory only, so a relaunch tries at once.
+    private var failedAt: Date?
+
+    /// Fetches and caches new rates when the cached ones are a day old or missing, and at most once an hour after
+    /// a failed fetch. On failure it throws and keeps the cached rates, which the Calculator row then labels with
+    /// their date.
     public func refreshIfDue(with fetcher: CurrencyRatesFetcher, at now: Date = Date()) async throws {
         if let rates, !rates.isDue(at: now) { return }
-        let fresh = try await fetcher.fetch(at: now)
+        if let failedAt, now.timeIntervalSince(failedAt) < 3600 { return }
+        let fresh: CurrencyRates
+        do {
+            fresh = try await fetcher.fetch(at: now)
+        } catch {
+            failedAt = now
+            throw error
+        }
+        failedAt = nil
         try await writer.write { db in
             try db.execute(sql: "DELETE FROM currency_rates")
             for (code, perDollar) in fresh.perDollar {

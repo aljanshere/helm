@@ -123,6 +123,23 @@ struct CurrencyRatesRepositoryTests {
         #expect(result?.note == "rates from 2026-11-17")
     }
 
+    @Test func aFailedFetchRetriesAfterAnHourThenWaitsADay() async throws {
+        let http = StubHTTP([.failure(URLError(.notConnectedToInternet)), .success((StubHTTP.payload, 200))])
+        let fetcher = CurrencyRatesFetcher(attempts: 1, retryDelay: .zero) { try http.load($0) }
+        let repository = try CurrencyRatesRepository(database)
+        await #expect(throws: CurrencyRatesFetchError.self) {
+            try await repository.refreshIfDue(with: fetcher, at: fetchedAt)
+        }
+        try await repository.refreshIfDue(with: fetcher, at: fetchedAt.addingTimeInterval(3599))
+        #expect(http.calls == 1)
+        let retry = fetchedAt.addingTimeInterval(3600)
+        try await repository.refreshIfDue(with: fetcher, at: retry)
+        #expect(http.calls == 2)
+        #expect(repository.rates?.fetchedAt == retry)
+        try await repository.refreshIfDue(with: fetcher, at: retry.addingTimeInterval(86_399))
+        #expect(http.calls == 2)
+    }
+
     @Test func offlineWithNoCacheShowsNoRow() async throws {
         let repository = try CurrencyRatesRepository(database)
         let offline = StubHTTP([.failure(URLError(.notConnectedToInternet))])

@@ -22,6 +22,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     let log = Logger(subsystem: "com.aljan.helm", category: "panel")
     let perfLog = Logger(subsystem: "com.aljan.helm", category: "perf")
     var search = RootSearch()
+    var onShow: () -> Void = {}
     private let appIndex = AppIndex()
     let commands = AllCommands.registry.commands.values.map(RootItem.init(command:))
     let frecencyStore: FrecencyRepository
@@ -197,6 +198,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         focusTop()
         log.notice("panel.shown previous=\(self.previousApp?.bundleIdentifier ?? "none", privacy: .public)")
         Task { await refreshApps() }
+        onShow()
     }
 
     private func hide() {
