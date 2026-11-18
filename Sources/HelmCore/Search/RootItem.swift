@@ -18,6 +18,8 @@ public enum ItemKind: Sendable {
     case application(AppRecord)
     case command(CommandID)
     case quicklink(QuicklinkID)
+    /// The inline Calculator row; its title is the expression.
+    case calculator(CalcResult)
     /// The inline row for a query that parses as a color. It is never ranked, so it has no type priority.
     case color(ColorValue)
     /// A Search Files row. Files never enter root search.
@@ -28,6 +30,7 @@ public enum ItemKind: Sendable {
         case .application: "Application"
         case .command: "Command"
         case .quicklink: "Quicklink"
+        case .calculator: "Calculator"
         case .color: "Color"
         case .file: ""
         }
@@ -38,7 +41,7 @@ public enum ItemKind: Sendable {
         case .application: 5
         case .command: 4
         case .quicklink: 3
-        case .color, .file: 0
+        case .calculator, .color, .file: 0
         }
     }
 }
@@ -87,6 +90,13 @@ public struct RootItem: Sendable {
             id: quicklink.itemID, title: quicklink.name, subtitle: subtitle, keywords: [], icon: icon,
             kind: .quicklink(quicklink.id), bundleID: nil,
             arguments: LinkTemplate(lenient: quicklink.link).arguments
+        )
+    }
+
+    public init(expression: String, result: CalcResult) {
+        self.init(
+            id: ItemID("calculator"), title: expression, subtitle: nil, keywords: [],
+            icon: .symbol("plus.forwardslash.minus"), kind: .calculator(result), bundleID: nil
         )
     }
 

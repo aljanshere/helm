@@ -392,7 +392,7 @@ A built-in command's icon is a white SF Symbol on a 22 by 22 tile with radius 6,
 6. The search field becomes first responder with its text selected.
 7. Helm cancels the pop-to-root timer.
 
-The panel is built once at launch and kept ordered out at alpha 0, so showing it does no layout work beyond the frame change. Keys typed right after the hotkey reach the search field because the panel becomes key inside the hotkey handler, before the next event is read [I, H01]. Today they need a gap of at least 10 ms after the hotkey ([#3](https://github.com/aljanshere/helm/issues/3)).
+The panel is built once at launch and kept ordered out at alpha 0, so showing it does no layout work beyond the frame change. Keys typed right after the hotkey reach the search field because the panel becomes key inside the hotkey handler, before the next event is read [I, H01]. Keys that arrive less than about 5 ms after the hotkey reach the previous app instead [V, 2026-11-18]. No human types that fast. Catching them needs an always-on key tap, which waits for H17 ([#3](https://github.com/aljanshere/helm/issues/3), closed).
 
 ### Hide triggers
 
@@ -497,7 +497,7 @@ Helm copies the target app's model exactly [V].
 
 With an empty query, the sections are **Favorites** (by favorite order), **Suggestions** (at most 5 items with a score above 1 that are neither favorites nor bound to a hotkey, by frecency), **Commands** (A to Z), and **Applications** (A to Z). No item shows twice.
 
-With a typed query, the sections are the inline results (**Calculator** or **Color**), then **Results**, then `Use "<term>" with…`. The fallback section lists every enabled fallback command, by fallback order, that is not already in Results. The Calculator row is hidden when a Results title or alias starts with the query.
+With a typed query, the sections are the inline results (**Calculator**, then **Color** [U]; no query parses as both today), then **Results**, then `Use "<term>" with…`. The fallback section lists every enabled fallback command, by fallback order, that is not already in Results. The Calculator row is hidden when a Results title or alias starts with the query.
 
 ## Command configuration
 
@@ -573,7 +573,7 @@ With a typed query, the sections are the inline results (**Calculator** or **Col
 | Toggle System Appearance | Apple Event to System Events, `appearance preferences` | No |
 | Toggle Mute | Core Audio mute property of the default output device | No |
 
-All are no-view commands. Each hides the panel and runs. A failure shows a failure toast with the error text. Apple Events need the Automation permission, which macOS asks for on first use. `Info.plist` carries `NSAppleEventsUsageDescription`. Every mechanism is [U] on 27.2.1 until H09 runs it.
+All are no-view commands. Each hides the panel and runs. A failure shows a failure toast with the error text. Because the panel is already hidden, that toast is the HUD pill, as for a quicklink that fails to open [U, not measured live]. The four confirmed commands ask in the confirm alert, titled with the command and with a red button of the same name, also when run from their own hotkey, which shows the panel under the alert [U, not measured live]. Every system command's icon tile is red [U, not measured live]. Apple Events go through `/usr/bin/osascript` in a child process, so a slow Finder never blocks the main thread. Apple Events need the Automation permission, which macOS asks for on first use. `Info.plist` carries `NSAppleEventsUsageDescription`. Every mechanism is [U] on 27.2.1 until H09 runs it.
 
 ### Floating notes
 
@@ -586,17 +586,20 @@ The notes window is the one place where a whole window's content is SwiftUI (`No
 ### Calculator
 
 - An inline **Calculator** row in root search, 124 high, with the expression on the left and the answer on the right.
-- Grammar: numbers with `.` decimals, `+`, `-`, `*`, `x`, `/`, `^`, `%`, parentheses, unary minus, the functions `sqrt`, `abs`, `round`, `floor`, `ceil`, `sin`, `cos`, `tan`, `log`, and `ln`, and the constants `pi` and `e`.
-- Percentages: `20% of 50`, `50 + 10%`, and `50 - 10%`.
-- Units: `<number> <unit> in|to <unit>` over Foundation `Measurement` for length, mass, volume, temperature, speed, area, duration, and information storage.
+- Grammar: numbers with `.` decimals, `+`, `-`, `*`, `x`, `/`, `^`, `%`, `mod`, parentheses, unary minus, the functions `sqrt`, `abs`, `round`, `floor`, `ceil`, `sin`, `cos`, `tan`, `log`, and `ln`, and the constants `pi` and `e`.
+- Percentages: `20% of 50`, `50 + 10%`, and `50 - 10%`. A `%` followed by an operator, `of`, or the end is a percent.
+- Modulo: `7 mod 3` and `7 % 3` give `1`. A `%` followed by a number, a constant, a function, or `(` is modulo. It binds like `×` and `÷`. The result takes the sign of the dividend (`-7 mod 3` is `-1`). `x mod 0` shows no row.
+- Implicit multiplication: an operand followed directly by `(` or a constant multiplies, with the precedence of `×`: `2(3)`, `(2)(3)`, and `2 (3+1)` give `6`, `6`, and `8`; `2pi` gives `6.28318530718`. `3e` and `3 e` are 3 × e. A digit followed by `e` or `E`, an optional sign, and digits is scientific notation, as in the target app: `1e-20`, `1e5`, and `2E+3` are single numbers. `0x10` is a hex literal, which is unsupported, so it shows no row.
+- Arithmetic runs in `Double`. Whole numbers are exact up to 2^53, so answers there show every digit. Past 2^53 a result is the nearest `Double`, so `2^53+1` shows `9007199254740992`. Larger numbers show 15 significant digits, and fractions show 12.
+- Units: `<number> <unit> in|to <unit>` over Foundation `Measurement` for length, mass, volume, temperature, speed, area, duration (milliseconds to days and weeks), and information storage. Information units keep case: `Mb` is megabits, `MB` and `mb` are megabytes. The number in a unit or currency query may use scientific notation (`1e5 m in km`), and a result past the `Double` range shows "Too large".
 - A lone number shows no row, so "1" still finds 1Password.
-- ↵ **Copy Answer** with a HUD "Copied to Clipboard". ⇧⌘C **Copy Expression**.
+- ↵ **Copy Answer** with a HUD "Copied to Clipboard". ⇧⌘C **Copy Expression**. On an error row such as `1/0`, ↵ copies nothing, shows no HUD, and shakes the panel [U].
 - The parser is Helm's own recursive-descent parser in `HelmCore`. `NSExpression` is not used, because it raises Objective-C exceptions on bad input.
-- Currency: `<number> <code> in|to <code>` (ISO 4217, for example `100 usd in azn`). Rates come from a free, keyless exchange-rate API, fetched at most once a day and cached in the database. With no network, the last cached rates are used and the row says "rates from <date>". With no cache, the row is not shown. The H11 owner picks the API and records it in the PR.
+- Currency: `<number> <code> in|to <code>` (ISO 4217, for example `100 usd in azn`). Rates come from a free, keyless exchange-rate API, fetched at most once a day and cached in the database. With no network, the last cached rates are used and the row says "rates from <date>". With no cache, the row is not shown. The API is ExchangeRate-API's open endpoint `https://open.er-api.com/v6/latest/USD`, whose terms require attribution. A currency row shows a 13-point secondary note line centered under the answer: "Rates by ExchangeRate-API", prefixed by "rates from <date> · " when the rates are a day old [U]. Helm fetches at launch, then from one timer that fires when the cached rates turn a day old. After a failed fetch, each panel show tries again, at most once an hour, until a fetch succeeds.
 
 ### Window management
 
-Commands act on the focused window of the frontmost app (the app that was frontmost before Helm showed). The target rectangle is the window's screen `visibleFrame`, which excludes the menu bar and the Dock.
+Commands act on the focused window of the frontmost app (the app that was frontmost before Helm showed, which is Helm itself when its Settings window was in front). The target rectangle is the window's screen `visibleFrame`, which excludes the menu bar and the Dock.
 
 | Command | Frame in the visible frame `V` |
 |---|---|
@@ -606,7 +609,7 @@ Commands act on the focused window of the frontmost app (the app that was frontm
 | First Two Thirds, Last Two Thirds | Two thirds of the width |
 | Top Left, Top Right, Bottom Left, Bottom Right Quarter | Half by half |
 | Maximize | `V` |
-| Center | Current size, centered in `V` |
+| Center | Current size, at most `V`, centered in `V` |
 | Reasonable Size | 60% of `V`, at most 1025 by 900, centered |
 | Next Display, Previous Display | Same relative frame on the next or previous screen |
 | Restore | The frame before Helm's first change to this window |
@@ -614,6 +617,15 @@ Commands act on the focused window of the frontmost app (the app that was frontm
 Each command hides the panel, then sets position and size through `AXUIElement`. Helm turns off the app's `AXEnhancedUserInterface` around the change and restores it, because that attribute makes some apps animate and land on the wrong frame. `Restore` frames live in memory and are lost when Helm quits. The frame math is a pure function in `HelmCore`.
 
 Permission: Accessibility. When Helm is not trusted, the command pushes a permission screen with **Open System Settings**. Helm polls `AXIsProcessTrusted()` every 0.3 s while that screen shows and runs the command once trust arrives.
+
+H12 ships these choices, each [U], not measured live in the target app:
+
+- Command titles follow the target app's manual ("Left Half", "Top Left Quarter", "Next Display"), with the subtitle "Window Management". The row icons are SF Symbols Helm picked.
+- Restore applies the remembered frame once and forgets it, so a second Restore does nothing until Helm moves the window again.
+- With no focused window in the frontmost app, the command shows the HUD "No Focused Window".
+- When the window refuses the move, as a full-screen window does, the command shows the HUD "Could Not Move Window" and Restore keeps its earlier frame. Restore forgets the frame of a window that closed.
+- The permission screen reads "Helm Needs Accessibility Access", and ↵ runs **Open System Settings**. On macOS 27 the button opens Privacy & Security at the "Device Control and Data Access" list.
+- Settings has a Permissions tab with Accessibility's status, read again each time Helm becomes active rather than polled.
 
 ### Window switcher
 

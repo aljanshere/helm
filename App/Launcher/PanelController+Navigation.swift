@@ -11,14 +11,25 @@ extension PanelController {
         navigation.top == nil ? header.field.stringValue : ""
     }
 
-    /// Returns whether the command pushed a screen, which a no-view command such as Pick Color does not.
+    /// Returns whether the command pushed a screen, which a no-view command such as Pick Color or Restart does not.
+    /// `didRun` follows only a command that runs, so a cancelled confirmation records no visit.
     /// A fallback passes the root search text as `query`, which the screen opens with in its field.
     @discardableResult
-    func openCommand(_ command: CommandID, byHotkey: Bool, query: String? = nil) -> Bool {
+    func openCommand(
+        _ command: CommandID, byHotkey: Bool, query: String? = nil, didRun: @escaping () -> Void = {}
+    ) -> Bool {
+        if let system = SystemCommand(command) {
+            runSystemCommand(system, didRun: didRun)
+            return false
+        }
+        didRun()
         if command == ColorCommands.pick {
             log.notice("command.open command=\(command.raw, privacy: .public) hotkey=\(byHotkey)")
             pickColor()
             return false
+        }
+        if let window = WindowManagementCommands.command(for: command) {
+            return runWindowCommand(window, id: command, byHotkey: byHotkey)
         }
         guard let screen = quicklinkScreen(for: command) ?? fileScreen(for: command) else {
             log.error("command.open unknown command=\(command.raw, privacy: .public)")
@@ -134,7 +145,8 @@ extension PanelController {
             footer.primaryKeys = ShortcutTable.keys(for: .secondaryAction)
             return
         }
-        footer.primaryTitle = selectedActions.first?.title
+        let isPermission = navigation.top?.content is PermissionScreen
+        footer.primaryTitle = isPermission ? "Open System Settings" : selectedActions.first?.title
         footer.primaryKeys = ShortcutTable.keys(for: .primaryAction)
     }
 }
