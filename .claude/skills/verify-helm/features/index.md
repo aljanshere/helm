@@ -38,6 +38,10 @@ Each feature file starts with an H1 and one paragraph on the user-visible behavi
 - [Action panel](./action-panel.md) covers ⌘K, its filter, and Copy Path.
 - [Settings and menu bar](./settings.md) covers ⌘, the status item menu, and the General page.
 - [Quicklinks and pushed screens](./quicklinks.md) covers creating, opening, editing, and deleting quicklinks, and popping screens.
+- [Calculator](./calculator.md) covers the inline Calculator row, Copy Answer, Copy Expression, and when the row hides.
 - [Floating notes](./notes.md) covers ⌥N, Toggle Notes, Create Note, Search Notes, the notes ⌘K panel, and the status item's Toggle Notes.
 - [Quicklink arguments and fallbacks](./arguments-fallbacks.md) covers inline argument fields, alias plus space, the shake, placeholders, and the fallback section and its Settings.
+- [Window management](./window-management.md) covers the move and resize commands, their hotkeys, Restore, the Accessibility permission screen, and the Settings Permissions tab.
 - [Color picker and typed colors](./color.md) covers the inline Color row, copying its hex, Pick Color with the loupe, and `helmctl swatch`.
+- [System commands](./system-commands.md) covers the ten system commands, their confirm alerts, appearance, mute, and hotkeys.
+- [Search Files](./search-files.md) covers Spotlight file search, its actions, Quick Look, the fallback, and its perf probe.

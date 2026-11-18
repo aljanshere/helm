@@ -1,4 +1,5 @@
 import AppKit
+import HelmCore
 import NotesUI
 
 final class ConfirmAlert: NSPanel {
@@ -9,6 +10,7 @@ final class ConfirmAlert: NSPanel {
     private let titleLabel = NSTextField(labelWithString: "")
     private let messageLabel = NSTextField(wrappingLabelWithString: "")
     private let confirmButton = NSButton(title: "", target: nil, action: nil)
+    private var keyGate = AlertKeyGate(shownAt: 0)
 
     init() {
         super.init(
@@ -31,6 +33,21 @@ final class ConfirmAlert: NSPanel {
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
+
+    override func sendEvent(_ event: NSEvent) {
+        guard admits(event) else { return }
+        super.sendEvent(event)
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard admits(event) else { return true }
+        return super.performKeyEquivalent(with: event)
+    }
+
+    private func admits(_ event: NSEvent) -> Bool {
+        guard event.type == .keyDown else { return true }
+        return keyGate.admits(pressedAt: event.timestamp, isRepeat: event.isARepeat)
+    }
 
     private func makeContent() -> NSView {
         let surface = NSView()
@@ -70,7 +87,8 @@ final class ConfirmAlert: NSPanel {
         return PanelSurface(cornerRadius: 18, content: surface)
     }
 
-    /// Shows the alert over the center of `parent`; it takes key, so ↵ and Esc reach its buttons.
+    /// Shows the alert over the center of `parent`; it takes key, so ↵ and Esc pressed after it shows reach its
+    /// buttons.
     func show(title: String, message: String, confirmTitle: String, over parent: NSWindow) {
         titleLabel.attributedStringValue = NSAttributedString(string: title, attributes: [
             .font: Tokens.inter(size: 13, weight: 600), .foregroundColor: Tokens.textPrimary
@@ -85,6 +103,7 @@ final class ConfirmAlert: NSPanel {
         let size = contentView?.fittingSize ?? frame.size
         let origin = NSPoint(x: parent.frame.midX - Self.width / 2, y: parent.frame.midY - size.height / 2)
         setFrame(NSRect(origin: origin, size: NSSize(width: Self.width, height: size.height)), display: false)
+        keyGate = AlertKeyGate(shownAt: ProcessInfo.processInfo.systemUptime)
         parent.addChildWindow(self, ordered: .above)
         orderFront(nil)
         makeKey()

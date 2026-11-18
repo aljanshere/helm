@@ -15,6 +15,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var settings: SettingsStore?
     private var settingsWindow: SettingsWindowController?
     private var appearanceObservation: NSKeyValueObservation?
+    private var currency: CurrencyRatesRepository?
+    private var currencyRefresh: Task<Void, Never>?
+    private var currencyTimer: Timer?
 
     static func main() {
         let app = NSApplication.shared
@@ -33,7 +36,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let settings: SettingsStore
         let preferences: PreferencesRepository
         let quicklinks: QuicklinksRepository
-        let notes: NotesController
         do {
             let dataDirectory = try DataDirectory.resolve(environment: environment, bundleIdentifier: bundleIdentifier)
             let database = try HelmDatabase.open(in: dataDirectory)
@@ -42,6 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settings = try SettingsStore(database)
             preferences = try PreferencesRepository(database)
             quicklinks = try QuicklinksRepository(database)
+            currency = try CurrencyRatesRepository(database)
             notes = try NotesController(dataDirectory: dataDirectory)
         } catch {
             exitWithFault("data directory failed: \(error.localizedDescription)")
@@ -64,9 +67,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             frecencyStore: frecencyStore, frecency: frecency, preferences: preferences, quicklinks: quicklinks,
             hotkeys: center, settings: settings, policy: policy
         )
+        WindowManagementCommands.forgetWindowsOfQuitApps()
+        startCurrency()
         self.settings = settings
-        self.notes = notes
-        panelController?.onNotesCommand = notes.run
+        panelController?.onNotesCommand = { [unowned self] in notes?.run($0) }
         // With no working hotkey, the menu bar item is the way into Settings to pick another one.
         statusItem.isShown = !hotkeyRegistered || settings.value(.showMenuBarIcon)
         appearanceObservation = Tokens.logAppearanceChanges(to: appLog)
@@ -109,6 +113,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return false
         }
         return true
+    }
+
+    private func startCurrency() {
+        panelController?.search.rates = currency?.rates
+        // After a failed fetch, each panel show retries, and the repository holds retries to one an hour.
+        panelController?.onShow = { [unowned self] in refreshCurrency() }
+        refreshCurrency()
+    }
+
+    /// Single-flight: a refresh asked for while one runs is dropped, so two fetches never overlap.
+    private func refreshCurrency() {
+        guard currencyRefresh == nil, let currency else { return }
+        currencyRefresh = Task {
+            do {
+                try await currency.refreshIfDue(with: CurrencyRatesFetcher())
+                panelController?.search.rates = currency.rates
+            } catch {
+                appLog.error("\(String(describing: error), privacy: .public)")
+            }
+            currencyRefresh = nil
+            scheduleCurrencyRefresh()
+        }
+    }
+
+    /// One timer fires when the cached rates turn a day old, or a day after a failed fetch, so idle Helm
+    /// wakes at most once a day.
+    private func scheduleCurrencyRefresh() {
+        let now = Date()
+        let due = currency?.rates.map { $0.fetchedAt.addingTimeInterval(86_400) } ?? now
+        let fireDate = due > now ? due : now.addingTimeInterval(86_400)
+        currencyTimer?.invalidate()
+        let timer = Timer(fire: fireDate, interval: 0, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshCurrency() }
+        }
+        timer.tolerance = 3600
+        RunLoop.main.add(timer, forMode: .common)
+        currencyTimer = timer
     }
 
     private func exitIfAlreadyRunning(_ bundleIdentifier: String) {

@@ -14,7 +14,7 @@ struct NotesHotkeyTests {
 
     @Test func anItemHoldingOptionNKeepsIt() throws {
         let database = try DatabaseQueue()
-        try Migrations.migrator.migrate(database, upTo: "quicklinks_v2_seed")
+        try Migrations.migrator.migrate(database, upTo: "currency_v1")
         let chess = ItemID("app:com.apple.Chess")
         try PreferencesRepository(database).save([ItemPreferences(item: chess, hotkey: KeyCombo("opt+n"))])
 

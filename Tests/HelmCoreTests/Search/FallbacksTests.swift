@@ -55,6 +55,17 @@ struct FallbacksTests {
         #expect(ordered.map(\.title) == ["Open Named"])
     }
 
+    @Test func onlyACommandThatTakesTheQueryCanBeAFallback() {
+        let files = RootItem(command: Command(
+            id: CommandID("helm.search-files"), title: "Search Files", icon: .symbol("doc"), fallback: .takesQuery
+        ))
+        let notes = RootItem(command: Command(id: CommandID("helm.notes"), title: "Notes", icon: .symbol("note")))
+        let preferences = Dictionary(uniqueKeysWithValues: [files, notes].map {
+            ($0.id, ItemPreferences(item: $0.id, fallbackOrder: 1))
+        })
+        #expect(Fallbacks.ordered(items: [files, notes], preferences: preferences).map(\.title) == ["Search Files"])
+    }
+
     @Test func anEmptyQueryHasNoFallbackSection() {
         #expect(!sections("", [(google, 1)]).contains { if case .fallback = $0.kind { true } else { false } })
     }

@@ -11,9 +11,18 @@ extension PanelController {
         navigation.top == nil ? header.field.stringValue : ""
     }
 
-    /// Returns whether the command pushed a screen, which a no-view command such as Pick Color does not.
+    /// Returns whether the command pushed a screen, which a no-view command such as Pick Color or Restart does not.
+    /// `didRun` follows only a command that runs, so a cancelled confirmation records no visit.
+    /// A fallback passes the root search text as `query`, which the screen opens with in its field.
     @discardableResult
-    func openCommand(_ command: CommandID, byHotkey: Bool) -> Bool {
+    func openCommand(
+        _ command: CommandID, byHotkey: Bool, query: String? = nil, didRun: @escaping () -> Void = {}
+    ) -> Bool {
+        if let system = SystemCommand(command) {
+            runSystemCommand(system, didRun: didRun)
+            return false
+        }
+        didRun()
         if let notesCommand = NotesCommand(command) {
             runNotesCommand(notesCommand)
             return false
@@ -23,12 +32,18 @@ extension PanelController {
             pickColor()
             return false
         }
-        guard let screen = quicklinkScreen(for: command) else {
+        if let window = WindowManagementCommands.command(for: command) {
+            return runWindowCommand(window, id: command, byHotkey: byHotkey)
+        }
+        guard let screen = quicklinkScreen(for: command) ?? fileScreen(for: command) else {
             log.error("command.open unknown command=\(command.raw, privacy: .public)")
             return false
         }
         log.notice("command.open command=\(command.raw, privacy: .public) hotkey=\(byHotkey)")
         push(screen, command: command, byHotkey: byHotkey)
+        guard let query, let list = screen as? ListScreenController else { return true }
+        header.field.stringValue = query
+        list.filter(query)
         return true
     }
 
@@ -59,6 +74,7 @@ extension PanelController {
     }
 
     func escape(searchHasText: Bool) {
+        guard !quickLook.isShowing else { return quickLook.close() }
         send(.escape(EscapeContext(searchHasText: searchHasText, navigation: navigation.context), at: Date()))
     }
 
@@ -125,6 +141,7 @@ extension PanelController {
     /// A fallback row gets the query as its argument, so it shows no argument fields.
     func selectionChanged() {
         let item = activeList?.selectedItem
+        quickLook.close(unlessPreviewing: item)
         let isFallback = navigation.top == nil && item.map { fallbackIDs.contains($0.id) } == true
         header.showArguments(isFallback ? [] : item?.arguments ?? [], for: item)
         if let form = navigation.top?.content as? FormScreenController {
@@ -132,7 +149,8 @@ extension PanelController {
             footer.primaryKeys = ShortcutTable.keys(for: .secondaryAction)
             return
         }
-        footer.primaryTitle = selectedActions.first?.title
+        let isPermission = navigation.top?.content is PermissionScreen
+        footer.primaryTitle = isPermission ? "Open System Settings" : selectedActions.first?.title
         footer.primaryKeys = ShortcutTable.keys(for: .primaryAction)
     }
 }
