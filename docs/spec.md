@@ -244,7 +244,7 @@ struct ClipboardEntry: Sendable {
     var copyCount: Int
     var pinnedPosition: Double?
 }
-struct Snippet: Sendable { let id: String; var name: String; var text: String; var keyword: String? }
+struct Snippet: Sendable { let id: String; var name: String; var text: String; var keyword: String?; var language: SnippetLanguage }
 struct EmojiRecord: Sendable { let value: String; let name: String; let keywords: [String]; let category: EmojiCategory }
 enum WindowCommand: CaseIterable, Sendable { /* see Window management */ }
 struct WindowRecord: Sendable { let pid: pid_t; let windowNumber: CGWindowID; let title: String; let appName: String; let isMinimized: Bool }
@@ -549,7 +549,7 @@ With a typed query, the sections are the inline results (**Calculator** or **Col
 ### Color picker
 
 - **Pick Color** is a no-view command. Helm hides the panel and shows the system loupe with `NSColorSampler`. A pick copies the color as uppercase `#RRGGBB` and shows the HUD "Copied Color #RRGGBB". Esc in the loupe cancels with no change.
-- In root search, a query that parses as `#RGB`, `#RRGGBB`, `#RRGGBBAA`, `rgb()`, `rgba()`, or `hsl()` shows a 124-high **Color** row with a swatch and the hex, RGB, and HSL forms. ↵ copies the hex.
+- In root search, a query that parses as `#RGB`, `#RRGGBB`, `#RRGGBBAA`, `rgb()`, `rgba()`, `hsl()`, or `hsla()` shows a 124-high **Color** row with a swatch and the hex, RGB, and HSL forms. ↵ copies the hex.
 - Permissions: none [I]. H08 confirms that the loupe needs no Screen Recording grant.
 
 ### System commands
@@ -673,9 +673,10 @@ Permission: Accessibility. When Helm is not trusted, the command pushes a permis
 
 ### Snippets
 
-- Commands: **Create Snippet** (form with **Name**, **Snippet**, and **Keyword**) and **Search Snippets** (list with a detail pane).
+- Commands: **Create Snippet** (form with **Name**, **Snippet**, **Keyword**, and **Language**) and **Search Snippets** (list with a detail pane).
 - A snippet is at most 65,536 characters. A keyword has no spaces, quotes, or backticks.
 - Placeholders: `{clipboard}`, `{date}`, `{time}`, `{datetime}`, `{day}`, `{uuid}`, and `{cursor}`. `{cursor}` puts the caret there after expansion by posting ← key events.
+- **Highlighting.** The **Snippet** field in the form and the Search Snippets detail pane color the text as you see it; the saved and pasted text stays plain. Placeholders always get the accent color. The **Language** dropdown picks the code colors: **Plain Text** (the default), JSON, Shell, Swift, JavaScript, TypeScript, Python, SQL, or HTML. Helm does not guess the language. Code colors come from tree-sitter, a native C parser, with each language's own `highlights.scm` query; no JavaScript runs. With a language other than Plain Text, the text uses the monospaced font. Helm loads a language's grammar the first time a snippet needs it. Token colors are system colors, so they follow light and dark mode. Measured on 2026-11-18 on my Mac with a 65,536-character JSON snippet: parse and color take 12 ms p95. Guessing the language from the text did not work (plain sentences parsed as valid bash and HTML), which is why the field exists [V]. This goes beyond the target app because I want it [U, the target app's own snippet editor not measured live].
 - Search Snippets actions: ↵ **Paste**, ⌘↵ **Copy**, ⌘E **Edit**, ⌘D **Duplicate**, ⌃X **Delete** (with confirmation).
 - **Expansion.** A listen-only `CGEventTap` on key-down events keeps the last 64 typed characters. A mouse click, an arrow key, a ⌘ combination, or an app switch clears the buffer. When the buffer ends with a keyword, Helm posts one Backspace per keyword character, then pastes the expansion through `PasteService` with pasteboard restore. Expansion never runs while Helm's own panel is key.
 - **Settings, Snippets page:** an **Expand Keywords** switch (default on).
@@ -775,6 +776,7 @@ CREATE TABLE snippets (
 	name TEXT NOT NULL,
 	text TEXT NOT NULL,
 	keyword TEXT UNIQUE,
+	language TEXT NOT NULL DEFAULT 'plain' CHECK (language IN ('plain', 'json', 'shell', 'swift', 'javascript', 'typescript', 'python', 'sql', 'html')),
 	created_at TEXT NOT NULL,
 	updated_at TEXT NOT NULL
 ) STRICT, WITHOUT ROWID;
