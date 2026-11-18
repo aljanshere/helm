@@ -82,8 +82,10 @@ public struct HotkeyRecorderModel: Equatable, Sendable {
         stop()
     }
 
+    /// Recording ends here and the field gives up focus, so no key-up of a held modifier arrives later.
     private mutating func stop() {
         candidate = nil
         saveAt = nil
+        heldModifiers = []
     }
 }

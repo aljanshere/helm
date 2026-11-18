@@ -102,6 +102,16 @@ struct HotkeyRecorderModelTests {
         #expect(model.saved == KeyCombo("opt+space"))
     }
 
+    @Test func aSaveWhileModifiersAreHeldShowsTheSavedCombo() throws {
+        var model = HotkeyRecorderModel(saved: f19)
+        _ = model.receive(.modifiers([.ctrl, .opt, .cmd]), at: now)
+        _ = model.receive(try key("ctrl+opt+cmd+f18"), at: now)
+        let saved = model.receive(.tick, at: now + 1.5)
+        #expect(saved)
+        #expect(model.shown.modifiers == f18?.modifiers)
+        #expect(model.shown.keyCode == f18?.keyCode)
+    }
+
     @Test func aBareFunctionKeySaves() throws {
         var model = HotkeyRecorderModel(saved: f19)
         _ = model.receive(try key("f5"), at: now)
