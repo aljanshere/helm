@@ -2,21 +2,26 @@ import Foundation
 import HelmCore
 
 /// The notes commands run without a launcher screen: the launcher hides and the notes window takes over.
-enum NotesCommand: String, CaseIterable {
-    case toggle = "helm.toggle-notes"
-    case create = "helm.create-note"
-    case search = "helm.search-notes"
+enum NotesCommand: CaseIterable {
+    case toggle, create, search
 
     init?(_ id: CommandID) {
-        self.init(rawValue: id.raw)
+        guard let command = Self.allCases.first(where: { $0.id == id }) else { return nil }
+        self = command
+    }
+
+    var id: CommandID {
+        switch self {
+        case .toggle: NotesHotkey.toggleNotes
+        case .create: CommandID("helm.create-note")
+        case .search: CommandID("helm.search-notes")
+        }
     }
 
     static let table = [
-        Command(id: CommandID(toggle.rawValue), title: "Toggle Notes", subtitle: "Notes", icon: .symbol("note.text")),
-        Command(id: CommandID(create.rawValue), title: "Create Note", subtitle: "Notes",
-                icon: .symbol("square.and.pencil")),
-        Command(id: CommandID(search.rawValue), title: "Search Notes", subtitle: "Notes",
-                icon: .symbol("magnifyingglass"))
+        Command(id: toggle.id, title: "Toggle Notes", subtitle: "Notes", icon: .symbol("note.text")),
+        Command(id: create.id, title: "Create Note", subtitle: "Notes", icon: .symbol("square.and.pencil")),
+        Command(id: search.id, title: "Search Notes", subtitle: "Notes", icon: .symbol("magnifyingglass"))
     ]
 }
 
