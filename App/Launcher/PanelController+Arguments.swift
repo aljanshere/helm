@@ -26,7 +26,7 @@ extension PanelController {
             return [header.field.stringValue.trimmingCharacters(in: .whitespaces)]
         }
         let values = header.arguments.item == quicklink.itemID ? header.arguments.values : []
-        let arguments = (try? LinkTemplate(quicklink.link))?.arguments ?? []
+        let arguments = LinkTemplate(lenient: quicklink.link).arguments
         let missing = arguments.indices.contains { index in
             arguments[index].isRequired
                 && (values.indices.contains(index) ? values[index] : "").trimmingCharacters(in: .whitespaces).isEmpty
