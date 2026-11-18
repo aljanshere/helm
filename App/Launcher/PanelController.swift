@@ -36,6 +36,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     private(set) var items: [RootItem] = []
     /// The rows of root search's `Use "<term>" with…` section.
     var fallbackIDs: Set<ItemID> = []
+    private(set) var shownQuery = ""
     var navigation = NavigationStack<any PushedScreen>()
     private var runningBundleIDs: Set<String> = []
     private var state = PanelState.initial
@@ -230,6 +231,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 
     func showResults(keeping kept: ItemID? = nil) {
+        shownQuery = header.field.stringValue
         let sections = search.sections(
             for: header.field.stringValue, items: items, frecency: frecency, preferences: preferences.all, now: Date()
         )

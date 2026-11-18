@@ -10,7 +10,9 @@ extension PanelController {
               let owner = preferences.all.values.first(where: { $0.alias == alias && $0.isEnabled })?.item,
               let item = items.first(where: { $0.id == owner }), !item.arguments.isEmpty else { return false }
         header.field.stringValue = String(text.dropLast())
-        showResults(keeping: item.id)
+        // When the rows already show the alias's results, selecting the item skips a search and a full table reload.
+        let isShown = shownQuery == header.field.stringValue && !fallbackIDs.contains(item.id)
+        if !isShown || !results.select(item.id) { showResults(keeping: item.id) }
         _ = header.moveFocus(by: 1)
         panel.displayIfNeeded()
         guard let event = NSApp.currentEvent, event.type == .keyDown else { return true }

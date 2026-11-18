@@ -96,6 +96,13 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         }
     }
 
+    /// Returns false when `item` is not among the rows.
+    func select(_ item: ItemID) -> Bool {
+        guard let row = rows.firstIndex(where: { $0.item?.id == item }) else { return false }
+        select(row)
+        return true
+    }
+
     private func select(_ row: Int?) {
         guard let row else {
             table.deselectAll(nil)
