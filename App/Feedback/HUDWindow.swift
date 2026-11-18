@@ -1,12 +1,11 @@
 import AppKit
 
-/// the target app's HUD closes 1200 ms after it shows, then fades out (its frontend's default `autoCloseAfterMs` for a HUD
-/// with no actions).
+/// Measured on the target app 2.11.1: the HUD stays fully visible 1.2 s, fades out over about 1 s, and its 36-point pill
+/// sits 158 points above the bottom of the screen frame (a 52-point window with an 8-point shadow margin at 150).
 final class HUDWindow: NSPanel {
     private static let duration: TimeInterval = 1.2
-    private static let fade: TimeInterval = 0.2
-    // shortcut: the target app's docs say only "bottom of the screen", measure the target app's HUD live and copy its gap.
-    private static let bottomGap: CGFloat = 100
+    private static let fade: TimeInterval = 1.0
+    private static let bottomGap: CGFloat = 158
     private static let horizontalPadding: CGFloat = 16
 
     private let label = NSTextField(labelWithString: "")
