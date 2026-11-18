@@ -1327,8 +1327,8 @@ Tests alone are not sufficient verification. A PR is verified only when its unit
 
 **Files.**
 
-- [ ] Create `Sources/HelmCore/Snippets/Snippet.swift`, `Sources/HelmCore/Snippets/SnippetsRepository.swift`, `Sources/HelmCore/Snippets/KeywordBuffer.swift`, and `Sources/HelmCore/Snippets/SnippetExpander.swift`.
-- [ ] Create `Tests/HelmCoreTests/Snippets/KeywordBufferTests.swift`, `Tests/HelmCoreTests/Snippets/SnippetExpanderTests.swift`, and `Tests/HelmCoreTests/Snippets/SnippetsRepositoryTests.swift`.
+- [ ] Create `Sources/HelmCore/Snippets/Snippet.swift`, `Sources/HelmCore/Snippets/SnippetsRepository.swift`, `Sources/HelmCore/Snippets/KeywordBuffer.swift`, `Sources/HelmCore/Snippets/SnippetExpander.swift`, and `Sources/HelmCore/Snippets/SnippetHighlighter.swift`.
+- [ ] Create `Tests/HelmCoreTests/Snippets/KeywordBufferTests.swift`, `Tests/HelmCoreTests/Snippets/SnippetExpanderTests.swift`, `Tests/HelmCoreTests/Snippets/SnippetsRepositoryTests.swift`, and `Tests/HelmCoreTests/Snippets/SnippetHighlighterTests.swift`.
 - [ ] Create `App/Snippets/KeywordMonitor.swift`, `App/Snippets/SnippetCommands.swift`, and `App/Snippets/SearchSnippetsScreen.swift`.
 - [ ] Create `App/Settings/SnippetsPage.swift`.
 - [ ] Edit `App/Paste/PasteService.swift`, `App/Registry/AllCommands.swift`, and `Sources/HelmCore/Storage/Migrations.swift`.
@@ -1340,7 +1340,8 @@ Tests alone are not sufficient verification. A PR is verified only when its unit
 - [ ] `SnippetsRepository` stores snippets from migration `snippets_v1` with unique keywords.
 - [ ] `KeywordMonitor` is a listen-only key-down tap on `EventTapThread` that skips events while Helm's panel is key, posts one Backspace per keyword character, pastes the expansion, and logs `snippet_expand_ms` and `keyword_tap_us`.
 - [ ] `PasteService` gains a restore option that puts the previous pasteboard contents back 300 ms after the paste and marks its own write with `org.nspasteboard.TransientType`.
-- [ ] `SnippetCommands` registers Create Snippet and Search Snippets. `SnippetsPage` holds **Expand Keywords** and shows missing permissions.
+- [ ] `SnippetHighlighter` is pure and has no dependency. It takes the text and returns the detected language (or none) and typed token ranges: placeholder, keyword, string, number, and comment. Each language is one table row of keywords, string quotes, and comment markers, plus the hints that detect it.
+- [ ] `SnippetCommands` registers Create Snippet and Search Snippets, and colors the **Snippet** field and the detail pane from `SnippetHighlighter`'s ranges. `SnippetsPage` holds **Expand Keywords** and shows missing permissions.
 
 **You see.**
 
@@ -1351,8 +1352,9 @@ Tests alone are not sufficient verification. A PR is verified only when its unit
 - [ ] `KeywordBufferTests` covers a match, each clear trigger, overlapping keywords, and the 64-character limit. Run `scripts/test.sh`.
 - [ ] `SnippetExpanderTests` covers every placeholder and the `{cursor}` offset. Run `scripts/test.sh`.
 - [ ] `SnippetsRepositoryTests` covers unique keywords, the 65,536-character limit, and keyword validation. Run `scripts/test.sh`.
+- [ ] `SnippetHighlighterTests` covers detection of each language, plain prose detected as none, placeholders inside and outside code, a placeholder inside a string, and an unclosed string or comment. Run `scripts/test.sh`.
 
-**Verify, live.** Tests alone are not sufficient verification. A PR is verified only when its unit, live, and perf boxes are all checked. Ten lanes on `session model` at the PR head, per the boot recipe. Lanes type only into the scratch TextEdit document.
+**Verify, live.** Tests alone are not sufficient verification. A PR is verified only when its unit, live, and perf boxes are all checked. Eleven lanes on `session model` at the PR head, per the boot recipe. Lanes type only into the scratch TextEdit document.
 
 - [ ] Lane 1. Regression lane against trunk. Create `;sig` set to `Best, Aljan` at the head, then type `;sig` into TextEdit at trunk and head. Trunk has no snippets, so record that `;sig` stays and gate the head. Save `h19-expand.png` of the TextEdit window. Pass when the head's text ends with `Best, Aljan` and not with `;sig`.
 - [ ] Lane 2. Expand a snippet `Today {date}, clip {clipboard}` with the pasteboard set to `beta`. Save `h19-placeholders.log`. Pass when the text has today's date and `beta`.
@@ -1364,13 +1366,14 @@ Tests alone are not sufficient verification. A PR is verified only when its unit
 - [ ] Lane 8. Save a snippet with keyword `my sig`. Save `h19-keyword-invalid.png`. Pass when the form shows a keyword error.
 - [ ] Lane 9. Type `;sig` in Helm's own search field. Save `h19-own-field.png`. Pass when the field reads `;sig`.
 - [ ] Lane 10. Open the Snippets page in the ungranted build. Save `h19-permission.png`. Pass when it names Input Monitoring and Accessibility as missing.
+- [ ] Lane 11. Create a JSON snippet `{"name": "{clipboard}", "count": 3}` and a prose snippet `Hi {date}`, then open Search Snippets on each. Save `h19-highlight-json.png` and `h19-highlight-prose.png`. Pass when the JSON pane is monospaced with colored keys, strings, and numbers and an accent `{clipboard}`, the prose pane is plain apart from an accent `{date}`, and pasting the JSON snippet gives plain text.
 
 **Verify, perf.** Tests alone are not sufficient verification. A PR is verified only when its unit, live, and perf boxes are all checked.
 
-- [ ] Metric. Keyword to expanded text (`snippet_expand_ms`, p95 over 20), tap callback time (`keyword_tap_us`, p99), dropped characters while typing, and idle CPU at trunk and head.
+- [ ] Metric. Keyword to expanded text (`snippet_expand_ms`, p95 over 20), tap callback time (`keyword_tap_us`, p99), dropped characters while typing, idle CPU at trunk and head, and `snippet_highlight_ms` (p95 over 20 highlights of a 65,536-character JSON snippet).
 - [ ] Probe. Twenty expansions and `helmctl type --into com.apple.TextEdit` of 200 characters at the head, then `perf idle` at trunk and head, interleaved.
 - [ ] Baseline. Record trunk CPU and footprint first.
-- [ ] Rule. Expansion p95 ≤ 150 ms. Tap callback p99 ≤ 1,000 µs. Zero dropped characters. CPU ≤ 0.1%. Footprint ≤ trunk + 3 MB. A value above any limit fails.
+- [ ] Rule. Expansion p95 ≤ 150 ms. Tap callback p99 ≤ 1,000 µs. Zero dropped characters. Highlight p95 ≤ 16 ms. CPU ≤ 0.1%. Footprint ≤ trunk + 3 MB. A value above any limit fails.
 
 **Review gate.** The operator reviews before merge.
 
