@@ -1,7 +1,6 @@
 import AppKit
 import HelmCore
 
-/// The inline Color row: a swatch, then the hex, RGB, and HSL forms of the typed color.
 final class ColorRowView: NSTableRowView {
     static let height: CGFloat = 124
     private static let swatchSize: CGFloat = 84

@@ -30,8 +30,21 @@ func swatch(_ options: Options) {
     app.run()
 }
 
-/// ↵ on Pick Color to the loupe on screen, p50 and p95 over `--n` picks. The loupe is the first on-screen window that
-/// was not on screen before ↵. Esc closes it before the next pick.
+func processName(_ pid: Int) -> String {
+    var buffer = [CChar](repeating: 0, count: 256)
+    proc_name(Int32(pid), &buffer, UInt32(buffer.count))
+    return String(cString: buffer)
+}
+
+/// Every on-screen window with its owner's process name, such as a permission alert from UserNotificationCenter.
+func windows(_ options: Options) {
+    emit(["windows": windowRecords(.optionOnScreenOnly).map { window in
+        json(window).merging(["owner": processName(window.ownerPID), "owner_pid": window.ownerPID]) { $1 }
+    }])
+}
+
+/// ↵ on Pick Color to the loupe on screen, p50 and p95 over `--n` picks. The loupe is a window of AppKit's
+/// out-of-process ColorSampler service. Esc closes it before the next pick.
 func perfSampler(_ options: Options) {
     guard let pid = helmPID(options) else { fail("\(options.bundleID) is not running") }
     guard !panelOnScreen(pid) else { fail("hide the launcher before the run") }
@@ -43,20 +56,18 @@ func perfSampler(_ options: Options) {
         Thread.sleep(forTimeInterval: 0.05)
         postText("pick color")
         Thread.sleep(forTimeInterval: 0.4)
-        let before = Set(windowRecords(.optionOnScreenOnly).map(\.number))
         let start = DispatchTime.now().uptimeNanoseconds
         post(combo("return"))
         var shown: WindowRecord?
         while shown == nil {
-            shown = windowRecords(.optionOnScreenOnly).first { !before.contains($0.number) && $0.name != swatchTitle }
+            shown = windowRecords(.optionOnScreenOnly).first { processName($0.ownerPID) == "ColorSampler" }
             guard shown == nil else { break }
             guard elapsedMS(since: start) < 2000 else { fail("no loupe showed within 2 s of ↵") }
             usleep(250)
         }
         samples.append(elapsedMS(since: start))
         guard let shown else { fail("no loupe showed") }
-        loupe = json(shown)
-        loupe["owner_pid"] = shown.ownerPID
+        loupe = json(shown).merging(["owner": "ColorSampler", "owner_pid": shown.ownerPID]) { $1 }
         post(combo("esc"))
         let closed = waitUntil(timeout: 2) {
             windowRecords(.optionIncludingWindow, CGWindowID(shown.number)).first?.isOnScreen != true
