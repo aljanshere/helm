@@ -22,6 +22,7 @@ extension PanelController {
 
     func push(_ screen: any PushedScreen, command: CommandID, byHotkey: Bool = false) {
         closeActionPanel()
+        cancelAlert()
         if byHotkey {
             navigation.open(screen, byHotkeyOf: command).forEach { $0.content.view.removeFromSuperview() }
         } else {
@@ -47,6 +48,7 @@ extension PanelController {
 
     func popScreen() {
         guard let (popped, text) = navigation.pop() else { return }
+        cancelAlert()
         popped.content.view.removeFromSuperview()
         header.field.stringValue = text
         if let list = navigation.top?.content as? ListScreenController {
@@ -58,10 +60,16 @@ extension PanelController {
 
     func popToRoot() {
         closeActionPanel()
-        if confirmAlert.isVisible { dismissAlert() }
+        cancelAlert()
         navigation.popToRoot().forEach { $0.content.view.removeFromSuperview() }
         header.field.stringValue = ""
         showTop()
+    }
+
+    /// The alert belongs to the screen and focus it opened over, so leaving either cancels it.
+    func cancelAlert() {
+        guard confirmAlert.isVisible else { return }
+        confirmAlert.onCancel()
     }
 
     func showTop() {
