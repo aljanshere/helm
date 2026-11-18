@@ -640,7 +640,7 @@ Permission: Accessibility. When Helm is not trusted, the command pushes a permis
 - **Settings, Hyper Key page:** an on switch, and **Include Shift** (default on).
 - On enable, Helm maps Caps Lock (HID usage `0x700000039`) to F18 (`0x70000006D`) by setting `UserKeyMapping` on each keyboard service with `IOHIDServiceClientSetProperty`.
 - An active `CGEventTap` sees F18. While F18 is down, the tap adds ⌃⌥⌘ (and ⇧ when **Include Shift** is on) to every key event and swallows the F18 events.
-- A press and release of F18 with no other key in between toggles the real Caps Lock state.
+- A press and release of F18 shorter than 1 second, with no other key in between, toggles the real Caps Lock state. A longer press toggles nothing, so holding Hyper and giving up does not flip Caps Lock. The 1-second limit is Karabiner-Elements' default `to_if_alone_timeout_milliseconds` of 1000.
 - On disable and on quit, Helm removes its mapping. At every launch Helm sets or removes the mapping to match the setting, so a crash leaves Caps Lock as F18 only until the next launch.
 - During Secure Input (password fields) the tap gets no events, so the Hyper key does nothing there.
 - Shortcut labels show the Hyper combination as "Hyper".
