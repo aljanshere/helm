@@ -89,8 +89,6 @@ enum ProviderClient {
                 continuation.finish(throwing: RequestFailure(status: nil, reason: error.localizedDescription))
                 return
             }
-            stdin.fileHandleForWriting.write(input)
-            try? stdin.fileHandleForWriting.close()
             let errors = ErrorText()
             let stderrDone = DispatchSemaphore(value: 0)
             DispatchQueue.global().async {
@@ -98,6 +96,7 @@ enum ProviderClient {
                 errors.text = String(bytes: data, encoding: .utf8) ?? ""
                 stderrDone.signal()
             }
+            let stdinDone = write(input, to: stdin.fileHandleForWriting, errors: errors)
             Thread.detachNewThread {
                 var parser = parser
                 while true {
@@ -107,7 +106,9 @@ enum ProviderClient {
                 }
                 process.waitUntilExit()
                 stderrDone.wait()
+                stdinDone.wait()
                 let exit = ClaudeCodeStreamParser.exited(status: process.terminationStatus, stderr: errors.text)
+                    ?? errors.writeFailure.map { ChatEvent.failed("Failed to Send the Prompt: \($0)") }
                 yield(parser.finish() + [exit].compactMap { $0 }, to: continuation)
                 continuation.finish()
             }
@@ -117,13 +118,31 @@ enum ProviderClient {
         }
     }
 
+    /// Writes on its own queue, so a CLI that reads slowly never blocks the caller; signals once the pipe is closed.
+    private static func write(_ input: Data, to writer: FileHandle, errors: ErrorText) -> DispatchSemaphore {
+        let done = DispatchSemaphore(value: 0)
+        DispatchQueue.global().async {
+            // A CLI that exits before it reads its prompt must fail the write with EPIPE, not kill Helm.
+            _ = fcntl(writer.fileDescriptor, F_SETNOSIGPIPE, 1)
+            do {
+                try writer.write(contentsOf: input)
+            } catch {
+                errors.writeFailure = error.localizedDescription
+            }
+            try? writer.close()
+            done.signal()
+        }
+        return done
+    }
+
     private static func yield(_ events: [ChatEvent], to continuation: AsyncThrowingStream<Batch, Error>.Continuation) {
         guard !events.isEmpty else { return }
         continuation.yield(Batch(events: events, arrived: ProcessInfo.processInfo.systemUptime))
     }
 }
 
-/// Written once by the stderr reader before it signals, and read only after the wait.
+/// Each field is written once by its stdin or stderr thread before it signals, and read only after both waits.
 private final class ErrorText: @unchecked Sendable {
     var text = ""
+    var writeFailure: String?
 }

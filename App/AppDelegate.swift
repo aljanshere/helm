@@ -132,6 +132,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
+    /// Stopping the reply terminates a running Claude Code process, which would otherwise outlive Helm.
+    func applicationWillTerminate(_ notification: Notification) {
+        aiChatWindow?.stopReply()
+    }
+
     @objc func openLauncher(_ sender: Any?) {
         panelController?.open()
     }
