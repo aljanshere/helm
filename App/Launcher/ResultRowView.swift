@@ -14,8 +14,11 @@ final class ResultRowView: NSTableRowView {
     private var badge: AliasBadge?
     private var hotkeyCaps: NSStackView?
     private var hotkey: KeyCombo?
-    private var withBadge: [NSLayoutConstraint] = []
-    private var withoutBadge: [NSLayoutConstraint] = []
+    // The badge sits by frame in the room this constant leaves, so a row that gains or loses an alias on reuse
+    // changes one constant instead of swapping constraints.
+    private lazy var subtitleLeading = subtitle.leadingAnchor.constraint(
+        equalTo: title.trailingAnchor, constant: Tokens.rowIconGap
+    )
 
     init() {
         super.init(frame: .zero)
@@ -30,8 +33,8 @@ final class ResultRowView: NSTableRowView {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
-        withoutBadge = [subtitle.leadingAnchor.constraint(equalTo: title.trailingAnchor, constant: Tokens.rowIconGap)]
-        NSLayoutConstraint.activate(withoutBadge + [
+        NSLayoutConstraint.activate([
+            subtitleLeading,
             icon.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Tokens.rowPadding),
             icon.centerYAnchor.constraint(equalTo: centerYAnchor),
             icon.widthAnchor.constraint(equalToConstant: Tokens.rowIconSize),
@@ -49,16 +52,7 @@ final class ResultRowView: NSTableRowView {
 
     private func makeBadge() -> AliasBadge {
         let badge = AliasBadge()
-        badge.translatesAutoresizingMaskIntoConstraints = false
         addSubview(badge)
-        NSLayoutConstraint.activate([
-            badge.leadingAnchor.constraint(equalTo: title.trailingAnchor, constant: Tokens.rowPadding),
-            badge.centerYAnchor.constraint(equalTo: centerYAnchor)
-        ])
-        withBadge = [
-            subtitle.leadingAnchor.constraint(equalTo: badge.trailingAnchor, constant: Tokens.rowIconGap),
-            typeLabel.leadingAnchor.constraint(greaterThanOrEqualTo: badge.trailingAnchor, constant: 16)
-        ]
         self.badge = badge
         return badge
     }
@@ -95,12 +89,9 @@ final class ResultRowView: NSTableRowView {
         let alias = preferences?.alias
         if badge?.alias != alias, badge != nil || alias != nil {
             let badge = badge ?? makeBadge()
-            let hadBadge = badge.alias != nil
             badge.alias = alias
-            if hadBadge != (alias != nil) {
-                NSLayoutConstraint.deactivate(hadBadge ? withBadge : withoutBadge)
-                NSLayoutConstraint.activate(hadBadge ? withoutBadge : withBadge)
-            }
+            let room = alias == nil ? 0 : Tokens.rowPadding + badge.width
+            subtitleLeading.constant = Tokens.rowIconGap + room
         }
         if hotkey != preferences?.hotkey {
             hotkey = preferences?.hotkey
@@ -142,6 +133,11 @@ final class ResultRowView: NSTableRowView {
         CATransaction.setDisableActions(true)
         fill.frame = bounds
         CATransaction.commit()
+        guard let badge, !badge.isHidden else { return }
+        badge.frame = NSRect(
+            x: title.frame.maxX + Tokens.rowPadding, y: ((bounds.height - AliasBadge.height) / 2).rounded(),
+            width: badge.width, height: AliasBadge.height
+        )
     }
 
     override func updateTrackingAreas() {

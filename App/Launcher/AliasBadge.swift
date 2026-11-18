@@ -2,6 +2,9 @@ import AppKit
 import HelmCore
 
 final class AliasBadge: NSView {
+    static let height: CGFloat = 18
+    private static let padding: CGFloat = 6
+
     private let label = NSTextField(labelWithString: "")
 
     init() {
@@ -10,13 +13,9 @@ final class AliasBadge: NSView {
         layer?.cornerRadius = 6
         layer?.cornerCurve = .continuous
         label.translatesAutoresizingMaskIntoConstraints = false
-        label.setContentCompressionResistancePriority(.required, for: .horizontal)
         addSubview(label)
         NSLayoutConstraint.activate([
-            heightAnchor.constraint(equalToConstant: 18),
-            widthAnchor.constraint(greaterThanOrEqualToConstant: 18),
-            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6),
-            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
+            label.centerXAnchor.constraint(equalTo: centerXAnchor),
             label.centerYAnchor.constraint(equalTo: centerYAnchor)
         ])
         setAccessibilityElement(true)
@@ -27,6 +26,11 @@ final class AliasBadge: NSView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    /// The row places the badge by frame, so the badge reports the width its text needs.
+    var width: CGFloat {
+        max(Self.height, (label.intrinsicContentSize.width + 2 * Self.padding).rounded(.up))
+    }
 
     var alias: Alias? {
         didSet {
