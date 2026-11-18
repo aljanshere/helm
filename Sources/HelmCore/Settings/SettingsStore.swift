@@ -18,7 +18,9 @@ public final class SettingsStore {
     }
 
     nonisolated static func createTable(_ db: Database) throws {
-        try db.execute(sql: "CREATE TABLE settings (key TEXT NOT NULL PRIMARY KEY, value TEXT NOT NULL) STRICT")
+        try db.execute(sql: """
+            CREATE TABLE settings (key TEXT NOT NULL PRIMARY KEY, value TEXT NOT NULL) STRICT, WITHOUT ROWID
+            """)
     }
 
     public func value<Value>(_ key: SettingKey<Value>) -> Value {

@@ -35,6 +35,14 @@ struct SettingKeyTests {
         #expect(try SettingsStore(database).value(.launcherHotkey) == .some(nil))
     }
 
+    @Test func theSettingsTableIsStrictWithoutRowid() throws {
+        let row = try #require(try database.read { db in
+            try Row.fetchOne(db, sql: "SELECT wr, strict FROM pragma_table_list WHERE name = 'settings'")
+        })
+        #expect(row["wr"] as Int == 1)
+        #expect(row["strict"] as Int == 1)
+    }
+
     @Test(arguments: [
         ("launcher_hotkey", "cmd+nope"), ("show_menu_bar_icon", "maybe"), ("pop_to_root_timeout", "7")
     ])
