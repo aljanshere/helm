@@ -19,8 +19,10 @@ public enum Fallbacks {
     static func section(
         term: String, items: [RootItem], preferences: [ItemID: ItemPreferences], results: [RootItem]
     ) -> ResultSection? {
+        let fallbacks = ordered(items: items, preferences: preferences)
+        guard !fallbacks.isEmpty else { return nil }
         let shown = Set(results.map(\.id))
-        let rows = ordered(items: items, preferences: preferences).filter { !shown.contains($0.id) }
+        let rows = fallbacks.filter { !shown.contains($0.id) }
         guard !rows.isEmpty else { return nil }
         return ResultSection(kind: .fallback(term: term), title: "Use \"\(term)\" with…", rows: rows)
     }
