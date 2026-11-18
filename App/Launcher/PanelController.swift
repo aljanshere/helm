@@ -106,6 +106,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     /// shows is a resign to its own child. A child's resign is read on the next turn, once AppKit has picked the new
     /// key window.
     func windowDidResignKey(_ notification: Notification) {
+        if notification.object as? NSWindow === panel, quickLook.url != nil { return takeKeyBackFromQuickLook() }
         guard let child = notification.object as? NSWindow, child !== panel else {
             send(.resignedKey(toOwnChildWindow: actionPanel.isVisible || confirmAlert.isVisible, at: Date()))
             return
