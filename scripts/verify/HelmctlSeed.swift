@@ -60,9 +60,17 @@ func seedPreferences(_ options: Options) {
     emit(["path": path, "aliases": options.aliases, "favorites": options.favorites])
 }
 
+func prepare(_ sql: String, in database: OpaquePointer?, path: String) -> OpaquePointer? {
+    var statement: OpaquePointer?
+    guard sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK else {
+        fail("a table is missing in \(path): \(String(cString: sqlite3_errmsg(database)))")
+    }
+    return statement
+}
+
 func seedQuicklinks(_ options: Options) {
     guard options.words == ["seed", "quicklinks"], let directory = options.dataDirectory, options.seedCount > 0 else {
-        fail("usage: helmctl seed quicklinks --data <dir> --count <n>")
+        fail("usage: helmctl seed quicklinks --data <dir> --count <n> [--fallback]")
     }
     let path = "\(directory)/helm.sqlite"
     var database: OpaquePointer?
@@ -75,26 +83,39 @@ func seedQuicklinks(_ options: Options) {
         INSERT INTO quicklinks (id, name, link, open_with, created_at, updated_at)
         VALUES (?, ?, ?, NULL, '2026-01-01 00:00:00.000', '2026-01-01 00:00:00.000')
         """
-    var statement: OpaquePointer?
-    guard sqlite3_prepare_v2(database, insert, -1, &statement, nil) == SQLITE_OK else {
-        fail("quicklinks is missing in \(path): \(String(cString: sqlite3_errmsg(database)))")
-    }
+    let statement = prepare(insert, in: database, path: path)
     defer { sqlite3_finalize(statement) }
+    // A fallback seed takes the query as its one argument, gets the alias fb<n>, and follows Search Google.
+    let fallbackStatement = prepare("""
+        INSERT INTO item_preferences (item_id, alias, fallback_order) VALUES (?, ?, ?)
+        ON CONFLICT(item_id) DO UPDATE SET alias = excluded.alias, fallback_order = excluded.fallback_order
+        """, in: database, path: path)
+    defer { sqlite3_finalize(fallbackStatement) }
     let words = ["alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel", "india", "juliet"]
     sqlite3_exec(database, "BEGIN", nil, nil, nil)
     for index in 0..<options.seedCount {
         let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
         let name = "Seed \(words[index % words.count]) \(index)"
-        sqlite3_bind_text(statement, 1, String(format: "SEED%022d", index), -1, transient)
+        let id = String(format: "SEED%022d", index)
+        sqlite3_bind_text(statement, 1, id, -1, transient)
         sqlite3_bind_text(statement, 2, name, -1, transient)
-        sqlite3_bind_text(statement, 3, "https://example.com/\(index)", -1, transient)
+        let link = "https://example.com/\(index)" + (options.fallback ? "?q={argument}" : "")
+        sqlite3_bind_text(statement, 3, link, -1, transient)
         guard sqlite3_step(statement) == SQLITE_DONE else {
             fail("seeding \(name) failed: \(String(cString: sqlite3_errmsg(database)))")
         }
         sqlite3_reset(statement)
+        guard options.fallback else { continue }
+        sqlite3_bind_text(fallbackStatement, 1, "quicklink:\(id)", -1, transient)
+        sqlite3_bind_text(fallbackStatement, 2, "fb\(index)", -1, transient)
+        sqlite3_bind_double(fallbackStatement, 3, Double(index + 2))
+        guard sqlite3_step(fallbackStatement) == SQLITE_DONE else {
+            fail("seeding the fallback \(name) failed: \(String(cString: sqlite3_errmsg(database)))")
+        }
+        sqlite3_reset(fallbackStatement)
     }
     sqlite3_exec(database, "COMMIT", nil, nil, nil)
-    emit(["path": path, "quicklinks": options.seedCount])
+    emit(["path": path, "quicklinks": options.seedCount, "fallback": options.fallback])
 }
 
 /// ↵ on a view command at root to its screen drawn, read from Helm's `push_render_ms` lines. Esc pops back to root,
@@ -123,6 +144,43 @@ func perfPush(_ options: Options) {
     (0..<options.count).forEach { _ in push() }
     Thread.sleep(forTimeInterval: 1)
     let samples = logMessages(since: start, category: "perf", pid: pid).compactMap { metric("push_render_ms", in: $0) }
+    emit([
+        "n": samples.count,
+        "p50_ms": percentile(0.5, of: samples) ?? -1,
+        "p95_ms": percentile(0.95, of: samples) ?? -1,
+        "max_ms": samples.max() ?? -1,
+        "samples_ms": samples
+    ])
+}
+
+/// Alias plus space to the caret in the first argument field, read from Helm's `argument_focus_ms` lines. Esc clears
+/// the search text after each run, which hides the argument fields again.
+func perfArgFocus(_ options: Options) {
+    guard let pid = helmPID(options) else { fail("\(options.bundleID) is not running") }
+    if !panelOnScreen(pid) {
+        post(combo(launcherHotkey))
+        guard waitUntil(timeout: 1, { panelOnScreen(pid) }) else { fail("the panel did not show") }
+        Thread.sleep(forTimeInterval: 0.05)
+    }
+    let focus = {
+        for character in options.thenType ?? "fb0" {
+            postText(String(character))
+            Thread.sleep(forTimeInterval: 0.05)
+        }
+        Thread.sleep(forTimeInterval: 0.2)
+        post(combo("space"))
+        Thread.sleep(forTimeInterval: 0.3)
+        guard panelOnScreen(pid) else { fail("the panel hid during the run") }
+        post(combo("esc"))
+        Thread.sleep(forTimeInterval: 0.2)
+    }
+    focus()
+    Thread.sleep(forTimeInterval: 1.1)
+    let start = Date()
+    (0..<options.count).forEach { _ in focus() }
+    Thread.sleep(forTimeInterval: 1)
+    let samples = logMessages(since: start, category: "perf", pid: pid)
+        .compactMap { metric("argument_focus_ms", in: $0) }
     emit([
         "n": samples.count,
         "p50_ms": percentile(0.5, of: samples) ?? -1,

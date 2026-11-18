@@ -22,8 +22,11 @@
 #   perf settings --n <count>        ⌘, in the launcher to the Settings window on screen, p50 and p95 over <count> opens
 #   appearance dark|light           set the system appearance; teardown puts back the one the lane started with
 #   seed prefs --data <dir> --aliases <n> --favorites <n>  write aliases and favorites for installed apps into a data folder Helm opened once
-#   seed quicklinks --data <dir> --count <n>  write n quicklinks into a data folder Helm opened once (relaunch to read them)
+#   seed quicklinks --data <dir> --count <n> [--fallback]  write n quicklinks into a data folder Helm opened once (relaunch to read them); --fallback gives each one argument, the alias fb<i>, and a fallback order
 #   perf push --n <count> [--type <query>]  type <query> (default "search quicklinks") at root, then ↵ and Esc <count> times; p50 and p95 push_render_ms
+#   perf argfocus --n <count> [--type <alias>]  type <alias> (default fb0) and a space, then Esc, <count> times; p50 and p95 argument_focus_ms
+#   watch panel --key <combo> [--seconds <n>]  post the key, then sample the panel's x every 5 ms (a shake moves it and brings it back)
+#   drag <x1> <y1> <x2> <y2>         press on a Helm window, move in steps, and release, such as a drag to reorder in Settings
 # Every command takes --bundle-id <id> (default com.aljan.helm.verify).
 set -euo pipefail
 dir=$(cd "$(dirname "$0")" && pwd)
