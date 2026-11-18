@@ -9,7 +9,7 @@ public enum EscapeBehavior: String, Sendable {
     case losesFocus, closesWindow
 }
 
-/// ui.ts `loadSettings`/`saveZoom`/`setEscapeBehavior` plus the menu-bar toggle and window position, over the
+/// ui.ts `loadSettings`/`saveZoom`/`setEscapeBehavior` plus the window position, over the
 /// `settings` table. A failed write is logged; the in-memory value stays (the Tauri clone's unawaited `settingsSet`).
 @MainActor @Observable
 public final class Settings {
@@ -21,10 +21,6 @@ public final class Settings {
 
     public var escapeBehavior: EscapeBehavior {
         didSet { save("escapeBehavior", escapeBehavior.rawValue) }
-    }
-
-    public var showMenuBarToggle: Bool {
-        didSet { save("showMenuBarToggle", String(showMenuBarToggle)) }
     }
 
     /// The notes window's top-left corner (`window.x`/`window.y`); nil until the window was first hidden.
@@ -40,7 +36,6 @@ public final class Settings {
         self.repository = repository
         zoom = Zoom.clamp(try repository.settingsGet(key: "zoom").flatMap(Double.init))
         escapeBehavior = try repository.settingsGet(key: "escapeBehavior").flatMap(EscapeBehavior.init) ?? .closesWindow
-        showMenuBarToggle = try repository.settingsGet(key: "showMenuBarToggle") == "true"
         let left = try repository.settingsGet(key: "window.x").flatMap(Double.init)
         let top = try repository.settingsGet(key: "window.y").flatMap(Double.init)
         windowOrigin = if let left, let top { CGPoint(x: left, y: top) } else { nil }

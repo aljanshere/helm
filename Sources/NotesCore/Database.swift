@@ -2,7 +2,9 @@ import Foundation
 import GRDB
 
 public enum Database {
-    public static let defaultURL = URL.applicationSupportDirectory.appending(path: "Notes/notes.sqlite")
+    public static func defaultURL(in dataDirectory: URL) -> URL {
+        dataDirectory.appending(path: "notes.sqlite")
+    }
 
     public static func open(at url: URL) throws -> DatabaseQueue {
         try FileManager.default.createDirectory(

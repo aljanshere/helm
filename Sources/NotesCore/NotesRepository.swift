@@ -30,13 +30,11 @@ private func likePattern(_ filter: String?) -> String? {
 
 /// Port of the Tauri clone's `db.rs` `NotesRepository`; SQL strings are kept identical.
 public struct NotesRepository: Sendable {
-    // swiftlint:disable identifier_name
     public let db: DatabaseQueue
 
     public init(db: DatabaseQueue) {
         self.db = db
     }
-    // swiftlint:enable identifier_name
 
     public func insert(text: String, title: String? = nil, rawContent: String? = nil) throws -> Note {
         let id = ULID.generate()

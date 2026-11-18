@@ -14,21 +14,20 @@ struct SettingsTests {
         let settings = try Settings(repository: repo)
         #expect(settings.zoom == 1)
         #expect(settings.escapeBehavior == .closesWindow)
-        #expect(!settings.showMenuBarToggle)
+        #expect(try repo.settingsGet(key: "escapeBehavior") == nil)
         #expect(settings.windowOrigin == nil)
 
         settings.zoom = 1.1
         settings.escapeBehavior = .losesFocus
-        settings.showMenuBarToggle = true
         settings.windowOrigin = CGPoint(x: 12, y: 800)
         #expect(try repo.settingsGet(key: "zoom") == "1.1")
         #expect(try repo.settingsGet(key: "escapeBehavior") == "losesFocus")
-        #expect(try repo.settingsGet(key: "showMenuBarToggle") == "true")
+        #expect(try repo.settingsGet(key: "showMenuBarToggle") == nil)
 
         let reloaded = try Settings(repository: repo)
         #expect(reloaded.zoom == 1.1)
         #expect(reloaded.escapeBehavior == .losesFocus)
-        #expect(reloaded.showMenuBarToggle)
+        #expect(try repo.settingsGet(key: "window.x") == "12.0")
         #expect(reloaded.windowOrigin == CGPoint(x: 12, y: 800))
     }
 

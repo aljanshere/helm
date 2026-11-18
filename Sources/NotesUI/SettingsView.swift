@@ -1,17 +1,12 @@
-import KeyboardShortcuts
 import NotesCore
 import SwiftUI
-
-public extension KeyboardShortcuts.Name {
-    static let toggleNotes = Self("toggleNotes", initial: .init(.n, modifiers: [.option]))
-}
 
 public extension Notification.Name {
     /// ⌘,, "Open Notes Settings", or the status item's "Settings…": `NotesView` shows the sheet.
     static let settingsOpen = Notification.Name("settings:open")
 }
 
-/// SettingsView.tsx (NotesSettingsView rows plus the clone's Toggle Hotkey row), as a sheet on the notes window.
+/// SettingsView.tsx (NotesSettingsView rows), as a sheet on the notes window.
 struct SettingsView: View {
     @Bindable var settings: NotesCore.Settings
     @Environment(\.dismiss) private var dismiss
@@ -22,12 +17,6 @@ struct SettingsView: View {
             set: { settings.escapeBehavior = $0 ? .losesFocus : .closesWindow }
         )
         Form {
-            row(
-                "Show Notes Toggle Button in Menu Bar",
-                "Display a button in the menu bar to quickly toggle the Notes window."
-            ) {
-                Toggle("", isOn: $settings.showMenuBarToggle).toggleStyle(.switch).labelsHidden()
-            }
             row(
                 "Escape Key Loses Focus",
                 "When enabled, pressing Escape in Notes makes the window lose focus instead of closing it."
@@ -48,9 +37,6 @@ struct SettingsView: View {
                         .monospacedDigit()
                         .frame(minWidth: 32)
                 }
-            }
-            row("Toggle Hotkey", "Shortcut that shows and hides the Notes window. Press Enter to apply.") {
-                KeyboardShortcuts.Recorder(for: .toggleNotes)
             }
         }
         .formStyle(.grouped)
