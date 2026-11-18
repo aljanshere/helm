@@ -1,0 +1,103 @@
+---
+name: verify-helm
+description: Launch and drive the Helm macOS launcher inside the Tart VM helm-vm with scripts/verify (vm, lock.sh, build-app.sh, helmctl) to prove behavior with screenshots, Accessibility trees, and perf numbers. Use for any live check, verify lane, perf measurement, or screenshot of Helm, never on the host desktop.
+---
+
+# Verify Helm in helm-vm
+
+Every live run happens in the Tart VM `helm-vm`. Nothing touches the host desktop. Never open Helm, post keys, click, or take screenshots on the host Mac. Every command below runs on the host from the repo root (`/Users/aljan/Developer/lab/helm` or a worktree of it), and each one reaches into the VM over `tart exec` and SSH.
+
+`scripts/verify/helmctl` is a host wrapper. It compiles the driver, copies it into the VM, and runs it there. Call it as `scripts/verify/helmctl <args>`, not through `vm sh`.
+
+Other agents share this one VM, its keyboard, and its hotkey. Always take the lock before you drive, and always end with `teardown`.
+
+## Doctor
+
+Run this first, and again whenever something looks off. All of it is read-only, so it needs no lock. If the lock names a lane but `snap` shows no Helm, that lane may be between runs; wait anyway, because `lock.sh acquire` clears a lock whose owner process is gone.
+
+```bash
+tart list | grep helm-vm              # State must be "running"
+scripts/verify/vm status              # "running, macOS 27.x"
+scripts/verify/lock.sh status         # "free" or the lane that holds it
+scripts/verify/helmctl snap           # JSON: helm processes, windows, frontmost app, screens
+scripts/verify/vmssh -- "sudo sqlite3 '/Library/Application Support/com.apple.TCC/TCC.db' \"SELECT service, client, auth_value FROM access WHERE client LIKE 'com.aljan.helm.verify%'\""
+```
+
+The TCC query must show `auth_value` 2 for `kTCCServiceAccessibility`, `kTCCServiceListenEvent`, and `kTCCServiceScreenCapture` on `com.aljan.helm.verify`. If a row is missing, run `scripts/verify/grant-tcc.sh /tmp/helm-verify/<sha>/Helm.app` once after the build. The grant pins the signing identity, so it survives rebuilds. `com.aljan.helm.verify-noperm` stays ungranted on purpose.
+
+The VM sometimes crashes on its own. If `tart list` does not say `running`, or `vm status` says `stopped` or "not answering", run `scripts/verify/vm up`. It boots the VM headless if needed and waits until it answers (up to about 3 minutes). Never run `scripts/verify/vm down`, `tart stop`, or `tart delete`. Leave the `aside-*` VMs alone.
+
+## Launch
+
+Run each step as its own command. `<sha>` is a 7 to 40 character lowercase hex SHA. Use the 7 character form, for example `git rev-parse --short=7 origin/main`. `<lane>` is any short name for your run, for example `skill-check-1`.
+
+1. Build. `scripts/verify/build-app.sh <sha>`. It runs only on the host, so build before you take the lock. Note first whether `/tmp/helm-verify/<sha>` already existed, because cleanup only deletes builds you created. The script adds a detached worktree at `/tmp/helm-verify/<sha>/src` when missing, runs a Release build with bundle id `com.aljan.helm.verify`, and copies it to `/tmp/helm-verify/<sha>/Helm.app`. It fails if the app is ad-hoc signed, and on success prints the `Identifier=`, `Authority=` lines and `built /tmp/helm-verify/<sha>/Helm.app`. A build takes a few minutes, and xcodebuild warnings about several destinations are harmless. Add `--bundle-id com.aljan.helm.verify-noperm` for the ungranted build, which goes to `/tmp/helm-verify/<sha>/com.aljan.helm.verify-noperm/Helm.app`. A trunk build uses the same script with the trunk SHA.
+2. Take the lock. `scripts/verify/lock.sh acquire <lane>`. It blocks until the lane that holds it releases, printing `lock: waiting for <holder>` once. Lanes can hold it for many minutes, so run it with a long tool timeout (10 minutes) and simply run it again if the call times out. Continue only after it prints `lock: acquired by <lane>`.
+3. Make sure the VM runs. `scripts/verify/vm up`. It is a no-op when the VM is already up.
+4. Launch. `scripts/verify/helmctl launch /tmp/helm-verify/<sha>/Helm.app --data /tmp/helm-verify/<sha>/<lane>`. It copies the app into the VM at the same path, quits any running Helm Verify, saves the VM pasteboard, opens `/tmp/helm-verify/scratch.txt` in TextEdit as the previous app, starts Helm with `HELM_DATA_DIR=<dir>` and `HELM_LAUNCHER_HOTKEY=ctrl+opt+cmd+f19`, and waits up to 15 s for the `launcher.ready` log line. Ready means it printed JSON with `"ready":"launcher.ready ..."` and a `pid`. Helm has no Dock icon and no window until you press the hotkey.
+
+Use a fresh `--data` folder per run so runs do not share state.
+
+## Drive
+
+All input goes through `helmctl` and lands in the VM. `--bundle-id <id>` works on every command (default `com.aljan.helm.verify`).
+
+| Command | What it does |
+|---|---|
+| `helmctl hotkey [--type <text>] [--gap-ms <n>]` | Posts ctrl+opt+cmd+f19 to toggle the launcher, then optionally types `<text>` after `n` ms. Prints `visible_before`, `visible`, `changed_ms`. |
+| `helmctl type <text> [--into <bundle id>] [--gap-ms <n>]` | Types into Helm's panel, or into the named frontmost app. Refuses unless that target is frontmost with a window on screen. |
+| `helmctl key <combo> [--into <bundle id>]` | Posts keys such as `esc`, `return`, `down`, `cmd+k`, `cmd+,`, `opt+e`. Same target rule as `type`. |
+| `helmctl click <x> <y>` | Clicks at global top-left coordinates, only on a Helm or TextEdit window. |
+| `helmctl warp <screen>` | Moves the pointer to the center of a screen. The VM has one, `0`. |
+| `helmctl activate <bundle id>` | Brings an app to the front and times when the panel hides. |
+| `helmctl press <ax id or title>` | AX-presses a Helm element, for example `helm.statusItem`. |
+| `helmctl snap` | JSON of Helm's windows, panel frame, frontmost app, pointer screen. |
+| `helmctl ax panel` / `helmctl ax app <bundle id>` | Accessibility tree as JSON. Read the search text from the `helm.search` element. |
+| `helmctl shot <abs path.png> [--into <bundle id>]` | Captures Helm's on-screen windows (or that app's front window) and copies the PNG to the same path on the host. Fails with "no on-screen window to capture" when the panel is hidden. |
+| `scripts/verify/vm shot <path.png>` | The whole VM screen, saved on the host. Use it for windows `helmctl shot` skips, such as Settings. |
+| `helmctl pb get` / `helmctl pb set <text>` | Reads or writes the VM's general pasteboard. |
+| `helmctl appearance dark\|light` | Sets the system appearance. Teardown puts it back. |
+| `helmctl seed prefs --data <dir> --aliases <n> --favorites <n>` | Writes aliases and favorites into a data folder Helm already opened once. |
+| `helmctl perf hotkey\|cmdk\|settings --n <count>`, `perf keystroke --script <file>`, `perf idle --seconds <n>` | Timing and resource probes as JSON with p50 and p95. |
+| `helmctl quit` | Quits Helm Verify and reports how long it took. |
+
+Stable handles in `ax panel`: `helm.search`, `helm.results`, `helm.footer.primary`, `helm.footer.actions`, `helm.actionPanel`, `helm.actionPanel.search`, `helm.actionPanel.row`, `helm.hud`, `helm.toast`, `helm.statusItem`, `helm.settings.hotkey`, `helm.commands.search`. Helm's own log: `scripts/verify/vm sh "log show --last 2m --predicate 'subsystem == \"com.aljan.helm\"'"`.
+
+The feature recipes live in [features/index.md](features/index.md). Read the index, then the feature file you need.
+
+### Quirks
+
+- Leave a gap of at least 10 ms between the hotkey and the first typed key. Keys sent sooner reach TextEdit, because the panel is not key yet (issue #3). Use `hotkey --type <text> --gap-ms 10` or a separate `type` call.
+- `helmctl type` mangles non-ASCII. Only lowercase letters, digits, space, and ``- = [ ] ; ' , . / \ ` `` have key codes. Any other character (non-ASCII, and also uppercase and shifted symbols) is posted as key code 0 (`a`) carrying a Unicode string, which some fields read as `a`. Type lowercase ASCII, or use `pb set` plus `key cmd+v`.
+- `helmctl click` posts only mouse down and up, with no mouse move first, so hover states and tracking areas do not fire.
+- `shot` and `perf keystroke --script` paths must be absolute. `shot` writes the same path in the VM and on the host.
+- `helmctl` recompiles itself with `swiftc` on the host, and recopies itself into the VM, the first time after its sources change, so that call is slower.
+- The panel does not activate Helm, so `hotkey` and `snap` report TextEdit as frontmost while the panel shows. That is expected.
+- `teardown` prints `"appearance_restored":false` when the run never changed the appearance. That is expected.
+- `teardown` releases the lock through an exit trap even when the teardown itself fails, and `lock.sh release` refuses a name that does not hold the lock.
+
+## Evidence
+
+Save screenshots to `/tmp/swarm-<pr-id>/worker-<n>/<slug>.png`, or for an ad-hoc run to `/tmp/helm-verify-evidence/<lane>/<slug>.png`. These paths sit outside `/tmp/helm-verify/<sha>`, so cleanup never deletes them. A step whose end state has no Helm window saves the command transcript (the JSON each `helmctl` call printed) as `<slug>.log` in the same folder. Return the paths in your report.
+
+Proof standards:
+
+- Drive the real user path: the hotkey, typed keys, clicks. No test-only switches.
+- Capture the action and the resulting state. Pair a screenshot with the `ax panel` or `snap` JSON that shows the field text, the rows, or the frontmost app.
+- Check side effects too: the frontmost app after opening something, `pb get` after a copy, Helm's log lines after a setting change.
+
+## Perf
+
+Measure every perf rule as 5 interleaved trunk and head runs in `helm-vm` (trunk, head, trunk, head, ...) and gate on the median of the per-run p95. One run varies by about 4 ms in the VM, so a single run cannot pass or fail a rule. Build both SHAs with `build-app.sh`, relaunch the matching build before each run, and use a fresh `--data` folder for each. `perf keystroke` types one untimed warm-up query before the timed script in both builds. `scripts/verify/root-queries.txt` is a ready query script for `perf keystroke --script`.
+
+## Cleanup
+
+1. `scripts/verify/helmctl teardown <lane>`. It quits Helm Verify, restores the pasteboard and appearance, force-quits the scratch TextEdit, empties `scratch.txt`, and releases the lock. Run it on every path, including after a failure.
+2. Check `scripts/verify/lock.sh status` no longer names your lane.
+3. The disk is tight. If `/tmp/helm-verify/<sha>` did not exist before your build, delete it with three separate commands, in this order, from your checkout of the repo:
+   - `git worktree remove --force /tmp/helm-verify/<sha>/src` (all checkouts share one git dir, so no `-C` is needed)
+   - `rm -rf /tmp/helm-verify/<sha>`
+   - `scripts/verify/vm sh "rm -rf /tmp/helm-verify/<sha>"`, the app copy and data folder that `launch` left in the VM
+
+   Do not run `git worktree prune`, because it drops other lanes' entries too. Never delete a build another lane made, and never delete the evidence folder.
+4. Do not stop the VM.

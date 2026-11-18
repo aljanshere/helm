@@ -1,0 +1,39 @@
+# Helm verification map
+
+This folder is the maintained source for verifying Helm's user-facing behavior in `helm-vm`. Read this index, then use the matching feature file as the recipe. Commands are written as `helmctl <args>`. Run them as `scripts/verify/helmctl <args>` from the repo root on the host.
+
+The recipes come from the merged H01 to H05 live lanes in `docs/plan.md`. Only the launcher open and screenshot path has been run end to end from this skill. When a step behaves differently, fix the feature file in the same PR as your change.
+
+## Baseline preconditions
+
+- You hold the lock (`scripts/verify/lock.sh acquire <lane>`), and the VM is up (`scripts/verify/vm up`).
+- Helm Verify was launched by this run with `helmctl launch /tmp/helm-verify/<sha>/Helm.app --data /tmp/helm-verify/<sha>/<lane>`, a fresh data folder.
+- TextEdit is frontmost with the scratch document, and the launcher panel is hidden.
+- `helmctl snap` lists one Helm process.
+- Never drive a Helm that another lane started.
+
+## Driving conventions
+
+- Open the launcher with `helmctl hotkey`. Type at least 10 ms after it.
+- Read state with `helmctl ax panel` and `helmctl snap`, not from pixels.
+- Prefer AX identifiers (`helm.search`, `helm.results`, `helm.actionPanel`) over coordinates.
+- Type lowercase ASCII only. See the quirks in `../SKILL.md`.
+- Quit any app a recipe opened (Calculator, Chess) before the next recipe.
+
+## Proof and skip reporting
+
+- A UI proof is a `helmctl shot` PNG plus the `ax panel` or `snap` JSON taken at the same state.
+- A side effect (frontmost app, pasteboard, log line) is proven by the read-only command that shows it.
+- Name the feature file and the entry point you used next to every artifact.
+- Report an entry point you could not reach with the command you ran and the unmet precondition. Do not report it as verified through another path.
+
+## Feature entry contract
+
+Each feature file starts with an H1 and one paragraph on the user-visible behavior, then four H2 sections in this order: `Sub-features`, `How to get to it (user POV)`, `Driving it with helmctl` (starting with `Preconditions:`), and `Gotchas`.
+
+## Features
+
+- [Launcher panel](./launcher.md) covers the hotkey toggle, Esc, typing, and hide on focus loss.
+- [Root search](./root-search.md) covers app results, opening an app, and the empty state.
+- [Action panel](./action-panel.md) covers ⌘K, its filter, and Copy Path.
+- [Settings and menu bar](./settings.md) covers ⌘, the status item menu, and the General page.
