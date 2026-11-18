@@ -21,6 +21,7 @@
 #   perf keystroke --script <file>   type each line into the panel (copied to the VM's /tmp), p50 and p95 keystroke_render_ms
 #   perf settings --n <count>        ⌘, in the launcher to the Settings window on screen, p50 and p95 over <count> opens
 #   appearance dark|light           set the system appearance; teardown puts back the one the lane started with
+#   seed prefs --data <dir> --aliases <n> --favorites <n>  write aliases and favorites for installed apps into a data folder Helm opened once
 # Every command takes --bundle-id <id> (default com.aljan.helm.verify).
 set -euo pipefail
 dir=$(cd "$(dirname "$0")" && pwd)
