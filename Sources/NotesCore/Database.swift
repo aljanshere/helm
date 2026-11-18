@@ -27,7 +27,7 @@ public enum Database {
         return queue
     }
 
-    /// Verbatim copy of the Tauri clone's `src-tauri/migrations/0001_notes.sql`.
+    /// The `notes.sqlite` schema; keep it byte-identical so existing notes databases open unchanged.
     private static let notesSQL = """
         CREATE TABLE notes (
           id TEXT NOT NULL PRIMARY KEY,

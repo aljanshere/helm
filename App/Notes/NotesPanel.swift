@@ -61,7 +61,7 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
         host.sizingOptions = []
         contentView = PanelSurface(cornerRadius: Theme.windowRadius, content: host)
 
-        // Top-left corner, like the Tauri clone's window.x/window.y.
+        // The saved position is the window's top-left corner.
         if let origin = settings.windowOrigin {
             setFrameTopLeftPoint(origin)
         } else {

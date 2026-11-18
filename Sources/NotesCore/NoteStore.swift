@@ -3,7 +3,7 @@ import Observation
 import os
 
 private let historyLimit = 100
-private let log = Logger(subsystem: "Notes", category: "NoteStore")
+private let log = Logger(subsystem: "com.aljan.helm", category: "notes")
 
 public enum ToastVariant: Sendable {
     case success, failure, warning
@@ -24,7 +24,7 @@ private func popHistory(_ stack: inout [String], skipping current: String) -> St
 // ponytail: DB calls run synchronously on the main actor, so saves are single-flight and transitions cannot
 // interleave; notes.ts's save queue, idle waiters and transition token would be dead code. Move the DB to a
 // background queue if typing stutters, then port notes.ts `save()`/`whenIdle()` (lines 167–212) and `transition`.
-/// Port of the Tauri clone's `store/notes.ts` minus its pending-overlay TTL: saves land before any reload,
+/// The notes window's state over `NotesRepository`. Saves land before any reload,
 /// so a fresh row never races an in-flight write. The editor calls `updateNote`/`updateCaret` on every change.
 @MainActor @Observable
 public final class NoteStore {
@@ -208,7 +208,7 @@ public final class NoteStore {
         try await createNote()
     }
 
-    /// the target app duplicates the current note only.
+    /// Duplicates the current note only.
     public func duplicateNote() async throws {
         guard await flushForCriticalTransition(), let note = currentNote,
               !note.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,

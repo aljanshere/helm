@@ -1,7 +1,6 @@
 import Testing
 @testable import NotesCore
 
-/// Port of the Tauri clone's actions.test.ts.
 struct ActionsTests {
     private func ctx(_ patch: (inout ActionContext) -> Void = { _ in }) -> ActionContext {
         var ctx = ActionContext(
@@ -24,7 +23,7 @@ struct ActionsTests {
         rootActions(ctx).flatMap(\.actions).first { $0.id == id }
     }
 
-    @Test func listsSectionsAndActionsInTargetOrder() {
+    @Test func listsSectionsAndActionsInPanelOrder() {
         #expect(rootActions(ctx()).map(\.id) == [
             "note-management", "copy-export", "editing", "window-settings", "zoom", "note-settings",
             "note-actions-destructive"

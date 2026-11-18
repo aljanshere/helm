@@ -15,11 +15,11 @@ enum BlockAttr: Hashable {
 
 // Semantic attributes are the truth; fonts/colours/paragraph styles are derived by `Styler`.
 extension NSAttributedString.Key {
-    static let rnBlock = Self("rnBlock")
-    static let rnBold = Self("rnBold")
-    static let rnItalic = Self("rnItalic")
-    static let rnStrike = Self("rnStrike")
-    static let rnUnderline = Self("rnUnderline")
-    static let rnCode = Self("rnCode")
-    static let rnLink = Self("rnLink")
+    static let noteBlock = Self("noteBlock")
+    static let noteBold = Self("noteBold")
+    static let noteItalic = Self("noteItalic")
+    static let noteStrike = Self("noteStrike")
+    static let noteUnderline = Self("noteUnderline")
+    static let noteCode = Self("noteCode")
+    static let noteLink = Self("noteLink")
 }

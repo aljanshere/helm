@@ -2,20 +2,20 @@ import NotesCore
 import SwiftUI
 
 public enum Theme {
-    // the target app --radius-window-macos-26 (notes window) and the action panel radius.
+    // The notes window radius and the action panel radius.
     public static let windowRadius: CGFloat = 26
     public static let panelRadius: CGFloat = 18
 
-    // Editor sizes at zoom 1, from the target app's text-statistics CSS.
+    // Editor sizes at zoom 1.
     public static let bodySize: CGFloat = 14
     public static let h1Size: CGFloat = 22
     public static let h2Size: CGFloat = 18
     public static let h3Size: CGFloat = 16
     public static let codeSize: CGFloat = 12.5
-    // the target app notes-editor padding: space-4 vertical, space-16 horizontal.
+    // Editor padding: 4 vertical, 16 horizontal.
     public static let editorInset = CGSize(width: 16, height: 4)
 
-    // ponytail: system placeholders until the T17 parity pass picks the target app's palette.
+    // shortcut: system placeholder colors until a palette pass picks Helm's own.
     public static let foreground = Color.primary
     public static let secondary = Color.secondary
     /// Selected menu row fill.

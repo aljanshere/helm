@@ -15,7 +15,7 @@ extension NotesTextView {
         textStorage.beginEditing()
         Styler.restyle(textStorage, in: NSRange(location: 0, length: textStorage.length), zoom: zoom)
         textStorage.endEditing()
-        let block = typingAttributes[.rnBlock] as? BlockAttr ?? .paragraph
+        let block = typingAttributes[.noteBlock] as? BlockAttr ?? .paragraph
         typingAttributes.merge(Styler.attributes(block: block, inline: typingAttributes, zoom: zoom)) { $1 }
     }
 }

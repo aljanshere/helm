@@ -29,14 +29,16 @@ final class EditorState {
         self.textView = textView
         activeMarks = Set(MarkFormat.allCases.filter(textView.isActive))
         let selection = textView.selectedRange()
-        isInLink = selection.length > 0 ? isLinked(selection, in: textView) : textView.typingAttributes[.rnLink] != nil
+        isInLink = selection.length > 0
+            ? isLinked(selection, in: textView)
+            : textView.typingAttributes[.noteLink] != nil
         currentBlock = textView.currentBlock
     }
 
     /// The whole selection is linked.
     private func isLinked(_ selection: NSRange, in textView: NotesTextView) -> Bool {
         var linked = true
-        textView.textStorage?.enumerateAttribute(.rnLink, in: selection) { value, _, stop in
+        textView.textStorage?.enumerateAttribute(.noteLink, in: selection) { value, _, stop in
             guard value == nil else { return }
             linked = false
             stop.pointee = true

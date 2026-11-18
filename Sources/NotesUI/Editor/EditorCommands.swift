@@ -4,11 +4,11 @@ import NotesCore
 extension MarkFormat {
     var key: NSAttributedString.Key {
         switch self {
-        case .bold: .rnBold
-        case .italic: .rnItalic
-        case .strike: .rnStrike
-        case .underline: .rnUnderline
-        case .code: .rnCode
+        case .bold: .noteBold
+        case .italic: .noteItalic
+        case .strike: .noteStrike
+        case .underline: .noteUnderline
+        case .code: .noteCode
         }
     }
 }
@@ -58,9 +58,10 @@ extension NotesTextView {
     /// An empty last paragraph has no characters, so its block is in the typing attributes.
     private func block(of paragraph: NSRange) -> BlockAttr {
         guard paragraph.length > 0, let textStorage else {
-            return typingAttributes[.rnBlock] as? BlockAttr ?? .paragraph
+            return typingAttributes[.noteBlock] as? BlockAttr ?? .paragraph
         }
-        return textStorage.attribute(.rnBlock, at: paragraph.location, effectiveRange: nil) as? BlockAttr ?? .paragraph
+        let block = textStorage.attribute(.noteBlock, at: paragraph.location, effectiveRange: nil) as? BlockAttr
+        return block ?? .paragraph
     }
 
     /// Selection: the whole range has the mark. Caret: the typing attributes have it.
@@ -208,12 +209,13 @@ extension NotesTextView {
         (lowerText.string as NSString).enumerateSubstrings(
             in: NSRange(location: 0, length: lowerText.length), options: [.byParagraphs, .substringNotRequired]
         ) { _, _, paragraph, _ in
-            guard let block = lowerText.attribute(.rnBlock, at: paragraph.location, effectiveRange: nil) as? BlockAttr,
+            guard let block = lowerText
+                .attribute(.noteBlock, at: paragraph.location, effectiveRange: nil) as? BlockAttr,
                   let indent = block.listIndent
             else { return }
             let clamped = min(indent, (previous ?? -1) + 1)
             previous = clamped
-            lowerText.addAttribute(.rnBlock, value: block.indented(clamped), range: paragraph)
+            lowerText.addAttribute(.noteBlock, value: block.indented(clamped), range: paragraph)
         }
         guard shouldChangeText(in: range, replacementString: lowerText.string) else { return }
         textStorage.replaceCharacters(in: range, with: lowerText)
@@ -246,14 +248,14 @@ extension NotesTextView {
         if span.length > 0, let textStorage, shouldChangeText(in: span, replacementString: nil) {
             textStorage.beginEditing()
             for change in changes where change.range.length > 0 {
-                textStorage.addAttribute(.rnBlock, value: change.block, range: change.range)
+                textStorage.addAttribute(.noteBlock, value: change.block, range: change.range)
             }
             textStorage.endEditing()
             didChangeText()
         }
         let caret = (string as NSString).paragraphRange(for: NSRange(location: selectedRange().location, length: 0))
         guard let block = changes.first(where: { $0.range.location == caret.location })?.block else { return }
-        updateTypingAttributes { $0[.rnBlock] = block }
+        updateTypingAttributes { $0[.noteBlock] = block }
     }
 
     /// Sets `block` on every paragraph the selection touches, or back to a paragraph when all already match.
@@ -261,7 +263,7 @@ extension NotesTextView {
         let paragraphs = (string as NSString).paragraphRange(for: selectedRange())
         var all = matches(currentBlock)
         if paragraphs.length > 0, let textStorage {
-            textStorage.enumerateAttribute(.rnBlock, in: paragraphs) { value, _, _ in
+            textStorage.enumerateAttribute(.noteBlock, in: paragraphs) { value, _, _ in
                 all = all && matches(value as? BlockAttr ?? .paragraph)
             }
         }
@@ -270,17 +272,18 @@ extension NotesTextView {
 
     func setBlock(_ block: BlockAttr, in paragraphs: NSRange) {
         if paragraphs.length > 0, let textStorage, shouldChangeText(in: paragraphs, replacementString: nil) {
-            textStorage.addAttribute(.rnBlock, value: block, range: paragraphs)
+            textStorage.addAttribute(.noteBlock, value: block, range: paragraphs)
             didChangeText()
         }
-        updateTypingAttributes { $0[.rnBlock] = block }
+        updateTypingAttributes { $0[.noteBlock] = block }
     }
 
     /// A fresh group so the new code block never merges with a neighbouring one.
     private func nextCodeGroup() -> Int {
         var group = 0
         guard let textStorage else { return group }
-        textStorage.enumerateAttribute(.rnBlock, in: NSRange(location: 0, length: textStorage.length)) { value, _, _ in
+        let all = NSRange(location: 0, length: textStorage.length)
+        textStorage.enumerateAttribute(.noteBlock, in: all) { value, _, _ in
             if case let .code(_, existing) = value as? BlockAttr { group = max(group, existing) }
         }
         return group + 1
@@ -290,7 +293,7 @@ extension NotesTextView {
     func updateTypingAttributes(_ change: (inout [NSAttributedString.Key: Any]) -> Void) {
         var attributes = typingAttributes
         change(&attributes)
-        let block = attributes[.rnBlock] as? BlockAttr ?? .paragraph
+        let block = attributes[.noteBlock] as? BlockAttr ?? .paragraph
         typingAttributes = attributes.merging(Styler.attributes(block: block, inline: attributes, zoom: zoom)) { $1 }
     }
 
@@ -325,7 +328,7 @@ extension NotesTextView {
         let rest = NSMutableAttributedString(attributedString: textStorage.attributedSubstring(
             from: NSRange(location: caret.location, length: NSMaxRange(paragraph) - caret.location)
         ))
-        rest.addAttribute(.rnBlock, value: restBlock, range: NSRange(location: 0, length: rest.length))
+        rest.addAttribute(.noteBlock, value: restBlock, range: NSRange(location: 0, length: rest.length))
         text.append(rest)
         replace(paragraph, with: text, caret: paragraph.location + text.length - rest.length, block: restBlock)
         return true
@@ -354,7 +357,7 @@ extension NotesTextView {
         let paragraph = (string as NSString).paragraphRange(for: NSRange(location: location, length: 0))
         let tail = NSRange(location: location, length: NSMaxRange(paragraph) - location)
         let rest = NSMutableAttributedString(attributedString: textStorage.attributedSubstring(from: tail))
-        rest.addAttribute(.rnBlock, value: next, range: NSRange(location: 0, length: rest.length))
+        rest.addAttribute(.noteBlock, value: next, range: NSRange(location: 0, length: rest.length))
         let text = NSMutableAttributedString(string: "\n", attributes: typingAttributes)
         text.append(rest)
         replace(tail, with: text, caret: location + 1, block: next)
@@ -367,7 +370,7 @@ extension NotesTextView {
         while let textStorage {
             let after = NSMaxRange((string as NSString).paragraphRange(for: NSRange(location: location, length: 0)))
             guard after < textStorage.length,
-                  textStorage.attribute(.rnBlock, at: after, effectiveRange: nil) as? BlockAttr == block
+                  textStorage.attribute(.noteBlock, at: after, effectiveRange: nil) as? BlockAttr == block
             else { break }
             location = after
         }
@@ -390,6 +393,6 @@ extension NotesTextView {
         textStorage.replaceCharacters(in: range, with: text)
         didChangeText()
         setSelectedRange(NSRange(location: caret, length: 0))
-        updateTypingAttributes { $0[.rnBlock] = block }
+        updateTypingAttributes { $0[.noteBlock] = block }
     }
 }

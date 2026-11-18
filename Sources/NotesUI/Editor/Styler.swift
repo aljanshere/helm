@@ -3,17 +3,17 @@ import SwiftUI
 
 /// Derives presentation attributes from semantic ones; never the other way round.
 enum Styler {
-    /// Leading gutter per list indent level, at zoom 1 (the target app flat-list margin).
+    /// Leading gutter per list indent level, at zoom 1.
     static let gutter: CGFloat = 22
     /// Quote text inset from its bar's leading edge, at zoom 1.
     static let quoteInset: CGFloat = 14
-    /// Code text inset from its background's sides, at zoom 1 (the target app space-12).
+    /// Code text inset from its background's sides, at zoom 1.
     static let codeInset: CGFloat = 12
     /// Code background's padding above its first line and below its last, at zoom 1.
     static let codePadding: CGFloat = 10
 
     /// Normalises each paragraph touching `range`, and its neighbours (a code block's first and last paragraphs
-    /// carry its padding), to its first character's `.rnBlock`, then restyles it.
+    /// carry its padding), to its first character's `.noteBlock`, then restyles it.
     static func restyle(_ text: NSMutableAttributedString, in range: NSRange, zoom: Double) {
         let string = text.string as NSString
         let edited = string.paragraphRange(for: range)
@@ -21,14 +21,14 @@ enum Styler {
         let end = min(NSMaxRange(edited) + 1, string.length)
         let blockAt = { (location: Int) in
             location >= 0 && location < text.length
-                ? text.attribute(.rnBlock, at: location, effectiveRange: nil) as? BlockAttr : nil
+                ? text.attribute(.noteBlock, at: location, effectiveRange: nil) as? BlockAttr : nil
         }
         string.enumerateSubstrings(
             in: string.paragraphRange(for: NSRange(location: start, length: end - start)),
             options: [.byParagraphs, .substringNotRequired]
         ) { _, _, paragraph, _ in
             let block = blockAt(paragraph.location) ?? .paragraph
-            text.addAttribute(.rnBlock, value: block, range: paragraph)
+            text.addAttribute(.noteBlock, value: block, range: paragraph)
             text.enumerateAttributes(in: paragraph) { attributes, run, _ in
                 text.addAttributes(Styler.attributes(block: block, inline: attributes, zoom: zoom), range: run)
             }
@@ -55,24 +55,24 @@ enum Styler {
         case .code: .monospacedSystemFont(ofSize: Theme.codeSize * scale, weight: .regular)
         default: .systemFont(ofSize: Theme.bodySize * scale)
         }
-        if inline[.rnCode] as? Bool == true, !font.isFixedPitch {
+        if inline[.noteCode] as? Bool == true, !font.isFixedPitch {
             font = .monospacedSystemFont(ofSize: font.pointSize * Theme.codeSize / Theme.bodySize, weight: .regular)
         }
         var traits: NSFontDescriptor.SymbolicTraits = []
-        if inline[.rnBold] as? Bool == true { traits.insert(.bold) }
-        if inline[.rnItalic] as? Bool == true { traits.insert(.italic) }
+        if inline[.noteBold] as? Bool == true { traits.insert(.bold) }
+        if inline[.noteItalic] as? Bool == true { traits.insert(.italic) }
         if !traits.isEmpty {
             let descriptor = font.fontDescriptor
             let traited = descriptor.withSymbolicTraits(descriptor.symbolicTraits.union(traits))
             font = NSFont(descriptor: traited, size: 0) ?? font
         }
-        let color = inline[.rnLink] != nil ? Theme.accent : Theme.foreground
+        let color = inline[.noteLink] != nil ? Theme.accent : Theme.foreground
         return [
             .font: font,
             .foregroundColor: NSColor(color),
             .paragraphStyle: paragraphStyle(block, scale: scale),
-            .underlineStyle: inline[.rnUnderline] as? Bool == true ? NSUnderlineStyle.single.rawValue : 0,
-            .strikethroughStyle: inline[.rnStrike] as? Bool == true ? NSUnderlineStyle.single.rawValue : 0
+            .underlineStyle: inline[.noteUnderline] as? Bool == true ? NSUnderlineStyle.single.rawValue : 0,
+            .strikethroughStyle: inline[.noteStrike] as? Bool == true ? NSUnderlineStyle.single.rawValue : 0
         ]
     }
 

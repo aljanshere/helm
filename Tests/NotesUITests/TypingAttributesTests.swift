@@ -12,7 +12,7 @@ struct TypingAttributesTests {
         let expected: [(Int, BlockAttr)] = [(3, .bullet(indent: 0)), (4, .heading(1)), (9, .paragraph)]
         for (caret, block) in expected {
             view.setSelectedRange(NSRange(location: caret, length: 0))
-            #expect(view.typingAttributes[.rnBlock] as? BlockAttr == block)
+            #expect(view.typingAttributes[.noteBlock] as? BlockAttr == block)
         }
     }
 
@@ -23,13 +23,13 @@ struct TypingAttributesTests {
         let view = NotesTextView()
         coordinator.textView = view
         coordinator.load(try repository.insert(text: "# Title"))
-        #expect(view.typingAttributes[.rnBlock] as? BlockAttr == .heading(1))
+        #expect(view.typingAttributes[.noteBlock] as? BlockAttr == .heading(1))
         view.toggleMark(.bold)
         coordinator.load(try repository.insert(text: ""))
-        #expect(view.typingAttributes[.rnBlock] as? BlockAttr == .paragraph)
-        #expect(view.typingAttributes[.rnBold] == nil)
+        #expect(view.typingAttributes[.noteBlock] as? BlockAttr == .paragraph)
+        #expect(view.typingAttributes[.noteBold] == nil)
         #expect((view.typingAttributes[.font] as? NSFont)?.pointSize == Theme.bodySize)
         coordinator.load(try repository.insert(text: "# Head"))
-        #expect(view.typingAttributes[.rnBlock] as? BlockAttr == .heading(1))
+        #expect(view.typingAttributes[.noteBlock] as? BlockAttr == .heading(1))
     }
 }

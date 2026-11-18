@@ -3,7 +3,7 @@ import os
 import NotesCore
 import SwiftUI
 
-private let log = Logger(subsystem: "Notes", category: "RecentlyDeleted")
+private let log = Logger(subsystem: "com.aljan.helm", category: "notes")
 
 /// commands.ts `alert` as a sheet: `button` is the default (right-most) button, next to Cancel.
 @MainActor

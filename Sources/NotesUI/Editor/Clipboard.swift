@@ -43,7 +43,7 @@ enum Clipboard {
     )
 
     static func deeplink(_ noteId: String) -> String {
-        "notes-app://notes/\(noteId)"
+        "helm://notes/\(noteId)"
     }
 
     static func exportFilename(_ markdown: String, _ format: ExportFormat) -> String {

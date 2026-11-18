@@ -28,7 +28,7 @@ private func likePattern(_ filter: String?) -> String? {
     return "%\(escaped)%"
 }
 
-/// Port of the Tauri clone's `db.rs` `NotesRepository`; SQL strings are kept identical.
+/// Reads and writes the `notes` table of `notes.sqlite`.
 public struct NotesRepository: Sendable {
     public let db: DatabaseQueue
 

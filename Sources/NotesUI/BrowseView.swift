@@ -3,7 +3,7 @@ import os
 import NotesCore
 import SwiftUI
 
-private let log = Logger(subsystem: "Notes", category: "Browse")
+private let log = Logger(subsystem: "com.aljan.helm", category: "notes")
 
 extension NoteDate {
     /// Timestamps are written by `NoteDate.now()`.

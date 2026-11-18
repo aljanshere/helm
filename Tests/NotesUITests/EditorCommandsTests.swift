@@ -3,7 +3,7 @@ import NotesCore
 import Testing
 @testable import NotesUI
 
-/// Port of the Tauri clone's editor-shortcuts.test.ts plus input rules, Enter/Backspace and the keymap.
+/// Editor shortcuts, input rules, Enter/Backspace and the keymap.
 @MainActor
 struct EditorCommandsTests {
     let store: NoteStore
@@ -240,7 +240,7 @@ struct EditorCommandsTests {
         )!
     }
 
-    /// The window keymap passes editor shortcuts on, as in the Tauri test.
+    /// The window keymap passes editor shortcuts on.
     private func press(_ view: NotesTextView, _ key: Key, _ modifiers: [Modifier]) {
         let keyEvent = event(key, modifiers)
         #expect(!Keymap.handle(keyEvent, KeymapContext(store: store, window: nil)))

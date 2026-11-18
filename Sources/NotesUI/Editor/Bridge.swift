@@ -34,7 +34,7 @@ enum Bridge {
             append(content, [:], to: out)
             // An empty last paragraph still needs a character to carry its block (e.g. a trailing rule).
             if index < paragraphs.count - 1 || out.length == start { out.append(NSAttributedString(string: "\n")) }
-            out.addAttribute(.rnBlock, value: block, range: NSRange(location: start, length: out.length - start))
+            out.addAttribute(.noteBlock, value: block, range: NSRange(location: start, length: out.length - start))
         }
         Styler.restyle(out, in: NSRange(location: 0, length: out.length), zoom: zoom)
         return out
@@ -47,7 +47,7 @@ enum Bridge {
         string.enumerateSubstrings(
             in: NSRange(location: 0, length: string.length), options: [.byParagraphs, .substringNotRequired]
         ) { _, range, paragraph, _ in
-            let block = text.attribute(.rnBlock, at: paragraph.location, effectiveRange: nil) as? BlockAttr
+            let block = text.attribute(.noteBlock, at: paragraph.location, effectiveRange: nil) as? BlockAttr
                 ?? .paragraph
             defer { previous = block }
             let content = inlines(text, range)
@@ -90,14 +90,14 @@ enum Bridge {
             let marked = { (key: NSAttributedString.Key, value: Any) in attributes.merging([key: value]) { $1 } }
             switch inline {
             case let .text(text): out.append(NSAttributedString(string: text, attributes: attributes))
-            case let .code(code): out.append(NSAttributedString(string: code, attributes: marked(.rnCode, true)))
+            case let .code(code): out.append(NSAttributedString(string: code, attributes: marked(.noteCode, true)))
             // ponytail: a hard break reads back as a soft break; add a distinct separator if the difference matters.
             case .softBreak, .hardBreak: out.append(NSAttributedString(string: lineSeparator, attributes: attributes))
-            case let .bold(content): append(content, marked(.rnBold, true), to: out)
-            case let .italic(content): append(content, marked(.rnItalic, true), to: out)
-            case let .strike(content): append(content, marked(.rnStrike, true), to: out)
-            case let .underline(content): append(content, marked(.rnUnderline, true), to: out)
-            case let .link(href, content): append(content, marked(.rnLink, href), to: out)
+            case let .bold(content): append(content, marked(.noteBold, true), to: out)
+            case let .italic(content): append(content, marked(.noteItalic, true), to: out)
+            case let .strike(content): append(content, marked(.noteStrike, true), to: out)
+            case let .underline(content): append(content, marked(.noteUnderline, true), to: out)
+            case let .link(href, content): append(content, marked(.noteLink, href), to: out)
             }
         }
     }
@@ -139,12 +139,12 @@ enum Bridge {
         var chars: [Segment] = []
         text.enumerateAttributes(in: range) { attributes, run, _ in
             var marks: Set<Mark> = []
-            if let href = attributes[.rnLink] as? String { marks.insert(.link(href)) }
-            if attributes[.rnUnderline] as? Bool == true { marks.insert(.underline) }
-            if attributes[.rnStrike] as? Bool == true { marks.insert(.strike) }
-            if attributes[.rnBold] as? Bool == true { marks.insert(.bold) }
-            if attributes[.rnItalic] as? Bool == true { marks.insert(.italic) }
-            let code = attributes[.rnCode] as? Bool == true
+            if let href = attributes[.noteLink] as? String { marks.insert(.link(href)) }
+            if attributes[.noteUnderline] as? Bool == true { marks.insert(.underline) }
+            if attributes[.noteStrike] as? Bool == true { marks.insert(.strike) }
+            if attributes[.noteBold] as? Bool == true { marks.insert(.bold) }
+            if attributes[.noteItalic] as? Bool == true { marks.insert(.italic) }
+            let code = attributes[.noteCode] as? Bool == true
             chars += (text.string as NSString).substring(with: run)
                 .map { Segment(text: String($0), marks: marks, code: code) }
         }

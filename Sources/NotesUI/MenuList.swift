@@ -49,11 +49,11 @@ public struct MenuSection {
 
 /// menu.tsx's filtering and keyboard selection. Selection is by id and always lands on an enabled visible row.
 public struct MenuListModel {
-    /// All sections, or while searching one untitled section of the matching rows (like the target app).
+    /// All sections, or while searching one untitled section of the matching rows.
     public let sections: [MenuSection]
     public private(set) var selectedID: String?
 
-    // ponytail: substring match on title, like menu.tsx; port the target app's ranked fuzzy matcher if relevance matters.
+    // shortcut: substring match on title; move to a ranked fuzzy matcher if relevance matters.
     public init(sections: [MenuSection], term: String = "", selectedID: String? = nil) {
         let query = term.trimmingCharacters(in: .whitespaces)
         self.sections = query.isEmpty ? sections : [
@@ -98,7 +98,7 @@ public struct MenuListModel {
     }
 }
 
-/// the target app's menu list (menu.tsx + list-item.tsx): optional search field, sections, keyboard and hover selection.
+/// The notes menu list: optional search field, sections, keyboard and hover selection.
 public struct MenuList: View {
     static let searchHeight: CGFloat = 44
 
@@ -218,7 +218,7 @@ public struct MenuList: View {
                         Divider().padding(.vertical, 8)
                     }
                     if let title = section.title {
-                        // the target app's section header: 12 tall, 12 above (4 after a separator), 8 below.
+                        // Section header: 12 tall, 12 above (4 after a separator), 8 below.
                         Text(title)
                             .font(.system(size: 11))
                             .foregroundStyle(Theme.secondary)

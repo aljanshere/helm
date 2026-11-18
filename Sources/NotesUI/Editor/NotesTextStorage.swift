@@ -2,7 +2,7 @@ import AppKit
 import NotesCore
 
 /// Plain backing store; every edit re-derives presentation for the edited paragraphs from semantic attributes.
-final class RNTextStorage: NSTextStorage {
+final class NotesTextStorage: NSTextStorage {
     private let backing = NSMutableAttributedString()
     var zoom = Zoom.default
     private var unstyled: NSRange?

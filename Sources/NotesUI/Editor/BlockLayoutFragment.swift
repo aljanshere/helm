@@ -37,14 +37,14 @@ final class BlockLayoutFragment: NSTextLayoutFragment {
 
     /// 1-based number of every ordered item, by paragraph location, as `MarkdownSerializer` numbers them: earlier
     /// items at the same indent count, deeper list items and empty paragraphs (which the serializer drops) are
-    /// skipped, anything else restarts the count. One forward pass; `RNTextStorage` caches it between edits.
+    /// skipped, anything else restarts the count. One forward pass; `NotesTextStorage` caches it between edits.
     static func orderedNumbers(in storage: NSAttributedString) -> [Int: Int] {
         var numbers: [Int: Int] = [:]
         var counts: [Int] = []
         (storage.string as NSString).enumerateSubstrings(
             in: NSRange(location: 0, length: storage.length), options: [.byParagraphs, .substringNotRequired]
         ) { _, content, paragraph, _ in
-            let block = storage.attribute(.rnBlock, at: paragraph.location, effectiveRange: nil) as? BlockAttr
+            let block = storage.attribute(.noteBlock, at: paragraph.location, effectiveRange: nil) as? BlockAttr
                 ?? .paragraph
             guard let indent = block.listIndent else {
                 if block != .paragraph || content.length > 0 { counts = [] }
@@ -105,8 +105,8 @@ final class BlockLayoutFragment: NSTextLayoutFragment {
         let area = blockRect.offsetBy(dx: point.x, dy: point.y)
         let gutter = gutterRect.offsetBy(dx: point.x, dy: point.y)
         let baseline = point.y + baseline
-        // Bullet and checkbox share a 14 pt cell at the gutter's leading edge, 8 pt before the text (the target app task
-        // marker); the number sits 0.3 em left of the text. Both centre on the first line's x-height.
+        // Bullet and checkbox share a 14 pt cell at the gutter's leading edge, 8 pt before the text; the
+        // number sits 0.3 em left of the text. Both centre on the first line's x-height.
         let cell = CGRect(
             x: gutter.minX, y: baseline - markerFont.xHeight / 2 - 7 * scale, width: 14 * scale, height: 14 * scale
         )

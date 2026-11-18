@@ -188,7 +188,7 @@ extension NotesTextView {
         guard range.length > 0, let textStorage else { return nil }
         var link = NSRange()
         let all = NSRange(location: 0, length: textStorage.length)
-        guard let href = textStorage.attribute(.rnLink, at: range.location, longestEffectiveRange: &link, in: all)
+        guard let href = textStorage.attribute(.noteLink, at: range.location, longestEffectiveRange: &link, in: all)
             as? String, NSMaxRange(link) >= NSMaxRange(range)
         else { return nil }
         return (link, Format.normalizeLink(href) ?? href)
@@ -198,9 +198,9 @@ extension NotesTextView {
     func setLink(_ href: String?, in range: NSRange) {
         guard range.length > 0, let textStorage, shouldChangeText(in: range, replacementString: nil) else { return }
         if let href {
-            textStorage.addAttribute(.rnLink, value: href, range: range)
+            textStorage.addAttribute(.noteLink, value: href, range: range)
         } else {
-            textStorage.removeAttribute(.rnLink, range: range)
+            textStorage.removeAttribute(.noteLink, range: range)
         }
         didChangeText()
     }

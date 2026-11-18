@@ -2,7 +2,7 @@ import AppKit
 import NotesCore
 import SwiftUI
 
-/// TextKit 2 text view over `RNTextStorage`; attributes are managed by the storage, not the user.
+/// TextKit 2 text view over `NotesTextStorage`; attributes are managed by the storage, not the user.
 final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelegate {
     // NSTextLayoutManager holds its content manager weakly.
     private let contentStorage: NSTextContentStorage
@@ -13,7 +13,7 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
         let container = NSTextContainer()
         container.widthTracksTextView = true
         layoutManager.textContainer = container
-        contentStorage.textStorage = RNTextStorage()
+        contentStorage.textStorage = NotesTextStorage()
         contentStorage.addTextLayoutManager(layoutManager)
         self.contentStorage = contentStorage
         super.init(frame: .zero, textContainer: container)
@@ -36,9 +36,9 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
     }
 
     var zoom: Double {
-        get { (textStorage as? RNTextStorage)?.zoom ?? Zoom.default }
+        get { (textStorage as? NotesTextStorage)?.zoom ?? Zoom.default }
         set {
-            (textStorage as? RNTextStorage)?.zoom = newValue
+            (textStorage as? NotesTextStorage)?.zoom = newValue
             invalidateAllFragments()
         }
     }
@@ -59,7 +59,7 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
     }
 
     /// Enter: a fence or `---` line converts (`applyEnterInputRule`); an empty list or quote item becomes a paragraph;
-    /// the end of a heading starts a paragraph (like the target app); a checked task continues unchecked; otherwise the new
+    /// the end of a heading starts a paragraph; a checked task continues unchecked; otherwise the new
     /// paragraph keeps the block it was split from.
     override func insertNewline(_ sender: Any?) {
         if applyEnterInputRule() { return }
@@ -86,7 +86,7 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
         setBlock(.paragraph, in: (string as NSString).paragraphRange(for: selectedRange()))
     }
 
-    /// Tab/⇧Tab indent/dedent the selected list items; elsewhere, code blocks included, Tab inserts nothing (the target app).
+    /// Tab/⇧Tab indent/dedent the selected list items; elsewhere, code blocks included, Tab inserts nothing.
     override func insertTab(_ sender: Any?) {
         indentListItems()
     }
@@ -95,7 +95,7 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
         dedentListItems()
     }
 
-    /// Editor-level shortcuts (tiptap's keymap in the Tauri clone): emoji keys, marks, headings 1–3, ⇧↩/⌘↩ out of code.
+    /// Editor-level shortcuts: emoji keys, marks, headings 1–3, ⇧↩/⌘↩ out of code.
     override func keyDown(with event: NSEvent) {
         guard !hasMarkedText() else { return super.keyDown(with: event) }
         if EmojiSuggestions.shared.handle(event) { return }
@@ -110,7 +110,7 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
 
     /// An edit starts here; what changed before it (a note load) was laid out from scratch and needs no re-creation.
     override func shouldChangeText(in affectedCharRange: NSRange, replacementString: String?) -> Bool {
-        _ = (textStorage as? RNTextStorage)?.takeEditedRange()
+        _ = (textStorage as? NotesTextStorage)?.takeEditedRange()
         return super.shouldChangeText(in: affectedCharRange, replacementString: replacementString)
     }
 
@@ -119,10 +119,10 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
     /// paragraph each side (numbering continues across empty paragraphs and restarts at any other undecorated one).
     override func didChangeText() {
         super.didChangeText()
-        guard let edited = (textStorage as? RNTextStorage)?.takeEditedRange() else { return }
+        guard let storage = textStorage as? NotesTextStorage, let edited = storage.takeEditedRange() else { return }
         let string = string as NSString
         let continues = { (paragraph: NSRange) -> Bool in
-            let block = self.textStorage?.attribute(.rnBlock, at: paragraph.location, effectiveRange: nil) as? BlockAttr
+            let block = storage.attribute(.noteBlock, at: paragraph.location, effectiveRange: nil) as? BlockAttr
             return block.map(BlockLayoutFragment.decorates) ?? false
                 || block == .paragraph && self.contentEnd(of: paragraph.location) == paragraph.location
         }
@@ -180,7 +180,7 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
         )
         let paragraph = (string as NSString).paragraphRange(for: NSRange(location: start, length: 0))
         guard shouldChangeText(in: paragraph, replacementString: nil) else { return true }
-        textStorage.addAttribute(.rnBlock, value: BlockAttr.task(indent: indent, checked: !checked), range: paragraph)
+        textStorage.addAttribute(.noteBlock, value: BlockAttr.task(indent: indent, checked: !checked), range: paragraph)
         didChangeText()
         return true
     }
@@ -192,8 +192,8 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
         in textElement: NSTextElement
     ) -> NSTextLayoutFragment {
         let start = contentStorage.offset(from: contentStorage.documentRange.location, to: location)
-        let blockAt = { (location: Int) in self.textStorage?.attribute(.rnBlock, at: location, effectiveRange: nil) }
-        guard let textStorage = textStorage as? RNTextStorage, start < textStorage.length,
+        let blockAt = { (location: Int) in self.textStorage?.attribute(.noteBlock, at: location, effectiveRange: nil) }
+        guard let textStorage = textStorage as? NotesTextStorage, start < textStorage.length,
               let block = blockAt(start) as? BlockAttr, BlockLayoutFragment.decorates(block)
         else { return NSTextLayoutFragment(textElement: textElement, range: textElement.elementRange) }
         let paragraph = (string as NSString).paragraphRange(for: NSRange(location: start, length: 0))
@@ -229,7 +229,7 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
         let caret = selectedRange()
         let paragraph = (string as NSString).paragraphRange(for: caret)
         guard caret.length == 0, paragraph.location == contentEnd(of: caret.location),
-              case let .heading(level) = typingAttributes[.rnBlock] as? BlockAttr
+              case let .heading(level) = typingAttributes[.noteBlock] as? BlockAttr
         else { return nil }
         return "Heading \(level)"
     }
@@ -259,7 +259,7 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
     }
 
     func typingAttributes(for block: BlockAttr) -> [NSAttributedString.Key: Any] {
-        Styler.attributes(block: block, inline: [:], zoom: zoom).merging([.rnBlock: block]) { $1 }
+        Styler.attributes(block: block, inline: [:], zoom: zoom).merging([.noteBlock: block]) { $1 }
     }
 }
 

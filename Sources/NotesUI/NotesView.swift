@@ -3,7 +3,7 @@ import os
 import NotesCore
 import SwiftUI
 
-private let log = Logger(subsystem: "Notes", category: "NotesView")
+private let log = Logger(subsystem: "com.aljan.helm", category: "notes")
 
 public struct NotesView: View {
     let store: NoteStore

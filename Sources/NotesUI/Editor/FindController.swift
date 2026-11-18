@@ -103,7 +103,7 @@ final class FindController {
         replace(matches.reversed(), in: textView)
     }
 
-    /// Wraps around; the active match is selected, as in the target app.
+    /// Wraps around; the active match is selected.
     private func step(_ delta: Int) {
         guard !matches.isEmpty else { return }
         let index = ((activeIndex ?? 0) + delta + matches.count) % matches.count

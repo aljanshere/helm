@@ -47,7 +47,7 @@ struct ClipboardTests {
     }
 
     @Test func deeplink() {
-        #expect(Clipboard.deeplink("01ABC") == "notes-app://notes/01ABC")
+        #expect(Clipboard.deeplink("01ABC") == "helm://notes/01ABC")
     }
 
     @Test(arguments: [

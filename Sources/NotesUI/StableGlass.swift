@@ -12,8 +12,7 @@ public final class StableGlass: NSGlassEffectView {
     }
 }
 
-/// the target app Notes' window surface: the `.headerView` behind-window material, which tracks the target app's measured backdrop
-/// response (≈ 17 + 0.22 × backdrop, dark appearance) far closer than any tinted glass.
+/// The rounded `.headerView` behind-window surface under Helm's panels, with `content` filling it.
 public final class PanelSurface: NSVisualEffectView {
     public init(cornerRadius: CGFloat, content: NSView) {
         super.init(frame: .zero)

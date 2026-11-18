@@ -1,7 +1,7 @@
 import Testing
 @testable import NotesCore
 
-/// Port of the Tauri clone's shortcut.test.tsx; matching is by macOS virtual key code.
+/// Matching is by macOS virtual key code.
 struct ShortcutTests {
     @Test func glyphsFollowModifierOrder() {
         #expect(Shortcut(.p, .command, .shift).glyphs == ["⇧", "⌘", "P"])

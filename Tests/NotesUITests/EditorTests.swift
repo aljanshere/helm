@@ -33,23 +33,23 @@ struct EditorTests {
 
     @Test func whitespaceLeavesMarksAndEqualRunsMerge() {
         let text = NSMutableAttributedString(string: "x bold y ab c")
-        text.addAttribute(.rnBold, value: true, range: NSRange(location: 1, length: 6))
+        text.addAttribute(.noteBold, value: true, range: NSRange(location: 1, length: 6))
         // Same marks, different presentation: one run.
         let italic = { (size: CGFloat) -> [NSAttributedString.Key: Any] in
-            [.rnItalic: true, .font: NSFont.systemFont(ofSize: size)]
+            [.noteItalic: true, .font: NSFont.systemFont(ofSize: size)]
         }
         text.addAttributes(italic(9), range: NSRange(location: 9, length: 1))
         text.addAttributes(italic(7), range: NSRange(location: 10, length: 1))
-        text.addAttribute(.rnStrike, value: true, range: NSRange(location: 11, length: 1))
+        text.addAttribute(.noteStrike, value: true, range: NSRange(location: 11, length: 1))
         #expect(Bridge.toMarkdown(text) == "x **bold** y *ab* c")
     }
 
     @Test func editInsideHeadingKeepsBlock() {
-        let storage = RNTextStorage()
+        let storage = NotesTextStorage()
         storage.setAttributedString(Bridge.fromMarkdown("# Title", zoom: 1))
         storage.replaceCharacters(in: NSRange(location: 2, length: 0), with: "X")
         #expect(storage.string == "TiXtle")
-        #expect(storage.attribute(.rnBlock, at: 2, effectiveRange: nil) as? BlockAttr == .heading(1))
+        #expect(storage.attribute(.noteBlock, at: 2, effectiveRange: nil) as? BlockAttr == .heading(1))
         #expect((storage.attribute(.font, at: 2, effectiveRange: nil) as? NSFont)?.pointSize == Theme.h1Size)
     }
 

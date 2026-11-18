@@ -2,15 +2,15 @@ import Foundation
 import Observation
 import os
 
-private let log = Logger(subsystem: "Notes", category: "Settings")
+private let log = Logger(subsystem: "com.aljan.helm", category: "notes")
 
 /// ui.ts `EscapeBehavior`: what Escape does in the notes window outside the find bar.
 public enum EscapeBehavior: String, Sendable {
     case losesFocus, closesWindow
 }
 
-/// ui.ts `loadSettings`/`saveZoom`/`setEscapeBehavior` plus the window position, over the
-/// `settings` table. A failed write is logged; the in-memory value stays (the Tauri clone's unawaited `settingsSet`).
+/// Zoom, Esc behavior and the window position, over the `settings` table.
+/// A failed write is logged; the in-memory value stays.
 @MainActor @Observable
 public final class Settings {
     @ObservationIgnored private let repository: NotesRepository

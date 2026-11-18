@@ -2,8 +2,8 @@ import AppKit
 import NotesCore
 import SwiftUI
 
-/// EmojiSuggestions.tsx: `:` + 2 or more name characters after a space or line start suggests emoji in a row below
-/// it, while the editor keeps focus. ponytail: a fixed table instead of the target app's emoji database/frecency.
+/// `:` + 2 or more name characters after a space or line start suggests emoji in a row below it, while the editor
+/// keeps focus. shortcut: a fixed table, no emoji database or frecency; add one if the table feels too small.
 @MainActor @Observable
 final class EmojiSuggestions {
     // ponytail: one notes window, so one row, like EditorState.shared.

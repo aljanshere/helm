@@ -124,8 +124,8 @@ struct BlockLayoutFragmentTests {
         #expect(spacing(2) == [10, 0])
         #expect(spacing(4) == [0, 18])
         #expect(layoutFragments(view)[1].textLineFragments.first?.typographicBounds.minY == 10)
-        let code = try #require(storage.attribute(.rnBlock, at: 2, effectiveRange: nil))
-        storage.addAttribute(.rnBlock, value: code, range: NSRange(location: 6, length: 5))
+        let code = try #require(storage.attribute(.noteBlock, at: 2, effectiveRange: nil))
+        storage.addAttribute(.noteBlock, value: code, range: NSRange(location: 6, length: 5))
         #expect(spacing(4) == [0, 0])
         #expect(spacing(6) == [0, 18])
     }

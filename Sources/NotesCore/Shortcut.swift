@@ -1,4 +1,4 @@
-// Port of the Tauri clone's shortcut.tsx: physical-key shortcuts with the target app's glyphs.
+// Physical-key shortcuts with macOS modifier glyphs.
 public enum Modifier: Hashable, Sendable, CaseIterable {
     // Glyph order: ⌃ ⌥ ⇧ ⌘.
     case control, option, shift, command

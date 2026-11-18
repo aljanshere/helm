@@ -1,6 +1,6 @@
 # Floating notes
 
-The notes window from notes-swift lives in Helm. ⌥N, the Toggle Notes command, and the menu bar item's Toggle Notes show and hide it. Create Note shows it with an empty note, and Search Notes shows it with Browse Notes open. It floats above other apps, keeps its text across a hide and a relaunch, and stores notes in `notes.sqlite` in Helm's data folder.
+Helm has a floating notes window. ⌥N, the Toggle Notes command, and the menu bar item's Toggle Notes show and hide it. Create Note shows it with an empty note, and Search Notes shows it with Browse Notes open. It floats above other apps, keeps its text across a hide and a relaunch, and stores notes in `notes.sqlite` in Helm's data folder.
 
 ## Sub-features
 

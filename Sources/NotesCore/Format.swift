@@ -1,6 +1,6 @@
 import Foundation
 
-// Port of the Tauri clone's notes/format.ts and editor/counter.ts.
+// Note titles, relative times, counters and link normalization.
 public enum Format {
     public static func untitled(_ text: String?) -> String {
         let line = MarkdownSerializer.firstLine(of: text ?? "")

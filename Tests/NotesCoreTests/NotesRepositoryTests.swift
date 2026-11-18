@@ -3,7 +3,6 @@ import GRDB
 import Testing
 @testable import NotesCore
 
-/// Port of the 12 tests in the Tauri clone's `src-tauri/src/db.rs`.
 struct NotesRepositoryTests {
     let repo: NotesRepository
 
@@ -241,7 +240,7 @@ struct NotesRepositoryTests {
     /// Not in db.rs: on-disk open creates the parent dir, enables WAL + foreign keys, migrates.
     /// Leaves its files in $TMPDIR.
     @Test func openCreatesParentDirectoryInWALMode() throws {
-        let url = FileManager.default.temporaryDirectory.appending(path: "notes-app-\(UUID())/sub/notes.sqlite")
+        let url = FileManager.default.temporaryDirectory.appending(path: "notes-\(UUID())/sub/notes.sqlite")
         let queue = try NotesCore.Database.open(at: url)
         let (journalMode, foreignKeys) = try queue.read { conn in
             (try String.fetchOne(conn, sql: "PRAGMA journal_mode"), try Int.fetchOne(conn, sql: "PRAGMA foreign_keys"))

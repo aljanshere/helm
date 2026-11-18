@@ -3,7 +3,7 @@ import GRDB
 import Testing
 @testable import NotesCore
 
-/// Port of the Tauri clone's `store/notes.test.ts` plus history and delete coverage.
+/// Saves, navigation, history and delete.
 @MainActor
 final class NoteStoreTests {
     let repo: NotesRepository

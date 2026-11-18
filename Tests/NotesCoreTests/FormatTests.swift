@@ -56,7 +56,7 @@ struct FormatTests {
         ("example.com/a", "https://example.com/a"),
         ("localhost:3000", "https://localhost:3000"),
         ("127.0.0.1:8080/x", "https://127.0.0.1:8080/x"),
-        ("the target app://extensions", "the target app://extensions"),
+        ("helm://extensions", "helm://extensions"),
         ("  mailto:a@b.co ", "mailto:a@b.co"),
         ("//cdn.example.com", "https://cdn.example.com"),
         ("https://example.com/a b", "https://example.com/a%20b")

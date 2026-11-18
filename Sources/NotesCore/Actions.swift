@@ -1,6 +1,6 @@
 import Foundation
 
-// Port of the Tauri clone's actions.ts: the notes window's action model as pure data, run by id in NotesUI.
+// The notes window's action model as pure data, run by id in NotesUI.
 public struct Action: Equatable, Sendable {
     public let id: String
     public let title: String

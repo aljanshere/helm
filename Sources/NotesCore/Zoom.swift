@@ -1,4 +1,4 @@
-// Port of the Tauri clone's ui.ts zoom (the target app notes-zoom: 0.75–2, step 0.05, rounded to 2 decimals).
+// Notes zoom: 0.75–2, step 0.05, rounded to 2 decimals.
 public enum Zoom {
     public static let `default` = 1.0
     public static let minimum = 0.75

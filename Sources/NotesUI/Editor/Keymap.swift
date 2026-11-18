@@ -2,7 +2,7 @@ import AppKit
 import os
 import NotesCore
 
-private let log = Logger(subsystem: "Notes", category: "Keymap")
+private let log = Logger(subsystem: "com.aljan.helm", category: "notes")
 
 extension NSEvent {
     var shortcutModifiers: Set<Modifier> {
@@ -48,7 +48,7 @@ public struct KeymapContext {
     }
 }
 
-/// Port of the Tauri clone's keymap.ts: the notes window's fixed bindings, then the action panel's shortcuts.
+/// The notes window's fixed bindings, then the action panel's shortcuts.
 /// Editor-only shortcuts (marks, headings) are not here but in `NotesTextView.keyDown`, as in tiptap.
 @MainActor
 public enum Keymap {
