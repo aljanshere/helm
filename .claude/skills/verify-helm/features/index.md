@@ -38,3 +38,4 @@ Each feature file starts with an H1 and one paragraph on the user-visible behavi
 - [Action panel](./action-panel.md) covers ⌘K, its filter, and Copy Path.
 - [Settings and menu bar](./settings.md) covers ⌘, the status item menu, and the General page.
 - [Quicklinks and pushed screens](./quicklinks.md) covers creating, opening, editing, and deleting quicklinks, and popping screens.
+- [Quicklink arguments and fallbacks](./arguments-fallbacks.md) covers inline argument fields, alias plus space, the shake, placeholders, and the fallback section and its Settings.

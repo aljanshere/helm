@@ -452,6 +452,7 @@ When the panel hides, Helm schedules a pop to root. The delay starts as the time
 | ⌘Y | Quick Look |
 | ⌘P | Open the filter dropdown |
 | Tab | Quick AI from root search, or the next argument field |
+| ⇧Tab | The previous argument field |
 
 `LauncherPanel.performKeyEquivalent` and the search field's `control(_:textView:doCommandBy:)` read one shortcut table. Neither handles a key while the field editor `hasMarkedText()`, so Return, arrows, and Esc reach the input method during composition.
 
@@ -534,6 +535,16 @@ With a typed query, the sections are the inline results (**Calculator** or **Col
 - A fresh install seeds **Search Google** (`https://www.google.com/search?q={argument name="query"}`) as the only fallback.
 - Search Quicklinks actions: **Open** (↵), **Edit** (⌘E), **Duplicate** (⌘D), **Delete** (⌃X, with confirmation).
 - H06 picked these details without a live the target app check [U, not measured live]: the Open With dropdown starts with **Default** (the link's default app), then the default browser, the other browsers, and every other installed app, because a file link needs an app such as TextEdit. The form hides the search field and shows the back button. An empty required field shows "<Field> is required". Create pops to root with the toast "Created Quicklink"; Edit pops one screen with "Saved Quicklink"; Duplicate shows "Duplicated Quicklink"; Delete asks "Delete Quicklink" / "Are you sure you want to delete “<name>”?" with a red **Delete** and **Cancel**, then shows "Deleted Quicklink". Search Quicklinks lists every quicklink under a **Quicklinks** section, A to Z, with the link as subtitle and the placeholder "Search…". With an empty query, root search lists quicklinks in the **Commands** section.
+
+- H07 picked these details without a live the target app check [U, not measured live]:
+  - An argument field's placeholder is the argument's `name` as written, or "Argument" for a plain `{argument}`. A name used twice in one link is one argument; each plain `{argument}` is its own. An argument with `default="…"` is optional and takes its default when empty.
+  - In a URL link every filled-in value (arguments, `{clipboard}`, dates, `{uuid}`) is percent-encoded with only the RFC 3986 unreserved characters left as is, so a space becomes `%20`. A path link (starting with `/` or `~`) gets the values as typed.
+  - `{date}` is the medium date style, `{time}` the short time style, `{datetime}` both, and `{day}` the weekday name, all in the user's locale. `{uuid}` is uppercase.
+  - With argument fields showing, the search field shrinks to its text and its placeholder becomes the item's title. The fields keep their values while the same item stays selected and clear after a run. Backspace in an empty argument field moves to the field before it. Tab on the last field stays there.
+  - The shake moves the panel ±12 points and back over 0.3 s.
+  - A quicklink run from its own hotkey opens with its argument defaults (empty when there is none), without asking.
+  - Search Quicklinks shows the argument fields too. A link with an unclosed brace or more than 3 arguments does not save, and a failure toast says why.
+  - The Commands page shows the fallback switch only for an item that takes the query, and lists the fallbacks below the table, where a drag sets their order.
 
 ### Color picker
 

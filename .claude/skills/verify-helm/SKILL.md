@@ -48,6 +48,8 @@ All input goes through `helmctl` and lands in the VM. `--bundle-id <id>` works o
 | `helmctl type <text> [--into <bundle id>] [--gap-ms <n>]` | Types into Helm's panel, or into the named frontmost app. Refuses unless that target is frontmost with a window on screen. |
 | `helmctl key <combo> [--into <bundle id>]` | Posts keys such as `esc`, `return`, `down`, `cmd+k`, `cmd+,`, `opt+e`. Same target rule as `type`. |
 | `helmctl click <x> <y>` | Clicks at global top-left coordinates, only on a Helm or TextEdit window. |
+| `helmctl drag <x1> <y1> <x2> <y2>` | Presses on a Helm window, moves in steps, and releases, such as a drag to reorder in Settings. |
+| `helmctl watch panel --key <combo>` | Posts the key, then samples the panel's x every 5 ms, so a shake shows as `min_x` and `max_x` around `start_x`. |
 | `helmctl warp <screen>` | Moves the pointer to the center of a screen. The VM has one, `0`. |
 | `helmctl activate <bundle id>` | Brings an app to the front and times when the panel hides. |
 | `helmctl press <ax id or title>` | AX-presses a Helm element, for example `helm.statusItem`. |
@@ -58,7 +60,8 @@ All input goes through `helmctl` and lands in the VM. `--bundle-id <id>` works o
 | `helmctl pb get` / `helmctl pb set <text>` | Reads or writes the VM's general pasteboard. |
 | `helmctl appearance dark\|light` | Sets the system appearance. Teardown puts it back. |
 | `helmctl seed prefs --data <dir> --aliases <n> --favorites <n>` | Writes aliases and favorites into a data folder Helm already opened once. |
-| `helmctl perf hotkey\|cmdk\|settings --n <count>`, `perf keystroke --script <file>`, `perf idle --seconds <n>` | Timing and resource probes as JSON with p50 and p95. |
+| `helmctl seed quicklinks --data <dir> --count <n> [--fallback]` | Writes quicklinks into a data folder Helm already opened once. `--fallback` gives each one argument, the alias `fb<i>`, and a fallback order. |
+| `helmctl perf hotkey\|cmdk\|settings\|push\|argfocus --n <count>`, `perf keystroke --script <file>`, `perf idle --seconds <n>` | Timing and resource probes as JSON with p50 and p95. |
 | `helmctl quit` | Quits Helm Verify and reports how long it took. |
 
 Stable handles in `ax panel`: `helm.search`, `helm.results`, `helm.footer.primary`, `helm.footer.actions`, `helm.actionPanel`, `helm.actionPanel.search`, `helm.actionPanel.row`, `helm.hud`, `helm.toast`, `helm.statusItem`, `helm.settings.hotkey`, `helm.commands.search`. Helm's own log: `scripts/verify/vm sh "log show --last 2m --predicate 'subsystem == \"com.aljan.helm\"'"`.
