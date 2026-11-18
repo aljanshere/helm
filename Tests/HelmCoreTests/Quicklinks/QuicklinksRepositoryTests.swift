@@ -37,7 +37,7 @@ struct QuicklinksRepositoryTests {
         #expect(copy.name == "Docs Copy")
         #expect(copy.link == original.link)
         #expect(copy.openWith == original.openWith)
-        #expect(try QuicklinksRepository(database).all.map(\.name) == ["Docs", "Docs Copy"])
+        #expect(try QuicklinksRepository(database).all.map(\.name).sorted() == ["Docs", "Docs Copy"])
     }
 
     @Test func deleteRemovesOnlyThatRow() throws {

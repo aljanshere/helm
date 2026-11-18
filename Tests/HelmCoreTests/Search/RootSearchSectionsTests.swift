@@ -45,6 +45,16 @@ struct RootSearchSectionsTests {
         ])
     }
 
+    @Test func emptyQueryListsQuicklinksWithTheCommands() {
+        let quicklink = RootItem(
+            quicklink: Quicklink(id: QuicklinkID("q"), name: "Docs", link: "https://a.example"), icon: .symbol("link")
+        )
+        let sections = search.sections(for: "", items: apps + commands + [quicklink], frecency: [:], now: now)
+        #expect(titles(sections)["Commands"] == ["Clipboard History", "Docs", "Search Files"])
+        #expect(titles(sections)["Applications"]?.contains("Docs") == false)
+        #expect(quicklink.kind.typeLabel == "Quicklink")
+    }
+
     @Test func suggestionsHoldAtMostFiveVisitedItemsByFrecencyAndNoItemShowsTwice() {
         let visits = ["Chess": 3, "Maps": 2, "Mail": 1, "Music": 1, "Notes": 1, "Search Files": 4, "Safari": 1]
         let sections = search.sections(for: "", items: apps + commands, frecency: frecency(visits), now: now)
