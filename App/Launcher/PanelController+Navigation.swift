@@ -11,17 +11,25 @@ extension PanelController {
         navigation.top == nil ? header.field.stringValue : ""
     }
 
+    /// Returns whether the command pushed a screen, which a no-view command such as Pick Color does not.
     /// A fallback passes the root search text as `query`, which the screen opens with in its field.
-    func openCommand(_ command: CommandID, byHotkey: Bool, query: String? = nil) {
+    @discardableResult
+    func openCommand(_ command: CommandID, byHotkey: Bool, query: String? = nil) -> Bool {
+        if command == ColorCommands.pick {
+            log.notice("command.open command=\(command.raw, privacy: .public) hotkey=\(byHotkey)")
+            pickColor()
+            return false
+        }
         guard let screen = quicklinkScreen(for: command) ?? fileScreen(for: command) else {
             log.error("command.open unknown command=\(command.raw, privacy: .public)")
-            return
+            return false
         }
         log.notice("command.open command=\(command.raw, privacy: .public) hotkey=\(byHotkey)")
         push(screen, command: command, byHotkey: byHotkey)
-        guard let query, let list = screen as? ListScreenController else { return }
+        guard let query, let list = screen as? ListScreenController else { return true }
         header.field.stringValue = query
         list.filter(query)
+        return true
     }
 
     func push(_ screen: any PushedScreen, command: CommandID, byHotkey: Bool = false) {

@@ -90,6 +90,30 @@ struct ReadingsTests {
         #expect(Placement(window: .zero, screens: []) == nil)
     }
 
+    @Test(arguments: [
+        ("a", "a", false), ("A", "a", true), ("Z", "z", true), ("7", "7", false), ("&", "7", true),
+        (" ", "space", false), ("/", "/", false), ("?", "/", true), ("\"", "'", true), ("|", "\\", true),
+        ("~", "`", true), ("é", "é", false), ("É", "É", false)
+    ])
+    func typesUppercaseAndShiftedSymbolsWithShift(_ character: String, key: String, shift: Bool) throws {
+        let typed = typedKey(try #require(character.first))
+        #expect(typed.key == key)
+        #expect(typed.shift == shift)
+    }
+
+    @Test(arguments: ["É", "👨‍👩‍👧‍👦", "əğışçöü ƏĞİŞÇÖÜ", "a\tb", ""])
+    func readsUTF8Arguments(_ text: String) {
+        let argument = strdup(text)
+        defer { free(argument) }
+        #expect(utf8Arguments([argument]) == [text])
+    }
+
+    /// The lone first byte of É that a half-escaped `$'\xC3\211'` leaves behind.
+    @Test func refusesAnArgumentThatIsNotUTF8() {
+        var bytes: [CChar] = [CChar(bitPattern: 0xC3), 0x5C, 0]
+        bytes.withUnsafeMutableBufferPointer { #expect(utf8Arguments([$0.baseAddress]) == nil) }
+    }
+
     @Test func nearestRankPercentiles() {
         let samples = (1...50).map(Double.init).shuffled()
         #expect(percentile(0.5, of: samples) == 25)

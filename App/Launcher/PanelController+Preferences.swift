@@ -22,13 +22,12 @@ extension PanelController {
         case .application(let app):
             open(item, app, recordsVisit: false)
         case .command(let command):
-            openCommand(command, byHotkey: true)
-            open()
+            if openCommand(command, byHotkey: true) { open() }
         case .quicklink(let quicklink):
             guard let quicklink = quicklinks[quicklink] else { return }
             // shortcut: a hotkey opens a quicklink with its argument defaults; prompting for them waits for a request.
             openQuicklink(quicklink, arguments: [], recordsVisit: false)
-        case .file:
+        case .file, .color:
             break
         }
     }
@@ -50,6 +49,8 @@ extension PanelController {
             showAliasEditor(for: item)
         case .setHotkey:
             showHotkeyEditor(for: item)
+        case .resetRanking:
+            resetRanking(item.id)
         default:
             break
         }
