@@ -131,6 +131,7 @@ extension PanelController {
                 return
             }
             openQuicklink(quicklink, arguments: values, recordsVisit: true)
+            header.arguments.clear()
         case .edit: push(makeQuicklinkForm(editing: quicklink), command: QuicklinkCommands.create)
         case .duplicate: duplicate(quicklink)
         case .delete: confirmDelete(quicklink)

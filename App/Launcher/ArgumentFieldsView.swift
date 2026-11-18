@@ -60,6 +60,10 @@ final class ArgumentFieldsView: NSStackView {
         visibleFields.map(\.stringValue)
     }
 
+    func clear() {
+        fields.forEach { $0.stringValue = "" }
+    }
+
     /// A new item or new arguments clear the typed values.
     func show(_ arguments: [LinkTemplate.Argument], for item: ItemID?) {
         guard item != self.item || arguments != self.arguments else { return }

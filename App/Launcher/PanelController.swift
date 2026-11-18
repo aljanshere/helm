@@ -159,6 +159,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         case .clearSearch:
             header.field.stringValue = ""
             refreshSearch()
+            focusTop()
         case .popToRoot: popToRoot()
         case .popScreen: popScreen()
         case .scheduleTimer(let date):

@@ -91,7 +91,7 @@ struct CommandsPage: View {
             .accessibilityIdentifier("helm.commands.fallbacks")
         }
         .padding(20)
-        .frame(width: 800, height: 640)
+        .frame(width: 860, height: 640)
         // The tab view sets focus after its page appears, so the search field asks on the next turn.
         .onAppear { DispatchQueue.main.async { filterFocused = true } }
     }
