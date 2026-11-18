@@ -305,9 +305,14 @@ extension PanelController {
     /// An inline editor gets every key first, and its recorder refuses the reserved combos itself.
     private func handleActionPanelKeys(_ keys: KeyCombo) -> Bool {
         guard !actionList.isEditing else { return false }
-        if ShortcutTable.shortcut(for: keys) == .toggleActionPanel {
+        switch ShortcutTable.shortcut(for: keys) {
+        case .toggleActionPanel:
             closeActionPanel()
             return true
+        case .closeWindow:
+            send(.close(.default, at: Date()))
+            return true
+        default: break
         }
         return run(keys, on: actionPanelItem)
     }

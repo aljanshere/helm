@@ -331,7 +331,7 @@ The footer is two floating glass pills, not a bar. The footer area is 44 high, a
 | Part | Token |
 |---|---|
 | Pill | Height 36, padding 4, fully rounded, minimum width 36; an empty pill is hidden |
-| Left pill at root | Icon button that opens the About menu (⇧⌘K) with **Settings…** (⌘,) and **Quit Helm** (⌘Q) |
+| Left pill at root | Icon button that opens the About menu (⇧⌘K) with **Settings…** (⌘,) and **Quit Helm**, which has no keys |
 | Left pill on a pushed screen | The screen's icon and navigation title |
 | Right pill | The primary action's title and an ↵ keycap, then **Actions** and a ⌘K keycap |
 | Action button | Height 28, minimum width 28, padding 6, gap 4, title Inter 12, icon 18 by 18, hover `fg5` |
@@ -402,7 +402,7 @@ The panel is built once at launch and kept ordered out at alpha 0, so showing it
 | Hotkey while visible | Hide |
 | Panel resigns key to anything but its own child window (click outside, ⌘Tab, another app activates, Space switch) | Hide |
 | Esc | See the Escape table |
-| ⌘W | Hide with the default pop-to-root |
+| ⌘W, ⌘Q | Hide with the default pop-to-root, also while ⌘K is open |
 | A command or action that closes the window | Hide; the pop-to-root rule records that an action ran |
 
 Hiding sets `ignoresMouseEvents = true` and `alphaValue = 0`, then calls `orderOut(nil)`. Helm never calls `NSApp.hide`. After `orderOut`, AppKit makes a floating notes window key if one shows, even when another app is active, so the hide then gives the keyboard back to the place recorded at show: Helm's window that was key, or the other app. Two hides leave the keyboard alone: a resign, because the user already sent it elsewhere, and a command that shows a Helm window (Toggle Notes, Create Note, Search Notes, Settings), because that window takes it [V, helm-vm2].
@@ -442,7 +442,7 @@ When the panel hides, Helm schedules a pop to root. The delay starts as the time
 | ⌘K | Toggle the action panel |
 | ⇧⌘K | Toggle the About menu |
 | ⌘, | Open Settings |
-| ⌘W | Close the launcher |
+| ⌘W, ⌘Q | Close the launcher |
 | ⇧⌘F | Add to or remove from Favorites |
 | ⇧⌘↑, ⇧⌘↓ | Move a favorite up or down |
 | ⇧⌘D | Disable the command |
@@ -516,6 +516,7 @@ With a typed query, the sections are the inline results (**Calculator**, then **
 - **General page.** Launcher hotkey recorder, **Launch at Login**, **Show Menu Bar Icon**, and the pop-to-root timeout.
 - **Permissions page.** One row per permission with its live status and a **Grant** button that opens the matching System Settings pane.
 - **Menu bar item.** An `NSStatusItem` with **Open Helm**, **Toggle Notes**, **Settings…**, and **Quit Helm**.
+- **⌘Q.** ⌘Q never quits Helm. In the launcher it hides the panel as ⌘W does. In Notes, AI Chat, or Settings it closes or hides that window, as ⌘W does. **Quit Helm** in the About menu and the menu bar item has no keys, and choosing it quits as before: the Hyper mapping is removed, a running reply stops, and notes are saved.
 - **Launch at login.** `SMAppService.mainApp.register()` and `unregister()`. The switch reads `SMAppService.mainApp.status` each time the page opens, because the user can change it in System Settings.
 
 ## Features
