@@ -67,6 +67,12 @@ extension PanelController {
         }
     }
 
+    /// The launcher hotkey may not take an item's keys, so the item keeps them across relaunch.
+    func itemTitle(holding combo: KeyCombo) -> String? {
+        guard case .item(let owner) = preferences.owner(of: combo, excluding: nil, launcher: nil) else { return nil }
+        return title(of: owner)
+    }
+
     @discardableResult
     func setHotkey(_ combo: KeyCombo?, for item: ItemID) -> Bool {
         var released = combo.flatMap { combo in

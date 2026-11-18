@@ -123,7 +123,8 @@ public final class PreferencesRepository {
         return true
     }
 
-    public func owner(of combo: KeyCombo, excluding item: ItemID, launcher: KeyCombo?) -> HotkeyOwner? {
+    /// Pass a nil `item` and `launcher` to ask which item holds keys the launcher hotkey wants.
+    public func owner(of combo: KeyCombo, excluding item: ItemID?, launcher: KeyCombo?) -> HotkeyOwner? {
         if combo == launcher { return .launcher }
         return all.values.first { $0.hotkey == combo && $0.item != item }.map { .item($0.item) }
     }

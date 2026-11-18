@@ -11,7 +11,7 @@ struct CommandsPage: View {
     let items: [RootItem]
     let setEnabled: (Bool, ItemID) -> Void
     let setAlias: (String, ItemID) -> String?
-    let setHotkey: (KeyCombo?, ItemID) -> Bool
+    let setHotkey: (KeyCombo?, ItemID) -> String?
     @State var preferences: [ItemID: ItemPreferences]
     @State private var filter = ""
     @FocusState private var filterFocused: Bool

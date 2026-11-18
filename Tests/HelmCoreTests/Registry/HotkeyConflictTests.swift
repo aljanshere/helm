@@ -36,4 +36,11 @@ struct HotkeyConflictTests {
         let combo = try #require(launcher)
         #expect(repository.owner(of: combo, excluding: chess, launcher: launcher) == .launcher)
     }
+
+    @Test func theLauncherHotkeyCannotTakeAnItemsCombo() throws {
+        let combo = try #require(calculatorKeys)
+        #expect(repository.owner(of: combo, excluding: nil, launcher: nil) == .item(calculator))
+        let free = try #require(KeyCombo("ctrl+opt+cmd+f16"))
+        #expect(repository.owner(of: free, excluding: nil, launcher: nil) == nil)
+    }
 }

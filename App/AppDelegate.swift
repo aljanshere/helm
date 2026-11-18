@@ -53,11 +53,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             exitWithFault("font registration failed: \(error.localizedDescription)")
         }
         let center = makeHotkeyCenter()
+        // The launcher registers before the item hotkeys, so it keeps its keys if an item holds the same ones.
+        let hotkeyRegistered = startHotkey(center, settings: settings, environment: environment)
         panelController = PanelController(
             frecencyStore: frecencyStore, frecency: frecency, preferences: preferences, hotkeys: center,
             settings: settings, policy: policy
         )
-        let hotkeyRegistered = startHotkey(center, settings: settings, environment: environment)
         self.settings = settings
         // With no working hotkey, the menu bar item is the way into Settings to pick another one.
         statusItem.isShown = !hotkeyRegistered || settings.value(.showMenuBarIcon)
@@ -160,8 +161,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             setEnabled: { panelController.setEnabled($0, for: $1) },
             setAlias: panelController.setAlias,
             setHotkey: { combo, item in
-                if let combo, panelController.hotkeyOwner(of: combo, excluding: item) != nil { return false }
-                return panelController.setHotkey(combo, for: item)
+                if let combo, let owner = panelController.hotkeyOwner(of: combo, excluding: item) {
+                    return "Used by \(owner.name)"
+                }
+                return panelController.setHotkey(combo, for: item) ? nil : "Failed to Save"
             },
             preferences: panelController.itemPreferences
         )
@@ -172,16 +175,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func save(hotkey combo: KeyCombo?) -> Bool {
+    /// Returns why the hotkey was refused, or nil once it is registered and saved.
+    private func save(hotkey combo: KeyCombo?) -> String? {
+        if let combo, let owner = panelController?.itemTitle(holding: combo) {
+            appLog.notice("""
+                hotkey.conflict keys=\(combo.description, privacy: .public) owner=\(owner, privacy: .public)
+                """)
+            return "Used by \(owner)"
+        }
         do {
             try hotkeyCenter?.register(combo)
         } catch {
             appLog.error("hotkey \(combo?.description ?? "none", privacy: .public) failed to register: \(error)")
-            return false
+            return "Failed to Register"
         }
         save(combo, for: .launcherHotkey)
         appLog.notice("hotkey.registered \(combo?.description ?? "none", privacy: .public)")
-        return true
+        return nil
     }
 
     private func save<Value>(_ value: Value, for key: SettingKey<Value>) {

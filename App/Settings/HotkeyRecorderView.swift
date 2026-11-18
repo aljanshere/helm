@@ -5,10 +5,17 @@ import SwiftUI
 struct HotkeyRecorderView: NSViewRepresentable {
     let saved: KeyCombo?
     var accessibilityIdentifier = "helm.settings.hotkey"
-    let onSave: (KeyCombo?) -> Bool
+    /// Returns why the keys were refused, such as "Used by Safari", or nil once they are saved.
+    let onSave: (KeyCombo?) -> String?
 
     func makeNSView(context: Context) -> RecorderField {
-        let field = RecorderField(saved: saved, onSave: onSave)
+        var refuse: (KeyCombo, String) -> Void = { _, _ in }
+        let field = RecorderField(saved: saved) { combo in
+            guard let reason = onSave(combo) else { return true }
+            if let combo { refuse(combo, reason) }
+            return false
+        }
+        refuse = { [unowned field] combo, reason in field.showConflict(combo, reason: reason) }
         field.setAccessibilityIdentifier(accessibilityIdentifier)
         return field
     }
@@ -28,9 +35,11 @@ final class RecorderField: NSView {
     private let placeholder = NSTextField(
         labelWithAttributedString: NSAttributedString(string: "Record Hotkey", attributes: Tokens.secondaryText)
     )
+    private let refusal = NSTextField(labelWithString: "")
     private var model: HotkeyRecorderModel
     private var saveTimer: Timer?
     private var conflict: KeyCombo?
+    private var reason: String?
     private var isRecording = false
     private var keyObservers: [NSObjectProtocol] = []
 
@@ -46,12 +55,14 @@ final class RecorderField: NSView {
         setAccessibilityLabel("Helm Hotkey")
         setAccessibilityIdentifier("helm.settings.hotkey")
         caps.spacing = 4
-        for view in [caps, placeholder] {
+        refusal.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        for view in [caps, placeholder, refusal] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
             NSLayoutConstraint.activate([
                 view.centerXAnchor.constraint(equalTo: centerXAnchor),
-                view.centerYAnchor.constraint(equalTo: centerYAnchor)
+                view.centerYAnchor.constraint(equalTo: centerYAnchor),
+                view.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -12)
             ])
         }
         render()
@@ -73,6 +84,11 @@ final class RecorderField: NSView {
 
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
+    }
+
+    /// A table lets only its own controls take focus from a click, so the Commands page's recorder cells say yes here.
+    override func validateProposedFirstResponder(_ responder: NSResponder, for event: NSEvent?) -> Bool {
+        true
     }
 
     override func becomeFirstResponder() -> Bool {
@@ -111,8 +127,10 @@ final class RecorderField: NSView {
         Self.onRecordingChange(recording)
     }
 
-    func showConflict(_ combo: KeyCombo) {
+    /// Shows the refused keys in red, and `reason` in their place when the field has no message line of its own.
+    func showConflict(_ combo: KeyCombo, reason: String? = nil) {
         conflict = combo
+        self.reason = reason
         render()
     }
 
@@ -139,6 +157,7 @@ final class RecorderField: NSView {
     private func receive(_ event: HotkeyRecorderModel.Event) {
         if case .key = event {
             conflict = nil
+            reason = nil
             onKey()
         }
         let previous = model.saved
@@ -173,9 +192,15 @@ final class RecorderField: NSView {
         let shown = conflict.map { ($0.modifiers, Optional($0.keyCode)) } ?? model.shown
         var views = Keycap.caps(for: KeyCombo(keyCode: shown.1 ?? 0, modifiers: shown.0))
         if shown.1 == nil { views.removeLast() }
+        if reason != nil { views = [] }
         caps.setViews(views, in: .center)
-        placeholder.isHidden = !views.isEmpty
+        refusal.attributedStringValue = NSAttributedString(string: reason ?? "", attributes: Tokens.errorText)
+        refusal.isHidden = reason == nil
+        placeholder.isHidden = !views.isEmpty || reason != nil
+        toolTip = reason
         needsDisplay = true
-        setAccessibilityValue(conflict?.description ?? model.candidate?.description ?? model.saved?.description ?? "")
+        setAccessibilityValue(
+            reason ?? conflict?.description ?? model.candidate?.description ?? model.saved?.description ?? ""
+        )
     }
 }
