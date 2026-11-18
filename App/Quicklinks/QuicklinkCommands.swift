@@ -79,6 +79,12 @@ extension PanelController {
         let name = model["name"].trimmingCharacters(in: .whitespaces)
         let link = model["link"].trimmingCharacters(in: .whitespaces)
         let openWith = model["openWith"].isEmpty ? nil : model["openWith"]
+        if let id, quicklinks[id] == nil {
+            log.error("quicklink.save missing id=\(id.raw, privacy: .public)")
+            popScreen()
+            toast.show("Quicklink No Longer Exists", style: .failure)
+            return
+        }
         let saved: Quicklink
         do {
             if let id, var quicklink = quicklinks[id] {
