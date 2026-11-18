@@ -9,7 +9,7 @@ Search Files is its own command over Spotlight, never part of root search. With 
 - `files-cancel` stops each superseded query (`mdquery.stop` in the log), and only the newest query's rows show.
 - `files-escape` escapes `\`, `"`, `*`, and `?` before the text enters the predicate (`mdquery.start predicate=...`).
 - `files-actions` are ↵ Open, ⌘↵ Show in Finder, Open With… (submenu of apps), ⇧⌘C Copy Path, ⌘Y Quick Look, and ⌃X Move to Trash with a confirm alert.
-- `files-quicklook` opens the Quick Look panel above the launcher. The launcher stays key; Esc, ⌘Y, another row, a pop, or hiding the panel closes the preview.
+- `files-quicklook` opens the Quick Look panel above the launcher. The launcher stays key; Esc, ⌘Y, another row, a pop, ⌘K, ⌃X, or hiding the panel closes the preview.
 - `files-fallback` makes Search Files a fallback. ↵ on it in `Use "<term>" with…` opens Search Files with the term in its field.
 
 ## How to get to it (user POV)
