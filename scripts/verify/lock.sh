@@ -53,7 +53,13 @@ case "${1:-}" in
     fi
     rm -rf "$lock"
     echo "lock: released by $name" ;;
-  renew) [ ! -f "$lock/owner" ] || touch "$lock/owner" ;;
+  renew)
+    read -r holder pid < "$lock/owner" 2> /dev/null || exit 0
+    if [ "$pid" != "$(owner_pid)" ]; then
+      echo "lock: held by $holder (pid $pid), not this caller; not renewed" >&2
+      exit 1
+    fi
+    touch "$lock/owner" ;;
   status) cut -d ' ' -f 1 "$lock/owner" 2> /dev/null || echo "free" ;;
   *) sed -n '2,3p' "$0"; exit 2 ;;
 esac
