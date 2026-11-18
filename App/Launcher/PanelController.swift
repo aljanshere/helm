@@ -135,10 +135,9 @@ final class PanelController: NSObject, NSWindowDelegate {
             return
         }
         DispatchQueue.main.async { [self] in
-            guard !panel.isKeyWindow else {
-                if child === actionPanel { closeActionPanel() }
-                return
-            }
+            if panel.isKeyWindow, child === actionPanel { closeActionPanel() }
+            // Delete from ⌘K hands key from the ⌘K panel to the launcher and on to the alert in one turn.
+            guard !panel.isKeyWindow, !confirmAlert.isKeyWindow else { return }
             send(.resignedKey(toOwnChildWindow: false, at: Date()))
         }
     }
@@ -160,7 +159,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         case .hide: hide()
         case .clearSearch:
             header.field.stringValue = ""
-            searchTextChanged()
+            refreshSearch()
         case .popToRoot: popToRoot()
         case .popScreen: popScreen()
         case .scheduleTimer(let date):
@@ -236,18 +235,23 @@ final class PanelController: NSObject, NSWindowDelegate {
         )
         results.preferences = preferences.all
         results.show(sections, keeping: kept)
-        results.isHidden = sections.isEmpty
-        emptyState.isHidden = !sections.isEmpty
+        // A preference change on a pushed screen refreshes root search, which stays hidden under the screen.
+        let isPushed = navigation.top != nil
+        results.isHidden = sections.isEmpty || isPushed
+        emptyState.isHidden = !sections.isEmpty || isPushed
+    }
+
+    private func refreshSearch() {
+        guard let list = navigation.top?.content as? ListScreenController else {
+            showResults()
+            return
+        }
+        list.filter(header.field.stringValue)
     }
 
     private func searchTextChanged() {
-        if let list = navigation.top?.content as? ListScreenController {
-            list.filter(header.field.stringValue)
-            list.results.displayIfNeeded()
-        } else {
-            showResults()
-            results.displayIfNeeded()
-        }
+        refreshSearch()
+        activeList?.displayIfNeeded()
         guard let event = NSApp.currentEvent, event.type == .keyDown else { return }
         let elapsed = (ProcessInfo.processInfo.systemUptime - event.timestamp) * 1000
         let length = header.field.stringValue.count
@@ -279,7 +283,19 @@ extension PanelController {
         return true
     }
 
+    /// ⌘↵ submits a form. Esc pops it here too, because a dropdown has no field editor to send `cancelOperation:`.
+    private func handleOnForm(_ shortcut: Shortcut) -> Bool {
+        guard let form = navigation.top?.content as? FormScreenController else { return false }
+        switch shortcut {
+        case .secondaryAction: form.submit()
+        case .escape: escape(searchHasText: false)
+        default: return false
+        }
+        return true
+    }
+
     private func handle(_ shortcut: Shortcut) -> Bool {
+        if handleOnForm(shortcut) { return true }
         switch shortcut {
         case .previousRow: activeList?.moveSelection(by: -1)
         case .nextRow: activeList?.moveSelection(by: 1)
@@ -289,8 +305,6 @@ extension PanelController {
         case .popToRoot: send(.popToRootRequested)
         case .toggleActionPanel: openActionPanel()
         case .toggleAboutMenu: aboutPill.showMenu()
-        case .secondaryAction where navigation.top?.content is FormScreenController:
-            (navigation.top?.content as? FormScreenController)?.submit()
         default: return run(ShortcutTable.keys(for: shortcut), on: activeList?.selectedItem)
         }
         return true
