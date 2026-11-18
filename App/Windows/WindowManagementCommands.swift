@@ -44,8 +44,9 @@ enum WindowManagementCommands {
 
 extension PanelController {
     /// The command acts on the frontmost app, read before the panel hides. The panel never activates Helm, so that
-    /// is the app under the panel, or Helm itself when its Settings window is in front.
-    func runWindowCommand(_ command: WindowCommand, id: CommandID, byHotkey: Bool) {
+    /// is the app under the panel, or Helm itself when its Settings window is in front. Returns whether it pushed
+    /// the permission screen.
+    func runWindowCommand(_ command: WindowCommand, id: CommandID, byHotkey: Bool) -> Bool {
         let target = NSWorkspace.shared.frontmostApplication?.processIdentifier
         guard PermissionCenter.isGranted(.accessibility) else {
             let screen = PermissionScreen(command: AllCommands.registry.commands[id], permission: .accessibility)
@@ -55,10 +56,10 @@ extension PanelController {
             }
             log.notice("window.command needs accessibility command=\(id.raw, privacy: .public)")
             push(screen, command: id, byHotkey: byHotkey)
-            if byHotkey { open() }
-            return
+            return true
         }
         apply(command, to: target)
+        return false
     }
 
     private func apply(_ command: WindowCommand, to pid: pid_t?) {

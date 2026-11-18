@@ -11,18 +11,24 @@ extension PanelController {
         navigation.top == nil ? header.field.stringValue : ""
     }
 
-    func openCommand(_ command: CommandID, byHotkey: Bool) {
+    /// Returns whether the command pushed a screen, which a no-view command such as Pick Color does not.
+    @discardableResult
+    func openCommand(_ command: CommandID, byHotkey: Bool) -> Bool {
+        if command == ColorCommands.pick {
+            log.notice("command.open command=\(command.raw, privacy: .public) hotkey=\(byHotkey)")
+            pickColor()
+            return false
+        }
         if let window = WindowManagementCommands.command(for: command) {
-            runWindowCommand(window, id: command, byHotkey: byHotkey)
-            return
+            return runWindowCommand(window, id: command, byHotkey: byHotkey)
         }
         guard let screen = quicklinkScreen(for: command) else {
             log.error("command.open unknown command=\(command.raw, privacy: .public)")
-            return
+            return false
         }
         log.notice("command.open command=\(command.raw, privacy: .public) hotkey=\(byHotkey)")
         push(screen, command: command, byHotkey: byHotkey)
-        if byHotkey { open() }
+        return true
     }
 
     func push(_ screen: any PushedScreen, command: CommandID, byHotkey: Bool = false) {
