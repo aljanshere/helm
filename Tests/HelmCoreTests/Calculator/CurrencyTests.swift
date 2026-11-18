@@ -12,7 +12,8 @@ struct CurrencyConversionTests {
     static let conversions: [(String, String)] = [
         ("100 usd in azn", "170 AZN"), ("100 USD to AZN", "170 AZN"), ("100usd in Azn", "170 AZN"),
         ("17 azn to usd", "10 USD"), ("1.5 eur in azn", "3.1875 AZN"), ("-8 eur to usd", "-10 USD"),
-        ("10 cup in usd", "0.416666666667 USD"), ("1 cup in ml", "240 mL")
+        ("10 cup in usd", "0.416666666667 USD"), ("1 cup in ml", "240 mL"), ("1e3 usd in azn", "1700 AZN"),
+        ("2 eur in usd", "2.5 USD"), ("\(String(repeating: "9", count: 400)) usd in azn", "Too large")
     ]
 
     static let notCurrency = ["100 usd in xyz", "100 abc to usd", "100 usd into azn", "usd in azn", "100 usd azn"]

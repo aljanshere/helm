@@ -51,7 +51,7 @@ enum Lexer {
     }
 
     /// `1e-20` is scientific notation, while `3e` with no exponent digits stays 3 × e.
-    private static func exponentEnd(_ bytes: [UInt8], from index: Int) -> Int {
+    static func exponentEnd(_ bytes: [UInt8], from index: Int) -> Int {
         guard index < bytes.count, bytes[index] | 0x20 == UInt8(ascii: "e") else { return index }
         var end = index + 1
         if end < bytes.count, bytes[end] == UInt8(ascii: "+") || bytes[end] == UInt8(ascii: "-") { end += 1 }

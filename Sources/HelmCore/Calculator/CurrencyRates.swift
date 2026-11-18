@@ -23,8 +23,10 @@ public struct CurrencyRates: Equatable, Sendable {
     func convert(_ query: String, at now: Date) -> CalcResult? {
         guard let conversion = Conversion(query), let sourceRate = perDollar[conversion.source.uppercased()],
               let targetRate = perDollar[conversion.target.uppercased()], sourceRate > 0 else { return nil }
+        let converted = conversion.value / sourceRate * targetRate
+        guard converted.isFinite else { return .error(.overflow) }
         return .currency(
-            conversion.value / sourceRate * targetRate, code: conversion.target.uppercased(),
+            converted, code: conversion.target.uppercased(),
             staleRatesDate: isDue(at: now) ? updatedAt : nil
         )
     }

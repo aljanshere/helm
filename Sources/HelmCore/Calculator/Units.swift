@@ -8,6 +8,7 @@ enum Units {
         // Built-in units are private subclasses, so compare families by base unit, not by dynamic type.
         guard type(of: unit).baseUnit() == type(of: target).baseUnit() else { return .error(.incompatibleUnits) }
         let converted = Measurement(value: conversion.value, unit: unit).converted(to: target).value
+        guard converted.isFinite else { return .error(.overflow) }
         return .quantity(converted, symbol: target.symbol)
     }
 
@@ -102,8 +103,12 @@ struct Conversion {
         guard words.count == 3 || words.count == 4, ["in", "to"].contains(words[words.count - 2].lowercased())
         else { return nil }
         let source = words[0..<words.count - 2].joined()
-        guard let nameStart = source.firstIndex(where: { !"-.0123456789".contains($0) }),
-              let value = Double(source[..<nameStart]) else { return nil }
+        let bytes = Array(source.utf8)
+        guard let digitsEnd = bytes.firstIndex(where: { !"-.0123456789".utf8.contains($0) }) else { return nil }
+        let nameOffset = Lexer.exponentEnd(bytes, from: digitsEnd)
+        guard nameOffset < bytes.count else { return nil }
+        let nameStart = source.utf8.index(source.startIndex, offsetBy: nameOffset)
+        guard let value = Double(source[..<nameStart]) else { return nil }
         self.value = value
         self.source = Substring(source[nameStart...])
         target = words[words.count - 1]
