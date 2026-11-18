@@ -67,10 +67,10 @@ extension PanelController {
     }
 
     override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) {
-        panel.dataSource = quickLook
+        MainActor.assumeIsolated { panel.dataSource = quickLook }
     }
 
     override func endPreviewPanelControl(_ panel: QLPreviewPanel!) {
-        panel.dataSource = nil
+        MainActor.assumeIsolated { panel.dataSource = nil }
     }
 }
