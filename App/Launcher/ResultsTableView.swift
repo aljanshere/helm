@@ -18,6 +18,8 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     var preferences: [ItemID: ItemPreferences] = [:]
     private var spareRows: [ResultRowView] = []
     private var spareHeaders: [SectionHeaderView] = []
+    /// Root search shows at most one Color row, so one view serves every query.
+    private lazy var colorRow = ColorRowView()
     var onSelectionChange: () -> Void = {}
     private var isReloading = false
 
@@ -119,7 +121,9 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     }
 
     func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
-        rows[row].item == nil ? Tokens.sectionHeaderHeight : Tokens.rowHeight
+        guard let item = rows[row].item else { return Tokens.sectionHeaderHeight }
+        if case .color = item.kind { return ColorRowView.height }
+        return Tokens.rowHeight
     }
 
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
@@ -129,6 +133,10 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
             view.configure(title)
             return view
         case .item(let item):
+            if case .color(let color) = item.kind {
+                colorRow.configure(color)
+                return colorRow
+            }
             let view = spareRows.popLast() ?? ResultRowView()
             view.configure(item, preferences: preferences[item.id])
             view.showsRunning = isRunning(item)

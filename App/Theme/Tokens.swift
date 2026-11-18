@@ -46,6 +46,7 @@ enum Tokens {
     @MainActor static let actionText = textAttributes(size: 12, color: textPrimary)
     @MainActor static let keycapText = textAttributes(size: 10, color: textSecondary)
     @MainActor static let errorText = textAttributes(size: 13, color: red)
+    @MainActor static let colorHexText = textAttributes(size: 20, color: textPrimary)
 
     private static func textAttributes(size: CGFloat, color: NSColor) -> [NSAttributedString.Key: Any] {
         let paragraph = NSMutableParagraphStyle()
