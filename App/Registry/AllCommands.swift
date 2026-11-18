@@ -2,6 +2,7 @@ import HelmCore
 
 enum AllCommands {
     static let registry = CommandRegistry(tables: [
-        QuicklinkCommands.table, WindowManagementCommands.table, ColorCommands.table
+        QuicklinkCommands.table, WindowManagementCommands.table, ColorCommands.table,
+        EmojiCommands.table
     ])
 }

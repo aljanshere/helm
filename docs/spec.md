@@ -432,7 +432,9 @@ When the panel hides, Helm schedules a pop to root. The delay starts as the time
 | ⌥Space | Toggle the launcher (default, configurable) |
 | ↵ | Primary action |
 | ⌘↵ | Secondary action |
+| ⇧⌘↵ | Third action, such as Paste and Keep Window Open |
 | ↑, ↓, ⌃P, ⌃N | Previous or next row |
+| ←, → | Previous or next cell in a grid; elsewhere the field moves its cursor |
 | ⌘↑, ⌘↓ | Previous or next section |
 | Esc | See the Escape table |
 | ⌘Esc | Pop to root |
@@ -651,7 +653,7 @@ H12 ships these choices, each [U], not measured live in the target app:
 - The grid is an `NSCollectionView`. Helm draws one emoji at launch to load the emoji font, so the first grid open does not wait for font fallback.
 - No skin tone picker in v1.
 
-**Paste into the previous app.** `PasteService` writes the value to the general pasteboard, hides the panel, waits until the previous app's window is key, and posts ⌘V with `CGEvent`. Posting events needs Accessibility. Without it, Paste pushes the same permission screen as window management, and Copy still works. Snippet expansion asks `PasteService` to restore the previous pasteboard contents 300 ms after the paste, and marks its own write with `org.nspasteboard.TransientType` so clipboard history skips it.
+**Paste into the previous app.** `PasteService` writes the value to the general pasteboard, hides the panel, waits until the previous app's window is key, and posts ⌘V with `CGEvent`. Posting events needs Accessibility. Without it, Paste pushes the same permission screen as window management, and Copy still works. Every paste leaves the clipboard as it was: `PasteService` marks its write with `org.nspasteboard.TransientType` so clipboard history skips it, and restores the previous pasteboard contents 300 ms after ⌘V. It skips the restore when another write landed in between, so a newer copy is never lost. Paste and Keep Window Open shows the panel again after the restore, so the ⌘V reaches the previous app first.
 
 ### File search
 
