@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import HelmCore
 import os
 
 /// Pastes text into another app by writing it to the general pasteboard and posting ⌘V. Posting needs Accessibility,
@@ -12,19 +13,20 @@ enum PasteService {
     private static let restoreDelay: Duration = .milliseconds(300)
     private static let focusTimeout: TimeInterval = 1
     private static let focusPoll: Duration = .milliseconds(10)
+    private static var pendingRestore = PasteRestore<[[NSPasteboard.PasteboardType: Data]]>()
 
     /// Call after the panel hid. Returns, once the pasteboard is restored, false when `app` never became frontmost
     /// with Helm's windows out of key.
     @discardableResult
     static func paste(_ text: String, into app: NSRunningApplication) async -> Bool {
         let pasteboard = NSPasteboard.general
-        let saved = savedItems(of: pasteboard)
+        let saved = pendingRestore.contentsToSave(changeCount: pasteboard.changeCount) { savedItems(of: pasteboard) }
         pasteboard.clearContents()
         // The transient mark tells clipboard history to skip this write.
         pasteboard.declareTypes([.string, transientType], owner: nil)
         pasteboard.setString(text, forType: .string)
         pasteboard.setData(Data(), forType: transientType)
-        let written = pasteboard.changeCount
+        let ticket = pendingRestore.wrote(saved, changeCount: pasteboard.changeCount)
         if !app.isActive { app.activate() }
         let isKey = await waitUntilKey(app)
         if isKey {
@@ -34,7 +36,7 @@ enum PasteService {
             log.error("paste.failed app=\(app.bundleIdentifier ?? "none", privacy: .public) never became key")
         }
         try? await Task.sleep(for: restoreDelay)
-        restore(saved, to: pasteboard, ifStill: written)
+        restore(pendingRestore.finish(ticket, changeCount: pasteboard.changeCount), to: pasteboard)
         return isKey
     }
 
@@ -65,11 +67,11 @@ enum PasteService {
         }
     }
 
-    /// Skipped when something else wrote the pasteboard since the paste, so a newer copy is never lost.
-    private static func restore(_ saved: [[NSPasteboard.PasteboardType: Data]], to pasteboard: NSPasteboard,
-                                ifStill written: Int) {
-        guard pasteboard.changeCount == written else {
-            log.notice("paste.restore skipped: pasteboard changed")
+    /// `saved` is nil when a newer paste owns the restore or another app wrote the pasteboard, so a newer copy is
+    /// never lost.
+    private static func restore(_ saved: [[NSPasteboard.PasteboardType: Data]]?, to pasteboard: NSPasteboard) {
+        guard let saved else {
+            log.notice("paste.restore skipped")
             return
         }
         pasteboard.clearContents()
