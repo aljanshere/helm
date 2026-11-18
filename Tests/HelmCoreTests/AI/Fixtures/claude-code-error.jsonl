@@ -1,0 +1,2 @@
+{"type":"system","subtype":"init","cwd":"/Users/me","session_id":"0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e","tools":[],"mcp_servers":[],"model":"claude-sonnet-5","permissionMode":"default","apiKeySource":"none"}
+{"type":"result","subtype":"error_during_execution","is_error":true,"duration_ms":40,"num_turns":0,"result":"API Error: 529 Overloaded","session_id":"0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e"}

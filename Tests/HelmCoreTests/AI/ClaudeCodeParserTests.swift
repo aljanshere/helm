@@ -1,0 +1,68 @@
+import Foundation
+import HelmCore
+import Testing
+
+struct ClaudeCodeParserTests {
+    @Test func toolUseRunCapturesSessionTextAndToolRow() {
+        expectSameEventsForEverySplit(ClaudeCodeStreamParser(), aiFixture("claude-code-tool-use.jsonl"), [
+            .session(id: "9f2c1d4e-7a3b-4c5d-8e6f-0a1b2c3d4e5f"),
+            .textDelta("Baxıram "),
+            .toolUse(name: "Bash", input: #"{"command":"ls","description":"List files"}"#),
+            .textDelta("🙂 bir fayl var."),
+            .finished
+        ])
+    }
+
+    @Test func errorResultFailsTheReply() {
+        expectSameEventsForEverySplit(ClaudeCodeStreamParser(), aiFixture("claude-code-error.jsonl"), [
+            .session(id: "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e"),
+            .failed("API Error: 529 Overloaded")
+        ])
+    }
+
+    @Test func nonZeroExitFailsWithLastStderrLine() {
+        let stderr = "Warning: something\nError: Invalid model name\n"
+        #expect(ClaudeCodeStreamParser.exited(status: 1, stderr: stderr) == .failed("Error: Invalid model name"))
+        #expect(ClaudeCodeStreamParser.exited(status: 2, stderr: "") == .failed("claude exited with status 2"))
+        #expect(ClaudeCodeStreamParser.exited(status: 0, stderr: stderr) == nil)
+    }
+
+    @Test func secondMessageResumesTheSessionWithOnlyTheNewPrompt() throws {
+        let provider = ClaudeCodeProvider(
+            executable: URL(fileURLWithPath: "/usr/local/bin/claude"),
+            workingDirectory: URL(fileURLWithPath: "/tmp")
+        )
+        let history = [
+            ChatTurn(role: .user, text: "first"),
+            ChatTurn(role: .assistant, text: "reply"),
+            ChatTurn(role: .user, text: "-second")
+        ]
+        let invocation = provider.invocation(history: history, sessionID: "abc")
+        guard case let .process(_, arguments, directory, input) = invocation else {
+            Issue.record("Claude Code must run a process")
+            return
+        }
+        #expect(arguments.contains("-p"))
+        #expect(arguments.split(separator: "--output-format").last?.first == "stream-json")
+        #expect(arguments.split(separator: "--resume").last?.first == "abc")
+        #expect(!arguments.contains("-second"))
+        #expect(input == Data("-second".utf8))
+        #expect(directory.path == "/tmp")
+
+        guard case let .process(_, firstArguments, _, _) = provider.invocation(history: [history[0]], sessionID: nil)
+        else {
+            Issue.record("Claude Code must run a process")
+            return
+        }
+        #expect(!firstArguments.contains("--resume"))
+    }
+
+    @Test func subagentMessagesStayOutOfTheTranscript() {
+        expectSameEventsForEverySplit(ClaudeCodeStreamParser(), aiFixture("claude-code-subagent.jsonl"), [
+            .session(id: "5d6e7f80-1a2b-4c3d-9e8f-7a6b5c4d3e2f"),
+            .toolUse(name: "Task", input: #"{"prompt":"count files"}"#),
+            .textDelta("Üç fayl."),
+            .finished
+        ])
+    }
+}

@@ -1,0 +1,7 @@
+{"type":"system","subtype":"init","cwd":"/Users/me","session_id":"5d6e7f80-1a2b-4c3d-9e8f-7a6b5c4d3e2f","tools":["Task","Bash"],"mcp_servers":[],"model":"claude-sonnet-5","permissionMode":"default","apiKeySource":"none"}
+{"type":"assistant","message":{"id":"msg_1","type":"message","role":"assistant","content":[{"type":"tool_use","id":"toolu_task","name":"Task","input":{"prompt":"count files"}}]},"session_id":"5d6e7f80-1a2b-4c3d-9e8f-7a6b5c4d3e2f","parent_tool_use_id":null}
+{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"subagent thinking"}},"session_id":"5d6e7f80-1a2b-4c3d-9e8f-7a6b5c4d3e2f","parent_tool_use_id":"toolu_task"}
+{"type":"assistant","message":{"id":"msg_sub","type":"message","role":"assistant","content":[{"type":"text","text":"subagent thinking"},{"type":"tool_use","id":"toolu_sub","name":"Bash","input":{"command":"ls | wc -l"}}]},"session_id":"5d6e7f80-1a2b-4c3d-9e8f-7a6b5c4d3e2f","parent_tool_use_id":"toolu_task"}
+{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_task","content":"3"}]},"session_id":"5d6e7f80-1a2b-4c3d-9e8f-7a6b5c4d3e2f","parent_tool_use_id":null}
+{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Üç fayl."}},"session_id":"5d6e7f80-1a2b-4c3d-9e8f-7a6b5c4d3e2f","parent_tool_use_id":null}
+{"type":"result","subtype":"success","is_error":false,"duration_ms":900,"num_turns":3,"result":"Üç fayl.","session_id":"5d6e7f80-1a2b-4c3d-9e8f-7a6b5c4d3e2f"}

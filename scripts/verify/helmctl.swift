@@ -29,6 +29,8 @@ struct Options {
     var keys: String?
     var hotkey: String?
     var fallback = false
+    /// `NAME=value` pairs `launch` passes to Helm, such as `HELM_AI_BASE_URL`.
+    var environment: [String] = []
 
     init(_ arguments: [String]) {
         var rest = arguments[...]
@@ -44,9 +46,16 @@ struct Options {
             "--data": \.dataDirectory, "--into": \.into, "--type": \.thenType, "--script": \.script, "--key": \.keys,
             "--hotkey": \.hotkey
         ]
+        let countFlags: [String: WritableKeyPath<Options, Int>] = [
+            "--aliases": \.aliases, "--favorites": \.favorites, "--count": \.seedCount
+        ]
         while let word = rest.popFirst() {
             if let flag = textFlags[word] {
                 self[keyPath: flag] = value(of: word)
+                continue
+            }
+            if let flag = countFlags[word] {
+                self[keyPath: flag] = Int(number(of: word))
                 continue
             }
             switch word {
@@ -54,9 +63,7 @@ struct Options {
             case "--seconds": seconds = number(of: word)
             case "--gap-ms": gap = number(of: word) / 1000
             case "--n": count = Int(number(of: word).rounded(.up))
-            case "--aliases": aliases = Int(number(of: word))
-            case "--favorites": favorites = Int(number(of: word))
-            case "--count": seedCount = Int(number(of: word))
+            case "--env": environment.append(value(of: word))
             default: words.append(word)
             }
         }
@@ -175,7 +182,7 @@ func readyLine(stream: Process, pipe: Pipe, timeout: TimeInterval) -> LogEntry? 
 }
 
 func launch(_ options: Options) {
-    guard options.words.count == 2 else { fail("usage: helmctl launch <Helm.app> --data <dir>") }
+    guard options.words.count == 2 else { fail("usage: helmctl launch <Helm.app> --data <dir> [--env NAME=value]...") }
     let app = options.words[1]
     guard let bundleID = Bundle(path: app)?.bundleIdentifier else { fail("\(app) is not an app bundle") }
     guard let dataDirectory = options.dataDirectory else { fail("launch needs --data <dir>") }
@@ -194,8 +201,8 @@ func launch(_ options: Options) {
     let start = Date()
     run("/usr/bin/open", [
         "-n", "--env", "HELM_DATA_DIR=\(dataDirectory)",
-        "--env", "HELM_LAUNCHER_HOTKEY=\(launcherHotkey)", app
-    ])
+        "--env", "HELM_LAUNCHER_HOTKEY=\(launcherHotkey)"
+    ] + options.environment.flatMap { ["--env", $0] } + [app])
     guard let entry = readyLine(stream: stream, pipe: pipe, timeout: 15) else {
         fail("no launcher.ready line within 15 s")
     }
@@ -373,12 +380,12 @@ enum Helmctl {
         let commands: [String: (Options) -> Void] = [
             "launch": launch, "quit": { emit(quit($0.bundleID)) }, "teardown": teardown, "snap": snap,
             "hotkey": hotkey, "key": key, "type": type, "click": click, "warp": warp, "activate": activate,
-            "ax": ax, "shot": shot, "pb": pasteboard, "watch": watch, "perf idle": perfIdle,
+            "ax": ax, "shot": shot, "pb": pasteboard, "watch": watch, "perf idle": perfIdle, "caret": caret,
             "perf hotkey": perfHotkey, "perf keystroke": perfKeystroke, "perf cmdk": perfCmdK,
             "perf settings": perfSettings, "appearance": appearance, "press": press, "seed prefs": seedPreferences,
             "seed quicklinks": seedQuicklinks, "perf push": perfPush, "perf argfocus": perfArgFocus, "drag": drag,
             "swatch": swatch, "perf sampler": perfSampler, "windows": windows, "perf window": perfWindow,
-            "hid mapping": hidMapping, "capslock": capsLock, "tap listen": tapListen, "caret": caret
+            "hid mapping": hidMapping, "capslock": capsLock, "tap listen": tapListen, "perf ai": perfAI
         ]
         let argv = UnsafeBufferPointer(start: CommandLine.unsafeArgv, count: Int(CommandLine.argc)).dropFirst()
         guard let arguments = utf8Arguments(argv) else { fail("an argument is not valid UTF-8 text") }

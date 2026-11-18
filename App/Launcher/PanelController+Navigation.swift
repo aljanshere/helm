@@ -11,8 +11,8 @@ extension PanelController {
         navigation.top == nil ? header.field.stringValue : ""
     }
 
-    /// Returns whether the command pushed a screen, which a no-view command such as Pick Color or Restart does not.
-    /// `didRun` follows only a command that runs, so a cancelled confirmation records no visit.
+    /// Returns whether the command pushed a screen, which a no-view command such as Pick Color, Restart, or AI Chat
+    /// does not. `didRun` follows only a command that runs, so a cancelled confirmation records no visit.
     /// A fallback passes the root search text as `query`, which the screen opens with in its field.
     @discardableResult
     func openCommand(
@@ -27,6 +27,7 @@ extension PanelController {
             runNotesCommand(notesCommand)
             return false
         }
+        if openAICommand(command, query: query) { return false }
         if command == ColorCommands.pick {
             log.notice("command.open command=\(command.raw, privacy: .public) hotkey=\(byHotkey)")
             pickColor()

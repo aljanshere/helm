@@ -7,7 +7,10 @@ enum MainMenu {
         let helm = NSMenu(title: "Helm")
         helm.items = [AboutMenu.settingsItem(), .separator(), AboutMenu.quitItem()]
         let file = NSMenu(title: "File")
-        file.items = [NSMenuItem(title: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")]
+        file.items = [
+            NSMenuItem(title: "New Chat", action: #selector(AIChatWindowController.newChat(_:)), keyEquivalent: "n"),
+            NSMenuItem(title: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        ]
         let edit = NSMenu(title: "Edit")
         edit.items = [
             NSMenuItem(title: "Undo", action: Selector(("undo:")), keyEquivalent: "z"),

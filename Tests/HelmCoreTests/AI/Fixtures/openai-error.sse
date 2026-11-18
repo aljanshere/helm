@@ -1,0 +1,4 @@
+data: {"id":"gen-1","object":"chat.completion.chunk","created":1694268190,"model":"some/model","choices":[{"index":0,"delta":{"content":"Half"},"finish_reason":null}]}
+
+data: {"error":{"message":"Rate limit reached","code":429}}
+

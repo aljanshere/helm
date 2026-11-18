@@ -12,14 +12,15 @@ struct QuicklinksRepositoryTests {
         try Migrations.migrator.migrate(database, upTo: "quicklinks_v1")
     }
 
-    @Test func aFreshInstallSeedsSearchGoogleAsTheOnlyFallbackOnce() throws {
+    @Test func aFreshInstallSeedsSearchGoogleAsTheFirstFallbackOnce() throws {
         try Migrations.migrator.migrate(database)
         try Migrations.migrator.migrate(database)
         let seeded = try QuicklinksRepository(database).all
         #expect(seeded.map(\.name) == ["Search Google"])
         #expect(seeded.first?.link == "https://www.google.com/search?q={argument name=\"query\"}")
         let fallbacks = try PreferencesRepository(database).all.values.filter { $0.fallbackOrder != nil }
-        #expect(fallbacks.map(\.item) == seeded.map(\.itemID))
+            .sorted { ($0.fallbackOrder ?? 0) < ($1.fallbackOrder ?? 0) }
+        #expect(fallbacks.map(\.item) == seeded.map(\.itemID) + [ChatRepository.askAIItemID])
     }
 
     @Test func insertRoundTripsThroughANewRepository() throws {
