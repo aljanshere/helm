@@ -1,0 +1,10 @@
+#4FA3F8
+#fff
+rgb(79, 163, 248)
+hsl(210, 100%, 50%)
+#ggg
+safari
+calendar
+rgba(255, 99, 99, 0.5)
+notes
+#FF6363

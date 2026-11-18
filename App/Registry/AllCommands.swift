@@ -1,5 +1,5 @@
 import HelmCore
 
 enum AllCommands {
-    static let registry = CommandRegistry(tables: [QuicklinkCommands.table, NotesCommand.table])
+    static let registry = CommandRegistry(tables: [QuicklinkCommands.table, ColorCommands.table, NotesCommand.table])
 }
