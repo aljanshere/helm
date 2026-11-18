@@ -184,6 +184,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     private func hide() {
         panel.removeChildWindow(actionPanel)
         actionPanel.orderOut(nil)
+        actionList.closeEditor()
         toast.dismiss()
         panel.ignoresMouseEvents = true
         panel.alphaValue = 0
@@ -260,7 +261,9 @@ extension PanelController {
         return true
     }
 
+    /// An inline editor gets every key first, and its recorder refuses the reserved combos itself.
     private func handleActionPanelKeys(_ keys: KeyCombo) -> Bool {
+        guard !actionList.isEditing else { return false }
         if ShortcutTable.shortcut(for: keys) == .toggleActionPanel {
             closeActionPanel()
             return true
@@ -286,6 +289,8 @@ extension PanelController {
         panel.makeKey()
         panel.removeChildWindow(actionPanel)
         actionPanel.orderOut(nil)
+        // Dropping the editor stops its recorder's pending save, so hidden keys never save later.
+        actionList.closeEditor()
     }
 
     private func run(_ action: Action, on item: RootItem) {

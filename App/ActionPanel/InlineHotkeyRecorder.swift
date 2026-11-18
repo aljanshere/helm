@@ -4,6 +4,7 @@ import HelmCore
 final class InlineHotkeyRecorder: NSView {
     enum Outcome {
         case saved
+        case failed
         case taken(owner: String, canOverwrite: Bool)
     }
 
@@ -27,6 +28,11 @@ final class InlineHotkeyRecorder: NSView {
         recorder.setAccessibilityLabel("Hotkey")
         recorder.onEnd = {}
         recorder.onEscape = { [unowned self] in onBack() }
+        recorder.onKey = { [unowned self] in
+            pending = nil
+            overwrite.isHidden = true
+            showMessage(Self.hint, isError: false)
+        }
         overwrite.target = self
         overwrite.action = #selector(overwritePressed)
         overwrite.bezelStyle = .push
@@ -66,12 +72,20 @@ final class InlineHotkeyRecorder: NSView {
     }
 
     private func show(_ outcome: Outcome, for combo: KeyCombo?) -> Bool {
-        guard case .taken(let owner, let canOverwrite) = outcome, let combo else { return true }
-        pending = canOverwrite ? combo : nil
-        recorder.showConflict(combo)
-        showMessage("Used by \(owner)", isError: true)
-        overwrite.isHidden = !canOverwrite
-        return false
+        switch outcome {
+        case .saved:
+            return true
+        case .failed:
+            showMessage("Failed to Save", isError: true)
+            return false
+        case .taken(let owner, let canOverwrite):
+            guard let combo else { return true }
+            pending = canOverwrite ? combo : nil
+            recorder.showConflict(combo)
+            showMessage("Used by \(owner)", isError: true)
+            overwrite.isHidden = !canOverwrite
+            return false
+        }
     }
 
     private func showMessage(_ text: String, isError: Bool) {

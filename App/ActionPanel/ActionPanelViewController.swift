@@ -116,6 +116,8 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
         resize(to: height)
     }
 
+    var isEditing: Bool { editor != nil }
+
     func closeEditor() {
         guard let editor else { return }
         editor.removeFromSuperview()

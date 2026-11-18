@@ -128,18 +128,19 @@ extension PanelController {
                     """)
                 return .taken(owner: owner.name, canOverwrite: owner.canOverwrite)
             }
-            saveHotkey(combo, for: item.id)
-            return .saved
+            return saveHotkey(combo, for: item.id) ? .saved : .failed
         }
         editor.onBack = { [unowned self] in actionList.closeEditor() }
         editor.onOverwrite = { [unowned self] combo in saveHotkey(combo, for: item.id) }
         actionList.showEditor(editor, height: InlineHotkeyRecorder.height)
     }
 
-    private func saveHotkey(_ combo: KeyCombo?, for item: ItemID) {
-        guard setHotkey(combo, for: item) else { return }
+    @discardableResult
+    private func saveHotkey(_ combo: KeyCombo?, for item: ItemID) -> Bool {
+        guard setHotkey(combo, for: item) else { return false }
         let keys = combo?.description ?? "none"
         log.notice("hotkey.saved item=\(item.raw, privacy: .public) keys=\(keys, privacy: .public)")
         DispatchQueue.main.async { [self] in closeActionPanel() }
+        return true
     }
 }

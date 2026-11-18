@@ -21,6 +21,7 @@ final class RecorderField: NSView {
 
     var onEscape: (() -> Void)?
     var onEnd: (() -> Void)?
+    var onKey: () -> Void = {}
 
     private let onSave: (KeyCombo?) -> Bool
     private let caps = NSStackView()
@@ -91,6 +92,7 @@ final class RecorderField: NSView {
         keyObservers.forEach(NotificationCenter.default.removeObserver)
         keyObservers = []
         guard let newWindow else {
+            saveTimer?.invalidate()
             setRecording(false)
             return
         }
@@ -135,7 +137,10 @@ final class RecorderField: NSView {
     }
 
     private func receive(_ event: HotkeyRecorderModel.Event) {
-        if case .key = event { conflict = nil }
+        if case .key = event {
+            conflict = nil
+            onKey()
+        }
         let previous = model.saved
         if model.receive(event, at: Date()), !onSave(model.saved) {
             model = HotkeyRecorderModel(saved: previous)
