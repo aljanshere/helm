@@ -20,6 +20,8 @@ targets:
     dependencies:
       - package: Helm
         product: HelmCore
+      - package: Helm
+        product: NotesUI
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.aljan.helm

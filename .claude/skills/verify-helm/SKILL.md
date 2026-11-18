@@ -64,6 +64,7 @@ All input goes through `helmctl` and lands in the VM. `--bundle-id <id>` works o
 | `helmctl seed prefs --data <dir> --aliases <n> --favorites <n>` | Writes aliases and favorites into a data folder Helm already opened once. |
 | `helmctl seed quicklinks --data <dir> --count <n> [--fallback]` | Writes quicklinks into a data folder Helm already opened once. `--fallback` gives each one argument, the alias `fb<i>`, and a fallback order. |
 | `helmctl perf hotkey\|cmdk\|settings\|push\|argfocus --n <count>`, `perf keystroke --script <file>`, `perf idle --seconds <n>` | Timing and resource probes as JSON with p50 and p95. |
+| `helmctl perf window --hotkey <combo> --n <count>` | Times the hotkey to the Helm window it shows, such as `opt+n` for notes, after one untimed open. |
 | `helmctl swatch <RRGGBB> <x> <y> [--seconds <n>]` | Shows a solid sRGB square from the driver process for Pick Color to read. Run it in the background. |
 | `helmctl windows` | Every on-screen window with its owner process name, as JSON. |
 | `helmctl perf sampler --n <count>` | ↵ on Pick Color to the loupe on screen, then Esc, as JSON with p50 and p95. |

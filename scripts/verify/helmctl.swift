@@ -10,6 +10,8 @@ let panelLayer = 8
 let hudLayer = 101
 let actionPanelTitle = "Actions"
 let alertTitle = "Confirm"
+let notesTitle = "Notes"
+let notesLayer = 3
 
 struct Options {
     var words: [String] = []
@@ -25,6 +27,7 @@ struct Options {
     var gap = 0.0
     var script: String?
     var keys: String?
+    var hotkey: String?
     var fallback = false
 
     init(_ arguments: [String]) {
@@ -38,7 +41,8 @@ struct Options {
             return number
         }
         let textFlags: [String: WritableKeyPath<Options, String?>] = [
-            "--data": \.dataDirectory, "--into": \.into, "--type": \.thenType, "--script": \.script, "--key": \.keys
+            "--data": \.dataDirectory, "--into": \.into, "--type": \.thenType, "--script": \.script, "--key": \.keys,
+            "--hotkey": \.hotkey
         ]
         while let word = rest.popFirst() {
             if let flag = textFlags[word] {
@@ -273,6 +277,10 @@ func panelOnScreen(_ pid: Int?) -> Bool {
     pid.flatMap(panel(of:))?.isOnScreen ?? false
 }
 
+func notesOnScreen(_ pid: Int?) -> Bool {
+    windowRecords(.optionOnScreenOnly).contains { $0.ownerPID == pid && $0.name == notesTitle }
+}
+
 func frontmostBundleID() -> String {
     NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""
 }
@@ -369,8 +377,8 @@ enum Helmctl {
             "perf hotkey": perfHotkey, "perf keystroke": perfKeystroke, "perf cmdk": perfCmdK,
             "perf settings": perfSettings, "appearance": appearance, "press": press, "seed prefs": seedPreferences,
             "seed quicklinks": seedQuicklinks, "perf push": perfPush, "perf argfocus": perfArgFocus, "drag": drag,
-            "swatch": swatch, "perf sampler": perfSampler, "windows": windows, "hid mapping": hidMapping,
-            "capslock": capsLock, "tap listen": tapListen
+            "swatch": swatch, "perf sampler": perfSampler, "windows": windows, "perf window": perfWindow,
+            "hid mapping": hidMapping, "capslock": capsLock, "tap listen": tapListen
         ]
         let argv = UnsafeBufferPointer(start: CommandLine.unsafeArgv, count: Int(CommandLine.argc)).dropFirst()
         guard let arguments = utf8Arguments(argv) else { fail("an argument is not valid UTF-8 text") }

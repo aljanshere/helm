@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let policy = ActivationPolicy()
     private let statusItem = StatusItemController()
     private var panelController: PanelController?
+    private var notes: NotesController?
     private var hotkeyCenter: HotkeyCenter?
     private var settings: SettingsStore?
     private var settingsWindow: SettingsWindowController?
@@ -45,6 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             preferences = try PreferencesRepository(database)
             quicklinks = try QuicklinksRepository(database)
             currency = try CurrencyRatesRepository(database)
+            notes = try NotesController(dataDirectory: dataDirectory)
         } catch {
             exitWithFault("data directory failed: \(error.localizedDescription)")
         }
@@ -63,11 +65,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             hotkeys: center, settings: settings, policy: policy
         )
         WindowManagementCommands.forgetWindowsOfQuitApps()
-        panelController?.search.rates = currency?.rates
-        // After a failed fetch, each panel show retries, and the repository holds retries to one an hour.
-        panelController?.onShow = { [unowned self] in refreshCurrency() }
-        refreshCurrency()
+        startCurrency()
         self.settings = settings
+        panelController?.onNotesCommand = { [unowned self] in notes?.run($0) }
         // A crash leaves the mapping set, so every launch puts it back in line with the setting.
         hyperKey.apply(enabled: settings.value(.hyperKeyEnabled), includeShift: settings.value(.hyperKeyIncludeShift))
         // With no working hotkey, the menu bar item is the way into Settings to pick another one.
@@ -124,6 +124,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return false
         }
         return true
+    }
+
+    private func startCurrency() {
+        panelController?.search.rates = currency?.rates
+        // After a failed fetch, each panel show retries, and the repository holds retries to one an hour.
+        panelController?.onShow = { [unowned self] in refreshCurrency() }
+        refreshCurrency()
     }
 
     /// Single-flight: a refresh asked for while one runs is dropped, so two fetches never overlap.
@@ -186,11 +193,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panelController?.open()
     }
 
+    @objc func toggleNotes(_ sender: Any?) {
+        notes?.run(.toggle)
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        notes?.terminate(sender) ?? .terminateNow
+    }
+
     @objc func openSettings(_ sender: Any?) {
         guard let controller = settingsWindow ?? makeSettingsWindow() else { return }
         settingsWindow = controller
         policy.update { $0.open("settings") }
-        panelController?.close()
+        panelController?.closeForHelmWindow()
         controller.showWindow(nil)
         // AppKit counts Helm active until the hidden launcher hands focus back, and until then it sends no
         // activation. Plain `activate()` then defers to the app the user was in, so Settings would open behind it.
@@ -268,7 +283,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         appLog.fault("\(message, privacy: .public)")
         exit(1)
     }
+}
 
+extension AppDelegate {
     private static func millisecondsSinceProcessStart() -> Int {
         var info = kinfo_proc()
         var size = MemoryLayout<kinfo_proc>.stride
@@ -278,9 +295,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let started = Double(start.tv_sec) + Double(start.tv_usec) / 1_000_000
         return Int((Date().timeIntervalSince1970 - started) * 1000)
     }
-}
 
-extension AppDelegate {
     private func logPermissions() {
         appLog.notice("""
             permissions accessibility=\(AXIsProcessTrusted()) \
