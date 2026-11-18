@@ -13,6 +13,9 @@ struct AXWindow {
 
     init?(focusedIn pid: pid_t) {
         let app = AXUIElementCreateApplication(pid)
+        // A hung app would block the main thread for the default 6 s on every Accessibility call. The system-wide
+        // element sets the timeout for every element, including the windows Restore remembers.
+        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 1)
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute as CFString, &value) == .success,
               let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
