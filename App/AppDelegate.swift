@@ -283,7 +283,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         appLog.fault("\(message, privacy: .public)")
         exit(1)
     }
+}
 
+extension AppDelegate {
     private static func millisecondsSinceProcessStart() -> Int {
         var info = kinfo_proc()
         var size = MemoryLayout<kinfo_proc>.stride
@@ -293,9 +295,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let started = Double(start.tv_sec) + Double(start.tv_usec) / 1_000_000
         return Int((Date().timeIntervalSince1970 - started) * 1000)
     }
-}
 
-extension AppDelegate {
     private func logPermissions() {
         appLog.notice("""
             permissions accessibility=\(AXIsProcessTrusted()) \
