@@ -170,7 +170,7 @@ func shot(_ options: Options) {
     guard options.words.count == 2 else { fail("usage: helmctl shot <out.png> [--into <bundle id>]") }
     let out = options.words[1]
     let owner = options.into.map { helmProcesses($0).first.map { Int($0.processIdentifier) } } ?? helmPID(options)
-    let layers = options.into == nil ? [panelLayer, hudLayer] : [0]
+    let layers = options.into == nil ? [0, panelLayer, hudLayer] : [0]
     guard let owner else { fail("no on-screen window to capture") }
     let windows = windowRecords(.optionOnScreenOnly).filter { $0.ownerPID == owner && layers.contains($0.layer) }
     guard let first = windows.first else { fail("no on-screen window to capture") }

@@ -53,8 +53,8 @@ All input goes through `helmctl` and lands in the VM. `--bundle-id <id>` works o
 | `helmctl press <ax id or title>` | AX-presses a Helm element, for example `helm.statusItem`. |
 | `helmctl snap` | JSON of Helm's windows, panel frame, frontmost app, pointer screen. |
 | `helmctl ax panel` / `helmctl ax app <bundle id>` | Accessibility tree as JSON. Read the search text from the `helm.search` element. |
-| `helmctl shot <abs path.png> [--into <bundle id>]` | Captures Helm's on-screen windows (or that app's front window) and copies the PNG to the same path on the host. Fails with "no on-screen window to capture" when the panel is hidden. |
-| `scripts/verify/vm shot <path.png>` | The whole VM screen, saved on the host. Use it for windows `helmctl shot` skips, such as Settings. |
+| `helmctl shot <abs path.png> [--into <bundle id>]` | Captures Helm's on-screen windows (panel, HUD, and Settings), or that app's front window, and copies the PNG to the same path on the host. Fails with "no on-screen window to capture" when no Helm window shows. |
+| `scripts/verify/vm shot <path.png>` | The whole VM screen, saved on the host. |
 | `helmctl pb get` / `helmctl pb set <text>` | Reads or writes the VM's general pasteboard. |
 | `helmctl appearance dark\|light` | Sets the system appearance. Teardown puts it back. |
 | `helmctl seed prefs --data <dir> --aliases <n> --favorites <n>` | Writes aliases and favorites into a data folder Helm already opened once. |
