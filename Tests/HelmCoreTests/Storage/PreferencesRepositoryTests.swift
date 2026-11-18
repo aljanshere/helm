@@ -40,16 +40,31 @@ struct PreferencesRepositoryTests {
 
     @Test func movingAFavoriteSwapsItWithItsNeighborAndStopsAtTheEnds() throws {
         let repository = try PreferencesRepository(database)
+        let all: Set = [calculator, chess, notes]
         for item in [calculator, chess, notes] { try repository.toggleFavorite(item) }
 
-        #expect(try repository.moveFavorite(notes, by: -1))
+        #expect(try repository.moveFavorite(notes, by: -1, among: all))
         #expect(repository.favorites == [calculator, notes, chess])
-        #expect(try repository.moveFavorite(notes, by: -1))
+        #expect(try repository.moveFavorite(notes, by: -1, among: all))
         #expect(repository.favorites == [notes, calculator, chess])
-        #expect(try !repository.moveFavorite(notes, by: -1))
-        #expect(try repository.moveFavorite(calculator, by: 1))
+        #expect(try !repository.moveFavorite(notes, by: -1, among: all))
+        #expect(try repository.moveFavorite(calculator, by: 1, among: all))
         #expect(try PreferencesRepository(database).favorites == [notes, chess, calculator])
-        #expect(try !repository.moveFavorite(calculator, by: 1))
+        #expect(try !repository.moveFavorite(calculator, by: 1, among: all))
+    }
+
+    @Test func movingAFavoriteSkipsHiddenFavorites() throws {
+        let repository = try PreferencesRepository(database)
+        for item in [calculator, chess, notes] { try repository.toggleFavorite(item) }
+        let visible: Set = [calculator, notes]
+
+        #expect(try repository.moveFavorite(notes, by: -1, among: visible))
+        #expect(repository.favorites.filter(visible.contains) == [notes, calculator])
+        #expect(try !repository.moveFavorite(notes, by: -1, among: visible))
+        #expect(try repository.moveFavorite(notes, by: 1, among: visible))
+        #expect(repository.favorites.filter(visible.contains) == [calculator, notes])
+        #expect(try !repository.moveFavorite(notes, by: 1, among: visible))
+        #expect(try !repository.moveFavorite(chess, by: 1, among: visible))
     }
 
     @Test func aSecondItemCannotTakeAnAliasThatIsInUse() throws {

@@ -107,10 +107,11 @@ public final class PreferencesRepository {
         try save([preferences])
     }
 
-    /// Moves a favorite one place up (`offset` -1) or down (+1) by giving it an order past its neighbor's. Returns
-    /// false when the item is not a favorite or is already at that end.
-    public func moveFavorite(_ item: ItemID, by offset: Int) throws -> Bool {
-        let order = favorites
+    /// Moves a favorite one place up (`offset` -1) or down (+1) among the `visible` favorites by giving it an order
+    /// past its visible neighbor's, so hidden favorites (disabled or uninstalled) never take the swap. Returns false
+    /// when the item is not a visible favorite or is already at that end.
+    public func moveFavorite(_ item: ItemID, by offset: Int, among visible: Set<ItemID>) throws -> Bool {
+        let order = favorites.filter(visible.contains)
         guard let index = order.firstIndex(of: item), order.indices.contains(index + offset) else { return false }
         let neighbor = self[order[index + offset]].favoriteOrder ?? 0
         let beyond = order.indices.contains(index + 2 * offset)

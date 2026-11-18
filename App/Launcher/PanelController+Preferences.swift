@@ -29,7 +29,8 @@ extension PanelController {
         case .moveFavoriteUp, .moveFavoriteDown:
             closeActionPanel()
             let offset = action == .moveFavoriteUp ? -1 : 1
-            change(keeping: item.id) { _ = try preferences.moveFavorite(item.id, by: offset) }
+            let visible = Set((commands + apps).map(\.id).filter { preferences[$0].isEnabled })
+            change(keeping: item.id) { _ = try preferences.moveFavorite(item.id, by: offset, among: visible) }
         case .disable:
             closeActionPanel()
             if setEnabled(false, for: item.id) { toast.show("Command Disabled", style: .success) }
