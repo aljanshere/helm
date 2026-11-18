@@ -1,7 +1,6 @@
 import AppKit
 import HelmCore
 
-/// The inline Calculator row: the expression in the left half, the answer in the right half.
 final class CalculatorRowView: NSTableRowView {
     static let height: CGFloat = 124
 
@@ -33,7 +32,9 @@ final class CalculatorRowView: NSTableRowView {
             label.alignment = .center
             label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         }
+        arrow.setContentHuggingPriority(.required, for: .horizontal)
         NSLayoutConstraint.activate([
+            expression.widthAnchor.constraint(equalTo: answer.widthAnchor),
             arrow.centerXAnchor.constraint(equalTo: centerXAnchor),
             arrow.centerYAnchor.constraint(equalTo: centerYAnchor),
             expression.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Tokens.headerPadding),
