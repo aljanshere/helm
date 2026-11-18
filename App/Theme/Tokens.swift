@@ -1,4 +1,5 @@
 import AppKit
+import os
 
 enum Tokens {
     static let textPrimary = foreground(1)
@@ -46,6 +47,15 @@ enum Tokens {
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineBreakMode = .byTruncatingTail
         return [.font: inter(size: size, weight: 400), .foregroundColor: color, .kern: 0.1, .paragraphStyle: paragraph]
+    }
+
+    @MainActor static func logAppearanceChanges(to log: Logger) -> NSKeyValueObservation {
+        NSApp.observe(\.effectiveAppearance, options: [.initial]) { app, _ in
+            MainActor.assumeIsolated {
+                let isDark = app.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                log.notice("appearance=\(isDark ? "dark" : "light", privacy: .public)")
+            }
+        }
     }
 
     static func registerFonts() throws {

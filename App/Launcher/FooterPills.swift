@@ -1,5 +1,6 @@
 import AppKit
 import HelmCore
+import os
 
 final class FooterPills: NSView {
     private let title = NSTextField(labelWithString: "")
@@ -57,8 +58,49 @@ final class FooterPills: NSView {
     }
 }
 
+final class AboutPill: NSView {
+    private let aboutMenu = AboutMenu.make()
+    private let log = Logger(subsystem: "com.aljan.helm", category: "panel")
+
+    init() {
+        super.init(frame: .zero)
+        let button = NSButton(image: NSImage(systemSymbolName: "helm", accessibilityDescription: "Helm") ?? NSImage(),
+                              target: nil, action: nil)
+        button.target = self
+        button.action = #selector(showMenu)
+        button.isBordered = false
+        button.contentTintColor = Tokens.textSecondary
+        button.setAccessibilityIdentifier("helm.footer.about")
+        let glass = NSGlassEffectView()
+        glass.cornerRadius = Tokens.pillHeight / 2
+        glass.contentView = button
+        glass.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(glass)
+        NSLayoutConstraint.activate([
+            glass.topAnchor.constraint(equalTo: topAnchor),
+            glass.bottomAnchor.constraint(equalTo: bottomAnchor),
+            glass.leadingAnchor.constraint(equalTo: leadingAnchor),
+            glass.trailingAnchor.constraint(equalTo: trailingAnchor),
+            heightAnchor.constraint(equalToConstant: Tokens.pillHeight),
+            widthAnchor.constraint(equalToConstant: Tokens.pillHeight)
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    @objc func showMenu() {
+        // The point is the menu's top-left corner, so the menu opens above the pill.
+        let top = bounds.maxY + Tokens.pillPadding + aboutMenu.size.height
+        let items = aboutMenu.items.filter { !$0.isHidden }.map(\.title).joined(separator: ",")
+        log.notice("about_menu.shown items=\(items, privacy: .public)")
+        let chosen = aboutMenu.popUp(positioning: nil, at: NSPoint(x: 0, y: top), in: self)
+        log.notice("about_menu.closed chosen=\(chosen)")
+    }
+}
+
 final class Keycap: NSView {
-    private static let glyphs = [
+    static let glyphs = [
         "ctrl": "⌃", "opt": "⌥", "shift": "⇧", "cmd": "⌘", "return": "↵", "esc": "⎋", "tab": "⇥", "space": "␣",
         "delete": "⌫", "up": "↑", "down": "↓", "left": "←", "right": "→"
     ]
@@ -76,6 +118,7 @@ final class Keycap: NSView {
             labelWithAttributedString: NSAttributedString(string: key, attributes: Tokens.keycapText)
         )
         label.translatesAutoresizingMaskIntoConstraints = false
+        label.setContentCompressionResistancePriority(.required, for: .horizontal)
         addSubview(label)
         let snug = widthAnchor.constraint(equalToConstant: 18)
         snug.priority = .defaultLow

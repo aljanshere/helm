@@ -1,0 +1,123 @@
+import AppKit
+import HelmCore
+import SwiftUI
+
+struct HotkeyRecorderView: NSViewRepresentable {
+    let saved: KeyCombo?
+    let onSave: (KeyCombo?) -> Bool
+
+    func makeNSView(context: Context) -> RecorderField {
+        RecorderField(saved: saved, onSave: onSave)
+    }
+
+    func updateNSView(_ field: RecorderField, context: Context) {}
+}
+
+final class RecorderField: NSView {
+    private let onSave: (KeyCombo?) -> Bool
+    private let caps = NSStackView()
+    private let placeholder = NSTextField(
+        labelWithAttributedString: NSAttributedString(string: "Record Hotkey", attributes: Tokens.secondaryText)
+    )
+    private var model: HotkeyRecorderModel
+    private var saveTimer: Timer?
+
+    init(saved: KeyCombo?, onSave: @escaping (KeyCombo?) -> Bool) {
+        model = HotkeyRecorderModel(saved: saved)
+        self.onSave = onSave
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.cornerRadius = 6
+        layer?.borderWidth = 1
+        setAccessibilityElement(true)
+        setAccessibilityRole(.button)
+        setAccessibilityLabel("Helm Hotkey")
+        setAccessibilityIdentifier("helm.settings.hotkey")
+        caps.spacing = 4
+        for view in [caps, placeholder] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(view)
+            NSLayoutConstraint.activate([
+                view.centerXAnchor.constraint(equalTo: centerXAnchor),
+                view.centerYAnchor.constraint(equalTo: centerYAnchor)
+            ])
+        }
+        render()
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override var intrinsicContentSize: NSSize { NSSize(width: 140, height: 28) }
+
+    override var acceptsFirstResponder: Bool { true }
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        let focused = window?.firstResponder === self
+        layer?.borderColor = (focused ? NSColor.controlAccentColor : Tokens.border).cgColor
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        window?.makeFirstResponder(self)
+    }
+
+    override func becomeFirstResponder() -> Bool {
+        needsDisplay = true
+        return true
+    }
+
+    override func resignFirstResponder() -> Bool {
+        needsDisplay = true
+        return true
+    }
+
+    override func keyDown(with event: NSEvent) {
+        receive(.key(KeyCombo(event: event)))
+    }
+
+    /// ⌘ keys arrive here before `keyDown`, and the main menu would take ⌘, and ⌘Q otherwise.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard window?.firstResponder === self else { return false }
+        receive(.key(KeyCombo(event: event)))
+        return true
+    }
+
+    override func flagsChanged(with event: NSEvent) {
+        receive(.modifiers(KeyCombo(event: event).modifiers))
+    }
+
+    private func receive(_ event: HotkeyRecorderModel.Event) {
+        let previous = model.saved
+        if model.receive(event, at: Date()), !onSave(model.saved) {
+            model = HotkeyRecorderModel(saved: previous)
+        }
+        saveTimer?.invalidate()
+        switch event {
+        case .modifiers: break
+        case .key, .tick: if model.candidate == nil { endRecording() }
+        }
+        if let saveAt = model.saveAt {
+            let timer = Timer(fire: saveAt, interval: 0, repeats: false) { [weak self] _ in
+                MainActor.assumeIsolated { self?.receive(.tick) }
+            }
+            RunLoop.main.add(timer, forMode: .common)
+            saveTimer = timer
+        }
+        render()
+    }
+
+    /// Gives up focus, so ⌘W and ⌘Q reach the window and the main menu again.
+    private func endRecording() {
+        window?.makeFirstResponder(nil)
+    }
+
+    private func render() {
+        let shown = model.shown
+        var views = Keycap.caps(for: KeyCombo(keyCode: shown.keyCode ?? 0, modifiers: shown.modifiers))
+        if shown.keyCode == nil { views.removeLast() }
+        caps.setViews(views, in: .center)
+        placeholder.isHidden = !views.isEmpty
+        setAccessibilityValue(model.candidate?.description ?? model.saved?.description ?? "")
+    }
+}

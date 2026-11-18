@@ -81,4 +81,5 @@ public struct KeyCombo: Hashable, Sendable, CustomStringConvertible {
     }()
 
     static let keyNames = Dictionary(uniqueKeysWithValues: keyCodes.map { ($0.value, $0.key) })
+    static let functionKeyCodes = Set((1...20).compactMap { keyCodes["f\($0)"] })
 }

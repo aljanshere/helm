@@ -2,7 +2,7 @@
 # Usage: helmctl <command> [args]   Runs the verify driver inside helm-vm.
 #   launch <Helm.app> --data <dir>   copy the app into the VM at the same path, start it, wait for launcher.ready
 #   quit                             quit Helm Verify and report how long it took
-#   teardown <lane>                  quit Helm Verify, restore the pasteboard, close the scratch TextEdit, free the lane's lock
+#   teardown <lane>                  quit Helm Verify, restore the pasteboard and appearance, close the scratch TextEdit, free the lock
 #   snap                             Helm's process, windows, panel placement, frontmost app, and pointer screen as JSON
 #   hotkey [--type <text>] [--gap-ms <n>]  press the launcher hotkey (ctrl+opt+cmd+f19), then type <text> after n ms
 #   key <combo> [--into <bundle id>] press keys such as esc or opt+e; into Helm's panel unless --into names the frontmost app
@@ -10,7 +10,8 @@
 #   click <x> <y>                    click at global coordinates (origin top left) on a Helm or TextEdit window only
 #   warp <screen>                    move the pointer to the center of screen <screen> (0 is the primary screen)
 #   activate <bundle id>             bring an app to the front and time how long the panel takes to hide
-#   ax panel | ax app <bundle id>    the Accessibility tree of Helm's panel or of an app as JSON
+#   ax panel | ax app <bundle id>    the Accessibility tree of Helm's windows, menu bar item, and open menus, or of an app, as JSON
+#   press <ax id or title>           AX-press a Helm element, such as helm.statusItem or a Settings switch
 #   shot <out.png> [--into <id>]     capture Helm's on-screen windows (or the app's front window) and copy to <out.png> here
 #   pb get | pb set <text>           read or write the general pasteboard's string
 #   watch <ax id> [--key <combo>] [--seconds <n>]  post the key, then time when the element shows and leaves
@@ -18,6 +19,8 @@
 #   perf idle --seconds <n>          phys_footprint, CPU percent, and idle wakeups per second as JSON
 #   perf hotkey --n <count>          hotkey to panel on screen, p50 and p95 over <count> opens, as JSON
 #   perf keystroke --script <file>   type each line into the panel (copied to the VM's /tmp), p50 and p95 keystroke_render_ms
+#   perf settings --n <count>        ⌘, in the launcher to the Settings window on screen, p50 and p95 over <count> opens
+#   appearance dark|light           set the system appearance; teardown puts back the one the lane started with
 # Every command takes --bundle-id <id> (default com.aljan.helm.verify).
 set -euo pipefail
 dir=$(cd "$(dirname "$0")" && pwd)

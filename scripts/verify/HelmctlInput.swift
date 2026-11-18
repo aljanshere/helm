@@ -255,6 +255,39 @@ func perfCmdK(_ options: Options) {
     ])
 }
 
+func perfSettings(_ options: Options) {
+    guard let pid = helmPID(options) else { fail("\(options.bundleID) is not running") }
+    func settingsOnScreen() -> Bool {
+        windowRecords(.optionOnScreenOnly).contains { $0.ownerPID == pid && $0.layer == 0 }
+    }
+    guard !settingsOnScreen(), !panelOnScreen(pid) else { fail("close Settings and the launcher before the run") }
+    var samples: [Double] = []
+    for _ in 0..<options.count {
+        post(combo(launcherHotkey))
+        guard waitUntil(timeout: 1, { panelOnScreen(pid) }) else { fail("the launcher did not show") }
+        Thread.sleep(forTimeInterval: 0.25)
+        let start = DispatchTime.now().uptimeNanoseconds
+        post(combo("cmd+,"))
+        while !settingsOnScreen() {
+            guard elapsedMS(since: start) < 2000 else { fail("Settings did not show within 2 s") }
+            usleep(250)
+        }
+        samples.append(elapsedMS(since: start))
+        Thread.sleep(forTimeInterval: 0.25)
+        post(combo("cmd+w"))
+        guard waitUntil(timeout: 1, { !settingsOnScreen() }) else { fail("⌘W did not close Settings within 1 s") }
+        Thread.sleep(forTimeInterval: 0.25)
+    }
+    emit([
+        "n": samples.count,
+        "p50_ms": percentile(0.5, of: samples) ?? -1,
+        "p95_ms": percentile(0.95, of: samples) ?? -1,
+        "min_ms": samples.min() ?? -1,
+        "max_ms": samples.max() ?? -1,
+        "samples_ms": samples
+    ])
+}
+
 func perfHotkey(_ options: Options) {
     guard let pid = helmPID(options), let window = panel(of: pid) else { fail("Helm and its panel are not running") }
     let hotkey = combo(launcherHotkey)

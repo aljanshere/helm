@@ -1,9 +1,13 @@
 import AppKit
 
-/// Helm never shows a menu bar, but ⌘X, ⌘C, ⌘V, ⌘A, and ⌘Z in the search field reach the field editor only through
-/// the main menu's key equivalents.
+/// Helm shows a menu bar only while Settings is open, but ⌘X, ⌘C, ⌘V, ⌘A, and ⌘Z in the search field reach the field
+/// editor only through the main menu's key equivalents.
 enum MainMenu {
     static func make() -> NSMenu {
+        let helm = NSMenu(title: "Helm")
+        helm.items = [AboutMenu.settingsItem(), .separator(), AboutMenu.quitItem()]
+        let file = NSMenu(title: "File")
+        file.items = [NSMenuItem(title: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")]
         let edit = NSMenu(title: "Edit")
         edit.items = [
             NSMenuItem(title: "Undo", action: Selector(("undo:")), keyEquivalent: "z"),
@@ -16,7 +20,7 @@ enum MainMenu {
         ]
         let menu = NSMenu()
         // AppKit treats the first item as the app menu, whatever it holds.
-        for submenu in [NSMenu(title: "Helm"), edit] {
+        for submenu in [helm, file, edit] {
             let item = NSMenuItem(title: submenu.title, action: nil, keyEquivalent: "")
             item.submenu = submenu
             menu.addItem(item)

@@ -70,14 +70,43 @@ func ax(_ options: Options) {
     emit(output)
 }
 
-func axNodes(of pid: Int) -> [[String: Any]] {
+/// The app's windows and its menu bar item. On macOS 27 the menu bar item owns no CGWindow, so this is the only
+/// reading of it. The main menu stays out, because its Settings… and Quit Helm items would read as the status menu.
+func axRoots(of pid: Int) -> [AXUIElement] {
     let app = AXUIElementCreateApplication(pid_t(pid))
     AXUIElementSetMessagingTimeout(app, 2)
+    let windows = axValue(app, kAXWindowsAttribute) as? [AXUIElement] ?? []
+    let extras = axValue(app, "AXExtrasMenuBar").map { [unsafeBitCast($0, to: AXUIElement.self)] } ?? []
+    return windows + extras
+}
+
+func axNodes(of pid: Int) -> [[String: Any]] {
     var nodes: [[String: Any]] = []
-    for window in axValue(app, kAXWindowsAttribute) as? [AXUIElement] ?? [] {
-        axTree(window, depth: 0, into: &nodes)
+    for root in axRoots(of: pid) {
+        axTree(root, depth: 0, into: &nodes)
     }
     return nodes
+}
+
+/// A press that opens a menu returns only when the menu closes, so a timeout after the press is reported, not
+/// treated as a failure.
+func press(_ options: Options) {
+    guard options.words.count == 2 else { fail("usage: helmctl press <ax id or title>") }
+    guard let pid = helmPID(options) else { fail("\(options.bundleID) is not running") }
+    func find(_ element: AXUIElement, depth: Int) -> AXUIElement? {
+        let names = ["AXIdentifier", kAXTitleAttribute, kAXDescriptionAttribute].compactMap { axText(element, $0) }
+        if names.contains(options.words[1]) { return element }
+        guard depth < 16 else { return nil }
+        return (axValue(element, kAXChildrenAttribute) as? [AXUIElement] ?? []).lazy
+            .compactMap { find($0, depth: depth + 1) }.first
+    }
+    guard let target = axRoots(of: pid).lazy.compactMap({ find($0, depth: 0) }).first else {
+        fail("no Helm element named \(options.words[1])")
+    }
+    AXUIElementSetMessagingTimeout(target, 1)
+    let result = AXUIElementPerformAction(target, kAXPressAction as CFString)
+    Thread.sleep(forTimeInterval: 0.3)
+    emit(["pressed": options.words[1], "ax_result": result.rawValue, "frontmost": frontmostBundleID()])
 }
 
 func watch(_ options: Options) {

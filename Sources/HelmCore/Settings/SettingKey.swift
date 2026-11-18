@@ -1,0 +1,37 @@
+public struct SettingKey<Value: Sendable>: Sendable {
+    public let name: String
+    public let defaultValue: Value
+    let parse: @Sendable (String) -> Value?
+    let format: @Sendable (Value) -> String
+}
+
+extension SettingKey where Value == KeyCombo? {
+    public static var launcherHotkey: Self {
+        Self(
+            name: "launcher_hotkey",
+            defaultValue: KeyCombo("opt+space"),
+            parse: { text in text.isEmpty ? .some(nil) : KeyCombo(text).map { .some($0) } },
+            format: { $0?.description ?? "" }
+        )
+    }
+}
+
+extension SettingKey where Value == Bool {
+    public static var showMenuBarIcon: Self {
+        Self(name: "show_menu_bar_icon", defaultValue: true, parse: { Bool($0) }, format: { String($0) })
+    }
+}
+
+extension SettingKey where Value == Int {
+    /// Seconds, from `docs/spec.md` Pop to root.
+    public static var popToRootTimeoutChoices: [Int] { [0, 5, 15, 30, 60, 90, 120, 180] }
+
+    public static var popToRootTimeout: Self {
+        Self(
+            name: "pop_to_root_timeout",
+            defaultValue: 90,
+            parse: { Int($0).flatMap { popToRootTimeoutChoices.contains($0) ? $0 : nil } },
+            format: { String($0) }
+        )
+    }
+}

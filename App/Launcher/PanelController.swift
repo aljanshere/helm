@@ -12,6 +12,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     private let emptyState = EmptyStateView()
     private let footer = FooterPills()
     private let toast = ToastPill()
+    private let aboutPill = AboutPill()
     private let actionPanel = ActionPanelWindow()
     private let actionList = ActionPanelViewController()
     private let hud = HUDWindow()
@@ -21,6 +22,8 @@ final class PanelController: NSObject, NSWindowDelegate {
     private let appIndex = AppIndex()
     private let commands = AllCommands.registry.commands.values.map(RootItem.init(command:))
     private let frecencyStore: FrecencyRepository
+    private let settings: SettingsStore
+    private let policy: ActivationPolicy
     private var frecency: [ItemID: FrecencyRecord]
     private var apps: [RootItem] = []
     private var runningBundleIDs: Set<String> = []
@@ -29,32 +32,17 @@ final class PanelController: NSObject, NSWindowDelegate {
     private var actionPanelItem: RootItem?
     private var previousApp: NSRunningApplication?
 
-    init(frecencyStore: FrecencyRepository, frecency: [ItemID: FrecencyRecord]) {
+    init(
+        frecencyStore: FrecencyRepository, frecency: [ItemID: FrecencyRecord], settings: SettingsStore,
+        policy: ActivationPolicy
+    ) {
         self.frecencyStore = frecencyStore
         self.frecency = frecency
+        self.settings = settings
+        self.policy = policy
         super.init()
-        let surface = PanelSurface()
-        for view in [header, emptyState, results, footer, toast] as [NSView] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            surface.addSubview(view)
-        }
-        NSLayoutConstraint.activate([
-            header.topAnchor.constraint(equalTo: surface.topAnchor),
-            header.leadingAnchor.constraint(equalTo: surface.leadingAnchor),
-            header.trailingAnchor.constraint(equalTo: surface.trailingAnchor),
-            emptyState.topAnchor.constraint(equalTo: header.bottomAnchor),
-            emptyState.leadingAnchor.constraint(equalTo: surface.leadingAnchor),
-            emptyState.trailingAnchor.constraint(equalTo: surface.trailingAnchor),
-            emptyState.bottomAnchor.constraint(equalTo: surface.bottomAnchor),
-            results.topAnchor.constraint(equalTo: header.bottomAnchor),
-            results.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: Tokens.listPadding),
-            results.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -Tokens.listPadding),
-            results.bottomAnchor.constraint(equalTo: surface.bottomAnchor),
-            footer.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -Tokens.footerInset),
-            footer.bottomAnchor.constraint(equalTo: surface.bottomAnchor, constant: -Tokens.footerInset),
-            toast.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: Tokens.footerInset),
-            toast.bottomAnchor.constraint(equalTo: surface.bottomAnchor, constant: -Tokens.footerInset)
-        ])
+        let surface = makeSurface()
+        toast.onHiddenChange = { [unowned self] isHidden in aboutPill.isHidden = !isHidden }
         panel.contentView = surface
         surface.layoutSubtreeIfNeeded()
         panel.delegate = self
@@ -82,8 +70,45 @@ final class PanelController: NSObject, NSWindowDelegate {
         Task { await refreshApps() }
     }
 
+    private func makeSurface() -> PanelSurface {
+        let surface = PanelSurface()
+        for view in [header, emptyState, results, footer, aboutPill, toast] as [NSView] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            surface.addSubview(view)
+        }
+        NSLayoutConstraint.activate([
+            header.topAnchor.constraint(equalTo: surface.topAnchor),
+            header.leadingAnchor.constraint(equalTo: surface.leadingAnchor),
+            header.trailingAnchor.constraint(equalTo: surface.trailingAnchor),
+            emptyState.topAnchor.constraint(equalTo: header.bottomAnchor),
+            emptyState.leadingAnchor.constraint(equalTo: surface.leadingAnchor),
+            emptyState.trailingAnchor.constraint(equalTo: surface.trailingAnchor),
+            emptyState.bottomAnchor.constraint(equalTo: surface.bottomAnchor),
+            results.topAnchor.constraint(equalTo: header.bottomAnchor),
+            results.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: Tokens.listPadding),
+            results.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -Tokens.listPadding),
+            results.bottomAnchor.constraint(equalTo: surface.bottomAnchor),
+            footer.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -Tokens.footerInset),
+            footer.bottomAnchor.constraint(equalTo: surface.bottomAnchor, constant: -Tokens.footerInset),
+            toast.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: Tokens.footerInset),
+            toast.bottomAnchor.constraint(equalTo: surface.bottomAnchor, constant: -Tokens.footerInset),
+            aboutPill.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: Tokens.footerInset),
+            aboutPill.bottomAnchor.constraint(equalTo: surface.bottomAnchor, constant: -Tokens.footerInset)
+        ])
+        return surface
+    }
+
     func hotkeyPressed() {
         send(.hotkey(Date()))
+    }
+
+    func open() {
+        guard case .hidden = state else { return }
+        send(.hotkey(Date()))
+    }
+
+    func close() {
+        send(.close(.default, at: Date()))
     }
 
     /// Opening ⌘K orders its panel in before it takes key, so a launcher resign while ⌘K shows is a resign to its
@@ -103,7 +128,8 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 
     private func send(_ event: PanelEvent) {
-        let (next, effects) = state.reduce(event)
+        let timeout = TimeInterval(settings.value(.popToRootTimeout))
+        let (next, effects) = state.reduce(event, popToRootTimeout: timeout)
         state = next
         effects.forEach(run)
     }
@@ -137,6 +163,10 @@ final class PanelController: NSObject, NSWindowDelegate {
             log.error("panel.show failed: no screen")
             return
         }
+        // Turning `.accessory` while Helm is the active app makes macOS deactivate Helm, so the panel would resign
+        // key and hide. Over Helm's own active Settings window the panel keeps the regular policy.
+        let overOtherApp = !NSApp.isActive
+        policy.update { $0.panelShows = overOtherApp }
         panel.setFrame(PanelFrame.frame(for: screen), display: false)
         panel.ignoresMouseEvents = false
         panel.alphaValue = 1
@@ -153,6 +183,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         panel.ignoresMouseEvents = true
         panel.alphaValue = 0
         panel.orderOut(nil)
+        policy.update { $0.panelShows = false }
         log.notice("panel.hidden")
     }
 
@@ -213,6 +244,7 @@ extension PanelController {
         case .nextSection: results.moveSection(by: 1)
         case .closeWindow: send(.close(.default, at: Date()))
         case .toggleActionPanel: openActionPanel()
+        case .toggleAboutMenu: aboutPill.showMenu()
         default: return run(ShortcutTable.keys(for: shortcut), on: results.selectedItem)
         }
         return true
