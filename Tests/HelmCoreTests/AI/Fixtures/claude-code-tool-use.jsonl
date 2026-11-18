@@ -1,0 +1,12 @@
+{"type":"system","subtype":"init","cwd":"/Users/me","session_id":"9f2c1d4e-7a3b-4c5d-8e6f-0a1b2c3d4e5f","tools":["Bash","Read"],"mcp_servers":[],"model":"claude-sonnet-5","permissionMode":"default","apiKeySource":"none"}
+{"type":"stream_event","event":{"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant","content":[],"model":"claude-sonnet-5"}},"session_id":"9f2c1d4e-7a3b-4c5d-8e6f-0a1b2c3d4e5f","parent_tool_use_id":null}
+{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Baxıram "}},"session_id":"9f2c1d4e-7a3b-4c5d-8e6f-0a1b2c3d4e5f","parent_tool_use_id":null}
+{"type":"stream_event","event":{"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"toolu_1","name":"Bash","input":{}}},"session_id":"9f2c1d4e-7a3b-4c5d-8e6f-0a1b2c3d4e5f","parent_tool_use_id":null}
+{"type":"stream_event","event":{"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\"command\":\"ls\"}"}},"session_id":"9f2c1d4e-7a3b-4c5d-8e6f-0a1b2c3d4e5f","parent_tool_use_id":null}
+{"type":"stream_event","event":{"type":"message_stop"},"session_id":"9f2c1d4e-7a3b-4c5d-8e6f-0a1b2c3d4e5f","parent_tool_use_id":null}
+{"type":"assistant","message":{"id":"msg_1","type":"message","role":"assistant","content":[{"type":"text","text":"Baxıram "},{"type":"tool_use","id":"toolu_1","name":"Bash","input":{"description":"List files","command":"ls"}}]},"session_id":"9f2c1d4e-7a3b-4c5d-8e6f-0a1b2c3d4e5f","parent_tool_use_id":null}
+{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_1","content":"notes.txt"}]},"session_id":"9f2c1d4e-7a3b-4c5d-8e6f-0a1b2c3d4e5f","parent_tool_use_id":null}
+{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"🙂 bir fayl var."}},"session_id":"9f2c1d4e-7a3b-4c5d-8e6f-0a1b2c3d4e5f","parent_tool_use_id":null}
+{"type":"stream_event","event":{"type":"message_stop"},"session_id":"9f2c1d4e-7a3b-4c5d-8e6f-0a1b2c3d4e5f","parent_tool_use_id":null}
+{"type":"assistant","message":{"id":"msg_2","type":"message","role":"assistant","content":[{"type":"text","text":"🙂 bir fayl var."}]},"session_id":"9f2c1d4e-7a3b-4c5d-8e6f-0a1b2c3d4e5f","parent_tool_use_id":null}
+{"type":"result","subtype":"success","is_error":false,"duration_ms":2100,"num_turns":2,"result":"Baxıram 🙂 bir fayl var.","session_id":"9f2c1d4e-7a3b-4c5d-8e6f-0a1b2c3d4e5f","total_cost_usd":0.01}
