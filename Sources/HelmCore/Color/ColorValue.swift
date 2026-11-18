@@ -1,6 +1,6 @@
 import Foundation
 
-/// A color typed as `#RGB`, `#RRGGBB`, `#RRGGBBAA`, `rgb()`, `rgba()`, or `hsl()`, stored as 8-bit channels.
+/// A color typed as `#RGB`, `#RRGGBB`, `#RRGGBBAA`, `rgb()`, `rgba()`, `hsl()`, or `hsla()`, stored as 8-bit channels.
 public struct ColorValue: Hashable, Sendable {
     public let red: UInt8
     public let green: UInt8
@@ -23,7 +23,9 @@ public struct ColorValue: Hashable, Sendable {
         } else if let args = Self.arguments(of: "rgba", in: text, count: 4) {
             self.init(rgb: Array(args.prefix(3)), alpha: args[3])
         } else if let args = Self.arguments(of: "hsl", in: text, count: 3) {
-            self.init(hsl: args)
+            self.init(hsl: args, alpha: nil)
+        } else if let args = Self.arguments(of: "hsla", in: text, count: 4) {
+            self.init(hsl: Array(args.prefix(3)), alpha: args[3])
         } else {
             return nil
         }
@@ -62,9 +64,11 @@ public struct ColorValue: Hashable, Sendable {
         return alpha == 255 ? "hsl(\(body))" : "hsla(\(body), \(alphaText))"
     }
 
+    /// Two decimals when they read back as the same byte, else three, which always do.
     private var alphaText: String {
-        String(format: "%.2f", Double(alpha) / 255)
-            .replacingOccurrences(of: #"\.?0+$"#, with: "", options: .regularExpression)
+        let short = String(format: "%.2f", Double(alpha) / 255)
+        let text = Self.unitAlpha(short) == alpha ? short : String(format: "%.3f", Double(alpha) / 255)
+        return text.replacingOccurrences(of: #"\.?0+$"#, with: "", options: .regularExpression)
     }
 
     private init?(hex digits: Substring) {
@@ -84,10 +88,11 @@ public struct ColorValue: Hashable, Sendable {
         self.init(red: values[0], green: values[1], blue: values[2], alpha: alpha)
     }
 
-    private init?(hsl args: [String]) {
+    private init?(hsl args: [String], alpha: String?) {
         guard let hue = Self.number(args[0]), (0...360).contains(hue),
               args[1].hasSuffix("%"), let saturation = Self.number(args[1].dropLast()), (0...100).contains(saturation),
-              args[2].hasSuffix("%"), let lightness = Self.number(args[2].dropLast()), (0...100).contains(lightness)
+              args[2].hasSuffix("%"), let lightness = Self.number(args[2].dropLast()), (0...100).contains(lightness),
+              let alpha = Self.unitAlpha(alpha)
         else { return nil }
         let chroma = (1 - abs(lightness / 50 - 1)) * saturation / 100
         let sector = hue.truncatingRemainder(dividingBy: 360) / 60
@@ -101,7 +106,7 @@ public struct ColorValue: Hashable, Sendable {
         default: [chroma, 0, second]
         }
         let bytes = channels.map { UInt8((($0 + lightness / 100 - chroma / 2) * 255).rounded()) }
-        self.init(red: bytes[0], green: bytes[1], blue: bytes[2])
+        self.init(red: bytes[0], green: bytes[1], blue: bytes[2], alpha: alpha)
     }
 
     private static func arguments(of name: String, in text: String, count: Int) -> [String]? {

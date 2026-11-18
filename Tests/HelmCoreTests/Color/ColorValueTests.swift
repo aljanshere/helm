@@ -57,6 +57,25 @@ struct ColorValueTests {
         #expect(try #require(ColorValue(hex)).hsl == hsl)
     }
 
+    @Test func readsHSLA() throws {
+        let color = try #require(ColorValue("hsla(0, 100%, 50%, 0.25)"))
+        #expect(color == ColorValue(red: 255, green: 0, blue: 0, alpha: 64))
+    }
+
+    @Test(arguments: Array(stride(from: 0, through: 255, by: 1)))
+    func readsBackEveryPrintedForm(alpha: Int) throws {
+        for channel in stride(from: 0, through: 255, by: 17) {
+            let color = ColorValue(red: UInt8(channel), green: UInt8(255 - channel), blue: UInt8(channel / 2),
+                                   alpha: UInt8(alpha))
+            #expect(ColorValue(color.hex) == color)
+            #expect(ColorValue(color.rgb) == color)
+            // HSL prints whole numbers, so the read-back color matches only to that precision.
+            let fromHSL = try #require(ColorValue(color.hsl))
+            #expect(fromHSL.alpha == color.alpha)
+            #expect(fromHSL.hsl == color.hsl)
+        }
+    }
+
     @Test(arguments: ["#ggg", "#12345g", "#ff", "#ffff", "#fffff", "#fffffff", "#fffffffff", "fff", "#+ff",
                       "#-ff", "#+fffff", "#-fffff", "#", "", "#４fa"])
     func rejectsBadHex(_ text: String) {
@@ -71,8 +90,8 @@ struct ColorValueTests {
     }
 
     @Test(arguments: ["hsl(361, 50%, 50%)", "hsl(0, 101%, 50%)", "hsl(0, 50%, 101%)", "hsl(0, 50, 50%)",
-                      "hsl(0, 50%, 50)", "hsl(-10, 50%, 50%)", "hsl(0, 50%)", "hsla(0, 50%, 50%, 1)",
-                      "hsl(x, 50%, 50%)"])
+                      "hsl(0, 50%, 50)", "hsl(-10, 50%, 50%)", "hsl(0, 50%)", "hsl(0, 50%, 50%, 1)",
+                      "hsla(0, 50%, 50%)", "hsla(0, 50%, 50%, 1.1)", "hsl(x, 50%, 50%)"])
     func rejectsBadHSL(_ text: String) {
         #expect(ColorValue(text) == nil)
     }
