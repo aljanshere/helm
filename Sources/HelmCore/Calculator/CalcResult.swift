@@ -27,6 +27,12 @@ public enum CalcResult: Equatable, Sendable {
         }
     }
 
+    /// What Copy Answer copies. An error has no answer, so it copies nothing.
+    public var copyableAnswer: String? {
+        if case .error = self { return nil }
+        return answer
+    }
+
     /// The row's secondary text, such as "rates from 2026-11-17" for currency read from an old cache.
     public var note: String? {
         guard case .currency(_, _, let date?) = self else { return nil }
