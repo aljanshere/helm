@@ -1,0 +1,68 @@
+import Foundation
+import HelmCore
+import Testing
+
+struct SystemCommandTests {
+    @Test func tableHoldsTheTenSpecTitlesInOrder() {
+        #expect(SystemCommand.table.map(\.title) == [
+            "Lock Screen", "Sleep", "Sleep Displays", "Restart", "Shut Down", "Log Out", "Start Screen Saver",
+            "Empty Trash", "Toggle System Appearance", "Toggle Mute"
+        ])
+    }
+
+    @Test func idsAreUniqueAndRegisterWithoutClash() {
+        let ids = SystemCommand.table.map(\.id)
+        #expect(Set(ids).count == 10)
+        #expect(CommandRegistry(tables: [SystemCommand.table]).commands.count == 10)
+    }
+
+    @Test(arguments: SystemCommand.allCases)
+    func idRoundTripsToTheSameCommand(command: SystemCommand) {
+        #expect(SystemCommand(command.id) == command)
+    }
+
+    @Test func idsOutsideTheTableMatchNoCommand() {
+        #expect(SystemCommand(CommandID("helm.create-quicklink")) == nil)
+        #expect(SystemCommand(CommandID("misc.lock-screen")) == nil)
+    }
+
+    @Test func onlyRestartShutDownLogOutAndEmptyTrashNeedConfirmation() {
+        let confirmed = Set(SystemCommand.allCases.filter(\.needsConfirmation))
+        #expect(confirmed == [.restart, .shutDown, .logOut, .emptyTrash])
+    }
+
+    @Test func eachCommandRunsTheSpecMechanism() {
+        #expect(SystemCommand.lockScreen.mechanism == .lockScreen)
+        #expect(SystemCommand.sleep.mechanism == .appleEvent(.sleep))
+        #expect(SystemCommand.sleepDisplays.mechanism == .process(
+            executable: URL(fileURLWithPath: "/usr/bin/pmset"), arguments: ["displaysleepnow"]
+        ))
+        #expect(SystemCommand.restart.mechanism == .appleEvent(.restart))
+        #expect(SystemCommand.shutDown.mechanism == .appleEvent(.shutDown))
+        #expect(SystemCommand.logOut.mechanism == .appleEvent(.logOut))
+        #expect(SystemCommand.startScreenSaver.mechanism == .openApplication(
+            URL(fileURLWithPath: "/System/Library/CoreServices/ScreenSaverEngine.app")
+        ))
+        #expect(SystemCommand.emptyTrash.mechanism == .appleEvent(.emptyTrash))
+        #expect(SystemCommand.toggleSystemAppearance.mechanism == .appleEvent(.toggleAppearance))
+        #expect(SystemCommand.toggleMute.mechanism == .toggleMute)
+    }
+
+    @Test func appleEventsGoToTheSpecTargets() {
+        #expect(SystemCommand.AppleEvent.sleep.target == "com.apple.systemevents")
+        #expect(SystemCommand.AppleEvent.toggleAppearance.target == "com.apple.systemevents")
+        #expect(SystemCommand.AppleEvent.restart.target == "com.apple.loginwindow")
+        #expect(SystemCommand.AppleEvent.shutDown.target == "com.apple.loginwindow")
+        #expect(SystemCommand.AppleEvent.logOut.target == "com.apple.loginwindow")
+        #expect(SystemCommand.AppleEvent.emptyTrash.target == "com.apple.finder")
+    }
+
+    @Test func commandsCarrySystemSubtitleSymbolIconAndKeywords() {
+        let mute = SystemCommand.toggleMute.command
+        #expect(mute.subtitle == "System")
+        #expect(mute.icon == .symbol("speaker.slash.fill"))
+        #expect(mute.keywords.contains("volume"))
+        #expect(SystemCommand.restart.command.keywords == ["reboot"])
+        #expect(SystemCommand.lockScreen.command.keywords.isEmpty)
+    }
+}
