@@ -1,0 +1,52 @@
+# AI Chat, Quick AI, and Ask AI
+
+AI Chat is a titled window with a 232-wide chat list, a transcript, and an input at the bottom. ↵ sends, ⇧↵ adds a line, and ⌘N starts a chat. In root search, Tab with a query opens AI Chat and sends the query, and the header shows "Quick AI ⇥" while Tab would do that. Ask AI is a fallback row that does the same. Replies stream in. Claude Code chats resume their CLI session and show tool calls as collapsed rows. Lanes never reach a paid provider: they use `scripts/verify/ai-stub.swift` and `scripts/verify/claude-stub.sh`.
+
+## Sub-features
+
+- `quick-ai` opens AI Chat from root search with Tab and sends the query.
+- `ask-ai` sends the query from the Ask AI row of the `Use "<query>" with…` section.
+- `streaming` draws the reply as chunks arrive. `multiline` sends one message with two lines after ⇧↵.
+- `new-chat` (⌘N) adds a chat to the list. `persist` keeps chats and messages across a relaunch.
+- `retry` shows a yellow "<provider> Error 500, Retrying" toast, then a red "<provider> Error 500" toast.
+- `keychain` keeps API keys only in the Keychain item with service `com.aljan.helm.verify` and account `ai`.
+- `claude-code` resumes the CLI session on the second message and shows `▸ Bash` collapsed.
+- `policy` makes Helm `regular` while AI Chat is open and `accessory` after it closes.
+
+## How to get to it (user POV)
+
+- Type a query in root search and press Tab, or pick Ask AI under `Use "<query>" with…`.
+- Type "ai chat" and press Return to open the window with no message.
+- Settings, AI tab: Add Provider adds Anthropic or an OpenAI-compatible provider. Save Key stores its key.
+- The model picker is at the top right of the window. The folder button beside it shows for Claude Code.
+
+## Driving it with helmctl
+
+Preconditions:
+
+- The baseline in [index.md](./index.md) holds, except for the launch line below.
+- Start the stubs with `scripts/verify/ai-stub.sh start --key sk-stub-h20` (add `--chunks 10 --delay-ms 100` or `--fail 2` for those lanes; `start` replaces a running stub). It also copies `claude-stub.sh` into the VM.
+- Launch with `helmctl launch <app> --data <dir> --env HELM_AI_BASE_URL=http://127.0.0.1:8765 --env HELM_CLAUDE_BIN=/tmp/helm-verify/bin/claude-stub.sh`.
+- A fresh data folder has only the Claude Code provider, so replies come from `claude-stub.sh`. To use the HTTP stub, add a provider in Settings, or write it before the launch with `scripts/verify/vmssh -- "sqlite3 <dir>/helm.sqlite \"INSERT OR REPLACE INTO settings VALUES ('ai_providers','[{\\\"id\\\":\\\"stub\\\",\\\"kind\\\":\\\"openAICompatible\\\",\\\"name\\\":\\\"Stub\\\",\\\"baseURL\\\":\\\"http://127.0.0.1:8765\\\",\\\"models\\\":[\\\"stub\\\"]}]'), ('ai_default_model','stub/stub')\""` after one launch created the database.
+
+- **Quick AI.** Run `helmctl hotkey`, `helmctl type hello`, and `helmctl key tab`. The window is a layer 0 Helm window, so drive it with `--into com.aljan.helm.verify`: `helmctl ax app com.aljan.helm.verify` shows `helm.ai.transcript`, `helm.ai.input`, `helm.ai.chats`, and `helm.ai.model`. `helmctl shot <png> --into com.aljan.helm.verify` captures it.
+- **Streaming.** The log has one `ai.text_drawn length=<n>` line per drawn chunk, then `ai.reply.finished`. Read it with `echo "log show --last 2m --predicate 'subsystem == \"com.aljan.helm\" AND category == \"ai\"'" | scripts/verify/vmssh -- bash -s`.
+- **Multiline.** `helmctl type "line one" --into com.aljan.helm.verify`, `helmctl key shift+return --into com.aljan.helm.verify`, `helmctl type "line two" --into ...`, `helmctl key return --into ...`. The log line `ai.sent ... lines=2` proves one message with two lines.
+- **New chat.** `helmctl key cmd+n --into com.aljan.helm.verify`, type, and Return. `ax app` shows two rows under `helm.ai.chats`.
+- **Persist.** `helmctl quit`, then launch again with the same `--data` and the same `--env` pair, and open "ai chat".
+- **Retry.** `ai-stub.sh start --fail 2` and an HTTP provider. The log shows `ai.toast style=warning` and then `ai.toast style=failure text=<provider> Error 500`. `ai-stub.sh log` shows two `status=500` requests.
+- **Key.** In Settings, AI tab, Add Provider, Anthropic, type the key into `helm.ai.provider.key.<id>`, and press Save Key. `scripts/verify/vmssh -- "security find-generic-password -s com.aljan.helm.verify -a ai"` finds the item. The stub logs `key_ok=true`. Search Helm's log for the key afterwards: it must not match.
+- **Claude Code.** Send two messages in one chat. `scripts/verify/vmssh -- "cat /tmp/helm-verify/claude-stub.log"` shows `resumed=none` for the first call and the first call's session id for the second.
+- **Policy.** `helmctl snap` reports the activation policy, and the log has `activation_policy=regular` on open and `accessory` after `helmctl key cmd+w --into com.aljan.helm.verify`.
+- **Perf.** `helmctl perf ai --n 20` types `hello`, presses Tab, waits for the window, and closes it each time. It prints Tab to window on screen, `ai_window_ms`, and `ai_first_token_ms`.
+
+## Gotchas
+
+- The window title is "AI Chat". `helmctl key` and `type` refuse to post into it without `--into com.aljan.helm.verify`, because the launcher panel is hidden then.
+- The Keychain item trusts the app at the path that wrote it. A build at another `/tmp/helm-verify/<sha>` path that reads it raises a SecurityAgent password prompt that helmctl cannot click. Before a new build reads the key, run `scripts/verify/vmssh -- "security delete-generic-password -s com.aljan.helm.verify -a ai"` and save the key again from Settings. If the prompt is already up, quit Helm and run `scripts/verify/vmssh -- "sudo -n pkill -9 -x SecurityAgent"`.
+- Use `helmctl press <ax id or title>` for the Settings AI page and the model picker menu items. A `click` can land on a system alert window and be refused.
+- `screencapture -v` over SSH waits on a system alert that asks to let `sshd-session` record the screen, so it records nothing.
+- The retry waits one second, and `helmctl shot` takes longer than that, so read the warning toast from the log, not from a screenshot.
+- Each Quick AI starts a new chat unless the shown chat is still empty.
+- The stub listens on 127.0.0.1:8765 inside the VM, not on the host. Stop it with `ai-stub.sh stop` at the end.
+- `claude-stub.sh` sleeps 50 ms per line, so a Claude Code reply takes about 300 ms.
