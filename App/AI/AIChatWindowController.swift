@@ -216,6 +216,7 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate, NSTabl
     func windowWillClose(_ notification: Notification) {
         stopReply()
         toast.dismiss()
+        window?.contentView = nil
         onClose()
         log.notice("ai_chat.closed")
     }
