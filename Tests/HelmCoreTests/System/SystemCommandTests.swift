@@ -1,0 +1,113 @@
+import Foundation
+import HelmCore
+import Testing
+
+struct SystemCommandTests {
+    @Test func tableHoldsTheTenSpecTitlesInOrder() {
+        #expect(SystemCommand.table.map(\.title) == [
+            "Lock Screen", "Sleep", "Sleep Displays", "Restart", "Shut Down", "Log Out", "Start Screen Saver",
+            "Empty Trash", "Toggle System Appearance", "Toggle Mute"
+        ])
+    }
+
+    @Test func idsAreUniqueAndRegisterWithoutClash() {
+        let ids = SystemCommand.table.map(\.id)
+        #expect(Set(ids).count == 10)
+        #expect(CommandRegistry(tables: [SystemCommand.table]).commands.count == 10)
+    }
+
+    @Test(arguments: SystemCommand.allCases)
+    func idRoundTripsToTheSameCommand(command: SystemCommand) {
+        #expect(SystemCommand(command.id) == command)
+    }
+
+    @Test func idsOutsideTheTableMatchNoCommand() {
+        #expect(SystemCommand(CommandID("helm.create-quicklink")) == nil)
+        #expect(SystemCommand(CommandID("misc.lock-screen")) == nil)
+    }
+
+    @Test func onlyRestartShutDownLogOutAndEmptyTrashNeedConfirmation() {
+        let confirmed = Set(SystemCommand.allCases.filter(\.needsConfirmation))
+        #expect(confirmed == [.restart, .shutDown, .logOut, .emptyTrash])
+    }
+
+    @Test(arguments: [SystemCommand.restart, .shutDown, .logOut, .emptyTrash])
+    func eachConfirmedCommandAsksAQuestion(command: SystemCommand) {
+        #expect(command.confirmationMessage?.hasPrefix("Are you sure you want to") == true)
+    }
+
+    @Test func aFailingOsascriptKeepsTheAppThatFailedInItsError() async {
+        let stderr = "0:47: execution error: System Events got an error: Not authorized. (-1743)"
+        let error = await #expect(throws: SystemCommandError.self) {
+            try await ChildProcess.run(URL(fileURLWithPath: "/bin/sh"), ["-c", "echo '\(stderr)' >&2; exit 1"])
+        }
+        #expect(error?.errorDescription == "System Events got an error: Not authorized. (-1743)")
+    }
+
+    /// The pipe holds 64 KB, so the child writes more; its alarm ends a child blocked on a full pipe after 10 s.
+    @Test func aChildWritingMoreThanAPipeOfStderrExitsWithAllOfIt() async {
+        let error = await #expect(throws: SystemCommandError.self) {
+            try await ChildProcess.run(
+                URL(fileURLWithPath: "/usr/bin/perl"), ["-e", "alarm 10; print STDERR 'x' x 200000; exit 1"]
+            )
+        }
+        #expect(error?.errorDescription?.count == 200_000)
+    }
+
+    @Test func eachCommandRunsTheSpecMechanism() {
+        #expect(SystemCommand.lockScreen.mechanism == .lockScreen)
+        #expect(SystemCommand.sleep.mechanism == .appleEvent(.sleep))
+        #expect(SystemCommand.sleepDisplays.mechanism == .process(
+            executable: URL(fileURLWithPath: "/usr/bin/pmset"), arguments: ["displaysleepnow"]
+        ))
+        #expect(SystemCommand.restart.mechanism == .appleEvent(.restart))
+        #expect(SystemCommand.shutDown.mechanism == .appleEvent(.shutDown))
+        #expect(SystemCommand.logOut.mechanism == .appleEvent(.logOut))
+        #expect(SystemCommand.startScreenSaver.mechanism == .openApplication(
+            URL(fileURLWithPath: "/System/Library/CoreServices/ScreenSaverEngine.app")
+        ))
+        #expect(SystemCommand.emptyTrash.mechanism == .appleEvent(.emptyTrash))
+        #expect(SystemCommand.toggleSystemAppearance.mechanism == .appleEvent(.toggleAppearance))
+        #expect(SystemCommand.toggleMute.mechanism == .toggleMute)
+    }
+
+    @Test func appleEventsGoToTheSpecTargets() {
+        #expect(SystemCommand.AppleEvent.sleep.target == "com.apple.systemevents")
+        #expect(SystemCommand.AppleEvent.toggleAppearance.target == "com.apple.systemevents")
+        #expect(SystemCommand.AppleEvent.restart.target == "com.apple.loginwindow")
+        #expect(SystemCommand.AppleEvent.shutDown.target == "com.apple.loginwindow")
+        #expect(SystemCommand.AppleEvent.logOut.target == "com.apple.loginwindow")
+        #expect(SystemCommand.AppleEvent.emptyTrash.target == "com.apple.finder")
+    }
+
+    /// `rest` and `shut` act at once; the look-alike `rrst` and `rsdn` only show the system's own dialog.
+    @Test func loginwindowEventsCarryTheCoreEventCodes() {
+        #expect(SystemCommand.AppleEvent.restart.script
+            == "tell application id \"com.apple.loginwindow\" to «event aevtrest»")
+        #expect(SystemCommand.AppleEvent.shutDown.script
+            == "tell application id \"com.apple.loginwindow\" to «event aevtshut»")
+        #expect(SystemCommand.AppleEvent.logOut.script
+            == "tell application id \"com.apple.loginwindow\" to «event aevtrlgo»")
+        #expect(SystemCommand.AppleEvent.emptyTrash.script == "tell application id \"com.apple.finder\" to empty trash")
+    }
+
+    /// Compiling resolves each target's dictionary without sending the event.
+    @Test(arguments: [
+        SystemCommand.AppleEvent.sleep, .restart, .shutDown, .logOut, .emptyTrash, .toggleAppearance
+    ])
+    func scriptCompiles(event: SystemCommand.AppleEvent) throws {
+        var error: NSDictionary?
+        let script = try #require(NSAppleScript(source: event.script))
+        let compiled = script.compileAndReturnError(&error)
+        #expect(compiled, "\(String(describing: error))")
+    }
+
+    @Test func commandsCarrySystemSubtitleRedTileAndKeywords() {
+        let mute = SystemCommand.toggleMute.command
+        #expect(mute.subtitle == "System")
+        #expect(mute.icon == .tile(symbol: "speaker.slash.fill", color: .red))
+        #expect(mute.keywords.contains("volume"))
+        #expect(SystemCommand.restart.command.keywords == ["reboot"])
+        #expect(SystemCommand.lockScreen.command.keywords.isEmpty)
+    }
+}

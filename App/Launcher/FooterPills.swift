@@ -107,6 +107,7 @@ final class ScreenPill: NSView {
         switch screen.icon {
         case .symbol(let name): icon.image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
         case .file(let url): icon.image = NSWorkspace.shared.icon(forFile: url.path)
+        case .tile(let symbol, let color): icon.image = TileIcon.image(symbol: symbol, color: color)
         }
     }
 }
