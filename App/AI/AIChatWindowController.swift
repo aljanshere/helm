@@ -30,6 +30,8 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate, NSTabl
         var reply = ChatReply()
         var task: Task<Void, Never>?
         var drawnText = false
+        var drawQueued = false
+        var nextDraw = DispatchTime.now()
     }
 
     static let listWidth: CGFloat = 232

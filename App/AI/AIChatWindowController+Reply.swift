@@ -116,14 +116,34 @@ extension AIChatWindowController {
         guard selected == current.chat else { return }
         if saved {
             select(current.chat)
-        } else {
-            transcript.showDraft(current.reply.draft)
+            drew(current, arrived: batch.arrived, hasText: true)
+        } else if !current.drawQueued {
+            active?.drawQueued = true
+            DispatchQueue.main.asyncAfter(deadline: current.nextDraw) { [weak self] in
+                MainActor.assumeIsolated { self?.drawDraft(arrived: batch.arrived) }
+            }
         }
+    }
+
+    /// The next draw waits as long as this one took, and the deltas that arrive meanwhile join it, so a slow draw
+    /// (a long paragraph is laid out whole) lowers the frame rate instead of falling behind the stream.
+    private func drawDraft(arrived: TimeInterval) {
+        guard let current = active, current.drawQueued else { return }
+        let start = DispatchTime.now()
+        active?.drawQueued = false
+        guard selected == current.chat else { return }
+        transcript.showDraft(current.reply.draft)
+        drew(current, arrived: arrived, hasText: !current.reply.draft.isEmpty)
+        let end = DispatchTime.now()
+        active?.nextDraw = end + .nanoseconds(Int(end.uptimeNanoseconds - start.uptimeNanoseconds))
+    }
+
+    private func drew(_ current: ActiveReply, arrived: TimeInterval, hasText: Bool) {
         transcript.displayIfNeeded()
         log.notice("ai.text_drawn length=\(self.transcript.text.utf16.count)")
-        guard !current.drawnText, !current.reply.draft.isEmpty || saved, batch.arrived > 0 else { return }
+        guard !current.drawnText, hasText, arrived > 0 else { return }
         active?.drawnText = true
-        let elapsed = (ProcessInfo.processInfo.systemUptime - batch.arrived) * 1000
+        let elapsed = (ProcessInfo.processInfo.systemUptime - arrived) * 1000
         perfLog.notice("ai_first_token_ms=\(elapsed, format: .fixed(precision: 2))")
     }
 
