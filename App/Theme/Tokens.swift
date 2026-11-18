@@ -9,6 +9,7 @@ enum Tokens {
     static let separator = foreground(0.1)
     static let runningDot = foreground(0.4)
     static let border = foreground(0.2)
+    static let surface = foreground(0.1)
     static let selection5 = foreground(0.05)
     static let selection10 = foreground(0.1)
     static let green = appearanceColor(dark: 0x59D499, light: 0x006B4F)
@@ -42,6 +43,7 @@ enum Tokens {
     @MainActor static let sectionText = textAttributes(size: 11, color: textSecondary)
     @MainActor static let actionText = textAttributes(size: 12, color: textPrimary)
     @MainActor static let keycapText = textAttributes(size: 10, color: textSecondary)
+    @MainActor static let errorText = textAttributes(size: 13, color: red)
 
     private static func textAttributes(size: CGFloat, color: NSColor) -> [NSAttributedString.Key: Any] {
         let paragraph = NSMutableParagraphStyle()

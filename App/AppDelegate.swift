@@ -30,12 +30,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let frecencyStore: FrecencyRepository
         let frecency: [ItemID: FrecencyRecord]
         let settings: SettingsStore
+        let preferences: PreferencesRepository
         do {
             let dataDirectory = try DataDirectory.resolve(environment: environment, bundleIdentifier: bundleIdentifier)
             let database = try HelmDatabase.open(in: dataDirectory)
             frecencyStore = FrecencyRepository(database)
             frecency = try frecencyStore.all()
             settings = try SettingsStore(database)
+            preferences = try PreferencesRepository(database)
         } catch {
             exitWithFault("data directory failed: \(error.localizedDescription)")
         }
@@ -50,11 +52,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } catch {
             exitWithFault("font registration failed: \(error.localizedDescription)")
         }
-        let controller = PanelController(
-            frecencyStore: frecencyStore, frecency: frecency, settings: settings, policy: policy
+        let center = makeHotkeyCenter()
+        panelController = PanelController(
+            frecencyStore: frecencyStore, frecency: frecency, preferences: preferences, hotkeys: center,
+            settings: settings, policy: policy
         )
-        let hotkeyRegistered = startHotkey(for: controller, settings: settings, environment: environment)
-        panelController = controller
+        let hotkeyRegistered = startHotkey(center, settings: settings, environment: environment)
         self.settings = settings
         // With no working hotkey, the menu bar item is the way into Settings to pick another one.
         statusItem.isShown = !hotkeyRegistered || settings.value(.showMenuBarIcon)
@@ -65,23 +68,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             """)
     }
 
+    private func makeHotkeyCenter() -> HotkeyCenter {
+        let center: HotkeyCenter
+        do {
+            center = try HotkeyCenter { [unowned self] target in
+                switch target {
+                case .launcher: panelController?.hotkeyPressed()
+                case .item(let item): panelController?.launch(item)
+                }
+            }
+        } catch {
+            exitWithFault("hotkey handler failed to install: \(error)")
+        }
+        hotkeyCenter = center
+        RecorderField.onRecordingChange = { center.setPaused($0) }
+        return center
+    }
+
     /// Returns false when the hotkey failed to register, so Helm runs on without one.
-    private func startHotkey(
-        for controller: PanelController, settings: SettingsStore, environment: [String: String]
-    ) -> Bool {
+    private func startHotkey(_ center: HotkeyCenter, settings: SettingsStore, environment: [String: String]) -> Bool {
         let hotkey: KeyCombo?
         do {
             hotkey = try settings.launcherHotkey(environment: environment)
         } catch {
             exitWithFault("HELM_LAUNCHER_HOTKEY \(error.text) is not a key combination like ctrl+opt+cmd+f19")
         }
-        let center: HotkeyCenter
-        do {
-            center = try HotkeyCenter { controller.hotkeyPressed() }
-        } catch {
-            exitWithFault("hotkey handler failed to install: \(error)")
-        }
-        hotkeyCenter = center
         do {
             try center.register(hotkey)
         } catch {
@@ -132,8 +143,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func makeSettingsWindow() -> SettingsWindowController? {
-        guard let settings else { return nil }
-        let page = GeneralPage(
+        guard let settings, let panelController else { return nil }
+        let general = GeneralPage(
             hotkey: hotkeyCenter?.current,
             setHotkey: { [unowned self] combo in save(hotkey: combo) },
             setShowMenuBarIcon: { [unowned self] isOn in
@@ -144,7 +155,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             showMenuBarIcon: settings.value(.showMenuBarIcon),
             popToRootTimeout: settings.value(.popToRootTimeout)
         )
-        return SettingsWindowController(page: page) { [unowned self] in
+        let commands = CommandsPage(
+            items: panelController.rootItems,
+            setEnabled: { panelController.setEnabled($0, for: $1) },
+            setAlias: panelController.setAlias,
+            setHotkey: { combo, item in
+                if let combo, panelController.hotkeyOwner(of: combo, other: item) != nil { return false }
+                return panelController.setHotkey(combo, for: item)
+            },
+            preferences: panelController.itemPreferences
+        )
+        return SettingsWindowController(general: general, commands: commands) { [unowned self] in
             settingsWindow = nil
             policy.update { $0.close("settings") }
             appLog.notice("settings.closed")

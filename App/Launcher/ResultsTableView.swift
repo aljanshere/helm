@@ -15,6 +15,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     private let table = NSTableView()
     private var rows: [Row] = []
     private var runningBundleIDs: Set<String> = []
+    var preferences: [ItemID: ItemPreferences] = [:]
     private var spareRows: [ResultRowView] = []
     private var spareHeaders: [SectionHeaderView] = []
     var onSelectionChange: () -> Void = {}
@@ -52,10 +53,11 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         rows.indices.contains(table.selectedRow) ? rows[table.selectedRow].item : nil
     }
 
-    func show(_ sections: [ResultSection]) {
+    /// Selects `kept` when it is still listed, else the first item.
+    func show(_ sections: [ResultSection], keeping kept: ItemID? = nil) {
         rows = sections.flatMap { [.header($0.title)] + $0.rows.map(Row.item) }
         table.reloadData()
-        select(rows.firstIndex { $0.item != nil })
+        select(rows.firstIndex { kept != nil && $0.item?.id == kept } ?? rows.firstIndex { $0.item != nil })
     }
 
     func updateRunning(_ bundleIDs: Set<String>) {
@@ -115,7 +117,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
             return view
         case .item(let item):
             let view = spareRows.popLast() ?? ResultRowView()
-            view.configure(item)
+            view.configure(item, preferences: preferences[item.id])
             view.showsRunning = isRunning(item)
             return view
         }

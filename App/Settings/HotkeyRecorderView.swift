@@ -4,16 +4,27 @@ import SwiftUI
 
 struct HotkeyRecorderView: NSViewRepresentable {
     let saved: KeyCombo?
+    var accessibilityIdentifier = "helm.settings.hotkey"
     let onSave: (KeyCombo?) -> Bool
 
     func makeNSView(context: Context) -> RecorderField {
-        RecorderField(saved: saved, onSave: onSave)
+        let field = RecorderField(saved: saved, onSave: onSave)
+        field.setAccessibilityIdentifier(accessibilityIdentifier)
+        return field
     }
 
     func updateNSView(_ field: RecorderField, context: Context) {}
 }
 
 final class RecorderField: NSView {
+    /// Told when any recorder starts or stops taking keys, so Helm can pause its own hotkeys meanwhile.
+    static var onRecordingChange: (Bool) -> Void = { _ in }
+
+    /// Esc with no pending keys. When set, the recorder hands Esc here instead of dropping focus.
+    var onEscape: (() -> Void)?
+    /// When set, the recorder keeps focus after it saves or refuses keys and calls this instead.
+    var onEnd: (() -> Void)?
+
     private let onSave: (KeyCombo?) -> Bool
     private let caps = NSStackView()
     private let placeholder = NSTextField(
@@ -21,6 +32,9 @@ final class RecorderField: NSView {
     )
     private var model: HotkeyRecorderModel
     private var saveTimer: Timer?
+    private var conflict: KeyCombo?
+    private var isRecording = false
+    private var keyObservers: [NSObjectProtocol] = []
 
     init(saved: KeyCombo?, onSave: @escaping (KeyCombo?) -> Bool) {
         model = HotkeyRecorderModel(saved: saved)
@@ -55,7 +69,8 @@ final class RecorderField: NSView {
 
     override func updateLayer() {
         let focused = window?.firstResponder === self
-        layer?.borderColor = (focused ? NSColor.controlAccentColor : Tokens.border).cgColor
+        let color = conflict != nil ? Tokens.red : focused ? NSColor.controlAccentColor : Tokens.border
+        layer?.borderColor = color.cgColor
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -64,16 +79,52 @@ final class RecorderField: NSView {
 
     override func becomeFirstResponder() -> Bool {
         needsDisplay = true
+        setRecording(window?.isKeyWindow == true)
         return true
     }
 
     override func resignFirstResponder() -> Bool {
         needsDisplay = true
+        setRecording(false)
         return true
     }
 
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+        keyObservers.forEach(NotificationCenter.default.removeObserver)
+        keyObservers = []
+        guard let newWindow else {
+            setRecording(false)
+            return
+        }
+        keyObservers = [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification].map { name in
+            NotificationCenter.default.addObserver(forName: name, object: newWindow, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.setRecording(newWindow.isKeyWindow && newWindow.firstResponder === self)
+                }
+            }
+        }
+    }
+
+    private func setRecording(_ recording: Bool) {
+        guard recording != isRecording else { return }
+        isRecording = recording
+        Self.onRecordingChange(recording)
+    }
+
+    /// Shows keys another hotkey owns in red until the next key.
+    func showConflict(_ combo: KeyCombo) {
+        conflict = combo
+        render()
+    }
+
     override func keyDown(with event: NSEvent) {
-        receive(.key(KeyCombo(event: event)))
+        let combo = KeyCombo(event: event)
+        if let onEscape, combo == KeyCombo("esc"), model.candidate == nil {
+            onEscape()
+            return
+        }
+        receive(.key(combo))
     }
 
     /// ⌘ keys arrive here before `keyDown`, and the main menu would take ⌘, and ⌘Q otherwise.
@@ -88,6 +139,7 @@ final class RecorderField: NSView {
     }
 
     private func receive(_ event: HotkeyRecorderModel.Event) {
+        if case .key = event { conflict = nil }
         let previous = model.saved
         if model.receive(event, at: Date()), !onSave(model.saved) {
             model = HotkeyRecorderModel(saved: previous)
@@ -109,15 +161,20 @@ final class RecorderField: NSView {
 
     /// Gives up focus, so ⌘W and ⌘Q reach the window and the main menu again.
     private func endRecording() {
-        window?.makeFirstResponder(nil)
+        guard let onEnd else {
+            window?.makeFirstResponder(nil)
+            return
+        }
+        onEnd()
     }
 
     private func render() {
-        let shown = model.shown
-        var views = Keycap.caps(for: KeyCombo(keyCode: shown.keyCode ?? 0, modifiers: shown.modifiers))
-        if shown.keyCode == nil { views.removeLast() }
+        let shown = conflict.map { ($0.modifiers, Optional($0.keyCode)) } ?? model.shown
+        var views = Keycap.caps(for: KeyCombo(keyCode: shown.1 ?? 0, modifiers: shown.0))
+        if shown.1 == nil { views.removeLast() }
         caps.setViews(views, in: .center)
         placeholder.isHidden = !views.isEmpty
-        setAccessibilityValue(model.candidate?.description ?? model.saved?.description ?? "")
+        needsDisplay = true
+        setAccessibilityValue(conflict?.description ?? model.candidate?.description ?? model.saved?.description ?? "")
     }
 }
