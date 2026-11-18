@@ -31,6 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let frecency: [ItemID: FrecencyRecord]
         let settings: SettingsStore
         let preferences: PreferencesRepository
+        let quicklinks: QuicklinksRepository
         do {
             let dataDirectory = try DataDirectory.resolve(environment: environment, bundleIdentifier: bundleIdentifier)
             let database = try HelmDatabase.open(in: dataDirectory)
@@ -38,6 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             frecency = try frecencyStore.all()
             settings = try SettingsStore(database)
             preferences = try PreferencesRepository(database)
+            quicklinks = try QuicklinksRepository(database)
         } catch {
             exitWithFault("data directory failed: \(error.localizedDescription)")
         }
@@ -56,8 +58,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // The launcher registers before the item hotkeys, so it keeps its keys if an item holds the same ones.
         let hotkeyRegistered = startHotkey(center, settings: settings, environment: environment)
         panelController = PanelController(
-            frecencyStore: frecencyStore, frecency: frecency, preferences: preferences, hotkeys: center,
-            settings: settings, policy: policy
+            frecencyStore: frecencyStore, frecency: frecency, preferences: preferences, quicklinks: quicklinks,
+            hotkeys: center, settings: settings, policy: policy
         )
         self.settings = settings
         // With no working hotkey, the menu bar item is the way into Settings to pick another one.
@@ -75,6 +77,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             center = try HotkeyCenter { [unowned self] target in
                 switch target {
                 case .launcher: panelController?.hotkeyPressed()
+                case .popToRoot: panelController?.send(.popToRootRequested)
                 case .item(let item): panelController?.launch(item)
                 }
             }

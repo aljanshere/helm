@@ -1,0 +1,101 @@
+import AppKit
+
+final class ConfirmAlert: NSPanel {
+    private static let width: CGFloat = 280
+
+    var onConfirm: () -> Void = {}
+    var onCancel: () -> Void = {}
+    private let titleLabel = NSTextField(labelWithString: "")
+    private let messageLabel = NSTextField(wrappingLabelWithString: "")
+    private let confirmButton = NSButton(title: "", target: nil, action: nil)
+
+    init() {
+        super.init(
+            contentRect: NSRect(x: 0, y: 0, width: Self.width, height: 160),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        isFloatingPanel = true
+        level = .modalPanel
+        collectionBehavior = [.transient, .ignoresCycle, .canJoinAllApplications]
+        animationBehavior = .none
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = true
+        canHide = false
+        title = "Confirm"
+        contentView = makeContent()
+    }
+
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+
+    private func makeContent() -> NSView {
+        let surface = PanelSurface(cornerRadius: 18)
+        surface.setAccessibilityElement(true)
+        surface.setAccessibilityRole(.group)
+        surface.setAccessibilityIdentifier("helm.alert")
+        titleLabel.alignment = .center
+        titleLabel.setAccessibilityIdentifier("helm.alert.title")
+        messageLabel.alignment = .center
+        let cancelButton = NSButton(title: "Cancel", target: self, action: #selector(cancelPressed))
+        cancelButton.keyEquivalent = "\u{1b}"
+        cancelButton.setAccessibilityIdentifier("helm.alert.cancel")
+        confirmButton.target = self
+        confirmButton.action = #selector(confirmPressed)
+        confirmButton.keyEquivalent = "\r"
+        confirmButton.hasDestructiveAction = true
+        confirmButton.bezelColor = Tokens.red
+        confirmButton.setAccessibilityIdentifier("helm.alert.confirm")
+        for button in [cancelButton, confirmButton] { button.controlSize = .large }
+        let buttons = NSStackView(views: [cancelButton, confirmButton])
+        buttons.distribution = .fillEqually
+        let stack = NSStackView(views: [titleLabel, messageLabel, buttons])
+        stack.orientation = .vertical
+        stack.spacing = 12
+        stack.edgeInsets = NSEdgeInsets(top: 20, left: 16, bottom: 16, right: 16)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        surface.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.topAnchor.constraint(equalTo: surface.topAnchor),
+            stack.bottomAnchor.constraint(equalTo: surface.bottomAnchor),
+            stack.leadingAnchor.constraint(equalTo: surface.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: surface.trailingAnchor),
+            buttons.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -32),
+            messageLabel.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -32)
+        ])
+        return surface
+    }
+
+    /// Shows the alert over the center of `parent`; it takes key, so ↵ and Esc reach its buttons.
+    func show(title: String, message: String, confirmTitle: String, over parent: NSWindow) {
+        titleLabel.attributedStringValue = NSAttributedString(string: title, attributes: [
+            .font: Tokens.inter(size: 13, weight: 600), .foregroundColor: Tokens.textPrimary
+        ])
+        messageLabel.attributedStringValue = NSAttributedString(string: message, attributes: Tokens.secondaryText)
+        confirmButton.attributedTitle = NSAttributedString(string: confirmTitle, attributes: [
+            .font: Tokens.inter(size: 13, weight: 500), .foregroundColor: NSColor.white
+        ])
+        let size = contentView?.fittingSize ?? frame.size
+        let origin = NSPoint(x: parent.frame.midX - Self.width / 2, y: parent.frame.midY - size.height / 2)
+        setFrame(NSRect(origin: origin, size: NSSize(width: Self.width, height: size.height)), display: false)
+        parent.addChildWindow(self, ordered: .above)
+        orderFront(nil)
+        makeKey()
+    }
+
+    func dismiss() {
+        guard isVisible else { return }
+        parent?.removeChildWindow(self)
+        orderOut(nil)
+    }
+
+    @objc private func confirmPressed() {
+        onConfirm()
+    }
+
+    @objc private func cancelPressed() {
+        onCancel()
+    }
+}

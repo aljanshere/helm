@@ -113,8 +113,10 @@ func click(_ options: Options) {
     }
     let before = panelOnScreen(pid)
     for type in [CGEventType.leftMouseDown, .leftMouseUp] {
-        CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)?
-            .post(tap: .cghidEventTap)
+        let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)
+        // A text field or a dropdown ignores a press whose click count is 0.
+        event?.setIntegerValueField(.mouseEventClickState, value: 1)
+        event?.post(tap: .cghidEventTap)
     }
     let changedMS = waitForPanelChange(pid, from: before, timeout: 1)
     emit(["clicked_window": json(hit), "panel_visible": panelOnScreen(pid), "changed_ms": changedMS ?? NSNull(),

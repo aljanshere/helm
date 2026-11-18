@@ -1,0 +1,109 @@
+import AppKit
+import HelmCore
+
+extension PanelController {
+    var activeList: ResultsTableView? {
+        guard let top = navigation.top?.content else { return results }
+        return (top as? ListScreenController)?.results
+    }
+
+    var rootSearchTerm: String {
+        navigation.top == nil ? header.field.stringValue : ""
+    }
+
+    func openCommand(_ command: CommandID, byHotkey: Bool) {
+        guard let screen = quicklinkScreen(for: command) else {
+            log.error("command.open unknown command=\(command.raw, privacy: .public)")
+            return
+        }
+        log.notice("command.open command=\(command.raw, privacy: .public) hotkey=\(byHotkey)")
+        push(screen, command: command, byHotkey: byHotkey)
+    }
+
+    func push(_ screen: any PushedScreen, command: CommandID, byHotkey: Bool = false) {
+        closeActionPanel()
+        if byHotkey {
+            navigation.open(screen, byHotkeyOf: command).forEach { $0.content.view.removeFromSuperview() }
+        } else {
+            navigation.push(screen, command: command, covering: header.field.stringValue)
+        }
+        header.field.stringValue = ""
+        screen.view.translatesAutoresizingMaskIntoConstraints = false
+        surface.addSubview(screen.view, positioned: .below, relativeTo: footer)
+        NSLayoutConstraint.activate([
+            screen.view.topAnchor.constraint(equalTo: header.bottomAnchor),
+            screen.view.leadingAnchor.constraint(equalTo: surface.leadingAnchor),
+            screen.view.trailingAnchor.constraint(equalTo: surface.trailingAnchor),
+            screen.view.bottomAnchor.constraint(equalTo: surface.bottomAnchor)
+        ])
+        if let list = screen as? ListScreenController { list.filter("") }
+        showTop()
+        panel.displayIfNeeded()
+        guard let event = NSApp.currentEvent, event.type == .keyDown else { return }
+        let elapsed = (ProcessInfo.processInfo.systemUptime - event.timestamp) * 1000
+        let raw = command.raw
+        perfLog.notice("push_render_ms=\(elapsed, format: .fixed(precision: 2)) command=\(raw, privacy: .public)")
+    }
+
+    func popScreen() {
+        guard let (popped, text) = navigation.pop() else { return }
+        popped.content.view.removeFromSuperview()
+        header.field.stringValue = text
+        if let list = navigation.top?.content as? ListScreenController {
+            list.filter(text, keeping: list.results.selectedItem?.id)
+        }
+        showTop()
+        log.notice("screen.popped depth=\(self.navigation.screens.count)")
+    }
+
+    func popToRoot() {
+        closeActionPanel()
+        if confirmAlert.isVisible { dismissAlert() }
+        navigation.popToRoot().forEach { $0.content.view.removeFromSuperview() }
+        header.field.stringValue = ""
+        showTop()
+    }
+
+    func showTop() {
+        let top = navigation.top?.content
+        for screen in navigation.screens { screen.content.view.isHidden = screen.content !== top }
+        if top == nil {
+            showResults()
+        } else {
+            results.isHidden = true
+            emptyState.isHidden = true
+        }
+        header.show(
+            isPushed: top != nil, showsField: !(top is FormScreenController),
+            placeholder: top == nil ? SearchHeader.rootPlaceholder : "Search…"
+        )
+        if let top { screenPill.show(top) }
+        updateLeftPill()
+        updateFooter()
+        focusTop()
+    }
+
+    func focusTop() {
+        guard let form = navigation.top?.content as? FormScreenController else {
+            header.field.selectText(nil)
+            return
+        }
+        form.focus()
+    }
+
+    func updateLeftPill() {
+        let isPushed = navigation.top != nil
+        aboutPill.isHidden = !toast.isHidden || isPushed
+        screenPill.isHidden = !toast.isHidden || !isPushed
+    }
+
+    func updateFooter() {
+        if let form = navigation.top?.content as? FormScreenController {
+            footer.primaryTitle = form.submitTitle
+            footer.primaryKeys = ShortcutTable.keys(for: .secondaryAction)
+            return
+        }
+        footer.primaryTitle = selectedActions.first?.title
+        footer.primaryKeys = ShortcutTable.keys(for: .primaryAction)
+    }
+}

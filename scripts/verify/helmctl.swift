@@ -9,6 +9,7 @@ let launcherHotkey = "ctrl+opt+cmd+f19"
 let panelLayer = 8
 let hudLayer = 101
 let actionPanelTitle = "Actions"
+let alertTitle = "Confirm"
 
 struct Options {
     var words: [String] = []
@@ -18,6 +19,7 @@ struct Options {
     var count = 50
     var aliases = 0
     var favorites = 0
+    var seedCount = 0
     var into: String?
     var thenType: String?
     var gap = 0.0
@@ -49,6 +51,7 @@ struct Options {
             case "--n": count = Int(number(of: word).rounded(.up))
             case "--aliases": aliases = Int(number(of: word))
             case "--favorites": favorites = Int(number(of: word))
+            case "--count": seedCount = Int(number(of: word))
             default: words.append(word)
             }
         }
@@ -254,7 +257,9 @@ func helmPID(_ options: Options) -> Int? {
 }
 
 func panel(of pid: Int) -> WindowRecord? {
-    windowRecords().first { $0.ownerPID == pid && $0.layer == panelLayer && $0.name != actionPanelTitle }
+    windowRecords().first { window in
+        window.ownerPID == pid && window.layer == panelLayer && ![actionPanelTitle, alertTitle].contains(window.name)
+    }
 }
 
 func actionPanel(of pid: Int) -> WindowRecord? {
@@ -359,7 +364,8 @@ enum Helmctl {
             "hotkey": hotkey, "key": key, "type": type, "click": click, "warp": warp, "activate": activate,
             "ax": ax, "shot": shot, "pb": pasteboard, "watch": watch, "perf idle": perfIdle,
             "perf hotkey": perfHotkey, "perf keystroke": perfKeystroke, "perf cmdk": perfCmdK,
-            "perf settings": perfSettings, "appearance": appearance, "press": press, "seed prefs": seedPreferences
+            "perf settings": perfSettings, "appearance": appearance, "press": press, "seed prefs": seedPreferences,
+            "seed quicklinks": seedQuicklinks, "perf push": perfPush
         ]
         let options = Options(Array(CommandLine.arguments.dropFirst()))
         let name = options.words.prefix(["perf", "seed"].contains(options.words.first) ? 2 : 1).joined(separator: " ")
