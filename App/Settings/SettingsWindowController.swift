@@ -11,10 +11,13 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         )
         window.title = "Helm Settings"
         window.isReleasedWhenClosed = false
-        window.contentViewController = NSHostingController(rootView: TabView {
+        let content = NSHostingController(rootView: TabView {
             general.tabItem { Label("General", systemImage: "gearshape") }
             commands.tabItem { Label("Commands", systemImage: "command") }
         })
+        // The window follows the selected page's size, as the Commands table is wider than General.
+        content.sizingOptions = .preferredContentSize
+        window.contentViewController = content
         window.center()
         super.init(window: window)
         window.delegate = self

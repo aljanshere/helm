@@ -66,7 +66,8 @@ struct CommandsPage: View {
         }
         .padding(20)
         .frame(width: 720, height: 480)
-        .onAppear { filterFocused = true }
+        // The tab view sets focus after its page appears, so the search field asks on the next turn.
+        .onAppear { DispatchQueue.main.async { filterFocused = true } }
     }
 
     private func isEnabled(_ item: ItemID) -> Bool {
