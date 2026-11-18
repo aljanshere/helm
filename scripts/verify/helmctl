@@ -7,7 +7,7 @@
 #   hotkey [--type <text>] [--gap-ms <n>]  press the launcher hotkey (ctrl+opt+cmd+f19), then type <text> after n ms
 #   key <combo> [--into <bundle id>] press keys such as esc or opt+e; into Helm's panel unless --into names the frontmost app
 #   type <text> [--into <bundle id>] [--gap-ms <n>]  type text n ms apart, with the same target rule as key
-#   click <x> <y>                    click at global coordinates (origin top left) on a Helm or TextEdit window only
+#   click <x> <y>                    click at global coordinates (origin top left) on a Helm, TextEdit, or swatch window only
 #   warp <screen>                    move the pointer to the center of screen <screen> (0 is the primary screen)
 #   activate <bundle id>             bring an app to the front and time how long the panel takes to hide
 #   ax panel | ax app <bundle id>    the Accessibility tree of Helm's windows, menu bar item, and open menus, or of an app, as JSON
@@ -27,6 +27,9 @@
 #   perf argfocus --n <count> [--type <alias>]  type <alias> (default fb0) and a space, then Esc, <count> times; p50 and p95 argument_focus_ms
 #   watch panel --key <combo> [--seconds <n>]  post the key, then sample the panel's x every 5 ms (a shake moves it and brings it back)
 #   drag <x1> <y1> <x2> <y2>         press on a Helm window, move in steps, and release, such as a drag to reorder in Settings
+#   swatch <RRGGBB> <x> <y> [--seconds <n>]  show a solid 160-point sRGB square at global top-left x,y from this process for n s (default 120); run it in the background
+#   windows                          every on-screen window with its owner process name, as JSON
+#   perf sampler --n <count>         with the launcher hidden: hotkey, type "pick color", ↵ to the loupe on screen, then Esc; p50 and p95 over <count> picks
 # Every command takes --bundle-id <id> (default com.aljan.helm.verify).
 set -euo pipefail
 dir=$(cd "$(dirname "$0")" && pwd)
