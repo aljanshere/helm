@@ -12,6 +12,7 @@ extension PanelController {
     }
 
     func openCommand(_ command: CommandID, byHotkey: Bool) {
+        if let system = SystemCommand(command) { return runSystemCommand(system) }
         guard let screen = quicklinkScreen(for: command) else {
             log.error("command.open unknown command=\(command.raw, privacy: .public)")
             return
