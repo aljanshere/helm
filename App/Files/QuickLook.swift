@@ -1,0 +1,63 @@
+import AppKit
+import HelmCore
+import Quartz
+
+/// Previews one file in the shared Quick Look panel. The launcher stays key, so Esc, ⌘Y, and the arrows keep going
+/// to Helm.
+@MainActor
+final class QuickLook: NSObject, QLPreviewPanelDataSource {
+    private(set) var url: URL?
+
+    var isShowing: Bool {
+        url != nil && QLPreviewPanel.sharedPreviewPanelExists() && QLPreviewPanel.shared().isVisible
+    }
+
+    func toggle(_ url: URL, above window: NSWindow) {
+        if isShowing, self.url == url {
+            close()
+            return
+        }
+        self.url = url
+        guard let panel = QLPreviewPanel.shared() else { return }
+        panel.level = NSWindow.Level(rawValue: window.level.rawValue + 1)
+        panel.reloadData()
+        panel.orderFront(nil)
+    }
+
+    func close() {
+        guard url != nil else { return }
+        url = nil
+        guard QLPreviewPanel.sharedPreviewPanelExists() else { return }
+        QLPreviewPanel.shared().orderOut(nil)
+    }
+
+    /// The preview belongs to the selected row, so selecting another row or leaving the screen closes it.
+    func close(unlessPreviewing item: RootItem?) {
+        guard let url else { return }
+        if case .file(let file)? = item?.kind, file.url == url { return }
+        close()
+    }
+
+    nonisolated func numberOfPreviewItems(in panel: QLPreviewPanel!) -> Int {
+        MainActor.assumeIsolated { url == nil ? 0 : 1 }
+    }
+
+    nonisolated func previewPanel(_ panel: QLPreviewPanel!, previewItemAt index: Int) -> (any QLPreviewItem)! {
+        MainActor.assumeIsolated { url as NSURL? }
+    }
+}
+
+/// Quick Look asks the key window's responder chain, which ends at the launcher's delegate, for its controller.
+extension PanelController {
+    override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool {
+        true
+    }
+
+    override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) {
+        panel.dataSource = quickLook
+    }
+
+    override func endPreviewPanelControl(_ panel: QLPreviewPanel!) {
+        panel.dataSource = nil
+    }
+}

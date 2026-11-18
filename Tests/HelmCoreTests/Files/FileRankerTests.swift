@@ -51,6 +51,12 @@ struct FileRankerTests {
         #expect(Self.paths(results, query: "") == ["/Users/al/new.md", "/Users/al/old.md"])
     }
 
+    @Test func recentListsAtMostFiftyNewestFirst() {
+        let results = (0..<60).map { Self.file("/Users/al/\($0).md", usedDaysAgo: Double($0) / 10) }
+        let recent = FileRanker.recent(results.reversed())
+        #expect(recent.map(\.url.path) == (0..<50).map { "/Users/al/\($0).md" })
+    }
+
     @Test(arguments: [
         ("/Users/al/Developer/lab/helm/docs/spec.md", "~/Developer/lab/helm/docs"),
         ("/Users/al/spec.md", "~"),

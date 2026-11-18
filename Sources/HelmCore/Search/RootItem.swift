@@ -18,12 +18,15 @@ public enum ItemKind: Sendable {
     case application(AppRecord)
     case command(CommandID)
     case quicklink(QuicklinkID)
+    /// A Search Files row. Files never enter root search.
+    case file(FileResult)
 
     public var typeLabel: String {
         switch self {
         case .application: "Application"
         case .command: "Command"
         case .quicklink: "Quicklink"
+        case .file: ""
         }
     }
 
@@ -32,6 +35,7 @@ public enum ItemKind: Sendable {
         case .application: 5
         case .command: 4
         case .quicklink: 3
+        case .file: 0
         }
     }
 }
@@ -45,6 +49,9 @@ public struct RootItem: Sendable {
     public let kind: ItemKind
     /// The arguments of a quicklink's link; empty for other items and for a link that does not parse.
     public let arguments: [LinkTemplate.Argument]
+    /// A quicklink with exactly one argument, or a command that takes the query, can be a fallback, which receives
+    /// the query.
+    public let takesQuery: Bool
     let foldedFields: [(field: MatchField, text: String)]
     let foldedBundleID: String?
 
@@ -59,7 +66,15 @@ public struct RootItem: Sendable {
     public init(command: Command) {
         self.init(
             id: ItemID("cmd:\(command.id.raw)"), title: command.title, subtitle: command.subtitle,
-            keywords: command.keywords, icon: command.icon, kind: .command(command.id), bundleID: nil
+            keywords: command.keywords, icon: command.icon, kind: .command(command.id), bundleID: nil,
+            takesQuery: command.fallback == .takesQuery
+        )
+    }
+
+    public init(file: FileResult) {
+        self.init(
+            id: ItemID("file:\(file.url.path)"), title: file.name, subtitle: file.parentPath, keywords: [],
+            icon: .file(file.url), kind: .file(file), bundleID: nil
         )
     }
 
@@ -74,7 +89,7 @@ public struct RootItem: Sendable {
 
     private init(
         id: ItemID, title: String, subtitle: String?, keywords: [String], icon: IconRef, kind: ItemKind,
-        bundleID: String?, arguments: [LinkTemplate.Argument] = []
+        bundleID: String?, arguments: [LinkTemplate.Argument] = [], takesQuery: Bool = false
     ) {
         self.id = id
         self.title = title
@@ -83,13 +98,11 @@ public struct RootItem: Sendable {
         self.icon = icon
         self.kind = kind
         self.arguments = arguments
+        self.takesQuery = takesQuery || arguments.count == 1
         var fields: [(MatchField, String)] = [(.title, title)]
         if let subtitle, subtitle != title { fields.append((.subtitle, subtitle)) }
         fields += keywords.map { (.keyword, $0) }
         foldedFields = fields.map { ($0, Matcher.fold($1)) }
         foldedBundleID = bundleID.map(Matcher.fold)
     }
-
-    /// A quicklink with exactly one argument can be a fallback, which receives the query as that argument.
-    public var takesQuery: Bool { arguments.count == 1 }
 }

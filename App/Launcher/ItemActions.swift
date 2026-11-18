@@ -46,13 +46,16 @@ enum ItemAction: String {
     }
 
     static func sections(for item: RootItem, isRunning: Bool, isFavorite: Bool) -> [ActionSection] {
-        let main: [Action] = switch item.kind {
+        let main: [Action]
+        switch item.kind {
         case .application:
-            [open.action(title: "Open Application")] + appActions(isRunning: isRunning).map { $0.action() }
+            main = [open.action(title: "Open Application")] + appActions(isRunning: isRunning).map { $0.action() }
         case .command:
-            [open.action(title: "Open Command")]
+            main = [open.action(title: "Open Command")]
         case .quicklink:
-            [open.action(title: "Open Quicklink")] + [ItemAction.edit, .duplicate, .delete].map { $0.action() }
+            main = [open.action(title: "Open Quicklink")] + [ItemAction.edit, .duplicate, .delete].map { $0.action() }
+        case .file(let file):
+            return [ActionSection(title: item.title, actions: FileActions.actions(for: file))]
         }
         let configure: [ItemAction] = [.toggleFavorite] + (isFavorite ? [.moveFavoriteUp, .moveFavoriteDown] : [])
             + [.configure, .disable]

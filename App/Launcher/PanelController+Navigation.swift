@@ -11,13 +11,17 @@ extension PanelController {
         navigation.top == nil ? header.field.stringValue : ""
     }
 
-    func openCommand(_ command: CommandID, byHotkey: Bool) {
-        guard let screen = quicklinkScreen(for: command) else {
+    /// A fallback passes the root search text as `query`, which the screen opens with in its field.
+    func openCommand(_ command: CommandID, byHotkey: Bool, query: String? = nil) {
+        guard let screen = quicklinkScreen(for: command) ?? fileScreen(for: command) else {
             log.error("command.open unknown command=\(command.raw, privacy: .public)")
             return
         }
         log.notice("command.open command=\(command.raw, privacy: .public) hotkey=\(byHotkey)")
         push(screen, command: command, byHotkey: byHotkey)
+        guard let query, let list = screen as? ListScreenController else { return }
+        header.field.stringValue = query
+        list.filter(query)
     }
 
     func push(_ screen: any PushedScreen, command: CommandID, byHotkey: Bool = false) {
@@ -47,6 +51,7 @@ extension PanelController {
     }
 
     func escape(searchHasText: Bool) {
+        guard !quickLook.isShowing else { return quickLook.close() }
         send(.escape(EscapeContext(searchHasText: searchHasText, navigation: navigation.context), at: Date()))
     }
 
@@ -113,6 +118,7 @@ extension PanelController {
     /// A fallback row gets the query as its argument, so it shows no argument fields.
     func selectionChanged() {
         let item = activeList?.selectedItem
+        quickLook.close(unlessPreviewing: item)
         let isFallback = navigation.top == nil && item.map { fallbackIDs.contains($0.id) } == true
         header.showArguments(isFallback ? [] : item?.arguments ?? [], for: item)
         if let form = navigation.top?.content as? FormScreenController {

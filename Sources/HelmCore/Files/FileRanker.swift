@@ -24,6 +24,13 @@ public struct FileResult: Equatable, Sendable {
 }
 
 public enum FileRanker {
+    public static let recentLimit = 50
+
+    /// The rows of an empty query: the most recently used files first, at most `recentLimit`.
+    public static func recent(_ results: [FileResult]) -> [FileResult] {
+        Array(results.sorted { $0.lastUsed ?? .distantPast > $1.lastUsed ?? .distantPast }.prefix(recentLimit))
+    }
+
     /// Names that match come first by fuzzy score, then the rest; ties go to the most recently used, then to
     /// Spotlight's order. A name Spotlight matched but FuzzyMatch does not is kept, since Spotlight already chose it.
     public static func rank(_ results: [FileResult], query: String, matcher: Matcher = Matcher()) -> [FileResult] {
