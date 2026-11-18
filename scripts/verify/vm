@@ -30,7 +30,7 @@ ax() {
 
 running() { tart list 2>/dev/null | grep -E "^local +$vm " | grep -q running; }
 boot() {
-  running || { nohup tart run --no-graphics "$vm" > /dev/null 2>&1 & }
+  running || { nohup tart run --no-graphics --no-clipboard "$vm" > /dev/null 2>&1 & }
   # The guest agent answers once the VM is up; the VM's IP is not used (a VPN on this Mac can hide its route).
   for attempt in $(seq 1 36); do tart exec "$vm" true 2> /dev/null && return 0; sleep 5; done
   echo "vm: $vm did not boot" >&2; exit 1
