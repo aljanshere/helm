@@ -111,8 +111,9 @@ final class GridScreenController: NSViewController, PushedScreen, NSCollectionVi
         Self.log.notice("grid.filtered cells=\(count) first=\(firstValue, privacy: .public)")
     }
 
-    /// Arrow keys move the selection; ↵, ⌘↵, and ⇧⌘↵ go to `onAction`.
-    func handle(_ shortcut: Shortcut) -> Bool {
+    /// Arrow keys move the selection; ↵, ⌘↵, and ⇧⌘↵ go to `onAction` once per press. `gate` drops key repeat and a
+    /// press that began before the panel showed, so a held ⇧⌘↵ never pastes again into the panel it shows again.
+    func handle(_ shortcut: Shortcut, gate: AlertKeyGate) -> Bool {
         let moves: [Shortcut: GridPosition.Move] = [.previousCell: .left, .nextCell: .right, .previousRow: .rowAbove,
                                                     .nextRow: .rowBelow]
         if let move = moves[shortcut] {
@@ -121,6 +122,8 @@ final class GridScreenController: NSViewController, PushedScreen, NSCollectionVi
             return true
         }
         guard let position, [.primaryAction, .secondaryAction, .tertiaryAction].contains(shortcut) else { return false }
+        guard let event = NSApp.currentEvent, gate.admits(pressedAt: event.timestamp, isRepeat: event.isARepeat)
+        else { return true }
         return onAction(cell(at: position), shortcut)
     }
 
@@ -174,7 +177,8 @@ final class GridScreenController: NSViewController, PushedScreen, NSCollectionVi
 
 extension PanelController {
     func handleOnGrid(_ shortcut: Shortcut) -> Bool {
-        (navigation.top?.content as? GridScreenController)?.handle(shortcut) ?? false
+        (navigation.top?.content as? GridScreenController)?.handle(shortcut, gate: AlertKeyGate(shownAt: panel.shownAt))
+            ?? false
     }
 }
 

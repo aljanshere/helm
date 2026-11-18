@@ -76,10 +76,9 @@ extension PanelController {
             log.error("emoji.paste no previous app")
             return
         }
-        recordVisit(ItemID("emoji:\(value)"), term: "")
         send(.commandRan(closesWindow: true, at: Date()))
         Task { [weak self] in
-            await PasteService.paste(value, into: target)
+            if await PasteService.paste(value, into: target) { self?.recordVisit(ItemID("emoji:\(value)"), term: "") }
             if keepsWindowOpen { self?.open() }
         }
     }
