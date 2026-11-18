@@ -49,7 +49,9 @@ public struct CurrencyRatesFetcher: Sendable {
     }
 
     private func fetchOnce(at now: Date) async throws -> CurrencyRates {
-        let (data, response) = try await load(URLRequest(url: Self.url, timeoutInterval: 15))
+        // The endpoint sends max-age=3600, and a cached reply offline would pass as a fresh fetch.
+        let request = URLRequest(url: Self.url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+        let (data, response) = try await load(request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 else { throw PayloadError.status(status) }
         let payload = try JSONDecoder().decode(RatesPayload.self, from: data)

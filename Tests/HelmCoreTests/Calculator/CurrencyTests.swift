@@ -144,6 +144,16 @@ struct CurrencyRatesFetcherTests {
         #expect(http.calls == 3)
     }
 
+    @Test func neverReadsTheHTTPCache() async throws {
+        let http = StubHTTP([.success((StubHTTP.payload, 200))])
+        let fetcher = CurrencyRatesFetcher { request in
+            #expect(request.cachePolicy == .reloadIgnoringLocalCacheData)
+            return try http.load(request)
+        }
+        _ = try await fetcher.fetch(at: fetchedAt)
+        #expect(http.calls == 1)
+    }
+
     @Test func failsWithFullContextAfterTheLastAttempt() async throws {
         let http = StubHTTP([.success((Data(#"{"result":"error","error-type":"unsupported-code"}"#.utf8), 200))])
         let error = await #expect(throws: CurrencyRatesFetchError.self) { try await http.fetcher.fetch(at: fetchedAt) }
