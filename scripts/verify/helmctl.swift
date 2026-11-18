@@ -140,10 +140,9 @@ func restorePasteboard() -> Bool {
 func pasteboard(_ options: Options) {
     switch (options.words.dropFirst().first, options.words.count) {
     case ("get", 2): break
-    case ("set", 3):
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(options.words[2], forType: .string)
-    default: fail("usage: helmctl pb get | pb set <text>")
+    case ("set", 3): setPasteboardText(options.words[2], mark: options.thenType)
+    case ("set-image", 2), ("set-rtf", 2), ("set-long", 2): return pasteboardWrite(options)
+    default: fail("usage: helmctl pb get | pb set <text> [--type <uti>] | pb set-image | pb set-rtf | pb set-long")
     }
     emit(["string": NSPasteboard.general.string(forType: .string) ?? NSNull(),
           "change_count": NSPasteboard.general.changeCount])
@@ -385,7 +384,8 @@ enum Helmctl {
             "perf settings": perfSettings, "appearance": appearance, "press": press, "seed prefs": seedPreferences,
             "seed quicklinks": seedQuicklinks, "perf push": perfPush, "perf argfocus": perfArgFocus, "drag": drag,
             "swatch": swatch, "perf sampler": perfSampler, "windows": windows, "perf window": perfWindow,
-            "hid mapping": hidMapping, "capslock": capsLock, "tap listen": tapListen, "perf ai": perfAI
+            "hid mapping": hidMapping, "capslock": capsLock, "tap listen": tapListen, "perf ai": perfAI,
+            "seed clipboard": seedClipboard
         ]
         let argv = UnsafeBufferPointer(start: CommandLine.unsafeArgv, count: Int(CommandLine.argc)).dropFirst()
         guard let arguments = utf8Arguments(argv) else { fail("an argument is not valid UTF-8 text") }
