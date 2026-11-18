@@ -27,15 +27,7 @@ enum Lexer {
             } else if isDigit(byte) || byte == dot {
                 let start = index
                 while index < bytes.count, isDigit(bytes[index]) || bytes[index] == dot { index += 1 }
-                // `1e-20` is scientific notation, while `3e` with no exponent digits stays 3 × e.
-                if index < bytes.count, bytes[index] | 0x20 == UInt8(ascii: "e") {
-                    var end = index + 1
-                    if end < bytes.count, bytes[end] == UInt8(ascii: "+") || bytes[end] == UInt8(ascii: "-") { end += 1 }
-                    if end < bytes.count, isDigit(bytes[end]) {
-                        index = end
-                        while index < bytes.count, isDigit(bytes[index]) { index += 1 }
-                    }
-                }
+                index = exponentEnd(bytes, from: index)
                 guard let text = String(bytes: bytes[start..<index], encoding: .ascii), let value = Double(text) else {
                     return nil
                 }
@@ -56,6 +48,16 @@ enum Lexer {
             }
         }
         return tokens
+    }
+
+    /// `1e-20` is scientific notation, while `3e` with no exponent digits stays 3 × e.
+    private static func exponentEnd(_ bytes: [UInt8], from index: Int) -> Int {
+        guard index < bytes.count, bytes[index] | 0x20 == UInt8(ascii: "e") else { return index }
+        var end = index + 1
+        if end < bytes.count, bytes[end] == UInt8(ascii: "+") || bytes[end] == UInt8(ascii: "-") { end += 1 }
+        guard end < bytes.count, isDigit(bytes[end]) else { return index }
+        while end < bytes.count, isDigit(bytes[end]) { end += 1 }
+        return end
     }
 
     private static let space = UInt8(ascii: " ")

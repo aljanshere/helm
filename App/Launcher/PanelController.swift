@@ -367,11 +367,8 @@ extension PanelController {
             NSWorkspace.shared.activateFileViewerSelecting([app.url])
         case (.copyPath, .application(let app)):
             copy(app.url.path, hud: "Copied Path")
-        case (.copyAnswer, .calculator(let result)):
-            guard let answer = result.copyableAnswer else { return shake() }
-            copy(answer, hud: "Copied to Clipboard")
-        case (.copyExpression, .calculator):
-            copy(item.title, hud: "Copied to Clipboard")
+        case (.copyAnswer, .calculator(let result)), (.copyExpression, .calculator(let result)):
+            copyCalculation(itemAction, result: result, expression: item.title)
         case (.quit, .application(let app)), (.forceQuit, .application(let app)):
             let running = app.bundleID.map(NSRunningApplication.runningApplications(withBundleIdentifier:)) ?? []
             running.forEach { _ = itemAction == .quit ? $0.terminate() : $0.forceTerminate() }
