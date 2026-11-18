@@ -23,6 +23,10 @@ extension PanelController {
             return false
         }
         didRun()
+        if let notesCommand = NotesCommand(command) {
+            runNotesCommand(notesCommand)
+            return false
+        }
         if openAICommand(command, query: query) { return false }
         if command == ColorCommands.pick {
             log.notice("command.open command=\(command.raw, privacy: .public) hotkey=\(byHotkey)")

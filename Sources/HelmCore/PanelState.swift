@@ -32,11 +32,23 @@ public enum PanelEvent: Equatable, Sendable {
     case backspaceInEmptyField(NavigationContext)
     case close(PopToRootKind, at: Date)
     case commandRan(closesWindow: Bool, at: Date)
+    /// A command that shows one of Helm's own windows, such as notes or Settings, which takes the keyboard.
+    case helmWindowOpened(at: Date)
     case timerFired
+
+    /// A resign already sent the keyboard where the user wanted, and a Helm window takes it on purpose.
+    var leavesFocusWhereItWent: Bool {
+        switch self {
+        case .resignedKey, .helmWindowOpened: true
+        default: false
+        }
+    }
 }
 
 public enum PanelEffect: Equatable, Sendable {
     case show, hide, clearSearch, popToRoot, popScreen
+    /// Give the keyboard back to where it was before the panel showed, because a floating Helm window would take it.
+    case handFocusBack
     case scheduleTimer(Date), cancelTimer
 }
 
@@ -48,7 +60,8 @@ extension PanelState {
                 delay = min(delay, Self.maximumPopToRootDelayAfterAction)
             }
             let popAt = now.addingTimeInterval(max(delay, Self.minimumPopToRootDelayAtRoot))
-            return (.hidden(popToRootAt: popAt), [.hide, .scheduleTimer(popAt)])
+            let focus: [PanelEffect] = event.leavesFocusWhereItWent ? [] : [.handFocusBack]
+            return (.hidden(popToRootAt: popAt), [.hide] + focus + [.scheduleTimer(popAt)])
         }
         switch (self, event) {
         case (.hidden(let popToRootAt), .hotkey):
@@ -64,8 +77,8 @@ extension PanelState {
         case (.shown, .backspaceInEmptyField(let navigation)):
             return (self, navigation == .root ? [] : [.popScreen])
         case (.shown, .close(.immediate, _)):
-            return (.hidden(popToRootAt: nil), [.hide, .popToRoot])
-        case (.shown, .commandRan(closesWindow: true, let now)):
+            return (.hidden(popToRootAt: nil), [.hide, .handFocusBack, .popToRoot])
+        case (.shown, .commandRan(closesWindow: true, let now)), (.shown, .helmWindowOpened(let now)):
             return hide(at: now, actionRanAt: now)
         case (.shown, .commandRan(closesWindow: false, let now)):
             return (.shown(actionRanAt: now), [])
@@ -80,7 +93,7 @@ extension PanelState {
     private func escape(_ context: EscapeContext) -> (PanelState, [PanelEffect])? {
         guard !context.searchHasText else { return (self, [.clearSearch]) }
         switch context.navigation {
-        case .openedByHotkey: return (.hidden(popToRootAt: nil), [.hide, .popToRoot])
+        case .openedByHotkey: return (.hidden(popToRootAt: nil), [.hide, .handFocusBack, .popToRoot])
         case .pushed: return (self, [.popScreen])
         case .root: return nil
         }

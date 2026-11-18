@@ -1,7 +1,9 @@
 import AppKit
 import HelmCore
+import NotesUI
 
 final class LauncherPanel: NSPanel {
+    let surface = NSView()
     var onShortcut: (Shortcut) -> Bool = { _ in false }
     private(set) var markedRangeAtKeyDown: NSRange?
     private var isShaking = false
@@ -30,6 +32,7 @@ final class LauncherPanel: NSPanel {
         canHide = false
         alphaValue = 0
         ignoresMouseEvents = true
+        contentView = PanelSurface(cornerRadius: Tokens.windowRadius, content: surface)
     }
 
     override var canBecomeKey: Bool { true }

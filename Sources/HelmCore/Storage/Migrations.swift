@@ -8,6 +8,7 @@ enum Migrations {
         ("quicklinks_v1", QuicklinksRepository.createTable),
         ("quicklinks_v2_seed", QuicklinksRepository.seedSearchGoogle),
         ("currency_v1", CurrencyRatesRepository.createTable),
+        ("notes_v1_hotkey", NotesHotkey.seed),
         ("ai_v1", ChatRepository.createTables),
         ("ai_v2_seed", ChatRepository.seedAskAIFallback)
     ]

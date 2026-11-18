@@ -7,7 +7,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     private static let visitDelay: TimeInterval = 0.1
 
     let panel = LauncherPanel()
-    let surface = PanelSurface()
+    var surface: NSView { panel.surface }
     let header = SearchHeader()
     let results = ResultsTableView()
     let emptyState = EmptyStateView()
@@ -30,6 +30,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     let preferences: PreferencesRepository
     let quicklinks: QuicklinksRepository
     let hotkeys: HotkeyCenter
+    var onNotesCommand: (NotesCommand) -> Void = { _ in }
     private let settings: SettingsStore
     private let policy: ActivationPolicy
     var frecency: [ItemID: FrecencyRecord]
@@ -44,7 +45,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     private var state = PanelState.initial
     private var popToRootTimer: Timer?
     private var actionPanelItem: RootItem?
-    private(set) var previousApp: NSRunningApplication?
+    private(set) var pasteTarget: PasteService.Target?
 
     init(
         frecencyStore: FrecencyRepository, frecency: [ItemID: FrecencyRecord], preferences: PreferencesRepository,
@@ -60,7 +61,6 @@ final class PanelController: NSObject, NSWindowDelegate {
         super.init()
         makeSurface()
         toast.onHiddenChange = { [unowned self] _ in updateLeftPill() }
-        panel.contentView = surface
         surface.layoutSubtreeIfNeeded()
         panel.delegate = self
         panel.onShortcut = { [unowned self] shortcut in handle(shortcut) }
@@ -99,8 +99,9 @@ final class PanelController: NSObject, NSWindowDelegate {
         send(.hotkey(Date()))
     }
 
-    func close() {
-        send(.close(.default, at: Date()))
+    /// Hides the launcher for a Helm window that takes the keyboard, such as Settings.
+    func closeForHelmWindow() {
+        send(.helmWindowOpened(at: Date()))
     }
 
     /// Opening ⌘K or the confirm alert orders the child in before it takes key, so a launcher resign while a child
@@ -138,6 +139,10 @@ final class PanelController: NSObject, NSWindowDelegate {
         switch effect {
         case .show: show()
         case .hide: hide()
+        case .handFocusBack:
+            guard let pasteTarget else { return }
+            PasteService.focus(pasteTarget)
+            log.notice("panel.focus_back target=\(PasteService.name(of: pasteTarget), privacy: .public)")
         case .clearSearch:
             header.field.stringValue = ""
             refreshSearch()
@@ -159,9 +164,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 
     private func show() {
-        if let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != getpid() {
-            previousApp = front
-        }
+        if let target = PasteService.currentTarget() { pasteTarget = target }
         guard let screen = PanelFrame.screen(under: NSEvent.mouseLocation, in: NSScreen.screens.map(\.frame)) else {
             log.error("panel.show failed: no screen")
             return
@@ -177,7 +180,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         hotkeys.holdPopToRoot(true)
         (navigation.top?.content as? SearchFilesScreen)?.panelWillShow()
         focusTop()
-        log.notice("panel.shown previous=\(self.previousApp?.bundleIdentifier ?? "none", privacy: .public)")
+        log.notice("panel.shown previous=\(PasteService.name(of: self.pasteTarget), privacy: .public)")
         Task { await refreshApps() }
         onShow()
     }

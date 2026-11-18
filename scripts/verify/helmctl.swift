@@ -10,6 +10,8 @@ let panelLayer = 8
 let hudLayer = 101
 let actionPanelTitle = "Actions"
 let alertTitle = "Confirm"
+let notesTitle = "Notes"
+let notesLayer = 3
 
 struct Options {
     var words: [String] = []
@@ -25,6 +27,7 @@ struct Options {
     var gap = 0.0
     var script: String?
     var keys: String?
+    var hotkey: String?
     var fallback = false
     /// `NAME=value` pairs `launch` passes to Helm, such as `HELM_AI_BASE_URL`.
     var environment: [String] = []
@@ -40,7 +43,8 @@ struct Options {
             return number
         }
         let textFlags: [String: WritableKeyPath<Options, String?>] = [
-            "--data": \.dataDirectory, "--into": \.into, "--type": \.thenType, "--script": \.script, "--key": \.keys
+            "--data": \.dataDirectory, "--into": \.into, "--type": \.thenType, "--script": \.script, "--key": \.keys,
+            "--hotkey": \.hotkey
         ]
         let countFlags: [String: WritableKeyPath<Options, Int>] = [
             "--aliases": \.aliases, "--favorites": \.favorites, "--count": \.seedCount
@@ -178,9 +182,7 @@ func readyLine(stream: Process, pipe: Pipe, timeout: TimeInterval) -> LogEntry? 
 }
 
 func launch(_ options: Options) {
-    guard options.words.count == 2 else {
-        fail("usage: helmctl launch <Helm.app> --data <dir> [--env NAME=value]...")
-    }
+    guard options.words.count == 2 else { fail("usage: helmctl launch <Helm.app> --data <dir> [--env NAME=value]...") }
     let app = options.words[1]
     guard let bundleID = Bundle(path: app)?.bundleIdentifier else { fail("\(app) is not an app bundle") }
     guard let dataDirectory = options.dataDirectory else { fail("launch needs --data <dir>") }
@@ -282,6 +284,10 @@ func panelOnScreen(_ pid: Int?) -> Bool {
     pid.flatMap(panel(of:))?.isOnScreen ?? false
 }
 
+func notesOnScreen(_ pid: Int?) -> Bool {
+    windowRecords(.optionOnScreenOnly).contains { $0.ownerPID == pid && $0.name == notesTitle }
+}
+
 func frontmostBundleID() -> String {
     NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""
 }
@@ -378,8 +384,8 @@ enum Helmctl {
             "perf hotkey": perfHotkey, "perf keystroke": perfKeystroke, "perf cmdk": perfCmdK,
             "perf settings": perfSettings, "appearance": appearance, "press": press, "seed prefs": seedPreferences,
             "seed quicklinks": seedQuicklinks, "perf push": perfPush, "perf argfocus": perfArgFocus, "drag": drag,
-            "swatch": swatch, "perf sampler": perfSampler, "windows": windows, "hid mapping": hidMapping,
-            "capslock": capsLock, "tap listen": tapListen, "perf ai": perfAI
+            "swatch": swatch, "perf sampler": perfSampler, "windows": windows, "perf window": perfWindow,
+            "hid mapping": hidMapping, "capslock": capsLock, "tap listen": tapListen, "perf ai": perfAI
         ]
         let argv = UnsafeBufferPointer(start: CommandLine.unsafeArgv, count: Int(CommandLine.argc)).dropFirst()
         guard let arguments = utf8Arguments(argv) else { fail("an argument is not valid UTF-8 text") }
