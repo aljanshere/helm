@@ -790,6 +790,8 @@ CREATE TABLE snippets (
 CREATE TABLE ai_chats (
 	id TEXT NOT NULL PRIMARY KEY,
 	title TEXT NOT NULL,
+	session_id TEXT,
+	folder TEXT NOT NULL,
 	created_at TEXT NOT NULL,
 	updated_at TEXT NOT NULL
 ) STRICT, WITHOUT ROWID;
@@ -797,9 +799,11 @@ CREATE TABLE ai_chats (
 CREATE TABLE ai_messages (
 	id TEXT NOT NULL PRIMARY KEY,
 	chat_id TEXT NOT NULL REFERENCES ai_chats(id) ON DELETE CASCADE,
-	role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+	position INTEGER NOT NULL,
+	role TEXT NOT NULL CHECK (role IN ('user', 'assistant', 'tool')),
 	text TEXT NOT NULL,
-	created_at TEXT NOT NULL
+	created_at TEXT NOT NULL,
+	UNIQUE (chat_id, position)
 ) STRICT, WITHOUT ROWID;
 ```
 
