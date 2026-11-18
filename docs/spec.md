@@ -580,9 +580,12 @@ The notes window is the one place where a whole window's content is SwiftUI (`No
 ### Calculator
 
 - An inline **Calculator** row in root search, 124 high, with the expression on the left and the answer on the right.
-- Grammar: numbers with `.` decimals, `+`, `-`, `*`, `x`, `/`, `^`, `%`, parentheses, unary minus, the functions `sqrt`, `abs`, `round`, `floor`, `ceil`, `sin`, `cos`, `tan`, `log`, and `ln`, and the constants `pi` and `e`.
-- Percentages: `20% of 50`, `50 + 10%`, and `50 - 10%`.
-- Units: `<number> <unit> in|to <unit>` over Foundation `Measurement` for length, mass, volume, temperature, speed, area, duration, and information storage.
+- Grammar: numbers with `.` decimals, `+`, `-`, `*`, `x`, `/`, `^`, `%`, `mod`, parentheses, unary minus, the functions `sqrt`, `abs`, `round`, `floor`, `ceil`, `sin`, `cos`, `tan`, `log`, and `ln`, and the constants `pi` and `e`.
+- Percentages: `20% of 50`, `50 + 10%`, and `50 - 10%`. A `%` followed by an operator, `of`, or the end is a percent.
+- Modulo: `7 mod 3` and `7 % 3` give `1`. A `%` followed by a number, a constant, a function, or `(` is modulo. It binds like `×` and `÷`. The result takes the sign of the dividend (`-7 mod 3` is `-1`). `x mod 0` shows no row.
+- Implicit multiplication: an operand followed directly by `(` or a constant multiplies, with the precedence of `×`: `2(3)`, `(2)(3)`, and `2 (3+1)` give `6`, `6`, and `8`; `2pi` gives `6.28318530718`. `3e` is 3 × e, not scientific notation. `0x10` is a hex literal, which is unsupported, so it shows no row.
+- Answers show whole numbers up to 2^53 with every digit, larger numbers with 15 significant digits, and fractions with 12.
+- Units: `<number> <unit> in|to <unit>` over Foundation `Measurement` for length, mass, volume, temperature, speed, area, duration (milliseconds to days and weeks), and information storage. Information units keep case: `Mb` is megabits, `MB` and `mb` are megabytes.
 - A lone number shows no row, so "1" still finds 1Password.
 - ↵ **Copy Answer** with a HUD "Copied to Clipboard". ⇧⌘C **Copy Expression**.
 - The parser is Helm's own recursive-descent parser in `HelmCore`. `NSExpression` is not used, because it raises Objective-C exceptions on bad input.
