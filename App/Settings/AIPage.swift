@@ -42,7 +42,7 @@ struct AIPage: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 480)
+        .frame(width: 600)
         .frame(minHeight: 320)
         .onAppear { savedKeys = Set(providers.map(\.id).filter(hasKey)) }
         .onChange(of: providers) { _, providers in save(providers) }
