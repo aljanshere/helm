@@ -169,6 +169,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
                 return panelController.setHotkey(combo, for: item) ? nil : "Failed to Save"
             },
+            setFallback: panelController.setFallback,
+            orderFallbacks: panelController.orderFallbacks,
             preferences: panelController.itemPreferences
         )
         return SettingsWindowController(general: general, commands: commands) { [unowned self] in

@@ -9,7 +9,17 @@ struct QuicklinksRepositoryTests {
 
     init() throws {
         database = try DatabaseQueue()
+        try Migrations.migrator.migrate(database, upTo: "quicklinks_v1")
+    }
+
+    @Test func aFreshInstallSeedsSearchGoogleAsTheOnlyFallbackOnce() throws {
         try Migrations.migrator.migrate(database)
+        try Migrations.migrator.migrate(database)
+        let seeded = try QuicklinksRepository(database).all
+        #expect(seeded.map(\.name) == ["Search Google"])
+        #expect(seeded.first?.link == "https://www.google.com/search?q={argument name=\"query\"}")
+        let fallbacks = try PreferencesRepository(database).all.values.filter { $0.fallbackOrder != nil }
+        #expect(fallbacks.map(\.item) == seeded.map(\.itemID))
     }
 
     @Test func insertRoundTripsThroughANewRepository() throws {
@@ -51,7 +61,7 @@ struct QuicklinksRepositoryTests {
 
     @Test func aLinkIsAPathOrAURLWithAScheme() {
         func url(_ link: String) -> URL? {
-            Quicklink(id: QuicklinkID("x"), name: "x", link: link).url
+            Quicklink.url(for: link)
         }
         #expect(url("/tmp/helm-verify/target.txt") == URL(fileURLWithPath: "/tmp/helm-verify/target.txt"))
         #expect(url("~/Documents")?.path == NSHomeDirectory() + "/Documents")

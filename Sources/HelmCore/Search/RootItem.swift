@@ -43,6 +43,8 @@ public struct RootItem: Sendable {
     public let keywords: [String]
     public let icon: IconRef
     public let kind: ItemKind
+    /// The arguments of a quicklink's link; empty for other items and for a link that does not parse.
+    public let arguments: [LinkTemplate.Argument]
     let foldedFields: [(field: MatchField, text: String)]
     let foldedBundleID: String?
 
@@ -65,13 +67,14 @@ public struct RootItem: Sendable {
     public init(quicklink: Quicklink, subtitle: String? = nil, icon: IconRef) {
         self.init(
             id: quicklink.itemID, title: quicklink.name, subtitle: subtitle, keywords: [], icon: icon,
-            kind: .quicklink(quicklink.id), bundleID: nil
+            kind: .quicklink(quicklink.id), bundleID: nil,
+            arguments: LinkTemplate(lenient: quicklink.link).arguments
         )
     }
 
     private init(
         id: ItemID, title: String, subtitle: String?, keywords: [String], icon: IconRef, kind: ItemKind,
-        bundleID: String?
+        bundleID: String?, arguments: [LinkTemplate.Argument] = []
     ) {
         self.id = id
         self.title = title
@@ -79,10 +82,14 @@ public struct RootItem: Sendable {
         self.keywords = keywords
         self.icon = icon
         self.kind = kind
+        self.arguments = arguments
         var fields: [(MatchField, String)] = [(.title, title)]
         if let subtitle, subtitle != title { fields.append((.subtitle, subtitle)) }
         fields += keywords.map { (.keyword, $0) }
         foldedFields = fields.map { ($0, Matcher.fold($1)) }
         foldedBundleID = bundleID.map(Matcher.fold)
     }
+
+    /// A quicklink with exactly one argument can be a fallback, which receives the query as that argument.
+    public var takesQuery: Bool { arguments.count == 1 }
 }

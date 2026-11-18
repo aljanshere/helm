@@ -131,6 +131,23 @@ public final class PreferencesRepository {
         return true
     }
 
+    /// A new fallback goes to the end of the fallback order.
+    public func setFallback(_ isOn: Bool, for item: ItemID) throws {
+        var preferences = self[item]
+        guard isOn != (preferences.fallbackOrder != nil) else { return }
+        preferences.fallbackOrder = isOn ? (all.values.compactMap(\.fallbackOrder).max() ?? 0) + 1 : nil
+        try save([preferences])
+    }
+
+    /// Gives the fallbacks in `order` the orders 1, 2, 3, and so on, in one transaction.
+    public func orderFallbacks(_ order: [ItemID]) throws {
+        try save(order.enumerated().map { index, item in
+            var preferences = self[item]
+            preferences.fallbackOrder = Double(index + 1)
+            return preferences
+        })
+    }
+
     /// Pass a nil `item` and `launcher` to ask which item holds keys the launcher hotkey wants.
     public func owner(of combo: KeyCombo, excluding item: ItemID?, launcher: KeyCombo?) -> HotkeyOwner? {
         if combo == launcher { return .launcher }

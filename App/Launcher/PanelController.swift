@@ -34,6 +34,9 @@ final class PanelController: NSObject, NSWindowDelegate {
     private(set) var apps: [RootItem] = []
     /// Commands, apps, and quicklinks, rebuilt when one of them changes rather than on every keystroke.
     private(set) var items: [RootItem] = []
+    /// The rows of root search's `Use "<term>" with…` section.
+    var fallbackIDs: Set<ItemID> = []
+    private(set) var shownQuery = ""
     var navigation = NavigationStack<any PushedScreen>()
     private var runningBundleIDs: Set<String> = []
     private var state = PanelState.initial
@@ -72,7 +75,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         header.onDeleteInEmptyField = { [unowned self] in send(.backspaceInEmptyField(navigation.context)) }
         header.onChange = { [unowned self] in searchTextChanged() }
         header.onShortcut = { [unowned self] shortcut in handle(shortcut) }
-        results.onSelectionChange = { [unowned self] in updateFooter() }
+        results.onSelectionChange = { [unowned self] in selectionChanged() }
         let workspace = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
             workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -150,10 +153,6 @@ final class PanelController: NSObject, NSWindowDelegate {
         effects.forEach(run)
     }
 
-    func escape(searchHasText: Bool) {
-        send(.escape(EscapeContext(searchHasText: searchHasText, navigation: navigation.context), at: Date()))
-    }
-
     private func run(_ effect: PanelEffect) {
         switch effect {
         case .show: show()
@@ -161,6 +160,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         case .clearSearch:
             header.field.stringValue = ""
             refreshSearch()
+            focusTop()
         case .popToRoot: popToRoot()
         case .popScreen: popScreen()
         case .scheduleTimer(let date):
@@ -218,7 +218,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         IconCache.shared.removeAll()
         apps = records.map(RootItem.init(app:))
         rebuildItems()
-        if navigation.top == nil { showResults() }
+        if navigation.top == nil { showResults(keeping: results.selectedItem?.id) }
     }
 
     func rebuildItems() {
@@ -231,11 +231,12 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 
     func showResults(keeping kept: ItemID? = nil) {
+        shownQuery = header.field.stringValue
         let sections = search.sections(
             for: header.field.stringValue, items: items, frecency: frecency, preferences: preferences.all, now: Date()
         )
         results.preferences = preferences.all
-        results.show(sections, keeping: kept)
+        showRootSections(sections, keeping: kept)
         // A preference change on a pushed screen refreshes root search, which stays hidden under the screen.
         let isPushed = navigation.top != nil
         results.isHidden = sections.isEmpty || isPushed
@@ -251,6 +252,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 
     private func searchTextChanged() {
+        if focusArgumentsOnAliasSpace() { return }
         refreshSearch()
         activeList?.displayIfNeeded()
         guard let event = NSApp.currentEvent, event.type == .keyDown else { return }
@@ -296,7 +298,7 @@ extension PanelController {
     }
 
     private func handle(_ shortcut: Shortcut) -> Bool {
-        if handleOnForm(shortcut) { return true }
+        if handleOnForm(shortcut) || moveArgumentFocus(shortcut) { return true }
         switch shortcut {
         case .previousRow: activeList?.moveSelection(by: -1)
         case .nextRow: activeList?.moveSelection(by: 1)

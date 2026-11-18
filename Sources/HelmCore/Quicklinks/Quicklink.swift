@@ -33,9 +33,9 @@ public struct Quicklink: Equatable, Sendable {
 
     public var itemID: ItemID { ItemID("quicklink:\(id.raw)") }
 
-    /// A path that starts with "/" or "~" is a file or folder; anything else needs a scheme, such as https: or a
-    /// deeplink's own.
-    public var url: URL? {
+    /// `link` is a link with its placeholders filled in. A path that starts with "/" or "~" is a file or folder;
+    /// anything else needs a scheme, such as https: or a deeplink's own.
+    public static func url(for link: String) -> URL? {
         let text = link.trimmingCharacters(in: .whitespaces)
         if text.hasPrefix("/") || text.hasPrefix("~") {
             return URL(fileURLWithPath: (text as NSString).expandingTildeInPath)

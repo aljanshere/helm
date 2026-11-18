@@ -4,6 +4,7 @@ import HelmCore
 final class LauncherPanel: NSPanel {
     var onShortcut: (Shortcut) -> Bool = { _ in false }
     private(set) var markedRangeAtKeyDown: NSRange?
+    private var isShaking = false
 
     init() {
         super.init(
@@ -47,6 +48,24 @@ final class LauncherPanel: NSPanel {
         let shortcut = ShortcutTable.shortcut(for: KeyCombo(event: event))
         guard !composing, let shortcut, onShortcut(shortcut) else { return super.performKeyEquivalent(with: event) }
         return true
+    }
+
+    /// Moves the panel ±12 points and back over 0.3 s. A shake that starts during one is ignored, because the origin
+    /// it would rest at is still moving.
+    func shake() {
+        guard !isShaking else { return }
+        isShaking = true
+        let origin = frame.origin
+        let animation = CAKeyframeAnimation()
+        animation.values = [0, -12, 12, -8, 8, -4, 4, 0].map { NSValue(point: NSPoint(x: origin.x + $0, y: origin.y)) }
+        animation.duration = 0.3
+        animations = ["frameOrigin": animation]
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = animation.duration
+            animator().setFrameOrigin(origin)
+        } completionHandler: { [weak self] in
+            self?.isShaking = false
+        }
     }
 }
 

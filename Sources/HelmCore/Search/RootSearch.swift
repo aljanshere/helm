@@ -1,7 +1,8 @@
 import Foundation
 
-public enum SectionKind: Sendable {
+public enum SectionKind: Equatable, Sendable {
     case favorites, suggestions, commands, applications, results
+    case fallback(term: String)
 }
 
 public struct ResultSection: Sendable {
@@ -95,9 +96,12 @@ public struct RootSearch: Sendable {
                 collationKey: item.title
             )
             return (item: item, key: key)
-        }.sorted { $0.key < $1.key }
-        guard !ranked.isEmpty else { return [] }
-        return [ResultSection(kind: .results, title: "Results", rows: ranked.map(\.item))]
+        }.sorted { $0.key < $1.key }.map(\.item)
+        let fallbacks = Fallbacks.section(
+            term: query.trimmingCharacters(in: .whitespaces), items: items, preferences: preferences, results: ranked
+        )
+        return ([ResultSection(kind: .results, title: "Results", rows: ranked)] + [fallbacks].compactMap { $0 })
+            .filter { !$0.rows.isEmpty }
     }
 
     private func isAlphabetical(_ lhs: RootItem, _ rhs: RootItem) -> Bool {

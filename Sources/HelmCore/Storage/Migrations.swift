@@ -5,7 +5,8 @@ enum Migrations {
         ("frecency_v1", FrecencyRepository.createTable),
         ("settings_v1", SettingsStore.createTable),
         ("preferences_v1", PreferencesRepository.createTable),
-        ("quicklinks_v1", QuicklinksRepository.createTable)
+        ("quicklinks_v1", QuicklinksRepository.createTable),
+        ("quicklinks_v2_seed", QuicklinksRepository.seedSearchGoogle)
     ]
 
     static var migrator: DatabaseMigrator {

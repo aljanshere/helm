@@ -46,6 +46,10 @@ extension PanelController {
         perfLog.notice("push_render_ms=\(elapsed, format: .fixed(precision: 2)) command=\(raw, privacy: .public)")
     }
 
+    func escape(searchHasText: Bool) {
+        send(.escape(EscapeContext(searchHasText: searchHasText, navigation: navigation.context), at: Date()))
+    }
+
     func popScreen() {
         guard let (popped, text) = navigation.pop() else { return }
         cancelAlert()
@@ -63,6 +67,7 @@ extension PanelController {
         cancelAlert()
         navigation.popToRoot().forEach { $0.content.view.removeFromSuperview() }
         header.field.stringValue = ""
+        header.arguments.clear()
         showTop()
     }
 
@@ -87,7 +92,7 @@ extension PanelController {
         )
         if let top { screenPill.show(top) }
         updateLeftPill()
-        updateFooter()
+        selectionChanged()
         focusTop()
     }
 
@@ -105,7 +110,11 @@ extension PanelController {
         screenPill.isHidden = !toast.isHidden || !isPushed
     }
 
-    func updateFooter() {
+    /// A fallback row gets the query as its argument, so it shows no argument fields.
+    func selectionChanged() {
+        let item = activeList?.selectedItem
+        let isFallback = navigation.top == nil && item.map { fallbackIDs.contains($0.id) } == true
+        header.showArguments(isFallback ? [] : item?.arguments ?? [], for: item)
         if let form = navigation.top?.content as? FormScreenController {
             footer.primaryTitle = form.submitTitle
             footer.primaryKeys = ShortcutTable.keys(for: .secondaryAction)
