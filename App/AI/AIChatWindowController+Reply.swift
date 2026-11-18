@@ -18,6 +18,7 @@ extension AIChatWindowController {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         guard active == nil else {
+            input.string = raw
             NSSound.beep()
             return
         }
