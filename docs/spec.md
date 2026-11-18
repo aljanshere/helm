@@ -392,7 +392,7 @@ A built-in command's icon is a white SF Symbol on a 22 by 22 tile with radius 6,
 6. The search field becomes first responder with its text selected.
 7. Helm cancels the pop-to-root timer.
 
-The panel is built once at launch and kept ordered out at alpha 0, so showing it does no layout work beyond the frame change. Keys typed right after the hotkey reach the search field because the panel becomes key inside the hotkey handler, before the next event is read [I, H01]. Today they need a gap of at least 10 ms after the hotkey ([#3](https://github.com/aljanshere/helm/issues/3)).
+The panel is built once at launch and kept ordered out at alpha 0, so showing it does no layout work beyond the frame change. Keys typed right after the hotkey reach the search field because the panel becomes key inside the hotkey handler, before the next event is read [I, H01]. Keys that arrive less than about 5 ms after the hotkey reach the previous app instead [V, 2026-11-18]. No human types that fast. Catching them needs an always-on key tap, which waits for H17 ([#3](https://github.com/aljanshere/helm/issues/3), closed).
 
 ### Hide triggers
 
@@ -549,8 +549,14 @@ With a typed query, the sections are the inline results (**Calculator** or **Col
 ### Color picker
 
 - **Pick Color** is a no-view command. Helm hides the panel and shows the system loupe with `NSColorSampler`. A pick copies the color as uppercase `#RRGGBB` and shows the HUD "Copied Color #RRGGBB". Esc in the loupe cancels with no change.
-- In root search, a query that parses as `#RGB`, `#RRGGBB`, `#RRGGBBAA`, `rgb()`, `rgba()`, or `hsl()` shows a 124-high **Color** row with a swatch and the hex, RGB, and HSL forms. ↵ copies the hex.
-- Permissions: none [I]. H08 confirms that the loupe needs no Screen Recording grant.
+- In root search, a query that parses as `#RGB`, `#RRGGBB`, `#RRGGBBAA`, `rgb()`, `rgba()`, `hsl()`, or `hsla()` shows a 124-high **Color** row with a swatch and the hex, RGB, and HSL forms. ↵ copies the hex.
+- Permissions: none. Measured on 2026-11-18 in `helm-vm` with a build that holds no Screen Recording grant: the pick read `#FF6363` and no permission alert showed. The loupe runs in AppKit's own `ColorSampler.xpc` process [V].
+- H08 picked these details without a live the target app check [U, not measured live]:
+  - The Color row shows an 84-point swatch, then the hex in 20-point text over the RGB and HSL forms.
+  - ↵ on the row hides the panel and shows the same HUD as a pick, "Copied Color <hex>". A translucent color copies as `#RRGGBBAA`.
+  - ⌘K on the row lists only **Copy Hex**, because a typed color is not a saved item: no favorite, alias, hotkey, or ranking.
+  - A pick reads the color in sRGB, and a wide-gamut channel clamps to the nearest byte.
+  - Pick Color run from its own hotkey shows the loupe without opening the panel.
 
 ### System commands
 

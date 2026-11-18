@@ -39,4 +39,5 @@ Each feature file starts with an H1 and one paragraph on the user-visible behavi
 - [Settings and menu bar](./settings.md) covers ⌘, the status item menu, and the General page.
 - [Quicklinks and pushed screens](./quicklinks.md) covers creating, opening, editing, and deleting quicklinks, and popping screens.
 - [Quicklink arguments and fallbacks](./arguments-fallbacks.md) covers inline argument fields, alias plus space, the shake, placeholders, and the fallback section and its Settings.
+- [Color picker and typed colors](./color.md) covers the inline Color row, copying its hex, Pick Color with the loupe, and `helmctl swatch`.
 - [System commands](./system-commands.md) covers the ten system commands, their confirm alerts, appearance, mute, and hotkeys.

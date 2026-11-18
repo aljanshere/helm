@@ -20,6 +20,9 @@ Aljan checks multi-screen behavior by hand on his own Mac.
 
 - `scripts/verify/vm create` clones `mac-test-base` into `helm-vm` once. `scripts/verify/vm up` and `vm down`
   start and stop it. At most two Tart VMs run at once. Leave the `aside-*` VMs alone.
+- A second VM, `helm-vm2`, takes functional lanes in parallel. Set `HELM_VM=helm-vm2` for every `vm`, `vmssh`,
+  `lock.sh`, `grant-tcc.sh`, and `helmctl` call of that lane; each VM has its own lock. Perf lanes run only in
+  `helm-vm`, so two perf runs never share the host.
 - `scripts/verify/build-app.sh <sha> [--bundle-id <id>]` builds `/tmp/helm-verify/<sha>/Helm.app`
   with bundle identifier `com.aljan.helm.verify` by default.
 - `scripts/verify/grant-tcc.sh <Helm.app>` grants Accessibility, Input Monitoring, and Screen Recording to that

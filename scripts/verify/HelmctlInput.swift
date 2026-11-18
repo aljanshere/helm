@@ -31,8 +31,9 @@ func post(_ combo: KeyCombo) {
 
 func postText(_ text: String) {
     for character in text {
-        if let keyCode = KeyCombo.keyCodes[character == " " ? "space" : String(character)] {
-            postKey(keyCode)
+        let typed = typedKey(character)
+        if let keyCode = KeyCombo.keyCodes[typed.key] {
+            postKey(keyCode, modifiers: typed.shift ? .shift : [])
         } else {
             postKey(0, text: String(character))
         }
@@ -108,8 +109,9 @@ func click(_ options: Options) {
     }) else { fail("no window at \(left),\(top)") }
     let pid = helmPID(options)
     let allowed = [pid].compactMap { $0 } + helmProcesses("com.apple.TextEdit").map { Int($0.processIdentifier) }
-    guard allowed.contains(hit.ownerPID) else {
-        fail("refusing to click: the window at \(left),\(top) belongs to pid \(hit.ownerPID), not Helm or TextEdit")
+    guard allowed.contains(hit.ownerPID) || hit.name == swatchTitle else {
+        fail("refusing to click: the window at \(left),\(top) belongs to pid \(hit.ownerPID), not Helm, TextEdit, " +
+             "or a swatch")
     }
     let before = panelOnScreen(pid)
     for type in [CGEventType.leftMouseDown, .leftMouseUp] {

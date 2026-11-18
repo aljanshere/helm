@@ -11,16 +11,27 @@ extension PanelController {
         navigation.top == nil ? header.field.stringValue : ""
     }
 
+    /// Returns whether the command pushed a screen, which a no-view command such as Pick Color or Restart does not.
     /// `didRun` follows only a command that runs, so a cancelled confirmation records no visit.
-    func openCommand(_ command: CommandID, byHotkey: Bool, didRun: @escaping () -> Void = {}) {
-        if let system = SystemCommand(command) { return runSystemCommand(system, didRun: didRun) }
+    @discardableResult
+    func openCommand(_ command: CommandID, byHotkey: Bool, didRun: @escaping () -> Void = {}) -> Bool {
+        if let system = SystemCommand(command) {
+            runSystemCommand(system, didRun: didRun)
+            return false
+        }
         didRun()
+        if command == ColorCommands.pick {
+            log.notice("command.open command=\(command.raw, privacy: .public) hotkey=\(byHotkey)")
+            pickColor()
+            return false
+        }
         guard let screen = quicklinkScreen(for: command) else {
             log.error("command.open unknown command=\(command.raw, privacy: .public)")
-            return
+            return false
         }
         log.notice("command.open command=\(command.raw, privacy: .public) hotkey=\(byHotkey)")
         push(screen, command: command, byHotkey: byHotkey)
+        return true
     }
 
     func push(_ screen: any PushedScreen, command: CommandID, byHotkey: Bool = false) {

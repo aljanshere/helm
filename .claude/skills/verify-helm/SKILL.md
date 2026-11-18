@@ -9,14 +9,16 @@ Every live run happens in the Tart VM `helm-vm`. Nothing touches the host deskto
 
 `scripts/verify/helmctl` is a host wrapper. It compiles the driver, copies it into the VM, and runs it there. Call it as `scripts/verify/helmctl <args>`, not through `vm sh`.
 
-Other agents share this one VM, its keyboard, and its hotkey. Always take the lock before you drive, and always end with `teardown`.
+Other agents share each VM, its keyboard, and its hotkey. Always take the lock before you drive, and always end with `teardown`.
+
+Two VMs exist: `helm-vm` (the default) and `helm-vm2`. Functional lanes may use either. To use `helm-vm2`, export `HELM_VM=helm-vm2` in the same shell command as every `vm`, `vmssh`, `lock.sh`, `grant-tcc.sh`, and `helmctl` call of the lane; each VM has its own lock, so `HELM_VM=helm-vm2 scripts/verify/lock.sh status` shows that VM's holder. If the `helm-vm` lock is busy and `helm-vm2`'s is free, use `helm-vm2`. Perf lanes run only in `helm-vm`.
 
 ## Doctor
 
-Run this first, and again whenever something looks off. All of it is read-only, so it needs no lock. If the lock names a lane but `snap` shows no Helm, that lane may be between runs; wait anyway, because `lock.sh acquire` clears a lock whose owner process is gone.
+Run this first, and again whenever something looks off. All of it is read-only, so it needs no lock. If the lock names a lane but `snap` shows no Helm, that lane may be between runs; wait anyway, because `lock.sh acquire` clears a lock whose owner process is gone or that no `helmctl` call (other than `snap`) renewed for 15 minutes.
 
 ```bash
-tart list | grep helm-vm              # State must be "running"
+tart list | grep helm-vm              # State must be "running" for helm-vm (and helm-vm2 if you use it)
 scripts/verify/vm status              # "running, macOS 27.x"
 scripts/verify/lock.sh status         # "free" or the lane that holds it
 scripts/verify/helmctl snap           # JSON: helm processes, windows, frontmost app, screens
@@ -29,10 +31,10 @@ The VM sometimes crashes on its own. If `tart list` does not say `running`, or `
 
 ## Launch
 
-Run each step as its own command. `<sha>` is a 7 to 40 character lowercase hex SHA. Use the 7 character form, for example `git rev-parse --short=7 origin/main`. `<lane>` is any short name for your run, for example `skill-check-1`.
+Run each step as its own command. `<sha>` is a 7 to 40 character lowercase hex SHA. `build-app.sh` shortens it to 7 characters, so use that form in every later path, for example `git rev-parse --short=7 origin/main`. `<lane>` is any short name for your run, for example `skill-check-1`.
 
 1. Build. `scripts/verify/build-app.sh <sha>`. It runs only on the host, so build before you take the lock. Note first whether `/tmp/helm-verify/<sha>` already existed, because cleanup only deletes builds you created. The script adds a detached worktree at `/tmp/helm-verify/<sha>/src` when missing, runs a Release build with bundle id `com.aljan.helm.verify`, and copies it to `/tmp/helm-verify/<sha>/Helm.app`. It fails if the app is ad-hoc signed, and on success prints the `Identifier=`, `Authority=` lines and `built /tmp/helm-verify/<sha>/Helm.app`. A build takes a few minutes, and xcodebuild warnings about several destinations are harmless. Add `--bundle-id com.aljan.helm.verify-noperm` for the ungranted build, which goes to `/tmp/helm-verify/<sha>/com.aljan.helm.verify-noperm/Helm.app`. A trunk build uses the same script with the trunk SHA.
-2. Take the lock. `scripts/verify/lock.sh acquire <lane>`. It blocks until the lane that holds it releases, printing `lock: waiting for <holder>` once. Lanes can hold it for many minutes, so run it with a long tool timeout (10 minutes) and simply run it again if the call times out. Continue only after it prints `lock: acquired by <lane>`.
+2. Take the lock. `scripts/verify/lock.sh acquire <lane>`. It blocks until the lane that holds it releases, printing `lock: waiting for <holder>` once. Lanes can hold it for many minutes, so run it with a long tool timeout (10 minutes) and simply run it again if the call times out. Continue only after it prints `lock: acquired by <lane>`. Every `helmctl` call except `snap` renews the lock, and fails while another lane holds it. Another lane may take a lock idle for 15 minutes, so do not pause longer than that while you hold it.
 3. Make sure the VM runs. `scripts/verify/vm up`. It is a no-op when the VM is already up.
 4. Launch. `scripts/verify/helmctl launch /tmp/helm-verify/<sha>/Helm.app --data /tmp/helm-verify/<sha>/<lane>`. It copies the app into the VM at the same path, quits any running Helm Verify, saves the VM pasteboard, opens `/tmp/helm-verify/scratch.txt` in TextEdit as the previous app, starts Helm with `HELM_DATA_DIR=<dir>` and `HELM_LAUNCHER_HOTKEY=ctrl+opt+cmd+f19`, and waits up to 15 s for the `launcher.ready` log line. Ready means it printed JSON with `"ready":"launcher.ready ..."` and a `pid`. Helm has no Dock icon and no window until you press the hotkey.
 
@@ -55,13 +57,16 @@ All input goes through `helmctl` and lands in the VM. `--bundle-id <id>` works o
 | `helmctl press <ax id or title>` | AX-presses a Helm element, for example `helm.statusItem`. |
 | `helmctl snap` | JSON of Helm's windows, panel frame, frontmost app, pointer screen. |
 | `helmctl ax panel` / `helmctl ax app <bundle id>` | Accessibility tree as JSON. Read the search text from the `helm.search` element. |
-| `helmctl shot <abs path.png> [--into <bundle id>]` | Captures Helm's on-screen windows (or that app's front window) and copies the PNG to the same path on the host. Fails with "no on-screen window to capture" when the panel is hidden. |
-| `scripts/verify/vm shot <path.png>` | The whole VM screen, saved on the host. Use it for windows `helmctl shot` skips, such as Settings. |
+| `helmctl shot <abs path.png> [--into <bundle id>]` | Captures Helm's on-screen windows (panel, HUD, and Settings), or that app's front window, and copies the PNG to the same path on the host. Fails with "no on-screen window to capture" when no Helm window shows. |
+| `scripts/verify/vm shot <path.png>` | The whole VM screen, saved on the host. |
 | `helmctl pb get` / `helmctl pb set <text>` | Reads or writes the VM's general pasteboard. |
 | `helmctl appearance dark\|light` | Sets the system appearance. Teardown puts it back. |
 | `helmctl seed prefs --data <dir> --aliases <n> --favorites <n>` | Writes aliases and favorites into a data folder Helm already opened once. |
 | `helmctl seed quicklinks --data <dir> --count <n> [--fallback]` | Writes quicklinks into a data folder Helm already opened once. `--fallback` gives each one argument, the alias `fb<i>`, and a fallback order. |
 | `helmctl perf hotkey\|cmdk\|settings\|push\|argfocus --n <count>`, `perf keystroke --script <file>`, `perf idle --seconds <n>` | Timing and resource probes as JSON with p50 and p95. |
+| `helmctl swatch <RRGGBB> <x> <y> [--seconds <n>]` | Shows a solid sRGB square from the driver process for Pick Color to read. Run it in the background. |
+| `helmctl windows` | Every on-screen window with its owner process name, as JSON. |
+| `helmctl perf sampler --n <count>` | ↵ on Pick Color to the loupe on screen, then Esc, as JSON with p50 and p95. |
 | `helmctl quit` | Quits Helm Verify and reports how long it took. |
 
 Stable handles in `ax panel`: `helm.search`, `helm.results`, `helm.footer.primary`, `helm.footer.actions`, `helm.actionPanel`, `helm.actionPanel.search`, `helm.actionPanel.row`, `helm.hud`, `helm.toast`, `helm.statusItem`, `helm.settings.hotkey`, `helm.commands.search`. Helm's own log: `scripts/verify/vm sh "log show --last 2m --predicate 'subsystem == \"com.aljan.helm\"'"`.
@@ -71,7 +76,8 @@ The feature recipes live in [features/index.md](features/index.md). Read the ind
 ### Quirks
 
 - Leave a gap of at least 10 ms between the hotkey and the first typed key. Keys sent sooner reach TextEdit, because the panel is not key yet (issue #3). Use `hotkey --type <text> --gap-ms 10` or a separate `type` call.
-- `helmctl type` mangles non-ASCII. Only lowercase letters, digits, space, and ``- = [ ] ; ' , . / \ ` `` have key codes. Any other character (non-ASCII, and also uppercase and shifted symbols) is posted as key code 0 (`a`) carrying a Unicode string, which some fields read as `a`. Type lowercase ASCII, or use `pb set` plus `key cmd+v`.
+- `helmctl type` types ASCII letters, digits, and symbols as US-layout keys, with shift where needed, and posts any other character as a Unicode string. It refuses an argument that is not valid UTF-8.
+- TextEdit capitalizes the first word of a sentence, so `type 'ə x'` reads back as `Ə x`. Start the text with an uppercase word when you compare it.
 - `helmctl click` posts only mouse down and up, with no mouse move first, so hover states and tracking areas do not fire.
 - `shot` and `perf keystroke --script` paths must be absolute. `shot` writes the same path in the VM and on the host.
 - `helmctl` recompiles itself with `swiftc` on the host, and recopies itself into the VM, the first time after its sources change, so that call is slower.
