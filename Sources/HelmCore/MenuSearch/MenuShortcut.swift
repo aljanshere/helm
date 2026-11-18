@@ -1,11 +1,37 @@
 import ApplicationServices
 import Carbon.HIToolbox
 
-/// Decodes a menu item's `AXMenuItemCmdChar`, `AXMenuItemCmdModifiers`, and `AXMenuItemCmdGlyph` into a `KeyCombo`.
-public enum MenuShortcut {
+/// A menu item's shortcut, decoded from `AXMenuItemCmdChar`, `AXMenuItemCmdModifiers`, and `AXMenuItemCmdGlyph`.
+public struct MenuShortcut: Equatable, Sendable {
+    /// The modifier glyphs in menu order, then the key as macOS menus label it, such as `["⇧", "⌘", "?"]`.
+    public let keycaps: [String]
+    /// The same shortcut as a `KeyCombo`, or nil for keys `KeyCombo` has no name for, such as `?` or Page Up.
+    public let combo: KeyCombo?
+
     private static let modifierMap: [(ax: AXMenuItemModifiers, modifier: Modifiers)] = [
         (.control, .ctrl), (.option, .opt), (.shift, .shift)
     ]
+
+    private static let modifierGlyphs: [(modifier: Modifiers, glyph: String)] = [
+        (.ctrl, "⌃"), (.opt, "⌥"), (.shift, "⇧"), (.cmd, "⌘")
+    ]
+
+    private static let functionGlyphs = Array(kMenuF1Glyph...kMenuF12Glyph) + Array(kMenuF13Glyph...kMenuF15Glyph)
+        + Array(kMenuF16Glyph...kMenuF19Glyph)
+
+    private static let glyphLabels: [Int: String] = {
+        let named = [
+            (kMenuTabRightGlyph, "⇥"), (kMenuTabLeftGlyph, "⇤"), (kMenuEnterGlyph, "⌤"), (kMenuSpaceGlyph, "Space"),
+            (kMenuDeleteRightGlyph, "⌦"), (kMenuReturnGlyph, "↩"), (kMenuReturnR2LGlyph, "↪"),
+            (kMenuDeleteLeftGlyph, "⌫"), (kMenuEscapeGlyph, "⎋"), (kMenuClearGlyph, "⌧"), (kMenuPageUpGlyph, "⇞"),
+            (kMenuCapsLockGlyph, "⇪"), (kMenuLeftArrowGlyph, "←"), (kMenuRightArrowGlyph, "→"),
+            (kMenuNorthwestArrowGlyph, "↖"), (kMenuHelpGlyph, "Help"), (kMenuUpArrowGlyph, "↑"),
+            (kMenuSoutheastArrowGlyph, "↘"), (kMenuDownArrowGlyph, "↓"), (kMenuPageDownGlyph, "⇟"),
+            (kMenuPowerGlyph, "⌽"), (kMenuEjectGlyph, "⏏"), (kMenuEisuGlyph, "英数"), (kMenuKanaGlyph, "かな")
+        ]
+        let functionKeys = functionGlyphs.enumerated().map { ($1, "F\($0 + 1)") }
+        return Dictionary(uniqueKeysWithValues: named + functionKeys)
+    }()
 
     private static let glyphKeys: [Int: String] = {
         let named = [
@@ -13,21 +39,44 @@ public enum MenuShortcut {
             (kMenuEscapeGlyph, "esc"), (kMenuSpaceGlyph, "space"), (kMenuLeftArrowGlyph, "left"),
             (kMenuRightArrowGlyph, "right"), (kMenuUpArrowGlyph, "up"), (kMenuDownArrowGlyph, "down")
         ]
-        let functionGlyphs = Array(kMenuF1Glyph...kMenuF12Glyph) + Array(kMenuF13Glyph...kMenuF15Glyph)
         let functionKeys = functionGlyphs.enumerated().map { ($1, "f\($0 + 1)") }
         return Dictionary(uniqueKeysWithValues: named + functionKeys)
     }()
 
+    /// Control characters and AppKit's private-use function-key characters that a menu may report with no glyph.
+    private static let charGlyphs: [Character: Int] = {
+        let named: [(Character, Int)] = [
+            ("\t", kMenuTabRightGlyph), ("\u{3}", kMenuEnterGlyph), ("\r", kMenuReturnGlyph), (" ", kMenuSpaceGlyph),
+            ("\u{8}", kMenuDeleteLeftGlyph), ("\u{7F}", kMenuDeleteLeftGlyph), ("\u{1B}", kMenuEscapeGlyph),
+            ("\u{F700}", kMenuUpArrowGlyph), ("\u{F701}", kMenuDownArrowGlyph), ("\u{F702}", kMenuLeftArrowGlyph),
+            ("\u{F703}", kMenuRightArrowGlyph), ("\u{F728}", kMenuDeleteRightGlyph),
+            ("\u{F729}", kMenuNorthwestArrowGlyph), ("\u{F72B}", kMenuSoutheastArrowGlyph),
+            ("\u{F72C}", kMenuPageUpGlyph), ("\u{F72D}", kMenuPageDownGlyph)
+        ]
+        let functionChars = (UInt32(0xF704)...0xF716).compactMap { Unicode.Scalar($0).map(Character.init) }
+        let functionKeys = Array(zip(functionChars, functionGlyphs))
+        return Dictionary(uniqueKeysWithValues: named + functionKeys)
+    }()
+
     /// A known glyph wins over the character, since keys such as Delete report a control character.
-    /// shortcut: keys that `KeyCombo` has no name for (`+`, `?`, Forward Delete, Page Up) give nil, so the row shows no
-    /// keycaps; add them to `KeyCombo` when a menu needs them.
-    public static func combo(char: String?, modifiers: AXMenuItemModifiers, glyph: Int?) -> KeyCombo? {
-        guard let name = glyph.flatMap({ glyphKeys[$0] }) ?? char?.lowercased(),
-              let keyCode = KeyCombo.keyCodes[name] else { return nil }
-        var result: Modifiers = modifiers.contains(.noCommand) ? [] : .cmd
-        for entry in modifierMap where modifiers.contains(entry.ax) {
-            result.insert(entry.modifier)
+    public init?(char: String?, modifiers: AXMenuItemModifiers, glyph: Int?) {
+        let resolvedGlyph = glyph.flatMap { Self.glyphLabels[$0] == nil ? nil : $0 }
+            ?? char?.first.flatMap { Self.charGlyphs[$0] }
+        guard let key = resolvedGlyph.flatMap({ Self.glyphLabels[$0] }) ?? Self.printableLabel(char) else {
+            return nil
         }
-        return KeyCombo(keyCode: keyCode, modifiers: result)
+        var modifierSet: Modifiers = modifiers.contains(.noCommand) ? [] : .cmd
+        for entry in Self.modifierMap where modifiers.contains(entry.ax) {
+            modifierSet.insert(entry.modifier)
+        }
+        keycaps = Self.modifierGlyphs.filter { modifierSet.contains($0.modifier) }.map(\.glyph) + [key]
+        let comboName = resolvedGlyph.map { Self.glyphKeys[$0] } ?? char?.lowercased()
+        combo = comboName.flatMap { KeyCombo.keyCodes[$0] }.map { KeyCombo(keyCode: $0, modifiers: modifierSet) }
+    }
+
+    private static func printableLabel(_ char: String?) -> String? {
+        guard let char, let scalar = char.unicodeScalars.first,
+              ![.control, .privateUse].contains(scalar.properties.generalCategory) else { return nil }
+        return char.uppercased()
     }
 }

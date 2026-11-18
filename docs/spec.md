@@ -248,7 +248,7 @@ struct Snippet: Sendable { let id: String; var name: String; var text: String; v
 struct EmojiRecord: Sendable { let value: String; let name: String; let keywords: [String]; let category: EmojiCategory }
 enum WindowCommand: CaseIterable, Sendable { /* see Window management */ }
 struct WindowRecord: Sendable { let pid: pid_t; let windowNumber: CGWindowID; let title: String; let appName: String; let isMinimized: Bool }
-struct MenuItemRecord: Sendable { let path: [String]; let shortcut: KeyCombo?; let isEnabled: Bool }
+struct MenuItemRecord: Sendable { let path: [String]; let shortcut: MenuShortcut?; let isEnabled: Bool }
 struct FileResult: Sendable { let url: URL; let name: String; let parentPath: String; let lastUsed: Date? }
 struct ChatThread: Sendable { let id: String; var title: String; let createdAt: Date; var updatedAt: Date }
 struct ChatMessage: Sendable { let id: String; let thread: String; let role: ChatRole; var text: String; let createdAt: Date }
