@@ -114,8 +114,7 @@ extension AIChatWindowController {
         active = current.reply.isDone ? nil : current
         guard selected == current.chat else { return }
         if saved {
-            reloadMessages()
-            chatList.reloadData()
+            select(current.chat)
         } else {
             transcript.showDraft(current.reply.draft)
         }
