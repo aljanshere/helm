@@ -58,7 +58,7 @@ struct ColorValueTests {
     }
 
     @Test(arguments: ["#ggg", "#12345g", "#ff", "#ffff", "#fffff", "#fffffff", "#fffffffff", "fff", "#+ff",
-                      "#-ff", "#", "", "#４fa"])
+                      "#-ff", "#+fffff", "#-fffff", "#", "", "#４fa"])
     func rejectsBadHex(_ text: String) {
         #expect(ColorValue(text) == nil)
     }
