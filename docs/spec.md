@@ -714,7 +714,7 @@ H12 ships these choices, each [U], not measured live in the target app:
   - **OpenAI-compatible.** A base URL, a key, and a model list. One kind covers OpenAI, OpenRouter, Ollama, and LM Studio.
   - **Claude Code.** Helm runs the local `claude` CLI as a subprocess in print mode with streaming JSON output, so chats use Aljan's Claude subscription and his Claude Code setup (tools, MCP, skills). Each Helm chat keeps the CLI session id and resumes it for the next message. A per-chat working folder is chosen in the chat header (default `~`). Tool-use events show as collapsed rows in the transcript. The H20 owner confirms the exact flags with `claude --help` and records them.
 - API keys live in the Keychain and never in the database, the defaults, or a log. The Claude Code provider needs no key.
-- Network errors retry once with a warning toast, then fail with a toast that names the status code and the provider. A Claude Code subprocess that exits non-zero fails with a toast that shows its last stderr line.
+- Network errors retry once with a warning toast, then fail with a toast that names the status code and the provider. A 401 fails at once, because a retry cannot fix a wrong key. A Claude Code subprocess that exits non-zero fails with a toast that shows its last stderr line.
 
 ## Permissions summary
 
@@ -805,6 +805,8 @@ CREATE TABLE snippets (
 CREATE TABLE ai_chats (
 	id TEXT NOT NULL PRIMARY KEY,
 	title TEXT NOT NULL,
+	session_id TEXT,
+	folder TEXT NOT NULL,
 	created_at TEXT NOT NULL,
 	updated_at TEXT NOT NULL
 ) STRICT, WITHOUT ROWID;
@@ -812,9 +814,11 @@ CREATE TABLE ai_chats (
 CREATE TABLE ai_messages (
 	id TEXT NOT NULL PRIMARY KEY,
 	chat_id TEXT NOT NULL REFERENCES ai_chats(id) ON DELETE CASCADE,
-	role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+	position INTEGER NOT NULL,
+	role TEXT NOT NULL CHECK (role IN ('user', 'assistant', 'tool')),
 	text TEXT NOT NULL,
-	created_at TEXT NOT NULL
+	created_at TEXT NOT NULL,
+	UNIQUE (chat_id, position)
 ) STRICT, WITHOUT ROWID;
 ```
 

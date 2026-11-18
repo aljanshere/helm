@@ -21,6 +21,7 @@ final class SearchHeader: NSView, NSTextFieldDelegate {
     var onShortcut: (Shortcut) -> Bool = { _ in false }
     var onDeleteInEmptyField: () -> Void = {}
     let arguments = ArgumentFieldsView()
+    private let quickAIHint = NSTextField(labelWithString: "Quick AI ⇥")
     private let logo = SymbolImageView()
     private let backButton = NSButton()
     private var placeholder = rootPlaceholder
@@ -69,11 +70,12 @@ final class SearchHeader: NSView, NSTextFieldDelegate {
         hairline.borderWidth = 0
         hairline.fillColor = Tokens.separator
 
-        for view in [logo, backButton, field, arguments, hairline] as [NSView] {
+        for view in [logo, backButton, field, arguments, quickAIHint, hairline] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
         layoutArguments()
+        layoutQuickAIHint()
         NSLayoutConstraint.activate([
             heightAnchor.constraint(equalToConstant: Tokens.headerHeight),
             logo.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Tokens.headerPadding),
@@ -120,6 +122,30 @@ final class SearchHeader: NSView, NSTextFieldDelegate {
         field.isHidden = !showsField
         self.placeholder = placeholder
         setPlaceholder(placeholder)
+        updateQuickAIHint()
+    }
+
+    /// [U] the target app's Quick AI hint style, not measured live.
+    private func layoutQuickAIHint() {
+        quickAIHint.font = Tokens.inter(size: 13, weight: 400)
+        quickAIHint.textColor = Tokens.textTertiary
+        quickAIHint.isHidden = true
+        quickAIHint.setAccessibilityIdentifier("helm.quickAI")
+        NSLayoutConstraint.activate([
+            quickAIHint.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Tokens.headerPadding),
+            quickAIHint.centerYAnchor.constraint(equalTo: centerYAnchor)
+        ])
+    }
+
+    /// Tab opens Quick AI in root search with a query, unless argument fields take it. The search field stops short
+    /// of the hint, so a long query never runs under it.
+    private func updateQuickAIHint() {
+        let isRoot = backButton.isHidden
+        let hasQuery = !field.stringValue.trimmingCharacters(in: .whitespaces).isEmpty
+        quickAIHint.isHidden = !isRoot || !hasQuery || !arguments.visibleFields.isEmpty
+        let hintWidth = quickAIHint.isHidden ? 0 : quickAIHint.intrinsicContentSize.width + Tokens.headerGap
+        let constant = -Tokens.headerPadding - hintWidth
+        if fillsHeader.constant != constant { fillsHeader.constant = constant }
     }
 
     /// With arguments, the search field shrinks to its text so the fields follow it, and its placeholder becomes the
@@ -130,6 +156,7 @@ final class SearchHeader: NSView, NSTextFieldDelegate {
         fillsHeader.isActive = list.isEmpty
         fitsText.isActive = !list.isEmpty
         setPlaceholder(list.isEmpty ? placeholder : item?.title ?? placeholder)
+        updateQuickAIHint()
         fitField()
         if let focused, focused >= list.count { field.selectText(nil) }
     }

@@ -22,6 +22,7 @@ let package = Package(
         .testTarget(
             name: "HelmCoreTests",
             dependencies: ["HelmCore", "NotesCore"],
+            exclude: ["AI/Fixtures"],
             resources: [.copy("Search/Fixtures")]
         ),
         .target(name: "HelmctlKit", path: "scripts/verify/HelmctlKit"),

@@ -1,0 +1,126 @@
+import Foundation
+import GRDB
+import Testing
+@testable import HelmCore
+
+@MainActor
+struct ChatRepositoryTests {
+    private let database: DatabaseQueue
+    private let start = Date(timeIntervalSince1970: 1_800_000_000)
+
+    init() throws {
+        database = try DatabaseQueue()
+        try Migrations.migrator.migrate(database)
+    }
+
+    @Test func createdChatRoundTripsThroughANewRepository() throws {
+        let chat = try ChatRepository(database).createChat(folder: "/Users/me", at: start)
+        let reopened = try ChatRepository(database)
+        #expect(reopened.chats.map(\.id) == [chat.id])
+        #expect(reopened[chat.id]?.title == "New Chat")
+        #expect(reopened[chat.id]?.folder == "/Users/me")
+        #expect(reopened[chat.id]?.sessionID == nil)
+    }
+
+    @Test func messagesKeepTheirAppendOrderEvenInOneMillisecond() throws {
+        let repository = try ChatRepository(database)
+        let chat = try repository.createChat(folder: "~", at: start)
+        try repository.append(.user, "hello\nsecond line", to: chat.id, at: start)
+        try repository.append(.assistant, "Hi", to: chat.id, at: start)
+        try repository.append(.tool, "Bash\n{}", to: chat.id, at: start)
+        try repository.append(.assistant, "Done", to: chat.id, at: start)
+
+        let messages = try ChatRepository(database).messages(in: chat.id)
+        #expect(messages.map(\.role) == [.user, .assistant, .tool, .assistant])
+        #expect(messages.map(\.text) == ["hello\nsecond line", "Hi", "Bash\n{}", "Done"])
+    }
+
+    @Test func firstUserMessageNamesTheChatAndMovesItToTheTop() throws {
+        let repository = try ChatRepository(database)
+        let older = try repository.createChat(folder: "~", at: start)
+        let newer = try repository.createChat(folder: "~", at: start.addingTimeInterval(1))
+        try repository.append(.user, "  what is helm\nmore", to: older.id, at: start.addingTimeInterval(2))
+        try repository.append(.user, "renamed?", to: older.id, at: start.addingTimeInterval(3))
+
+        let reopened = try ChatRepository(database)
+        #expect(reopened.chats.map(\.id) == [older.id, newer.id])
+        #expect(reopened[older.id]?.title == "what is helm")
+        #expect(repository.chats.map(\.id) == [older.id, newer.id])
+    }
+
+    @Test func sessionAndFolderPersist() throws {
+        let repository = try ChatRepository(database)
+        let chat = try repository.createChat(folder: "~", at: start)
+        try repository.setFolder("/tmp", for: chat.id)
+        try repository.setSession("abc", for: chat.id, startedIn: "/tmp")
+        try repository.setFolder("/tmp", for: chat.id)
+        let reopened = try ChatRepository(database)
+        #expect(reopened[chat.id]?.sessionID == "abc")
+        #expect(reopened[chat.id]?.folder == "/tmp")
+    }
+
+    @Test func aNewFolderDropsTheSession() throws {
+        let repository = try ChatRepository(database)
+        let chat = try repository.createChat(folder: "~", at: start)
+        try repository.setSession("abc", for: chat.id, startedIn: "~")
+        try repository.setFolder("/tmp", for: chat.id)
+        #expect(repository[chat.id]?.sessionID == nil)
+        #expect(try ChatRepository(database)[chat.id]?.sessionID == nil)
+    }
+
+    @Test func aReplyThatStartedInTheOldFolderDoesNotSaveItsSession() throws {
+        let repository = try ChatRepository(database)
+        let chat = try repository.createChat(folder: "~", at: start)
+        try repository.setFolder("/tmp", for: chat.id)
+        try repository.setSession("old", for: chat.id, startedIn: "~")
+        #expect(repository[chat.id]?.sessionID == nil)
+        #expect(try ChatRepository(database)[chat.id]?.sessionID == nil)
+    }
+
+    @Test func deletingAChatDeletesItsMessages() throws {
+        let repository = try ChatRepository(database)
+        let gone = try repository.createChat(folder: "~", at: start)
+        let kept = try repository.createChat(folder: "~", at: start)
+        try repository.append(.user, "a", to: gone.id, at: start)
+        try repository.append(.user, "b", to: kept.id, at: start)
+        try repository.delete(gone.id)
+
+        #expect(try ChatRepository(database).chats.map(\.id) == [kept.id])
+        let orphans = try database.read { db in
+            try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM ai_messages WHERE chat_id = ?", arguments: [gone.id.raw])
+        }
+        #expect(orphans == 0)
+        #expect(try repository.messages(in: kept.id).map(\.text) == ["b"])
+    }
+
+    @Test func appendToAMissingChatThrowsAndWritesNothing() throws {
+        let repository = try ChatRepository(database)
+        #expect(throws: ChatRepository.MissingChat.self) {
+            try repository.append(.user, "x", to: ChatID("nope"))
+        }
+        let count = try database.read { db in try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM ai_messages") }
+        #expect(count == 0)
+    }
+
+    @Test func aFreshInstallListsAskAIAfterSearchGoogleOnce() throws {
+        try Migrations.migrator.migrate(database)
+        let fallbacks = try PreferencesRepository(database).all.values.filter { $0.fallbackOrder != nil }
+            .sorted { ($0.fallbackOrder ?? 0) < ($1.fallbackOrder ?? 0) }
+        #expect(fallbacks.count == 2)
+        #expect(fallbacks.last?.item == ChatRepository.askAIItemID)
+    }
+
+    @Test func turnsDropToolRowsAndJoinTurnsOfOneRole() {
+        let chat = ChatID("c")
+        let messages: [(ChatMessageRole, String)] = [
+            (.user, "first"), (.assistant, ""), (.user, "again"), (.assistant, "Looking"), (.tool, "Bash\n{}"),
+            (.assistant, "Found it")
+        ]
+        let turns = ChatMessage.turns(messages.map { role, text in
+            ChatMessage(id: text, chat: chat, role: role, text: text, createdAt: start)
+        })
+        #expect(turns == [
+            ChatTurn(role: .user, text: "first\n\nagain"), ChatTurn(role: .assistant, text: "Looking\n\nFound it")
+        ])
+    }
+}

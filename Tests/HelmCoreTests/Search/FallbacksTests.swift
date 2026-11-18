@@ -45,6 +45,23 @@ struct FallbacksTests {
         #expect(result.last?.rows.map(\.title) == ["Search Google"])
     }
 
+    @Test func aCommandThatTakesTheQueryIsAFallbackRow() {
+        let askAI = RootItem(command: Command(
+            id: CommandID("helm.ask-ai"), title: "Ask AI", icon: .symbol("sparkles"), fallback: .takesQuery
+        ))
+        let chat = RootItem(command: Command(
+            id: CommandID("helm.ai-chat"), title: "AI Chat", icon: .symbol("sparkles")
+        ))
+        let preferences = Dictionary(uniqueKeysWithValues: [askAI, chat].map { item in
+            (item.id, ItemPreferences(item: item.id, fallbackOrder: 1))
+        })
+        let result = RootSearch().sections(
+            for: "what is helm", items: [askAI, chat], frecency: [:], preferences: preferences, now: now
+        )
+        #expect(result.last?.kind == .fallback(term: "what is helm"))
+        #expect(result.last?.rows.map(\.title) == ["Ask AI"])
+    }
+
     @Test func theSettingsListShowsOnlyEnabledItemsThatTakeTheQuery() {
         let preferences = Dictionary(uniqueKeysWithValues: [(google, 2.0, false), (named, 3, true),
                                                             (twoArguments, 1, true), (plain, 4, true)]

@@ -14,6 +14,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotkeyCenter: HotkeyCenter?
     private var settings: SettingsStore?
     private var settingsWindow: SettingsWindowController?
+    private var chats: ChatRepository?
+    private var keychain: KeychainStore?
+    private var aiChatWindow: AIChatWindowController?
     private var appearanceObservation: NSKeyValueObservation?
     private var currency: CurrencyRatesRepository?
     private var currencyRefresh: Task<Void, Never>?
@@ -47,6 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             quicklinks = try QuicklinksRepository(database)
             currency = try CurrencyRatesRepository(database)
             notes = try NotesController(dataDirectory: dataDirectory)
+            chats = try ChatRepository(database)
         } catch {
             exitWithFault("data directory failed: \(error.localizedDescription)")
         }
@@ -64,6 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             frecencyStore: frecencyStore, frecency: frecency, preferences: preferences, quicklinks: quicklinks,
             hotkeys: center, settings: settings, policy: policy
         )
+        keychain = KeychainStore(service: bundleIdentifier)
         WindowManagementCommands.forgetWindowsOfQuitApps()
         startCurrency()
         self.settings = settings
@@ -184,9 +189,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
-    /// A Caps Lock left mapped to F18 with no tap to read it would do nothing.
+    /// A Caps Lock left mapped to F18 with no tap to read it would do nothing. Stopping the reply terminates a
+    /// running Claude Code process, which would otherwise outlive Helm.
     func applicationWillTerminate(_ notification: Notification) {
         hyperKey.apply(enabled: false, includeShift: false)
+        aiChatWindow?.stopReply()
     }
 
     @objc func openLauncher(_ sender: Any?) {
@@ -217,7 +224,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func makeSettingsWindow() -> SettingsWindowController? {
-        guard let settings, let panelController else { return nil }
+        guard let settings, let panelController, let aiPage = makeAIPage() else { return nil }
         let general = GeneralPage(
             hotkey: hotkeyCenter?.current,
             setHotkey: { [unowned self] combo in save(hotkey: combo) },
@@ -244,7 +251,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             preferences: panelController.itemPreferences
         )
         return SettingsWindowController(
-            general: general, commands: commands, hyperKey: makeHyperKeyPage(settings)
+            general: general, commands: commands, hyperKey: makeHyperKeyPage(settings), aiPage: aiPage
         ) { [unowned self] in
             settingsWindow = nil
             policy.update { $0.close("settings") }
@@ -314,6 +321,43 @@ extension AppDelegate {
             },
             isEnabled: settings.value(.hyperKeyEnabled),
             includeShift: settings.value(.hyperKeyIncludeShift)
+        )
+    }
+
+    @objc func openAIChat(_ sender: Any?) {
+        guard let chats, let settings, let keychain else { return }
+        let request = sender as? AIChatRequest
+        let controller = aiChatWindow ?? AIChatWindowController(
+            repository: chats, settings: settings, keychain: keychain,
+            environment: .init(ProcessInfo.processInfo.environment)
+        ) { [unowned self] in
+            aiChatWindow = nil
+            policy.update { $0.close("aiChat") }
+        }
+        aiChatWindow = controller
+        policy.update { $0.open("aiChat") }
+        controller.show(sending: request?.query, keyDown: request?.keyDown)
+    }
+
+    private func makeAIPage() -> AIPage? {
+        guard let settings, let keychain else { return nil }
+        return AIPage(
+            save: { [unowned self] providers in
+                save(providers, for: .aiProviders)
+                aiChatWindow?.reloadModels()
+            },
+            saveKey: { [appLog] key, provider in
+                do {
+                    try keychain.setKey(key, for: provider)
+                } catch {
+                    appLog.error("ai.key.save failed provider=\(provider, privacy: .public) \(error, privacy: .public)")
+                    return "Failed to Save Key"
+                }
+                appLog.notice("ai.key.saved provider=\(provider, privacy: .public) removed=\(key.isEmpty)")
+                return nil
+            },
+            hasKey: { provider in (try? keychain.key(for: provider)) != nil },
+            providers: settings.value(.aiProviders)
         )
     }
 }

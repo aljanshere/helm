@@ -1,6 +1,6 @@
 #!/bin/bash
 # Usage: helmctl <command> [args]   Runs the verify driver inside helm-vm.
-#   launch <Helm.app> --data <dir>   copy the app into the VM at the same path, start it, wait for launcher.ready
+#   launch <Helm.app> --data <dir> [--env NAME=value]...  copy the app into the VM at the same path, start it with those variables, wait for launcher.ready
 #   quit                             quit Helm Verify and report how long it took
 #   teardown <lane>                  quit Helm Verify, restore the pasteboard and appearance, close the scratch TextEdit, free the lock
 #   snap                             Helm's process, windows, panel placement, frontmost app, and pointer screen as JSON
@@ -26,6 +26,7 @@
 #   seed quicklinks --data <dir> --count <n> [--fallback]  write n quicklinks into a data folder Helm opened once (relaunch to read them); --fallback gives each one argument, the alias fb<i>, and a fallback order
 #   perf push --n <count> [--type <query>]  type <query> (default "search quicklinks") at root, then ↵ and Esc <count> times; p50 and p95 push_render_ms
 #   perf argfocus --n <count> [--type <alias>]  type <alias> (default fb0) and a space, then Esc, <count> times; p50 and p95 argument_focus_ms
+#   perf ai --n <count> [--type <query>]  type <query> (default hello) and Tab <count> times; Tab to AI Chat on screen, ai_window_ms, ai_first_token_ms
 #   watch panel --key <combo> [--seconds <n>]  post the key, then sample the panel's x every 5 ms (a shake moves it and brings it back)
 #   drag <x1> <y1> <x2> <y2>         press on a Helm window, move in steps, and release, such as a drag to reorder in Settings
 #   swatch <RRGGBB> <x> <y> [--seconds <n>]  show a solid 160-point sRGB square at global top-left x,y from this process for n s (default 120); run it in the background
