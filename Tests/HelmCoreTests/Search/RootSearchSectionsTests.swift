@@ -204,6 +204,13 @@ struct RootSearchSectionsTests {
         let shown = search.sections(for: "2 x 3", items: apps, frecency: [:], now: now)
         #expect(shown.first?.kind == .calculator)
     }
+
+    @Test func anAliasMatchingTheQueryHidesTheCalculatorRowWithATrailingSpace() throws {
+        let chess = try item("Chess")
+        let preferences = [chess.id: ItemPreferences(item: chess.id, alias: Alias("2x2"))]
+        let sections = search.sections(for: "2x2 ", items: apps, frecency: [:], preferences: preferences, now: now)
+        #expect(!sections.contains { $0.kind == .calculator })
+    }
 }
 
 private struct CalculatorRowMissing: Error {}

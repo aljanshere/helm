@@ -102,21 +102,23 @@ public struct RootSearch: Sendable {
         }.sorted { $0.key < $1.key }.map(\.item)
         let term = query.trimmingCharacters(in: .whitespaces)
         let fallbacks = Fallbacks.section(term: term, items: items, preferences: preferences, results: ranked)
-        return ([calculator(for: term, results: ranked, aliasHits: aliasHits, now: now)]
+        return ([calculator(for: term, results: ranked, items: items, preferences: preferences, now: now)]
             + [ResultSection(kind: .results, title: "Results", rows: ranked)] + [fallbacks].compactMap { $0 })
             .filter { !$0.rows.isEmpty }
     }
 
     /// Hidden when a Results title or alias starts with the query, so "3*3" still finds a "3*3 grid" quicklink.
     private func calculator(
-        for term: String, results: [RootItem], aliasHits: [ItemID: Bool], now: Date
+        for term: String, results: [RootItem], items: [RootItem], preferences: [ItemID: ItemPreferences], now: Date
     ) -> ResultSection {
         let empty = ResultSection(kind: .calculator, title: "Calculator", rows: [])
         guard let result = Calculator.evaluate(term, rates: rates, now: now) else { return empty }
-        let shadowed = results.contains { item in
-            aliasHits[item.id] != nil
-                || item.title.range(of: term, options: [.anchored, .caseInsensitive, .diacriticInsensitive]) != nil
-        }
+        // The trimmed term, so "2x2 " is still shadowed by the alias "2x2", which Results drops for the space.
+        let normalized = Matcher.normalize(term)
+        let shadowed = items.contains { preferences[$0.id]?.alias?.text.hasPrefix(normalized) == true }
+            || results.contains { item in
+                item.title.range(of: term, options: [.anchored, .caseInsensitive, .diacriticInsensitive]) != nil
+            }
         guard !shadowed else { return empty }
         return ResultSection(kind: .calculator, title: "Calculator", rows: [RootItem(expression: term, result: result)])
     }
