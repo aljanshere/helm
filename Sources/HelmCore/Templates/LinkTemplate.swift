@@ -70,7 +70,7 @@ public struct LinkTemplate: Equatable, Sendable {
     public init(lenient raw: String) {
         guard let template = try? LinkTemplate(raw) else {
             self.raw = raw
-            parts = raw.isEmpty ? [] : [.text(raw)]
+            parts = [.text(raw)]
             arguments = []
             return
         }
