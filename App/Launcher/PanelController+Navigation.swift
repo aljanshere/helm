@@ -12,12 +12,17 @@ extension PanelController {
     }
 
     func openCommand(_ command: CommandID, byHotkey: Bool) {
+        if let window = WindowManagementCommands.command(for: command) {
+            runWindowCommand(window, id: command, byHotkey: byHotkey)
+            return
+        }
         guard let screen = quicklinkScreen(for: command) else {
             log.error("command.open unknown command=\(command.raw, privacy: .public)")
             return
         }
         log.notice("command.open command=\(command.raw, privacy: .public) hotkey=\(byHotkey)")
         push(screen, command: command, byHotkey: byHotkey)
+        if byHotkey { open() }
     }
 
     func push(_ screen: any PushedScreen, command: CommandID, byHotkey: Bool = false) {
@@ -120,7 +125,8 @@ extension PanelController {
             footer.primaryKeys = ShortcutTable.keys(for: .secondaryAction)
             return
         }
-        footer.primaryTitle = selectedActions.first?.title
+        let isPermission = navigation.top?.content is PermissionScreen
+        footer.primaryTitle = isPermission ? "Open System Settings" : selectedActions.first?.title
         footer.primaryKeys = ShortcutTable.keys(for: .primaryAction)
     }
 }

@@ -41,7 +41,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     private var state = PanelState.initial
     private var popToRootTimer: Timer?
     private var actionPanelItem: RootItem?
-    private var previousApp: NSRunningApplication?
+    private(set) var previousApp: NSRunningApplication?
 
     init(
         frecencyStore: FrecencyRepository, frecency: [ItemID: FrecencyRecord], preferences: PreferencesRepository,
@@ -287,18 +287,18 @@ extension PanelController {
     }
 
     /// ⌘↵ submits a form. Esc pops it here too, because a dropdown has no field editor to send `cancelOperation:`.
-    private func handleOnForm(_ shortcut: Shortcut) -> Bool {
-        guard let form = navigation.top?.content as? FormScreenController else { return false }
-        switch shortcut {
-        case .secondaryAction: form.submit()
-        case .escape: escape(searchHasText: false)
+    private func handleOnScreen(_ shortcut: Shortcut) -> Bool {
+        switch (navigation.top?.content, shortcut) {
+        case (let form as FormScreenController, .secondaryAction): form.submit()
+        case (is FormScreenController, .escape): escape(searchHasText: false)
+        case (let screen as PermissionScreen, .primaryAction): screen.openSettings()
         default: return false
         }
         return true
     }
 
     private func handle(_ shortcut: Shortcut) -> Bool {
-        if handleOnForm(shortcut) || moveArgumentFocus(shortcut) { return true }
+        if handleOnScreen(shortcut) || moveArgumentFocus(shortcut) { return true }
         switch shortcut {
         case .previousRow: activeList?.moveSelection(by: -1)
         case .nextRow: activeList?.moveSelection(by: 1)
