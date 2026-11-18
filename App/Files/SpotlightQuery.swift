@@ -14,6 +14,8 @@ final class SpotlightQuery: @unchecked Sendable {
     private let queue = DispatchQueue(label: "com.aljan.helm.spotlight", qos: .userInitiated)
     private let log = Logger(subsystem: "com.aljan.helm", category: "files")
     private let home = FileManager.default.homeDirectoryForCurrentUser
+    /// Spotlight indexes the Trash, so a file moved there would come back as a row.
+    private let trash = FileManager.default.homeDirectoryForCurrentUser.path + "/.Trash/"
     /// Read and written only on `queue`.
     private var running: (query: MDQuery, onFinish: @Sendable ([FileResult]) -> Void)?
     private var runningPredicate = ""
@@ -62,7 +64,9 @@ final class SpotlightQuery: @unchecked Sendable {
         let results = (0..<MDQueryGetResultCount(query)).compactMap { index -> FileResult? in
             guard let raw = MDQueryGetResultAtIndex(query, index) else { return nil }
             let item = Unmanaged<MDItem>.fromOpaque(raw).takeUnretainedValue()
-            guard let path = MDItemCopyAttribute(item, kMDItemPath) as? String else { return nil }
+            guard let path = MDItemCopyAttribute(item, kMDItemPath) as? String, !path.hasPrefix(trash) else {
+                return nil
+            }
             let lastUsed = MDItemCopyAttribute(item, kMDItemLastUsedDate) as? Date
             return FileResult(url: URL(fileURLWithPath: path), lastUsed: lastUsed, home: home)
         }
