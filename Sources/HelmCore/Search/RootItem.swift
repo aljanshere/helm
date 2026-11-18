@@ -17,11 +17,13 @@ public struct AppRecord: Hashable, Sendable {
 public enum ItemKind: Sendable {
     case application(AppRecord)
     case command(CommandID)
+    case quicklink(QuicklinkID)
 
     public var typeLabel: String {
         switch self {
         case .application: "Application"
         case .command: "Command"
+        case .quicklink: "Quicklink"
         }
     }
 
@@ -29,6 +31,7 @@ public enum ItemKind: Sendable {
         switch self {
         case .application: 5
         case .command: 4
+        case .quicklink: 3
         }
     }
 }
@@ -55,6 +58,14 @@ public struct RootItem: Sendable {
         self.init(
             id: ItemID("cmd:\(command.id.raw)"), title: command.title, subtitle: command.subtitle,
             keywords: command.keywords, icon: command.icon, kind: .command(command.id), bundleID: nil
+        )
+    }
+
+    /// Root search matches the name only; Search Quicklinks passes the link as the subtitle.
+    public init(quicklink: Quicklink, subtitle: String? = nil, icon: IconRef) {
+        self.init(
+            id: quicklink.itemID, title: quicklink.name, subtitle: subtitle, keywords: [], icon: icon,
+            kind: .quicklink(quicklink.id), bundleID: nil
         )
     }
 

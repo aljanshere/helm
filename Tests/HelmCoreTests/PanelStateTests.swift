@@ -47,6 +47,27 @@ struct PanelStateTests {
         #expect(effects == [.hide, .scheduleTimer(now + 90)])
     }
 
+    @Test func escapeOnAPushedScreenPopsOneScreenAndStays() {
+        let empty = EscapeContext(searchHasText: false, navigation: .pushed)
+        #expect(shown.reduce(.escape(empty, at: now)) == (shown, [.popScreen]))
+        let typed = EscapeContext(searchHasText: true, navigation: .pushed)
+        #expect(shown.reduce(.escape(typed, at: now)) == (shown, [.clearSearch]))
+    }
+
+    @Test func escapeOnAHotkeyOpenedScreenHidesAndPopsToRootNow() {
+        let context = EscapeContext(searchHasText: false, navigation: .openedByHotkey)
+        #expect(shown.reduce(.escape(context, at: now)) == (.hidden(popToRootAt: nil), [.hide, .popToRoot]))
+        let typed = EscapeContext(searchHasText: true, navigation: .openedByHotkey)
+        #expect(shown.reduce(.escape(typed, at: now)) == (shown, [.clearSearch]))
+    }
+
+    @Test func commandEscapePopsToRootAndBackspaceInAnEmptyFieldPopsAScreen() {
+        #expect(shown.reduce(.popToRootRequested) == (shown, [.popToRoot]))
+        #expect(shown.reduce(.backspaceInEmptyField(.pushed)) == (shown, [.popScreen]))
+        #expect(shown.reduce(.backspaceInEmptyField(.openedByHotkey)) == (shown, [.popScreen]))
+        #expect(shown.reduce(.backspaceInEmptyField(.root)) == (shown, []))
+    }
+
     @Test func closeDefaultWaitsAndCloseImmediatePopsNow() {
         #expect(shown.reduce(.close(.default, at: now)) == (.hidden(popToRootAt: now + 90), [
             .hide, .scheduleTimer(now + 90)

@@ -1,0 +1,62 @@
+import Foundation
+import GRDB
+import Testing
+@testable import HelmCore
+
+@MainActor
+struct QuicklinksRepositoryTests {
+    private let database: DatabaseQueue
+
+    init() throws {
+        database = try DatabaseQueue()
+        try Migrations.migrator.migrate(database)
+    }
+
+    @Test func insertRoundTripsThroughANewRepository() throws {
+        let saved = try QuicklinksRepository(database).insert(
+            name: "Helm Target", link: "file:///tmp/helm-verify/target.txt", openWith: "com.apple.TextEdit"
+        )
+        #expect(try QuicklinksRepository(database).all == [saved])
+        #expect(saved.id.raw.count == 26)
+    }
+
+    @Test func updateChangesTheRowInPlace() throws {
+        let repository = try QuicklinksRepository(database)
+        var quicklink = try repository.insert(name: "Helm Target", link: "https://a.example", openWith: nil)
+        quicklink.name = "Helm Target Two"
+        quicklink.openWith = "com.apple.Safari"
+        try repository.update(quicklink)
+        #expect(try QuicklinksRepository(database).all == [quicklink])
+    }
+
+    @Test func duplicateAddsACopyNamedAfterTheOriginal() throws {
+        let repository = try QuicklinksRepository(database)
+        let original = try repository.insert(name: "Docs", link: "https://a.example", openWith: "com.apple.Safari")
+        let copy = try #require(try repository.duplicate(original.id))
+        #expect(copy.id != original.id)
+        #expect(copy.name == "Docs Copy")
+        #expect(copy.link == original.link)
+        #expect(copy.openWith == original.openWith)
+        #expect(try QuicklinksRepository(database).all.map(\.name) == ["Docs", "Docs Copy"])
+    }
+
+    @Test func deleteRemovesOnlyThatRow() throws {
+        let repository = try QuicklinksRepository(database)
+        let kept = try repository.insert(name: "Kept", link: "https://a.example", openWith: nil)
+        let gone = try repository.insert(name: "Gone", link: "https://b.example", openWith: nil)
+        try repository.delete(gone.id)
+        #expect(repository.all == [kept])
+        #expect(try QuicklinksRepository(database).all == [kept])
+    }
+
+    @Test func aLinkIsAPathOrAURLWithAScheme() {
+        func url(_ link: String) -> URL? {
+            Quicklink(id: QuicklinkID("x"), name: "x", link: link).url
+        }
+        #expect(url("/tmp/helm-verify/target.txt") == URL(fileURLWithPath: "/tmp/helm-verify/target.txt"))
+        #expect(url("~/Documents")?.path == NSHomeDirectory() + "/Documents")
+        #expect(url("file:///tmp/a.txt")?.isFileURL == true)
+        #expect(url("the target app://extensions")?.scheme == "the target app")
+        #expect(url("example.com") == nil)
+    }
+}

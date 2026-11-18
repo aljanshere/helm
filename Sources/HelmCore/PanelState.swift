@@ -12,9 +12,11 @@ public enum PanelState: Equatable, Sendable {
 
 public struct EscapeContext: Equatable, Sendable {
     public let searchHasText: Bool
+    public let navigation: NavigationContext
 
-    public init(searchHasText: Bool) {
+    public init(searchHasText: Bool, navigation: NavigationContext = .root) {
         self.searchHasText = searchHasText
+        self.navigation = navigation
     }
 }
 
@@ -26,13 +28,15 @@ public enum PanelEvent: Equatable, Sendable {
     case hotkey(Date)
     case resignedKey(toOwnChildWindow: Bool, at: Date)
     case escape(EscapeContext, at: Date)
+    case popToRootRequested
+    case backspaceInEmptyField(NavigationContext)
     case close(PopToRootKind, at: Date)
     case commandRan(closesWindow: Bool, at: Date)
     case timerFired
 }
 
 public enum PanelEffect: Equatable, Sendable {
-    case show, hide, clearSearch, popToRoot
+    case show, hide, clearSearch, popToRoot, popScreen
     case scheduleTimer(Date), cancelTimer
 }
 
@@ -54,7 +58,11 @@ extension PanelState {
              (.shown(let actionRanAt), .close(.default, let now)):
             return hide(at: now, actionRanAt: actionRanAt)
         case (.shown(let actionRanAt), .escape(let context, let now)):
-            return context.searchHasText ? (self, [.clearSearch]) : hide(at: now, actionRanAt: actionRanAt)
+            return escape(context) ?? hide(at: now, actionRanAt: actionRanAt)
+        case (.shown, .popToRootRequested):
+            return (self, [.popToRoot])
+        case (.shown, .backspaceInEmptyField(let navigation)):
+            return (self, navigation == .root ? [] : [.popScreen])
         case (.shown, .close(.immediate, _)):
             return (.hidden(popToRootAt: nil), [.hide, .popToRoot])
         case (.shown, .commandRan(closesWindow: true, let now)):
@@ -65,6 +73,16 @@ extension PanelState {
             return (.hidden(popToRootAt: nil), [.popToRoot])
         default:
             return (self, [])
+        }
+    }
+
+    /// The Escape table below the ⌘K and IME rows; nil means hide.
+    private func escape(_ context: EscapeContext) -> (PanelState, [PanelEffect])? {
+        guard !context.searchHasText else { return (self, [.clearSearch]) }
+        switch context.navigation {
+        case .openedByHotkey: return (.hidden(popToRootAt: nil), [.hide, .popToRoot])
+        case .pushed: return (self, [.popScreen])
+        case .root: return nil
         }
     }
 }

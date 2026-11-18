@@ -8,6 +8,12 @@ public struct ResultSection: Sendable {
     public let kind: SectionKind
     public let title: String
     public let rows: [RootItem]
+
+    public init(kind: SectionKind, title: String, rows: [RootItem]) {
+        self.kind = kind
+        self.title = title
+        self.rows = rows
+    }
 }
 
 public struct RootSearch: Sendable {
@@ -45,12 +51,12 @@ public struct RootSearch: Sendable {
         }.prefix(Self.suggestionLimit).map(\.item)
         let shown = favored.union(suggestions.map(\.id))
         let rest = items.filter { !shown.contains($0.id) }.sorted(by: isAlphabetical)
-        let isCommand: (RootItem) -> Bool = { if case .command = $0.kind { true } else { false } }
+        let isApplication: (RootItem) -> Bool = { if case .application = $0.kind { true } else { false } }
         return [
             ResultSection(kind: .favorites, title: "Favorites", rows: favorites),
             ResultSection(kind: .suggestions, title: "Suggestions", rows: suggestions),
-            ResultSection(kind: .commands, title: "Commands", rows: rest.filter(isCommand)),
-            ResultSection(kind: .applications, title: "Applications", rows: rest.filter { !isCommand($0) })
+            ResultSection(kind: .commands, title: "Commands", rows: rest.filter { !isApplication($0) }),
+            ResultSection(kind: .applications, title: "Applications", rows: rest.filter(isApplication))
         ].filter { !$0.rows.isEmpty }
     }
 
