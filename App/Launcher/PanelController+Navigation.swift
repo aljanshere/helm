@@ -67,6 +67,7 @@ extension PanelController {
         cancelAlert()
         navigation.popToRoot().forEach { $0.content.view.removeFromSuperview() }
         header.field.stringValue = ""
+        header.arguments.clear()
         showTop()
     }
 
