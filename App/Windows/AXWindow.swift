@@ -30,21 +30,30 @@ struct AXWindow {
 
     /// Enhanced user interface makes some apps animate the change and land on the wrong frame, so it is off while
     /// the frame is set. Size goes first and again last, because a window moving to a smaller screen is clamped to
-    /// the screen it is on.
-    func setFrame(_ frame: CGRect) {
+    /// the screen it is on. False when the window refused the position, as a full-screen window does; a window
+    /// with a fixed size refuses only the size and still moves.
+    func setFrame(_ frame: CGRect) -> Bool {
         let target = Self.flipped(frame)
         var enhanced: CFTypeRef?
         let wasEnhanced = AXUIElementCopyAttributeValue(app, Self.enhancedUserInterface, &enhanced) == .success
             && (enhanced as? Bool) == true
         if wasEnhanced { set(Self.enhancedUserInterface, kCFBooleanFalse, on: app) }
+        defer { if wasEnhanced { set(Self.enhancedUserInterface, kCFBooleanTrue, on: app) } }
         var size = target.size
         var origin = target.origin
-        if let size = AXValueCreate(.cgSize, &size), let origin = AXValueCreate(.cgPoint, &origin) {
-            set(kAXSizeAttribute as CFString, size, on: element)
-            set(kAXPositionAttribute as CFString, origin, on: element)
-            set(kAXSizeAttribute as CFString, size, on: element)
+        guard let size = AXValueCreate(.cgSize, &size), let origin = AXValueCreate(.cgPoint, &origin) else {
+            return false
         }
-        if wasEnhanced { set(Self.enhancedUserInterface, kCFBooleanTrue, on: app) }
+        set(kAXSizeAttribute as CFString, size, on: element)
+        let moved = set(kAXPositionAttribute as CFString, origin, on: element)
+        set(kAXSizeAttribute as CFString, size, on: element)
+        return moved
+    }
+
+    /// True once the window closed or its app quit.
+    static func isClosed(_ element: AXUIElement) -> Bool {
+        var role: CFTypeRef?
+        return AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &role) == .invalidUIElement
     }
 
     private func value(of attribute: String) -> AXValue? {
@@ -54,10 +63,12 @@ struct AXWindow {
         return unsafeDowncast(value, to: AXValue.self)
     }
 
-    private func set(_ attribute: CFString, _ value: CFTypeRef, on element: AXUIElement) {
+    @discardableResult
+    private func set(_ attribute: CFString, _ value: CFTypeRef, on element: AXUIElement) -> Bool {
         let error = AXUIElementSetAttributeValue(element, attribute, value)
-        guard error != .success else { return }
+        guard error != .success else { return true }
         Self.log.error("ax.set \(attribute as String, privacy: .public) failed: \(error.rawValue)")
+        return false
     }
 
     /// Both systems share the primary screen's left edge and mirror y around its height.

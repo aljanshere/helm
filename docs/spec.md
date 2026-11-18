@@ -590,7 +590,7 @@ The notes window is the one place where a whole window's content is SwiftUI (`No
 
 ### Window management
 
-Commands act on the focused window of the frontmost app (the app that was frontmost before Helm showed). The target rectangle is the window's screen `visibleFrame`, which excludes the menu bar and the Dock.
+Commands act on the focused window of the frontmost app (the app that was frontmost before Helm showed, which is Helm itself when its Settings window was in front). The target rectangle is the window's screen `visibleFrame`, which excludes the menu bar and the Dock.
 
 | Command | Frame in the visible frame `V` |
 |---|---|
@@ -600,7 +600,7 @@ Commands act on the focused window of the frontmost app (the app that was frontm
 | First Two Thirds, Last Two Thirds | Two thirds of the width |
 | Top Left, Top Right, Bottom Left, Bottom Right Quarter | Half by half |
 | Maximize | `V` |
-| Center | Current size, centered in `V` |
+| Center | Current size, at most `V`, centered in `V` |
 | Reasonable Size | 60% of `V`, at most 1025 by 900, centered |
 | Next Display, Previous Display | Same relative frame on the next or previous screen |
 | Restore | The frame before Helm's first change to this window |
@@ -614,6 +614,7 @@ H12 ships these choices, each [U], not measured live in the target app:
 - Command titles follow the target app's manual ("Left Half", "Top Left Quarter", "Next Display"), with the subtitle "Window Management". The row icons are SF Symbols Helm picked.
 - Restore applies the remembered frame once and forgets it, so a second Restore does nothing until Helm moves the window again.
 - With no focused window in the frontmost app, the command shows the HUD "No Focused Window".
+- When the window refuses the move, as a full-screen window does, the command shows the HUD "Could Not Move Window" and Restore keeps its earlier frame. Restore forgets the frame of a window that closed.
 - The permission screen reads "Helm Needs Accessibility Access", and ↵ runs **Open System Settings**. On macOS 27 the button opens Privacy & Security at the "Device Control and Data Access" list.
 - Settings has a Permissions tab with Accessibility's status, read again each time Helm becomes active rather than polled.
 

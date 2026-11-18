@@ -42,7 +42,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     private var state = PanelState.initial
     private var popToRootTimer: Timer?
     private var actionPanelItem: RootItem?
-    private(set) var previousApp: NSRunningApplication?
+    private var previousApp: NSRunningApplication?
 
     init(
         frecencyStore: FrecencyRepository, frecency: [ItemID: FrecencyRecord], preferences: PreferencesRepository,

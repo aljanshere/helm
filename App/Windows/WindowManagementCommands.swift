@@ -39,51 +39,52 @@ enum WindowManagementCommands {
     }
 }
 
-/// Each window's frame before Helm first moved it, for Restore. Lost when Helm quits.
-@MainActor private var restoreFrames: [AXUIElement: CGRect] = [:]
+/// Lost when Helm quits.
+@MainActor private var restoreFrames = RestoreFrames<AXUIElement>()
 
 extension PanelController {
-    /// The command acts on the app that was frontmost before Helm showed, so it is read before the panel hides.
+    /// The command acts on the frontmost app, read before the panel hides. The panel never activates Helm, so that
+    /// is the app under the panel, or Helm itself when its Settings window is in front.
     func runWindowCommand(_ command: WindowCommand, id: CommandID, byHotkey: Bool) {
-        let front = NSWorkspace.shared.frontmostApplication
-        guard let target = front?.processIdentifier == getpid() ? previousApp : front else {
-            log.error("window.command no target app")
-            return
-        }
+        let target = NSWorkspace.shared.frontmostApplication?.processIdentifier
         guard PermissionCenter.isGranted(.accessibility) else {
             let screen = PermissionScreen(command: AllCommands.registry.commands[id], permission: .accessibility)
             screen.onGranted = { [unowned self] in
                 popScreen()
-                apply(command, to: target.processIdentifier)
+                apply(command, to: target)
             }
             log.notice("window.command needs accessibility command=\(id.raw, privacy: .public)")
             push(screen, command: id, byHotkey: byHotkey)
             if byHotkey { open() }
             return
         }
-        apply(command, to: target.processIdentifier)
+        apply(command, to: target)
     }
 
-    private func apply(_ command: WindowCommand, to pid: pid_t) {
+    private func apply(_ command: WindowCommand, to pid: pid_t?) {
         let start = ProcessInfo.processInfo.systemUptime
         let screen = NSScreen.main?.frame
+        let name = String(describing: command)
         send(.commandRan(closesWindow: true, at: Date()))
-        guard let window = AXWindow(focusedIn: pid), let current = window.frame else {
-            log.error("window.command no focused window pid=\(pid)")
+        restoreFrames.forget(where: AXWindow.isClosed)
+        guard let pid, let window = AXWindow(focusedIn: pid), let current = window.frame else {
+            log.error("window.command no focused window pid=\(pid ?? 0)")
             if let screen { hud.show("No Focused Window", on: screen) }
             return
         }
-        let frame = command == .restore
-            ? restoreFrames.removeValue(forKey: window.element)
-            : command.frame(window: current, screens: NSScreen.screens.map(\.visibleFrame))
-        guard let frame else {
-            log.notice("window.command unchanged command=\(String(describing: command), privacy: .public)")
+        let screens = NSScreen.screens.map(\.visibleFrame)
+        guard let frame = restoreFrames.target(of: command, window: window.element, current: current, screens: screens)
+        else {
+            log.notice("window.command unchanged command=\(name, privacy: .public)")
             return
         }
-        if command != .restore, restoreFrames[window.element] == nil { restoreFrames[window.element] = current }
-        window.setFrame(frame)
+        guard window.setFrame(frame) else {
+            log.error("window.command failed command=\(name, privacy: .public) pid=\(pid)")
+            if let screen { hud.show("Could Not Move Window", on: screen) }
+            return
+        }
+        restoreFrames.moved(window.element, by: command, from: current)
         let elapsed = (ProcessInfo.processInfo.systemUptime - start) * 1000
-        let name = String(describing: command)
         perfLog.notice("window_command_ms=\(elapsed, format: .fixed(precision: 2)) command=\(name, privacy: .public)")
     }
 }
