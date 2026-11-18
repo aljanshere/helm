@@ -14,7 +14,7 @@ final class SymbolImageView: NSImageView {
 final class SearchHeader: NSView, NSTextFieldDelegate {
     static let rootPlaceholder = "Search for apps or commands…"
 
-    let field = NSTextField()
+    let field = InputField()
     var onEscape: () -> Void = {}
     var onBack: () -> Void = {}
     var onChange: () -> Void = {}

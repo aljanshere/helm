@@ -70,6 +70,29 @@ func ax(_ options: Options) {
     emit(output)
 }
 
+/// The focused text field's frame and the field editor's rect for the selection, which is the caret's line when
+/// nothing is selected. On macOS 27 the rect's y is one line height above the drawn caret.
+func caret(_ options: Options) {
+    guard let pid = helmPID(options) else { fail("\(options.bundleID) is not running") }
+    let app = AXUIElementCreateApplication(pid_t(pid))
+    AXUIElementSetMessagingTimeout(app, 2)
+    guard let focused = axValue(app, kAXFocusedUIElementAttribute) else { fail("no focused element") }
+    let field = unsafeBitCast(focused, to: AXUIElement.self)
+    var bounds: CFTypeRef?
+    var rect = CGRect.zero
+    guard let range = axValue(field, kAXSelectedTextRangeAttribute),
+          AXUIElementCopyParameterizedAttributeValue(
+              field, kAXBoundsForRangeParameterizedAttribute as CFString, range, &bounds
+          ) == .success, let bounds, CFGetTypeID(bounds) == AXValueGetTypeID(),
+          AXValueGetValue(unsafeBitCast(bounds, to: AXValue.self), .cgRect, &rect) else {
+        fail("the focused element has no text range bounds")
+    }
+    emit([
+        "id": axText(field, "AXIdentifier") ?? "", "value": axText(field, kAXValueAttribute) ?? "",
+        "field": axFrame(field) ?? NSNull(), "caret": frame(rect)
+    ])
+}
+
 /// The app's windows and its menu bar item. On macOS 27 the menu bar item owns no CGWindow, so this is the only
 /// reading of it. The main menu stays out, because its Settings… and Quit Helm items would read as the status menu.
 func axRoots(of pid: Int) -> [AXUIElement] {
