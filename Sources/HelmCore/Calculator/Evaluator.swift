@@ -2,8 +2,9 @@ import Foundation
 
 public enum Calculator {
     /// Returns nil when the query is not a calculation: a lone number, a non-expression, or incomplete input.
-    public static func evaluate(_ query: String) -> CalcResult? {
-        if let conversion = Units.convert(query) { return conversion }
+    /// Without `rates` a currency query shows no row.
+    public static func evaluate(_ query: String, rates: CurrencyRates? = nil, now: Date = Date()) -> CalcResult? {
+        if let conversion = Units.convert(query) ?? rates?.convert(query, at: now) { return conversion }
         guard let tokens = Lexer.tokens(query), let expression = Parser.parse(tokens) else { return nil }
         switch expression {
         case .number, .negate(.number): return nil

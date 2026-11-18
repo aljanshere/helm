@@ -12,17 +12,25 @@ public enum CalcError: Error, Equatable, Sendable {
 public enum CalcResult: Equatable, Sendable {
     case number(Double)
     case quantity(Double, symbol: String)
+    /// `staleRatesDate` is the provider's update time when the daily fetch has not succeeded for a day.
+    case currency(Double, code: String, staleRatesDate: Date?)
     case error(CalcError)
 
     public var answer: String {
         switch self {
         case .number(let value): Self.format(value)
-        case .quantity(let value, let symbol): "\(Self.format(value)) \(symbol)"
+        case .quantity(let value, let symbol), .currency(let value, let symbol, _): "\(Self.format(value)) \(symbol)"
         case .error(.divisionByZero), .error(.moduloByZero): "Division by zero"
         case .error(.domain): "Undefined"
         case .error(.overflow): "Too large"
         case .error(.incompatibleUnits): "Units do not match"
         }
+    }
+
+    /// The row's secondary text, such as "rates from 2026-11-17" for currency read from an old cache.
+    public var note: String? {
+        guard case .currency(_, _, let date?) = self else { return nil }
+        return "rates from \(date.formatted(.iso8601.year().month().day()))"
     }
 
     /// Whole numbers up to 2^53 are exact, so Copy Answer copies every digit. Larger ones are never exact,

@@ -21,9 +21,12 @@ public struct RootSearch: Sendable {
     static let suggestionLimit = 5
 
     private let matcher: Matcher
+    /// The cached currency rates the Calculator row converts with. Nil hides currency rows.
+    public var rates: CurrencyRates?
 
-    public init(matcher: Matcher = Matcher()) {
+    public init(matcher: Matcher = Matcher(), rates: CurrencyRates? = nil) {
         self.matcher = matcher
+        self.rates = rates
     }
 
     /// Empty sections are left out, disabled items never show, and no item shows twice.
@@ -99,15 +102,17 @@ public struct RootSearch: Sendable {
         }.sorted { $0.key < $1.key }.map(\.item)
         let term = query.trimmingCharacters(in: .whitespaces)
         let fallbacks = Fallbacks.section(term: term, items: items, preferences: preferences, results: ranked)
-        return ([calculator(for: term, results: ranked, aliasHits: aliasHits)]
+        return ([calculator(for: term, results: ranked, aliasHits: aliasHits, now: now)]
             + [ResultSection(kind: .results, title: "Results", rows: ranked)] + [fallbacks].compactMap { $0 })
             .filter { !$0.rows.isEmpty }
     }
 
     /// Hidden when a Results title or alias starts with the query, so "3*3" still finds a "3*3 grid" quicklink.
-    private func calculator(for term: String, results: [RootItem], aliasHits: [ItemID: Bool]) -> ResultSection {
+    private func calculator(
+        for term: String, results: [RootItem], aliasHits: [ItemID: Bool], now: Date
+    ) -> ResultSection {
         let empty = ResultSection(kind: .calculator, title: "Calculator", rows: [])
-        guard let result = Calculator.evaluate(term) else { return empty }
+        guard let result = Calculator.evaluate(term, rates: rates, now: now) else { return empty }
         let shadowed = results.contains { item in
             aliasHits[item.id] != nil
                 || item.title.range(of: term, options: [.anchored, .caseInsensitive, .diacriticInsensitive]) != nil
