@@ -392,7 +392,7 @@ A built-in command's icon is a white SF Symbol on a 22 by 22 tile with radius 6,
 6. The search field becomes first responder with its text selected.
 7. Helm cancels the pop-to-root timer.
 
-The panel is built once at launch and kept ordered out at alpha 0, so showing it does no layout work beyond the frame change. Keys typed right after the hotkey reach the search field because the panel becomes key inside the hotkey handler, before the next event is read [I, H01]. Today they need a gap of at least 10 ms after the hotkey ([#3](https://github.com/aljanshere/helm/issues/3)).
+The panel is built once at launch and kept ordered out at alpha 0, so showing it does no layout work beyond the frame change. Keys typed right after the hotkey reach the search field because the panel becomes key inside the hotkey handler, before the next event is read [I, H01]. Keys that arrive less than about 5 ms after the hotkey reach the previous app instead [V, 2026-11-18]. No human types that fast. Catching them needs an always-on key tap, which waits for H17 ([#3](https://github.com/aljanshere/helm/issues/3), closed).
 
 ### Hide triggers
 
@@ -497,7 +497,7 @@ Helm copies the target app's model exactly [V].
 
 With an empty query, the sections are **Favorites** (by favorite order), **Suggestions** (at most 5 items with a score above 1 that are neither favorites nor bound to a hotkey, by frecency), **Commands** (A to Z), and **Applications** (A to Z). No item shows twice.
 
-With a typed query, the sections are the inline results (**Calculator** or **Color**), then **Results**, then `Use "<term>" with…`. The fallback section lists every enabled fallback command, by fallback order, that is not already in Results. The Calculator row is hidden when a Results title or alias starts with the query.
+With a typed query, the sections are the inline results (**Calculator**, then **Color** [U]; no query parses as both today), then **Results**, then `Use "<term>" with…`. The fallback section lists every enabled fallback command, by fallback order, that is not already in Results. The Calculator row is hidden when a Results title or alias starts with the query.
 
 ## Command configuration
 
@@ -586,13 +586,16 @@ The notes window is the one place where a whole window's content is SwiftUI (`No
 ### Calculator
 
 - An inline **Calculator** row in root search, 124 high, with the expression on the left and the answer on the right.
-- Grammar: numbers with `.` decimals, `+`, `-`, `*`, `x`, `/`, `^`, `%`, parentheses, unary minus, the functions `sqrt`, `abs`, `round`, `floor`, `ceil`, `sin`, `cos`, `tan`, `log`, and `ln`, and the constants `pi` and `e`.
-- Percentages: `20% of 50`, `50 + 10%`, and `50 - 10%`.
-- Units: `<number> <unit> in|to <unit>` over Foundation `Measurement` for length, mass, volume, temperature, speed, area, duration, and information storage.
+- Grammar: numbers with `.` decimals, `+`, `-`, `*`, `x`, `/`, `^`, `%`, `mod`, parentheses, unary minus, the functions `sqrt`, `abs`, `round`, `floor`, `ceil`, `sin`, `cos`, `tan`, `log`, and `ln`, and the constants `pi` and `e`.
+- Percentages: `20% of 50`, `50 + 10%`, and `50 - 10%`. A `%` followed by an operator, `of`, or the end is a percent.
+- Modulo: `7 mod 3` and `7 % 3` give `1`. A `%` followed by a number, a constant, a function, or `(` is modulo. It binds like `×` and `÷`. The result takes the sign of the dividend (`-7 mod 3` is `-1`). `x mod 0` shows no row.
+- Implicit multiplication: an operand followed directly by `(` or a constant multiplies, with the precedence of `×`: `2(3)`, `(2)(3)`, and `2 (3+1)` give `6`, `6`, and `8`; `2pi` gives `6.28318530718`. `3e` and `3 e` are 3 × e. A digit followed by `e` or `E`, an optional sign, and digits is scientific notation, as in the target app: `1e-20`, `1e5`, and `2E+3` are single numbers. `0x10` is a hex literal, which is unsupported, so it shows no row.
+- Arithmetic runs in `Double`. Whole numbers are exact up to 2^53, so answers there show every digit. Past 2^53 a result is the nearest `Double`, so `2^53+1` shows `9007199254740992`. Larger numbers show 15 significant digits, and fractions show 12.
+- Units: `<number> <unit> in|to <unit>` over Foundation `Measurement` for length, mass, volume, temperature, speed, area, duration (milliseconds to days and weeks), and information storage. Information units keep case: `Mb` is megabits, `MB` and `mb` are megabytes. The number in a unit or currency query may use scientific notation (`1e5 m in km`), and a result past the `Double` range shows "Too large".
 - A lone number shows no row, so "1" still finds 1Password.
-- ↵ **Copy Answer** with a HUD "Copied to Clipboard". ⇧⌘C **Copy Expression**.
+- ↵ **Copy Answer** with a HUD "Copied to Clipboard". ⇧⌘C **Copy Expression**. On an error row such as `1/0`, ↵ copies nothing, shows no HUD, and shakes the panel [U].
 - The parser is Helm's own recursive-descent parser in `HelmCore`. `NSExpression` is not used, because it raises Objective-C exceptions on bad input.
-- Currency: `<number> <code> in|to <code>` (ISO 4217, for example `100 usd in azn`). Rates come from a free, keyless exchange-rate API, fetched at most once a day and cached in the database. With no network, the last cached rates are used and the row says "rates from <date>". With no cache, the row is not shown. The H11 owner picks the API and records it in the PR.
+- Currency: `<number> <code> in|to <code>` (ISO 4217, for example `100 usd in azn`). Rates come from a free, keyless exchange-rate API, fetched at most once a day and cached in the database. With no network, the last cached rates are used and the row says "rates from <date>". With no cache, the row is not shown. The API is ExchangeRate-API's open endpoint `https://open.er-api.com/v6/latest/USD`, whose terms require attribution. A currency row shows a 13-point secondary note line centered under the answer: "Rates by ExchangeRate-API", prefixed by "rates from <date> · " when the rates are a day old [U]. Helm fetches at launch, then from one timer that fires when the cached rates turn a day old. After a failed fetch, each panel show tries again, at most once an hour, until a fetch succeeds.
 
 ### Window management
 
