@@ -7,20 +7,19 @@ enum AICommands {
 
     static let table = [
         Command(id: chat, title: "AI Chat", subtitle: "AI", icon: .symbol("bubble.left.and.text.bubble.right")),
-        Command(id: askAI, title: "Ask AI", subtitle: "AI", icon: .symbol("sparkles"), takesQuery: true)
+        Command(id: askAI, title: "Ask AI", subtitle: "AI", icon: .symbol("sparkles"), fallback: .takesQuery)
     ]
 }
 
 extension PanelController {
-    /// Returns false when `command` is not an AI command. Ask AI sends the query only from its fallback row.
-    func openAICommand(_ command: CommandID) -> Bool {
+    /// Returns false when `command` is not an AI command. Ask AI sends the query only from its fallback row, the
+    /// one caller that passes `query`.
+    func openAICommand(_ command: CommandID, query: String?) -> Bool {
         switch command {
         case AICommands.chat:
             openAIChat(sending: nil)
         case AICommands.askAI:
-            let selected = activeList?.selectedItem?.id
-            let isFallbackRow = navigation.top == nil && selected.map(fallbackIDs.contains) == true
-            openAIChat(sending: isFallbackRow ? quickAIQuery : nil)
+            openAIChat(sending: query == nil ? nil : quickAIQuery)
         default:
             return false
         }

@@ -4,7 +4,10 @@ import SwiftUI
 final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private let onClose: () -> Void
 
-    init(general: GeneralPage, commands: CommandsPage, aiPage: AIPage, onClose: @escaping () -> Void) {
+    init(
+        general: GeneralPage, commands: CommandsPage, hyperKey: HyperKeyPage, aiPage: AIPage,
+        onClose: @escaping () -> Void
+    ) {
         self.onClose = onClose
         let window = NSWindow(
             contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false
@@ -14,7 +17,9 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         let content = NSHostingController(rootView: TabView {
             general.tabItem { Label("General", systemImage: "gearshape") }
             commands.tabItem { Label("Commands", systemImage: "command") }
+            hyperKey.tabItem { Label("Hyper Key", systemImage: "capslock") }
             aiPage.tabItem { Label("AI", systemImage: "sparkles") }
+            PermissionsPage().tabItem { Label("Permissions", systemImage: "lock.shield") }
         })
         content.sizingOptions = .preferredContentSize
         window.contentViewController = content

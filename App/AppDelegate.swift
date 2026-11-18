@@ -17,6 +17,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var keychain: KeychainStore?
     private var aiChatWindow: AIChatWindowController?
     private var appearanceObservation: NSKeyValueObservation?
+    private var currency: CurrencyRatesRepository?
+    private var currencyRefresh: Task<Void, Never>?
+    private var currencyTimer: Timer?
+    private let hyperKey = HyperKeyController(thread: EventTapThread())
 
     static func main() {
         let app = NSApplication.shared
@@ -43,16 +47,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settings = try SettingsStore(database)
             preferences = try PreferencesRepository(database)
             quicklinks = try QuicklinksRepository(database)
+            currency = try CurrencyRatesRepository(database)
             chats = try ChatRepository(database)
         } catch {
             exitWithFault("data directory failed: \(error.localizedDescription)")
         }
         NSApp.mainMenu = MainMenu.make()
-        appLog.notice("""
-            permissions accessibility=\(AXIsProcessTrusted()) \
-            input_monitoring=\(CGPreflightListenEventAccess()) \
-            screen_recording=\(CGPreflightScreenCaptureAccess())
-            """)
+        logPermissions()
         do {
             try Tokens.registerFonts()
         } catch {
@@ -66,7 +67,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             hotkeys: center, settings: settings, policy: policy
         )
         keychain = KeychainStore(service: bundleIdentifier)
+        WindowManagementCommands.forgetWindowsOfQuitApps()
+        panelController?.search.rates = currency?.rates
+        // After a failed fetch, each panel show retries, and the repository holds retries to one an hour.
+        panelController?.onShow = { [unowned self] in refreshCurrency() }
+        refreshCurrency()
         self.settings = settings
+        // A crash leaves the mapping set, so every launch puts it back in line with the setting.
+        hyperKey.apply(enabled: settings.value(.hyperKeyEnabled), includeShift: settings.value(.hyperKeyIncludeShift))
         // With no working hotkey, the menu bar item is the way into Settings to pick another one.
         statusItem.isShown = !hotkeyRegistered || settings.value(.showMenuBarIcon)
         appearanceObservation = Tokens.logAppearanceChanges(to: appLog)
@@ -74,6 +82,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             launcher.ready launcher_ready_ms=\(Self.millisecondsSinceProcessStart()) \
             hotkey=\(self.hotkeyCenter?.current?.description ?? "none", privacy: .public)
             """)
+        warmEmoji()
+    }
+
+    /// Loads the emoji index and draws one emoji, so the first grid open does not wait for either the JSON or the
+    /// emoji font's fallback lookup.
+    private func warmEmoji() {
+        Task.detached(priority: .utility) { _ = EmojiCommands.index }
+        let image = NSImage(size: NSSize(width: 40, height: 40), flipped: false) { rect in
+            NSAttributedString(string: "😀", attributes: [.font: NSFont.systemFont(ofSize: 32)]).draw(in: rect)
+            return true
+        }
+        _ = image.cgImage(forProposedRect: nil, context: nil, hints: nil)
     }
 
     private func makeHotkeyCenter() -> HotkeyCenter {
@@ -111,6 +131,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 
+    /// Single-flight: a refresh asked for while one runs is dropped, so two fetches never overlap.
+    private func refreshCurrency() {
+        guard currencyRefresh == nil, let currency else { return }
+        currencyRefresh = Task {
+            do {
+                try await currency.refreshIfDue(with: CurrencyRatesFetcher())
+                panelController?.search.rates = currency.rates
+            } catch {
+                appLog.error("\(String(describing: error), privacy: .public)")
+            }
+            currencyRefresh = nil
+            scheduleCurrencyRefresh()
+        }
+    }
+
+    /// One timer fires when the cached rates turn a day old, or a day after a failed fetch, so idle Helm
+    /// wakes at most once a day.
+    private func scheduleCurrencyRefresh() {
+        let now = Date()
+        let due = currency?.rates.map { $0.fetchedAt.addingTimeInterval(86_400) } ?? now
+        let fireDate = due > now ? due : now.addingTimeInterval(86_400)
+        currencyTimer?.invalidate()
+        let timer = Timer(fire: fireDate, interval: 0, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshCurrency() }
+        }
+        timer.tolerance = 3600
+        RunLoop.main.add(timer, forMode: .common)
+        currencyTimer = timer
+    }
+
     private func exitIfAlreadyRunning(_ bundleIdentifier: String) {
         let ownPID = ProcessInfo.processInfo.processIdentifier
         let others = NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier)
@@ -132,8 +182,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
-    /// Stopping the reply terminates a running Claude Code process, which would otherwise outlive Helm.
+    /// A Caps Lock left mapped to F18 with no tap to read it would do nothing. Stopping the reply terminates a
+    /// running Claude Code process, which would otherwise outlive Helm.
     func applicationWillTerminate(_ notification: Notification) {
+        hyperKey.apply(enabled: false, includeShift: false)
         aiChatWindow?.stopReply()
     }
 
@@ -154,43 +206,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             controller.window?.makeKeyAndOrderFront(nil)
         }
         appLog.notice("settings.shown")
-    }
-
-    @objc func openAIChat(_ sender: Any?) {
-        guard let chats, let settings, let keychain else { return }
-        let request = sender as? AIChatRequest
-        let controller = aiChatWindow ?? AIChatWindowController(
-            repository: chats, settings: settings, keychain: keychain,
-            environment: .init(ProcessInfo.processInfo.environment)
-        ) { [unowned self] in
-            aiChatWindow = nil
-            policy.update { $0.close("aiChat") }
-        }
-        aiChatWindow = controller
-        policy.update { $0.open("aiChat") }
-        controller.show(sending: request?.query, keyDown: request?.keyDown)
-    }
-
-    private func makeAIPage() -> AIPage? {
-        guard let settings, let keychain else { return nil }
-        return AIPage(
-            save: { [unowned self] providers in
-                save(providers, for: .aiProviders)
-                aiChatWindow?.reloadModels()
-            },
-            saveKey: { [appLog] key, provider in
-                do {
-                    try keychain.setKey(key, for: provider)
-                } catch {
-                    appLog.error("ai.key.save failed provider=\(provider, privacy: .public) \(error, privacy: .public)")
-                    return "Failed to Save Key"
-                }
-                appLog.notice("ai.key.saved provider=\(provider, privacy: .public) removed=\(key.isEmpty)")
-                return nil
-            },
-            hasKey: { provider in (try? keychain.key(for: provider)) != nil },
-            providers: settings.value(.aiProviders)
-        )
     }
 
     private func makeSettingsWindow() -> SettingsWindowController? {
@@ -220,7 +235,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             orderFallbacks: panelController.orderFallbacks,
             preferences: panelController.itemPreferences
         )
-        return SettingsWindowController(general: general, commands: commands, aiPage: aiPage) { [unowned self] in
+        return SettingsWindowController(
+            general: general, commands: commands, hyperKey: makeHyperKeyPage(settings), aiPage: aiPage
+        ) { [unowned self] in
             settingsWindow = nil
             policy.update { $0.close("settings") }
             appLog.notice("settings.closed")
@@ -267,5 +284,65 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let start = info.kp_proc.p_un.__p_starttime
         let started = Double(start.tv_sec) + Double(start.tv_usec) / 1_000_000
         return Int((Date().timeIntervalSince1970 - started) * 1000)
+    }
+}
+
+extension AppDelegate {
+    private func logPermissions() {
+        appLog.notice("""
+            permissions accessibility=\(AXIsProcessTrusted()) \
+            input_monitoring=\(CGPreflightListenEventAccess()) \
+            screen_recording=\(CGPreflightScreenCaptureAccess())
+            """)
+    }
+
+    private func makeHyperKeyPage(_ settings: SettingsStore) -> HyperKeyPage {
+        HyperKeyPage(
+            setEnabled: { [unowned self] isOn, includeShift in
+                save(includeShift, for: .hyperKeyIncludeShift)
+                let turnedOn = hyperKey.apply(enabled: isOn, includeShift: includeShift)
+                save(turnedOn, for: .hyperKeyEnabled)
+                return turnedOn
+            },
+            isEnabled: settings.value(.hyperKeyEnabled),
+            includeShift: settings.value(.hyperKeyIncludeShift)
+        )
+    }
+
+    @objc func openAIChat(_ sender: Any?) {
+        guard let chats, let settings, let keychain else { return }
+        let request = sender as? AIChatRequest
+        let controller = aiChatWindow ?? AIChatWindowController(
+            repository: chats, settings: settings, keychain: keychain,
+            environment: .init(ProcessInfo.processInfo.environment)
+        ) { [unowned self] in
+            aiChatWindow = nil
+            policy.update { $0.close("aiChat") }
+        }
+        aiChatWindow = controller
+        policy.update { $0.open("aiChat") }
+        controller.show(sending: request?.query, keyDown: request?.keyDown)
+    }
+
+    private func makeAIPage() -> AIPage? {
+        guard let settings, let keychain else { return nil }
+        return AIPage(
+            save: { [unowned self] providers in
+                save(providers, for: .aiProviders)
+                aiChatWindow?.reloadModels()
+            },
+            saveKey: { [appLog] key, provider in
+                do {
+                    try keychain.setKey(key, for: provider)
+                } catch {
+                    appLog.error("ai.key.save failed provider=\(provider, privacy: .public) \(error, privacy: .public)")
+                    return "Failed to Save Key"
+                }
+                appLog.notice("ai.key.saved provider=\(provider, privacy: .public) removed=\(key.isEmpty)")
+                return nil
+            },
+            hasKey: { provider in (try? keychain.key(for: provider)) != nil },
+            providers: settings.value(.aiProviders)
+        )
     }
 }

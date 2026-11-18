@@ -18,15 +18,21 @@ public enum ItemKind: Sendable {
     case application(AppRecord)
     case command(CommandID)
     case quicklink(QuicklinkID)
+    /// The inline Calculator row; its title is the expression.
+    case calculator(CalcResult)
     /// The inline row for a query that parses as a color. It is never ranked, so it has no type priority.
     case color(ColorValue)
+    /// A Search Files row. Files never enter root search.
+    case file(FileResult)
 
     public var typeLabel: String {
         switch self {
         case .application: "Application"
         case .command: "Command"
         case .quicklink: "Quicklink"
+        case .calculator: "Calculator"
         case .color: "Color"
+        case .file: ""
         }
     }
 
@@ -35,7 +41,7 @@ public enum ItemKind: Sendable {
         case .application: 5
         case .command: 4
         case .quicklink: 3
-        case .color: 0
+        case .calculator, .color, .file: 0
         }
     }
 }
@@ -49,6 +55,9 @@ public struct RootItem: Sendable {
     public let kind: ItemKind
     /// The arguments of a quicklink's link; empty for other items and for a link that does not parse.
     public let arguments: [LinkTemplate.Argument]
+    /// A quicklink with exactly one argument, or a command that takes the query, can be a fallback, which receives
+    /// the query.
+    public let takesQuery: Bool
     let foldedFields: [(field: MatchField, text: String)]
     let foldedBundleID: String?
 
@@ -64,7 +73,14 @@ public struct RootItem: Sendable {
         self.init(
             id: ItemID("cmd:\(command.id.raw)"), title: command.title, subtitle: command.subtitle,
             keywords: command.keywords, icon: command.icon, kind: .command(command.id), bundleID: nil,
-            takesQuery: command.takesQuery
+            takesQuery: command.fallback == .takesQuery
+        )
+    }
+
+    public init(file: FileResult) {
+        self.init(
+            id: ItemID("file:\(file.url.path)"), title: file.name, subtitle: file.parentPath, keywords: [],
+            icon: .file(file.url), kind: .file(file), bundleID: nil
         )
     }
 
@@ -74,6 +90,13 @@ public struct RootItem: Sendable {
             id: quicklink.itemID, title: quicklink.name, subtitle: subtitle, keywords: [], icon: icon,
             kind: .quicklink(quicklink.id), bundleID: nil,
             arguments: LinkTemplate(lenient: quicklink.link).arguments
+        )
+    }
+
+    public init(expression: String, result: CalcResult) {
+        self.init(
+            id: ItemID("calculator"), title: expression, subtitle: nil, keywords: [],
+            icon: .symbol("plus.forwardslash.minus"), kind: .calculator(result), bundleID: nil
         )
     }
 
@@ -102,8 +125,4 @@ public struct RootItem: Sendable {
         foldedFields = fields.map { ($0, Matcher.fold($1)) }
         foldedBundleID = bundleID.map(Matcher.fold)
     }
-
-    /// A fallback receives the query: a quicklink with exactly one argument as that argument, or a command that
-    /// takes the query, such as Ask AI.
-    public let takesQuery: Bool
 }

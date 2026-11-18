@@ -47,7 +47,7 @@ struct FallbacksTests {
 
     @Test func aCommandThatTakesTheQueryIsAFallbackRow() {
         let askAI = RootItem(command: Command(
-            id: CommandID("helm.ask-ai"), title: "Ask AI", icon: .symbol("sparkles"), takesQuery: true
+            id: CommandID("helm.ask-ai"), title: "Ask AI", icon: .symbol("sparkles"), fallback: .takesQuery
         ))
         let chat = RootItem(command: Command(
             id: CommandID("helm.ai-chat"), title: "AI Chat", icon: .symbol("sparkles")
@@ -70,6 +70,17 @@ struct FallbacksTests {
             })
         let ordered = Fallbacks.ordered(items: [google, named, plain, twoArguments], preferences: preferences)
         #expect(ordered.map(\.title) == ["Open Named"])
+    }
+
+    @Test func onlyACommandThatTakesTheQueryCanBeAFallback() {
+        let files = RootItem(command: Command(
+            id: CommandID("helm.search-files"), title: "Search Files", icon: .symbol("doc"), fallback: .takesQuery
+        ))
+        let notes = RootItem(command: Command(id: CommandID("helm.notes"), title: "Notes", icon: .symbol("note")))
+        let preferences = Dictionary(uniqueKeysWithValues: [files, notes].map {
+            ($0.id, ItemPreferences(item: $0.id, fallbackOrder: 1))
+        })
+        #expect(Fallbacks.ordered(items: [files, notes], preferences: preferences).map(\.title) == ["Search Files"])
     }
 
     @Test func anEmptyQueryHasNoFallbackSection() {

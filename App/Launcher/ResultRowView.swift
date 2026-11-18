@@ -57,6 +57,13 @@ final class ResultRowView: NSTableRowView {
         return badge
     }
 
+    /// All four modifiers together are the Hyper key's combination, so they show as one "Hyper" keycap.
+    private static func caps(for hotkey: KeyCombo) -> [Keycap] {
+        let hyper: Modifiers = [.ctrl, .opt, .shift, .cmd]
+        guard hotkey.modifiers == hyper else { return Keycap.caps(for: hotkey) }
+        return [Keycap("Hyper")] + Keycap.caps(for: KeyCombo(keyCode: hotkey.keyCode, modifiers: []))
+    }
+
     private func makeHotkeyCaps() -> NSStackView {
         let caps = NSStackView()
         caps.spacing = 2
@@ -96,7 +103,7 @@ final class ResultRowView: NSTableRowView {
         if hotkey != preferences?.hotkey {
             hotkey = preferences?.hotkey
             let caps = hotkeyCaps ?? makeHotkeyCaps()
-            caps.setViews(hotkey.map(Keycap.caps(for:)) ?? [], in: .center)
+            caps.setViews(hotkey.map(Self.caps(for:)) ?? [], in: .center)
             caps.setAccessibilityValue(hotkey?.description)
         }
         hotkeyCaps?.isHidden = !isSelected || hotkey == nil
@@ -117,6 +124,9 @@ final class ResultRowView: NSTableRowView {
         case .symbol(let name):
             iconURL = nil
             icon.image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
+        case .tile(let symbol, let color):
+            iconURL = nil
+            icon.image = TileIcon.image(symbol: symbol, color: color)
         }
     }
 

@@ -18,6 +18,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     var preferences: [ItemID: ItemPreferences] = [:]
     private var spareRows: [ResultRowView] = []
     private var spareHeaders: [SectionHeaderView] = []
+    private var spareCalculatorRows: [CalculatorRowView] = []
     /// Root search shows at most one Color row, so one view serves every query.
     private lazy var colorRow = ColorRowView()
     var onSelectionChange: () -> Void = {}
@@ -121,9 +122,12 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     }
 
     func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
-        guard let item = rows[row].item else { return Tokens.sectionHeaderHeight }
-        if case .color = item.kind { return ColorRowView.height }
-        return Tokens.rowHeight
+        switch rows[row].item?.kind {
+        case nil: Tokens.sectionHeaderHeight
+        case .calculator: CalculatorRowView.height
+        case .color: ColorRowView.height
+        default: Tokens.rowHeight
+        }
     }
 
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
@@ -133,6 +137,11 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
             view.configure(title)
             return view
         case .item(let item):
+            if case .calculator(let result) = item.kind {
+                let view = spareCalculatorRows.popLast() ?? CalculatorRowView()
+                view.configure(expression: item.title, result: result)
+                return view
+            }
             if case .color(let color) = item.kind {
                 colorRow.configure(color)
                 return colorRow
@@ -148,6 +157,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     func tableView(_ tableView: NSTableView, didRemove rowView: NSTableRowView, forRow row: Int) {
         if let view = rowView as? ResultRowView { spareRows.append(view) }
         if let view = rowView as? SectionHeaderView { spareHeaders.append(view) }
+        if let view = rowView as? CalculatorRowView { spareCalculatorRows.append(view) }
     }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
