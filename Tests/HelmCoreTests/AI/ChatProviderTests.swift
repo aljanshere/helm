@@ -13,10 +13,15 @@ struct ChatProviderTests {
 
     @Test(arguments: providers.indices) func printingNeverShowsTheKey(index: Int) {
         let provider = Self.providers[index]
-        for text in [String(describing: provider), String(reflecting: provider), "\(provider)"] {
+        var dumped = ""
+        dump(provider, to: &dumped)
+        for text in [String(describing: provider), String(reflecting: provider), "\(provider)", dumped] {
             #expect(!text.contains(Self.key))
             #expect(text.contains(provider.name))
         }
+        let reflected = Mirror(reflecting: provider).children.map { String(describing: $0.value) }
+        #expect(!reflected.isEmpty)
+        #expect(!reflected.contains { $0.contains(Self.key) })
     }
 
     @Test func anthropicDefaultsToSonnetFiveFive() {

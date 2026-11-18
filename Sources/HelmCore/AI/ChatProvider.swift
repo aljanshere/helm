@@ -54,7 +54,7 @@ private func postRequest(_ url: URL, body: StreamingBody) -> URLRequest {
     return request
 }
 
-public struct AnthropicProvider: ChatProvider, CustomStringConvertible {
+public struct AnthropicProvider: ChatProvider, CustomStringConvertible, CustomReflectable {
     public static let defaultModel = "claude-sonnet-5-5"
     public static let defaultBaseURL = URL(string: "https://api.anthropic.com")!
 
@@ -69,8 +69,9 @@ public struct AnthropicProvider: ChatProvider, CustomStringConvertible {
         self.baseURL = baseURL
     }
 
-    /// Written by hand so a log or `print` never shows `apiKey`.
+    /// Written by hand so a log, `print`, or `dump` never shows `apiKey`.
     public var description: String { "\(name)(model: \(model), baseURL: \(baseURL))" }
+    public var customMirror: Mirror { Mirror(self, children: ["name": name, "model": model, "baseURL": baseURL]) }
 
     public func invocation(history: [ChatTurn], sessionID: String?) -> ChatInvocation {
         let body = StreamingBody(model: model, maxTokens: 8192, messages: history)
@@ -84,7 +85,7 @@ public struct AnthropicProvider: ChatProvider, CustomStringConvertible {
 }
 
 /// One kind for OpenAI, OpenRouter, Ollama, and LM Studio. Local servers take no key.
-public struct OpenAICompatibleProvider: ChatProvider, CustomStringConvertible {
+public struct OpenAICompatibleProvider: ChatProvider, CustomStringConvertible, CustomReflectable {
     public let name: String
     public let model: String
     public let baseURL: URL
@@ -97,8 +98,9 @@ public struct OpenAICompatibleProvider: ChatProvider, CustomStringConvertible {
         self.apiKey = apiKey
     }
 
-    /// Written by hand so a log or `print` never shows `apiKey`.
+    /// Written by hand so a log, `print`, or `dump` never shows `apiKey`.
     public var description: String { "\(name)(model: \(model), baseURL: \(baseURL))" }
+    public var customMirror: Mirror { Mirror(self, children: ["name": name, "model": model, "baseURL": baseURL]) }
 
     public func invocation(history: [ChatTurn], sessionID: String?) -> ChatInvocation {
         let body = StreamingBody(model: model, maxTokens: nil, messages: history)

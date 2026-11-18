@@ -50,7 +50,19 @@ struct ClaudeCodeParserTests {
         #expect(directory.path == "/tmp")
 
         guard case let .process(_, firstArguments, _, _) = provider.invocation(history: [history[0]], sessionID: nil)
-        else { return }
+        else {
+            Issue.record("Claude Code must run a process")
+            return
+        }
         #expect(!firstArguments.contains("--resume"))
+    }
+
+    @Test func subagentMessagesStayOutOfTheTranscript() {
+        expectSameEventsForEverySplit(ClaudeCodeStreamParser(), aiFixture("claude-code-subagent.jsonl"), [
+            .session(id: "5d6e7f80-1a2b-4c3d-9e8f-7a6b5c4d3e2f"),
+            .toolUse(name: "Task", input: #"{"prompt":"count files"}"#),
+            .textDelta("Üç fayl."),
+            .finished
+        ])
     }
 }

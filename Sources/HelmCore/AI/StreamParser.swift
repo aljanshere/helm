@@ -11,6 +11,8 @@ public enum ChatEvent: Equatable, Sendable {
 public protocol StreamParser: Sendable {
     /// Feed raw bytes as they arrive. A chunk may end mid-line or mid-character.
     mutating func parse(_ chunk: Data) -> [ChatEvent]
+    /// Call once at the end of the stream, so a last line with no trailing newline is parsed too.
+    mutating func finish() -> [ChatEvent]
 }
 
 /// Splits bytes on `\n` and never decodes a partial line, so a UTF-8 character split across chunks stays whole.
@@ -21,12 +23,19 @@ struct LineBuffer: Sendable {
         pending.append(chunk)
         var lines: [Data] = []
         while let newline = pending.firstIndex(of: UInt8(ascii: "\n")) {
-            var line = pending[pending.startIndex..<newline]
-            if line.last == UInt8(ascii: "\r") { line = line.dropLast() }
-            lines.append(Data(line))
+            lines.append(Self.trimmed(pending[pending.startIndex..<newline]))
             pending = Data(pending[pending.index(after: newline)...])
         }
         return lines
+    }
+
+    mutating func flush() -> [Data] {
+        defer { pending = Data() }
+        return pending.isEmpty ? [] : [Self.trimmed(pending[...])]
+    }
+
+    private static func trimmed(_ line: Data.SubSequence) -> Data {
+        Data(line.last == UInt8(ascii: "\r") ? line.dropLast() : line)
     }
 }
 
@@ -84,7 +93,15 @@ public struct AnthropicStreamParser: StreamParser {
     public init() {}
 
     public mutating func parse(_ chunk: Data) -> [ChatEvent] {
-        ssePayloads(buffer.lines(chunk)).flatMap { payload -> [ChatEvent] in
+        Self.events(buffer.lines(chunk))
+    }
+
+    public mutating func finish() -> [ChatEvent] {
+        Self.events(buffer.flush())
+    }
+
+    private static func events(_ lines: [Data]) -> [ChatEvent] {
+        ssePayloads(lines).flatMap { payload -> [ChatEvent] in
             guard let event = decode(AnthropicEvent.self, payload) else { return [malformed] }
             return event.events(includeStop: true)
         }
@@ -110,7 +127,15 @@ public struct OpenAIStreamParser: StreamParser {
     public init() {}
 
     public mutating func parse(_ chunk: Data) -> [ChatEvent] {
-        ssePayloads(buffer.lines(chunk)).compactMap { payload -> ChatEvent? in
+        Self.events(buffer.lines(chunk))
+    }
+
+    public mutating func finish() -> [ChatEvent] {
+        Self.events(buffer.flush())
+    }
+
+    private static func events(_ lines: [Data]) -> [ChatEvent] {
+        ssePayloads(lines).compactMap { payload -> ChatEvent? in
             if payload == doneMarker { return .finished }
             guard let chunk = decode(OpenAIChunk.self, payload) else { return malformed }
             if let error = chunk.error { return .failed(error.message) }
@@ -124,6 +149,7 @@ private struct ClaudeCodeLine: Decodable {
     let type: String
     let subtype: String?
     let sessionID: String?
+    let parentToolUseID: String?
     let event: AnthropicEvent?
     let isError: Bool?
     let result: String?
@@ -131,6 +157,7 @@ private struct ClaudeCodeLine: Decodable {
     enum CodingKeys: String, CodingKey {
         case type, subtype, event, result
         case sessionID = "session_id"
+        case parentToolUseID = "parent_tool_use_id"
         case isError = "is_error"
     }
 }
@@ -142,10 +169,11 @@ public struct ClaudeCodeStreamParser: StreamParser {
     public init() {}
 
     public mutating func parse(_ chunk: Data) -> [ChatEvent] {
-        buffer.lines(chunk).filter { !$0.isEmpty }.flatMap { raw -> [ChatEvent] in
-            guard let line = decode(ClaudeCodeLine.self, raw) else { return [malformed] }
-            return Self.events(line, raw: raw)
-        }
+        Self.events(buffer.lines(chunk))
+    }
+
+    public mutating func finish() -> [ChatEvent] {
+        Self.events(buffer.flush())
     }
 
     /// The CLI reports most failures only on stderr and through its exit status.
@@ -155,7 +183,16 @@ public struct ClaudeCodeStreamParser: StreamParser {
         return .failed(last ?? "claude exited with status \(status)")
     }
 
+    private static func events(_ lines: [Data]) -> [ChatEvent] {
+        lines.filter { !$0.isEmpty }.flatMap { raw -> [ChatEvent] in
+            guard let line = decode(ClaudeCodeLine.self, raw) else { return [malformed] }
+            return events(line, raw: raw)
+        }
+    }
+
     private static func events(_ line: ClaudeCodeLine, raw: Data) -> [ChatEvent] {
+        // A subagent's own messages carry the id of the tool call that started it; only its result reaches the user.
+        guard line.parentToolUseID == nil else { return [] }
         switch line.type {
         case "system" where line.subtype == "init":
             return line.sessionID.map { [.session(id: $0)] } ?? []

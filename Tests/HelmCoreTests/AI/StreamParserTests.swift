@@ -11,19 +11,25 @@ func aiFixture(_ name: String, filePath: String = #filePath) -> Data {
 
 func parse(_ parser: some StreamParser, _ data: Data, chunkSize: Int) -> [ChatEvent] {
     var parser = parser
-    return stride(from: 0, to: data.count, by: chunkSize).flatMap { start in
+    let events = stride(from: 0, to: data.count, by: chunkSize).flatMap { start in
         parser.parse(data.subdata(in: start..<min(start + chunkSize, data.count)))
     }
+    return events + parser.finish()
 }
 
-/// Every split point, plus one byte at a time, which cuts every multi-byte character.
+/// Every split point, plus one byte at a time, which cuts every multi-byte character. Each run is repeated with the
+/// trailing newlines cut, as when a provider closes the stream right after its last line.
 func expectSameEventsForEverySplit(_ parser: some StreamParser, _ data: Data, _ expected: [ChatEvent]) {
-    #expect(parse(parser, data, chunkSize: data.count) == expected)
-    #expect(parse(parser, data, chunkSize: 1) == expected)
-    for split in 1..<data.count {
-        var copy = parser
-        let events = copy.parse(data.prefix(split)) + copy.parse(data.suffix(from: split))
-        #expect(events == expected, "split at byte \(split)")
+    var unterminated = data
+    while unterminated.last == UInt8(ascii: "\n") { unterminated.removeLast() }
+    for data in [data, unterminated] {
+        #expect(parse(parser, data, chunkSize: data.count) == expected)
+        #expect(parse(parser, data, chunkSize: 1) == expected)
+        for split in 1..<data.count {
+            var copy = parser
+            let events = copy.parse(data.prefix(split)) + copy.parse(data.suffix(from: split)) + copy.finish()
+            #expect(events == expected, "split at byte \(split)")
+        }
     }
 }
 
@@ -58,5 +64,12 @@ struct StreamParserTests {
         let line = Data("data: {\"type\":\n\n".utf8)
         #expect(anthropic.parse(line) == [.failed("The provider sent a malformed stream line.")])
         #expect(openAI.parse(line) == [.failed("The provider sent a malformed stream line.")])
+    }
+
+    @Test func finishParsesALastLineWithNoNewlineOnce() {
+        var parser = OpenAIStreamParser()
+        #expect(parser.parse(Data("data: [DONE]".utf8)) == [])
+        #expect(parser.finish() == [.finished])
+        #expect(parser.finish() == [])
     }
 }
