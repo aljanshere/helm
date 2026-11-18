@@ -35,6 +35,18 @@ struct SettingKeyTests {
         #expect(try SettingsStore(database).value(.launcherHotkey) == .some(nil))
     }
 
+    @Test func theEnvironmentHotkeyOverridesTheStoredOneWithoutSavingIt() throws {
+        let store = try SettingsStore(database)
+        try store.set(KeyCombo("ctrl+opt+cmd+f18"), for: .launcherHotkey)
+        let environment = ["HELM_LAUNCHER_HOTKEY": "ctrl+opt+cmd+f19"]
+        #expect(try store.launcherHotkey(environment: environment) == KeyCombo("ctrl+opt+cmd+f19"))
+        #expect(try SettingsStore(database).value(.launcherHotkey) == KeyCombo("ctrl+opt+cmd+f18"))
+        #expect(try store.launcherHotkey(environment: [:]) == KeyCombo("ctrl+opt+cmd+f18"))
+        #expect(throws: SettingsStore.InvalidHotkey.self) {
+            try store.launcherHotkey(environment: ["HELM_LAUNCHER_HOTKEY": "cmd+nope"])
+        }
+    }
+
     @Test func theSettingsTableIsStrictWithoutRowid() throws {
         let row = try #require(try database.read { db in
             try Row.fetchOne(db, sql: "SELECT wr, strict FROM pragma_table_list WHERE name = 'settings'")

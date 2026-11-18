@@ -23,6 +23,17 @@ public final class SettingsStore {
             """)
     }
 
+    /// `HELM_LAUNCHER_HOTKEY` overrides the stored hotkey for this process only, so a verify run never writes it.
+    public func launcherHotkey(environment: [String: String]) throws(InvalidHotkey) -> KeyCombo? {
+        guard let text = environment["HELM_LAUNCHER_HOTKEY"] else { return value(.launcherHotkey) }
+        guard let hotkey = KeyCombo(text) else { throw InvalidHotkey(text: text) }
+        return hotkey
+    }
+
+    public struct InvalidHotkey: Error {
+        public let text: String
+    }
+
     public func value<Value>(_ key: SettingKey<Value>) -> Value {
         guard let text = stored[key.name] else { return key.defaultValue }
         guard let value = key.parse(text) else {

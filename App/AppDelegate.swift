@@ -12,7 +12,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var panelController: PanelController?
     private var hotkeyCenter: HotkeyCenter?
     private var settings: SettingsStore?
-    private var hotkeyKey = SettingKey.launcherHotkey
     private var settingsWindow: SettingsWindowController?
     private var appearanceObservation: NSKeyValueObservation?
 
@@ -51,26 +50,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } catch {
             exitWithFault("font registration failed: \(error.localizedDescription)")
         }
-        hotkeyKey = launcherHotkeyKey(defaultFrom: environment)
-        let hotkey = settings.value(hotkeyKey)
         let controller = PanelController(
             frecencyStore: frecencyStore, frecency: frecency, settings: settings, policy: policy
         )
-        do {
-            let center = try HotkeyCenter { controller.hotkeyPressed() }
-            try center.register(hotkey)
-            hotkeyCenter = center
-        } catch {
-            exitWithFault("hotkey \(hotkey?.description ?? "none") failed to register: \(error)")
-        }
+        startHotkey(for: controller, settings: settings, environment: environment)
         panelController = controller
         self.settings = settings
         statusItem.isShown = settings.value(.showMenuBarIcon)
         appearanceObservation = Tokens.logAppearanceChanges(to: appLog)
         perfLog.notice("""
             launcher.ready launcher_ready_ms=\(Self.millisecondsSinceProcessStart()) \
-            hotkey=\(hotkey?.description ?? "none", privacy: .public)
+            hotkey=\(self.hotkeyCenter?.current?.description ?? "none", privacy: .public)
             """)
+    }
+
+    private func startHotkey(for controller: PanelController, settings: SettingsStore, environment: [String: String]) {
+        let hotkey: KeyCombo?
+        do {
+            hotkey = try settings.launcherHotkey(environment: environment)
+        } catch {
+            exitWithFault("HELM_LAUNCHER_HOTKEY \(error.text) is not a key combination like ctrl+opt+cmd+f19")
+        }
+        let center: HotkeyCenter
+        do {
+            center = try HotkeyCenter { controller.hotkeyPressed() }
+        } catch {
+            exitWithFault("hotkey handler failed to install: \(error)")
+        }
+        hotkeyCenter = center
+        do {
+            try center.register(hotkey)
+        } catch {
+            exitWithFault("hotkey \(hotkey?.description ?? "none") failed to register: \(error)")
+        }
     }
 
     private func exitIfAlreadyRunning(_ bundleIdentifier: String) {
@@ -81,14 +93,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             appLog.notice("already running, exiting")
             exit(0)
         }
-    }
-
-    private func launcherHotkeyKey(defaultFrom environment: [String: String]) -> SettingKey<KeyCombo?> {
-        guard let hotkeyText = environment["HELM_LAUNCHER_HOTKEY"] else { return .launcherHotkey }
-        guard let hotkey = KeyCombo(hotkeyText) else {
-            exitWithFault("HELM_LAUNCHER_HOTKEY \(hotkeyText) is not a key combination like ctrl+opt+cmd+f19")
-        }
-        return .launcherHotkey(default: hotkey)
     }
 
     /// Opening Helm.app again shows the launcher: the way back in with no hotkey and no menu bar icon.
@@ -119,7 +123,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func makeSettingsWindow() -> SettingsWindowController? {
         guard let settings else { return nil }
         let page = GeneralPage(
-            hotkey: settings.value(hotkeyKey),
+            hotkey: hotkeyCenter?.current,
             setHotkey: { [unowned self] combo in save(hotkey: combo) },
             setShowMenuBarIcon: { [unowned self] isOn in
                 save(isOn, for: .showMenuBarIcon)
@@ -143,7 +147,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             appLog.error("hotkey \(combo?.description ?? "none", privacy: .public) failed to register: \(error)")
             return false
         }
-        save(combo, for: hotkeyKey)
+        save(combo, for: .launcherHotkey)
         appLog.notice("hotkey.registered \(combo?.description ?? "none", privacy: .public)")
         return true
     }

@@ -6,12 +6,10 @@ public struct SettingKey<Value: Sendable>: Sendable {
 }
 
 extension SettingKey where Value == KeyCombo? {
-    public static var launcherHotkey: Self { launcherHotkey(default: KeyCombo("opt+space")) }
-
-    public static func launcherHotkey(default defaultValue: KeyCombo?) -> Self {
+    public static var launcherHotkey: Self {
         Self(
             name: "launcher_hotkey",
-            defaultValue: defaultValue,
+            defaultValue: KeyCombo("opt+space"),
             parse: { text in text.isEmpty ? .some(nil) : KeyCombo(text).map { .some($0) } },
             format: { $0?.description ?? "" }
         )
