@@ -8,7 +8,8 @@ Typing an arithmetic expression or a unit conversion in root search shows a 124-
 - `calc-units` converts `10 km in mi` (`6.21371192237 mi`) and `100 f to c` (`37.7777777778 °C`).
 - `calc-copy` copies the answer with Return and the expression with ⇧⌘C, then hides the panel.
 - `calc-hidden` shows no row for a lone number (`1`), incomplete input (`(2+3`), or when a Results title or alias starts with the query (a quicklink named `3*3 grid` hides the row for `3*3`).
-- `calc-error` shows the row with "Division by zero" for `1/0`.
+- `calc-error` shows the row with "Division by zero" for `1/0`. Return on it shakes the panel and copies nothing.
+- `calc-currency` converts `100 usd in azn` with the note "Rates by ExchangeRate-API", prefixed by "rates from <date> · " for rates a day old. With no cached rates, there is no row.
 
 ## How to get to it (user POV)
 
@@ -32,4 +33,5 @@ Preconditions:
 - The panel keeps the query after a hide. Clear it with `helmctl key cmd+a` and `helmctl key delete` before the next query, because `esc` on an empty field hides the panel.
 - `helmctl type` posts `*`, `^`, `(`, `)`, `+`, and `%` with shift since PR #17. Older drivers type them wrong.
 - Currency rows need rates in the lane's database. Helm fetches them at launch, so the VM needs network on the first launch; with no cache and no network, `100 usd in azn` shows no row. The note label carries `helm.calculator.note`.
+- An `/etc/hosts` entry alone does not take the VM offline for Helm: the endpoint's DNS HTTPS record carries IP hints that URLSession uses. Block outbound 443 too: `echo 'block drop out quick proto { tcp udp } to any port 443' | sudo pfctl -a com.apple/helmblock -f -`, then `sudo pfctl -E` and keep the token it prints. Restore with `sudo pfctl -a com.apple/helmblock -F all` and `sudo pfctl -X <token>`.
 - Seed old rates with `sqlite3 <data>/helm.sqlite "UPDATE currency_rates SET fetched_at = '2026-11-01 00:00:00.000', updated_at = '2026-11-01 00:00:00.000'"` while Helm is quit.
