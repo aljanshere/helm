@@ -137,7 +137,10 @@ final class SearchHeader: NSView, NSTextFieldDelegate {
         let chain = [field] + arguments.visibleFields
         guard chain.count > 1 else { return false }
         let current = chain.firstIndex { $0.currentEditor() != nil } ?? 0
-        window?.makeFirstResponder(chain[min(max(current + offset, 0), chain.count - 1)])
+        let target = chain[min(max(current + offset, 0), chain.count - 1)]
+        // makeFirstResponder selects all, so the next Backspace would erase the whole value.
+        guard window?.makeFirstResponder(target) == true else { return true }
+        target.currentEditor()?.selectedRange = NSRange(location: (target.stringValue as NSString).length, length: 0)
         return true
     }
 
