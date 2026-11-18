@@ -90,6 +90,17 @@ struct ReadingsTests {
         #expect(Placement(window: .zero, screens: []) == nil)
     }
 
+    @Test(arguments: [
+        ("a", "a", false), ("A", "a", true), ("Z", "z", true), ("7", "7", false), ("&", "7", true),
+        (" ", "space", false), ("/", "/", false), ("?", "/", true), ("\"", "'", true), ("|", "\\", true),
+        ("~", "`", true), ("é", "é", false), ("É", "É", false)
+    ])
+    func typesUppercaseAndShiftedSymbolsWithShift(_ character: String, key: String, shift: Bool) throws {
+        let typed = typedKey(try #require(character.first))
+        #expect(typed.key == key)
+        #expect(typed.shift == shift)
+    }
+
     @Test func nearestRankPercentiles() {
         let samples = (1...50).map(Double.init).shuffled()
         #expect(percentile(0.5, of: samples) == 25)

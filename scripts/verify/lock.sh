@@ -1,9 +1,12 @@
 #!/bin/bash
-# Usage: lock.sh acquire <name> | release <name> | status
+# Usage: lock.sh acquire <name> | release <name> | renew | status
 # One live lane drives the VM's keyboard, pointer, and global hotkey at a time.
 set -euo pipefail
 lock=${HELM_VERIFY_LOCK:-/tmp/helm-verify/driver.lock}
 mkdir -p "$(dirname "$lock")"
+# A lock idle this long is stale. Subagents share their parent's process, so a dead owner pid alone misses a crashed
+# subagent; every helmctl call renews the lock.
+idle_minutes=15
 # The owner is the first non-shell ancestor (the agent or terminal), because each tool call runs in a fresh shell.
 owner_pid() {
   local pid=$PPID name
@@ -23,8 +26,14 @@ case "${1:-}" in
     until mkdir "$lock" 2> /dev/null; do
       read -r holder pid < "$lock/owner" 2> /dev/null || true
       # shortcut: two waiters that both see the same dead owner can race on the rm; add a CAS if lanes ever run 3+ wide.
+      stale=""
       if [ -n "${pid:-}" ] && ! kill -0 "$pid" 2> /dev/null; then
-        echo "lock: recovering stale lock of $holder (pid $pid is gone)"
+        stale="pid $pid is gone"
+      elif [ -n "$(find "$lock/owner" -mmin "+$idle_minutes" 2> /dev/null)" ]; then
+        stale="idle over $idle_minutes minutes"
+      fi
+      if [ -n "$stale" ]; then
+        echo "lock: recovering stale lock of $holder ($stale)"
         rm -rf "$lock"
         continue
       fi
@@ -44,6 +53,7 @@ case "${1:-}" in
     fi
     rm -rf "$lock"
     echo "lock: released by $name" ;;
+  renew) [ ! -f "$lock/owner" ] || touch "$lock/owner" ;;
   status) cut -d ' ' -f 1 "$lock/owner" 2> /dev/null || echo "free" ;;
   *) sed -n '2,3p' "$0"; exit 2 ;;
 esac

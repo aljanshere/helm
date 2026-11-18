@@ -31,6 +31,8 @@ if [ "${1:-}" = "teardown" ]; then
   lane=${2:?usage: helmctl teardown <lane>}
   trap '"$dir/lock.sh" release "$lane" || exit 1' EXIT
 fi
+# snap is the read-only doctor check other lanes run while they wait, so it must not keep the holder's lock alive.
+[ "${1:-}" = snap ] || "$dir/lock.sh" renew
 bin=/tmp/helm-verify/bin
 sources=("$dir"/helmctl.swift "$dir"/Helmctl*.swift "$dir"/HelmctlKit/*.swift "$dir/../../Sources/HelmCore/KeyCombo.swift")
 hash=$(cat "${sources[@]}" | shasum -a 256 | cut -d ' ' -f 1)
