@@ -19,7 +19,6 @@ enum SystemCommandRunner {
 
 extension PanelController {
     /// Runs a no-view system command; a destructive one asks first, over the panel, even from its own hotkey.
-    /// `didRun` follows only a command that runs, never a cancelled one.
     func runSystemCommand(_ command: SystemCommand, didRun: @escaping () -> Void = {}) {
         closeActionPanel()
         guard let message = command.confirmationMessage else {
