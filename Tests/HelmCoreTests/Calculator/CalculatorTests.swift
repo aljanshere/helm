@@ -20,19 +20,22 @@ struct CalculatorTests {
         ("7 mod 3", "1"), ("7 % 3", "1"), ("7%3", "1"), ("7 % (1+2)", "1"), ("7.5 mod 2", "1.5"), ("2 + 7 mod 3", "3"),
         ("2 * 7 % 3", "2"), ("(-7) % 3", "-1"), ("-7 mod 3", "-1"), ("7 mod -3", "1"), ("10 MOD 4", "2"),
         ("2(3)", "6"), ("(2)(3)", "6"), ("2 (3+1)", "8"), ("2pi", "6.28318530718"), ("3e", "8.15484548538"),
-        ("2^3(2)", "16"), ("8/2(2)", "8"), ("2(3)^2", "18"), ("-2(3)", "-6"), ("2(3)+1", "7")
+        ("2^3(2)", "16"), ("8/2(2)", "8"), ("2(3)^2", "18"), ("-2(3)", "-6"), ("2(3)+1", "7"),
+        ("1e-20*1", "1e-20"), ("1e5+1", "100001"), ("2E+3/2", "1000"), ("1.5e3+1", "1501"), ("3e2*1", "300"),
+        ("3 e", "8.15484548538"), ("3e+1*2", "60"), ("2^53+1", "9007199254740992")
     ]
 
     static let errors: [(String, CalcError)] = [
         ("1/0", .divisionByZero), ("0/0", .divisionByZero), ("5/(2-2)", .divisionByZero),
         ("sqrt(-1)", .domain), ("log(0)", .domain), ("ln(-5)", .domain), ("(-8)^(1/3)", .domain),
-        ("10^400", .overflow)
+        ("10^400", .overflow), ("0^-1", .divisionByZero), ("0^(-2)", .divisionByZero)
     ]
 
     static let notCalculations = [
         "1", "42", "3.14", "-1", "(5)", "pi", "-pi", "e", "(2+3", "2+", "2*", "sqrt", "sqrt(", "sqrt 4", ")", "", "   ",
         "1password", "safari", "x", "2 3", "1.2.3+1", "2 of 3", "1,000+1", "10 km in",
-        "0x10", "0X9", "0x1+1", "7 % 0", "7 mod 0", "5 % (2-2)", "7 mod", "mod 3", "3e2", "pi 2", "2km", "3h", "5 kg",
+        "0x10", "0X9", "0x1+1", "7 % 0", "7 mod 0", "5 % (2-2)", "7 mod", "mod 3", "pi 2", "2km", "3h", "5 kg",
+        "1e-20", "1e5", "2E+3", "-1e5", "3e+", "2e-",
         String(repeating: "(", count: 10_000) + "1", String(repeating: "-", count: 10_000) + "1"
     ]
 
@@ -46,6 +49,11 @@ struct CalculatorTests {
 
     @Test(arguments: notCalculations) func notACalculation(query: String) {
         #expect(Calculator.evaluate(query) == nil)
+    }
+
+    @Test func copyAnswerCopiesNothingFromAnError() {
+        #expect(Calculator.evaluate("1/0")?.copyableAnswer == nil)
+        #expect(Calculator.evaluate("2+2")?.copyableAnswer == "4")
     }
 
     @Test func tenThousandEvaluationsTakeUnder100Milliseconds() {

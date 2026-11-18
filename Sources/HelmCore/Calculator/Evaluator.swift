@@ -64,7 +64,10 @@ enum Evaluator {
             guard rhs != 0 else { throw .moduloByZero }
             // Truncating remainder: the result takes the sign of the dividend, so -7 mod 3 is -1.
             return lhs.truncatingRemainder(dividingBy: rhs)
-        case .power: return pow(lhs, rhs)
+        case .power:
+            // 0^-1 is 1/0.
+            guard lhs != 0 || rhs >= 0 else { throw .divisionByZero }
+            return pow(lhs, rhs)
         }
     }
 

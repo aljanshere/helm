@@ -27,6 +27,15 @@ enum Lexer {
             } else if isDigit(byte) || byte == dot {
                 let start = index
                 while index < bytes.count, isDigit(bytes[index]) || bytes[index] == dot { index += 1 }
+                // `1e-20` is scientific notation, while `3e` with no exponent digits stays 3 × e.
+                if index < bytes.count, bytes[index] | 0x20 == UInt8(ascii: "e") {
+                    var end = index + 1
+                    if end < bytes.count, bytes[end] == UInt8(ascii: "+") || bytes[end] == UInt8(ascii: "-") { end += 1 }
+                    if end < bytes.count, isDigit(bytes[end]) {
+                        index = end
+                        while index < bytes.count, isDigit(bytes[index]) { index += 1 }
+                    }
+                }
                 guard let text = String(bytes: bytes[start..<index], encoding: .ascii), let value = Double(text) else {
                     return nil
                 }
