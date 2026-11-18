@@ -37,7 +37,7 @@ struct CommandsPage: View {
                     }
                     .opacity(isEnabled(row.item.id) ? 1 : 0.3)
                 }
-                .width(min: 180)
+                .width(min: 160, ideal: 200)
                 TableColumn("Type") { row in Text(row.item.kind.typeLabel).foregroundStyle(.secondary) }
                     .width(90)
                 TableColumn("Alias") { row in
@@ -59,11 +59,11 @@ struct CommandsPage: View {
                         .labelsHidden()
                         .accessibilityIdentifier("helm.commands.enabled.\(row.id)")
                 }
-                .width(60)
+                .width(70)
             }
         }
         .padding(20)
-        .frame(width: 720, height: 480)
+        .frame(width: 800, height: 480)
         // The tab view sets focus after its page appears, so the search field asks on the next turn.
         .onAppear { DispatchQueue.main.async { filterFocused = true } }
     }
