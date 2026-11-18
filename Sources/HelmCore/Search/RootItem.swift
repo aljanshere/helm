@@ -24,6 +24,8 @@ public enum ItemKind: Sendable {
     case color(ColorValue)
     /// A Search Files row. Files never enter root search.
     case file(FileResult)
+    /// A Clipboard History row. Clipboard entries never enter root search.
+    case clipboard(ClipboardEntry)
 
     public var typeLabel: String {
         switch self {
@@ -32,7 +34,7 @@ public enum ItemKind: Sendable {
         case .quicklink: "Quicklink"
         case .calculator: "Calculator"
         case .color: "Color"
-        case .file: ""
+        case .file, .clipboard: ""
         }
     }
 
@@ -41,7 +43,7 @@ public enum ItemKind: Sendable {
         case .application: 5
         case .command: 4
         case .quicklink: 3
-        case .calculator, .color, .file: 0
+        case .calculator, .color, .file, .clipboard: 0
         }
     }
 }
@@ -81,6 +83,20 @@ public struct RootItem: Sendable {
         self.init(
             id: ItemID("file:\(file.url.path)"), title: file.name, subtitle: file.parentPath, keywords: [],
             icon: .file(file.url), kind: .file(file), bundleID: nil
+        )
+    }
+
+    public init(clipboard entry: ClipboardEntry) {
+        let symbol = switch entry.kind {
+        case .text: "doc.text"
+        case .link: "link"
+        case .color: "paintpalette"
+        case .image: "photo"
+        case .file: "doc"
+        }
+        self.init(
+            id: ItemID("clipboard:\(entry.id)"), title: entry.title, subtitle: nil, keywords: [],
+            icon: .symbol(entry.isPinned ? "pin" : symbol), kind: .clipboard(entry), bundleID: nil
         )
     }
 

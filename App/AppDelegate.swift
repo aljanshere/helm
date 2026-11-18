@@ -22,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var currencyRefresh: Task<Void, Never>?
     private var currencyTimer: Timer?
     private let hyperKey = HyperKeyController(thread: EventTapThread())
+    private var clipboardHistory: ClipboardHistory?
 
     static func main() {
         let app = NSApplication.shared
@@ -51,6 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             currency = try CurrencyRatesRepository(database)
             notes = try NotesController(dataDirectory: dataDirectory)
             chats = try ChatRepository(database)
+            clipboardHistory = ClipboardHistory(database: database, dataDirectory: dataDirectory, settings: settings)
         } catch {
             exitWithFault("data directory failed: \(error.localizedDescription)")
         }
@@ -66,7 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let hotkeyRegistered = startHotkey(center, settings: settings, environment: environment)
         panelController = PanelController(
             frecencyStore: frecencyStore, frecency: frecency, preferences: preferences, quicklinks: quicklinks,
-            hotkeys: center, settings: settings, policy: policy
+            hotkeys: center, settings: settings, policy: policy, clipboard: clipboardHistory?.repository
         )
         keychain = KeychainStore(service: bundleIdentifier)
         WindowManagementCommands.forgetWindowsOfQuitApps()
@@ -168,16 +170,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         currencyTimer = timer
     }
 
-    private func exitIfAlreadyRunning(_ bundleIdentifier: String) {
-        let ownPID = ProcessInfo.processInfo.processIdentifier
-        let others = NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier)
-            .filter { $0.processIdentifier != ownPID }
-        guard others.isEmpty else {
-            appLog.notice("already running, exiting")
-            exit(0)
-        }
-    }
-
     /// Opening Helm.app again shows the launcher: the way back in with no hotkey and no menu bar icon. While
     /// Settings shows, it brings Settings forward instead, as a Dock click on any app does.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -224,7 +216,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func makeSettingsWindow() -> SettingsWindowController? {
-        guard let settings, let panelController, let aiPage = makeAIPage() else { return nil }
+        guard let settings, let panelController, let aiPage = makeAIPage(), let clipboardHistory else { return nil }
         let general = GeneralPage(
             hotkey: hotkeyCenter?.current,
             setHotkey: { [unowned self] combo in save(hotkey: combo) },
@@ -251,7 +243,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             preferences: panelController.itemPreferences
         )
         return SettingsWindowController(
-            general: general, commands: commands, hyperKey: makeHyperKeyPage(settings), aiPage: aiPage
+            general: general, commands: commands, hyperKey: makeHyperKeyPage(settings), aiPage: aiPage,
+            clipboard: clipboardHistory.makePage()
         ) { [unowned self] in
             settingsWindow = nil
             policy.update { $0.close("settings") }
@@ -293,6 +286,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 extension AppDelegate {
+    private func exitIfAlreadyRunning(_ bundleIdentifier: String) {
+        let ownPID = ProcessInfo.processInfo.processIdentifier
+        let others = NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier)
+            .filter { $0.processIdentifier != ownPID }
+        guard others.isEmpty else {
+            appLog.notice("already running, exiting")
+            exit(0)
+        }
+    }
+
     private static func millisecondsSinceProcessStart() -> Int {
         var info = kinfo_proc()
         var size = MemoryLayout<kinfo_proc>.stride

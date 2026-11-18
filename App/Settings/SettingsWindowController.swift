@@ -6,7 +6,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     init(
         general: GeneralPage, commands: CommandsPage, hyperKey: HyperKeyPage, aiPage: AIPage,
-        onClose: @escaping () -> Void
+        clipboard: ClipboardPage, onClose: @escaping () -> Void
     ) {
         self.onClose = onClose
         let window = NSWindow(
@@ -19,6 +19,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             commands.tabItem { Label("Commands", systemImage: "command") }
             hyperKey.tabItem { Label("Hyper Key", systemImage: "capslock") }
             aiPage.tabItem { Label("AI", systemImage: "sparkles") }
+            clipboard.tabItem { Label("Clipboard", systemImage: "doc.on.clipboard") }
             PermissionsPage().tabItem { Label("Permissions", systemImage: "lock.shield") }
         })
         content.sizingOptions = .preferredContentSize

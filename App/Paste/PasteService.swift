@@ -16,6 +16,9 @@ enum PasteService {
     private static let focusTimeout: TimeInterval = 1
     private static let focusPoll: Duration = .milliseconds(10)
     private static var pendingRestore = PasteRestore<[[NSPasteboard.PasteboardType: Data]]>()
+    /// The pasteboard's `changeCount` right after the last restore, which clipboard history skips because it puts
+    /// back an older copy rather than making a new one.
+    private(set) static var restoredChangeCount: Int?
 
     /// Where keys go right now: Helm's own key window, or the frontmost app when it is not Helm.
     static func currentTarget() -> Target? {
@@ -35,13 +38,23 @@ enum PasteService {
     /// never got the keyboard.
     @discardableResult
     static func paste(_ text: String, into target: Target) async -> Bool {
+        await paste([[.string: Data(text.utf8)]], into: target)
+    }
+
+    /// Pastes pasteboard items, one dictionary of types per item, such as a clipboard history entry with its rich
+    /// text or several files.
+    @discardableResult
+    static func paste(_ items: [[NSPasteboard.PasteboardType: Data]], into target: Target) async -> Bool {
         let pasteboard = NSPasteboard.general
         let saved = pendingRestore.contentsToSave(changeCount: pasteboard.changeCount) { savedItems(of: pasteboard) }
         pasteboard.clearContents()
         // The transient mark tells clipboard history to skip this write.
-        pasteboard.declareTypes([.string, transientType], owner: nil)
-        pasteboard.setString(text, forType: .string)
-        pasteboard.setData(Data(), forType: transientType)
+        pasteboard.writeObjects(items.map { types in
+            let item = NSPasteboardItem()
+            for (type, data) in types { item.setData(data, forType: type) }
+            item.setData(Data(), forType: transientType)
+            return item
+        })
         let ticket = pendingRestore.wrote(saved, changeCount: pasteboard.changeCount)
         let isKey = await waitUntilKeys(reach: target)
         if isKey {
@@ -110,6 +123,7 @@ enum PasteService {
             return item
         }
         if !items.isEmpty { pasteboard.writeObjects(items) }
+        restoredChangeCount = pasteboard.changeCount
         log.notice("paste.restored items=\(items.count)")
     }
 }

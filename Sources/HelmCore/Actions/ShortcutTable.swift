@@ -3,7 +3,7 @@ public enum Shortcut: CaseIterable, Sendable {
     case escape, popToRoot, toggleActionPanel, toggleAboutMenu, openSettings, closeWindow
     case toggleFavorite, moveFavoriteUp, moveFavoriteDown, disableCommand, copy, edit, duplicate, pin
     case delete, deleteAll, quickLook, filterDropdown, nextField, previousField
-    case tertiaryAction, previousCell, nextCell
+    case tertiaryAction, previousCell, nextCell, pasteAsPlainText
 }
 
 /// The keyboard table of `docs/spec.md`.
@@ -18,7 +18,7 @@ public enum ShortcutTable {
         ("cmd+e", .edit), ("cmd+d", .duplicate), ("cmd+.", .pin), ("ctrl+x", .delete), ("ctrl+shift+x", .deleteAll),
         ("cmd+y", .quickLook), ("cmd+p", .filterDropdown), ("tab", .nextField),
         ("shift+tab", .previousField), ("shift+cmd+return", .tertiaryAction), ("left", .previousCell),
-        ("right", .nextCell)
+        ("right", .nextCell), ("opt+return", .pasteAsPlainText)
     ].map { text, shortcut in
         guard let keys = KeyCombo(text) else { preconditionFailure("\(text) is not a key combination") }
         return (keys, shortcut)
