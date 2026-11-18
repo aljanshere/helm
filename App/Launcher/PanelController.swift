@@ -359,8 +359,8 @@ extension PanelController {
         case (.open, .application(let app)):
             open(item, app)
         case (.open, .command(let command)):
-            recordVisit(item.id, term: rootSearchTerm)
-            openCommand(command, byHotkey: false)
+            let term = rootSearchTerm
+            openCommand(command, byHotkey: false) { [unowned self] in recordVisit(item.id, term: term) }
         case (.open, .quicklink(let id)), (.edit, .quicklink(let id)), (.duplicate, .quicklink(let id)),
              (.delete, .quicklink(let id)):
             runQuicklinkAction(itemAction, on: id)

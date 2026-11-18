@@ -42,3 +42,4 @@ Each feature file starts with an H1 and one paragraph on the user-visible behavi
 - [Quicklink arguments and fallbacks](./arguments-fallbacks.md) covers inline argument fields, alias plus space, the shake, placeholders, and the fallback section and its Settings.
 - [Window management](./window-management.md) covers the move and resize commands, their hotkeys, Restore, the Accessibility permission screen, and the Settings Permissions tab.
 - [Color picker and typed colors](./color.md) covers the inline Color row, copying its hex, Pick Color with the loupe, and `helmctl swatch`.
+- [System commands](./system-commands.md) covers the ten system commands, their confirm alerts, appearance, mute, and hotkeys.

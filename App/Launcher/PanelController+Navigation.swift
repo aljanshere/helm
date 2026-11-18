@@ -11,9 +11,15 @@ extension PanelController {
         navigation.top == nil ? header.field.stringValue : ""
     }
 
-    /// Returns whether the command pushed a screen, which a no-view command such as Pick Color does not.
+    /// Returns whether the command pushed a screen, which a no-view command such as Pick Color or Restart does not.
+    /// `didRun` follows only a command that runs, so a cancelled confirmation records no visit.
     @discardableResult
-    func openCommand(_ command: CommandID, byHotkey: Bool) -> Bool {
+    func openCommand(_ command: CommandID, byHotkey: Bool, didRun: @escaping () -> Void = {}) -> Bool {
+        if let system = SystemCommand(command) {
+            runSystemCommand(system, didRun: didRun)
+            return false
+        }
+        didRun()
         if command == ColorCommands.pick {
             log.notice("command.open command=\(command.raw, privacy: .public) hotkey=\(byHotkey)")
             pickColor()
