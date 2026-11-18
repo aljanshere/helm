@@ -25,6 +25,8 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate, NSTabl
     struct ActiveReply {
         let chat: ChatID
         let provider: String
+        /// The chat's folder when the reply started, where a Claude Code session lives.
+        let folder: String
         var reply = ChatReply()
         var task: Task<Void, Never>?
         var drawnText = false

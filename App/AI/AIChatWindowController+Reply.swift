@@ -64,7 +64,7 @@ extension AIChatWindowController {
             return
         }
         let invocation = provider.invocation(history: ChatMessage.turns(messages), sessionID: chat.sessionID)
-        active = ActiveReply(chat: chatID, provider: provider.name)
+        active = ActiveReply(chat: chatID, provider: provider.name, folder: chat.folder)
         log.notice("ai.reply.started provider=\(provider.name, privacy: .public) resumes=\(chat.sessionID != nil)")
         let task = Task { [weak self] in
             guard let self else { return }
@@ -131,7 +131,7 @@ extension AIChatWindowController {
         switch step {
         case .session(let id):
             do {
-                try repository.setSession(id, for: current.chat)
+                try repository.setSession(id, for: current.chat, startedIn: current.folder)
             } catch {
                 log.error("ai.session.save failed: \(error, privacy: .public)")
             }

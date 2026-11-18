@@ -52,7 +52,7 @@ struct ChatRepositoryTests {
         let repository = try ChatRepository(database)
         let chat = try repository.createChat(folder: "~", at: start)
         try repository.setFolder("/tmp", for: chat.id)
-        try repository.setSession("abc", for: chat.id)
+        try repository.setSession("abc", for: chat.id, startedIn: "/tmp")
         try repository.setFolder("/tmp", for: chat.id)
         let reopened = try ChatRepository(database)
         #expect(reopened[chat.id]?.sessionID == "abc")
@@ -62,8 +62,17 @@ struct ChatRepositoryTests {
     @Test func aNewFolderDropsTheSession() throws {
         let repository = try ChatRepository(database)
         let chat = try repository.createChat(folder: "~", at: start)
-        try repository.setSession("abc", for: chat.id)
+        try repository.setSession("abc", for: chat.id, startedIn: "~")
         try repository.setFolder("/tmp", for: chat.id)
+        #expect(repository[chat.id]?.sessionID == nil)
+        #expect(try ChatRepository(database)[chat.id]?.sessionID == nil)
+    }
+
+    @Test func aReplyThatStartedInTheOldFolderDoesNotSaveItsSession() throws {
+        let repository = try ChatRepository(database)
+        let chat = try repository.createChat(folder: "~", at: start)
+        try repository.setFolder("/tmp", for: chat.id)
+        try repository.setSession("old", for: chat.id, startedIn: "~")
         #expect(repository[chat.id]?.sessionID == nil)
         #expect(try ChatRepository(database)[chat.id]?.sessionID == nil)
     }

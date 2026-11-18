@@ -180,8 +180,14 @@ public final class ChatRepository {
         return message
     }
 
-    public func setSession(_ sessionID: String, for chat: ChatID) throws {
-        try update(chat, column: "session_id", value: sessionID) { $0.sessionID = sessionID }
+    /// A session belongs to the folder its reply ran in, so a reply that outlived a folder change saves nothing.
+    public func setSession(_ sessionID: String, for chat: ChatID, startedIn folder: String) throws {
+        guard let index = chats.firstIndex(where: { $0.id == chat }) else { throw MissingChat() }
+        guard chats[index].folder == folder else { return }
+        try writer.write { db in
+            try db.execute(sql: "UPDATE ai_chats SET session_id = ? WHERE id = ?", arguments: [sessionID, chat.raw])
+        }
+        chats[index].sessionID = sessionID
     }
 
     /// Claude Code keeps its sessions per working folder, so a new folder drops the session to resume.
@@ -202,16 +208,6 @@ public final class ChatRepository {
             try db.execute(sql: "DELETE FROM ai_chats WHERE id = ?", arguments: [chat.raw])
         }
         chats.removeAll { $0.id == chat }
-    }
-
-    private func update(
-        _ chat: ChatID, column: String, value: String, change: (inout ChatThread) -> Void
-    ) throws {
-        guard let index = chats.firstIndex(where: { $0.id == chat }) else { throw MissingChat() }
-        try writer.write { db in
-            try db.execute(sql: "UPDATE ai_chats SET \(column) = ? WHERE id = ?", arguments: [value, chat.raw])
-        }
-        change(&chats[index])
     }
 
     public struct MissingChat: Error {}
