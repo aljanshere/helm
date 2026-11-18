@@ -19,6 +19,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     let actionList = ActionPanelViewController()
     let confirmAlert = ConfirmAlert()
     let hud = HUDWindow()
+    let quickLook = QuickLook()
     let log = Logger(subsystem: "com.aljan.helm", category: "panel")
     let perfLog = Logger(subsystem: "com.aljan.helm", category: "perf")
     var search = RootSearch()
@@ -89,34 +90,6 @@ final class PanelController: NSObject, NSWindowDelegate {
         Task { await refreshApps() }
     }
 
-    private func makeSurface() {
-        for view in [header, emptyState, results, footer, aboutPill, screenPill, toast] as [NSView] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            surface.addSubview(view)
-        }
-        NSLayoutConstraint.activate([
-            header.topAnchor.constraint(equalTo: surface.topAnchor),
-            header.leadingAnchor.constraint(equalTo: surface.leadingAnchor),
-            header.trailingAnchor.constraint(equalTo: surface.trailingAnchor),
-            emptyState.topAnchor.constraint(equalTo: header.bottomAnchor),
-            emptyState.leadingAnchor.constraint(equalTo: surface.leadingAnchor),
-            emptyState.trailingAnchor.constraint(equalTo: surface.trailingAnchor),
-            emptyState.bottomAnchor.constraint(equalTo: surface.bottomAnchor),
-            results.topAnchor.constraint(equalTo: header.bottomAnchor),
-            results.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: Tokens.listPadding),
-            results.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -Tokens.listPadding),
-            results.bottomAnchor.constraint(equalTo: surface.bottomAnchor),
-            footer.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -Tokens.footerInset),
-            footer.bottomAnchor.constraint(equalTo: surface.bottomAnchor, constant: -Tokens.footerInset),
-            toast.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: Tokens.footerInset),
-            toast.bottomAnchor.constraint(equalTo: surface.bottomAnchor, constant: -Tokens.footerInset),
-            aboutPill.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: Tokens.footerInset),
-            aboutPill.bottomAnchor.constraint(equalTo: surface.bottomAnchor, constant: -Tokens.footerInset),
-            screenPill.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: Tokens.footerInset),
-            screenPill.bottomAnchor.constraint(equalTo: surface.bottomAnchor, constant: -Tokens.footerInset)
-        ])
-    }
-
     func hotkeyPressed() {
         send(.hotkey(Date()))
     }
@@ -132,10 +105,17 @@ final class PanelController: NSObject, NSWindowDelegate {
 
     /// Opening ⌘K or the confirm alert orders the child in before it takes key, so a launcher resign while a child
     /// shows is a resign to its own child. A child's resign is read on the next turn, once AppKit has picked the new
-    /// key window.
+    /// key window. The preview would cover a child, so it closes; with no child, a resign while the preview shows
+    /// may be to the preview.
     func windowDidResignKey(_ notification: Notification) {
         guard let child = notification.object as? NSWindow, child !== panel else {
-            send(.resignedKey(toOwnChildWindow: actionPanel.isVisible || confirmAlert.isVisible, at: Date()))
+            let toOwnChildWindow = actionPanel.isVisible || confirmAlert.isVisible
+            if toOwnChildWindow {
+                quickLook.close()
+            } else if quickLook.isShowing {
+                return takeKeyBackFromQuickLook()
+            }
+            send(.resignedKey(toOwnChildWindow: toOwnChildWindow, at: Date()))
             return
         }
         DispatchQueue.main.async { [self] in
@@ -195,6 +175,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         panel.alphaValue = 1
         panel.makeKeyAndOrderFront(nil)
         hotkeys.holdPopToRoot(true)
+        (navigation.top?.content as? SearchFilesScreen)?.panelWillShow()
         focusTop()
         log.notice("panel.shown previous=\(self.previousApp?.bundleIdentifier ?? "none", privacy: .public)")
         Task { await refreshApps() }
@@ -207,6 +188,8 @@ final class PanelController: NSObject, NSWindowDelegate {
         actionList.closeEditor()
         confirmAlert.dismiss()
         toast.dismiss()
+        quickLook.close()
+        (navigation.top?.content as? SearchFilesScreen)?.stop()
         panel.ignoresMouseEvents = true
         panel.alphaValue = 0
         panel.orderOut(nil)
@@ -353,14 +336,22 @@ extension PanelController {
     }
 
     private func run(_ action: Action, on item: RootItem) {
-        guard let itemAction = ItemAction(rawValue: action.id) else { return }
         log.notice("action.run id=\(action.id, privacy: .public) item=\(item.id.raw, privacy: .public)")
+        guard case .file(let file) = item.kind else { return runItemAction(action, on: item) }
+        runFileAction(action, on: file)
+    }
+
+    private func runItemAction(_ action: Action, on item: RootItem) {
+        guard let itemAction = ItemAction(rawValue: action.id) else { return }
         switch (itemAction, item.kind) {
         case (.open, .application(let app)):
             open(item, app)
         case (.open, .command(let command)):
             let term = rootSearchTerm
-            openCommand(command, byHotkey: false) { [unowned self] in recordVisit(item.id, term: term) }
+            let query = navigation.top == nil && fallbackIDs.contains(item.id) ? header.field.stringValue : nil
+            openCommand(command, byHotkey: false, query: query) { [unowned self] in
+                recordVisit(item.id, term: term)
+            }
         case (.open, .quicklink(let id)), (.edit, .quicklink(let id)), (.duplicate, .quicklink(let id)),
              (.delete, .quicklink(let id)):
             runQuicklinkAction(itemAction, on: id)

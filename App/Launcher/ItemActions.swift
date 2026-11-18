@@ -60,6 +60,8 @@ enum ItemAction: String {
             main = [open.action(title: "Open Command")]
         case .quicklink:
             main = [open.action(title: "Open Quicklink")] + [ItemAction.edit, .duplicate, .delete].map { $0.action() }
+        case .file(let file):
+            return [ActionSection(title: item.title, actions: FileActions.actions(for: file))]
         case .color:
             // A typed color is no saved item, so it has nothing to configure or rank.
             return [ActionSection(title: item.title, actions: [open.action(title: "Copy Hex")])]
