@@ -46,8 +46,8 @@ public enum SystemCommand: String, CaseIterable, Sendable {
         public var script: String {
             let body = switch self {
             case .sleep: "sleep"
-            case .restart: "«event aevtrrst»"
-            case .shutDown: "«event aevtrsdn»"
+            case .restart: "«event aevtrest»"
+            case .shutDown: "«event aevtshut»"
             case .logOut: "«event aevtrlgo»"
             case .emptyTrash: "empty trash"
             case .toggleAppearance: "tell appearance preferences to set dark mode to not dark mode"

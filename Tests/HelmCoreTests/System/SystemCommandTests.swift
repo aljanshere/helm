@@ -81,11 +81,12 @@ struct SystemCommandTests {
         #expect(SystemCommand.AppleEvent.emptyTrash.target == "com.apple.finder")
     }
 
+    /// `rest` and `shut` act at once; the look-alike `rrst` and `rsdn` only show the system's own dialog.
     @Test func loginwindowEventsCarryTheCoreEventCodes() {
         #expect(SystemCommand.AppleEvent.restart.script
-            == "tell application id \"com.apple.loginwindow\" to «event aevtrrst»")
+            == "tell application id \"com.apple.loginwindow\" to «event aevtrest»")
         #expect(SystemCommand.AppleEvent.shutDown.script
-            == "tell application id \"com.apple.loginwindow\" to «event aevtrsdn»")
+            == "tell application id \"com.apple.loginwindow\" to «event aevtshut»")
         #expect(SystemCommand.AppleEvent.logOut.script
             == "tell application id \"com.apple.loginwindow\" to «event aevtrlgo»")
         #expect(SystemCommand.AppleEvent.emptyTrash.script == "tell application id \"com.apple.finder\" to empty trash")
