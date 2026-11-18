@@ -5,7 +5,9 @@ let package = Package(
     name: "Helm",
     platforms: [.macOS("26.0")],
     products: [
-        .library(name: "HelmCore", targets: ["HelmCore"])
+        .library(name: "HelmCore", targets: ["HelmCore"]),
+        .library(name: "NotesCore", targets: ["NotesCore"]),
+        .library(name: "NotesUI", targets: ["NotesUI"])
     ],
     dependencies: [
         .package(url: "https://github.com/groue/GRDB.swift.git", exact: "7.11.1"),

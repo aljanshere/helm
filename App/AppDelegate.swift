@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let policy = ActivationPolicy()
     private let statusItem = StatusItemController()
     private var panelController: PanelController?
+    private var notes: NotesController?
     private var hotkeyCenter: HotkeyCenter?
     private var settings: SettingsStore?
     private var settingsWindow: SettingsWindowController?
@@ -32,6 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let settings: SettingsStore
         let preferences: PreferencesRepository
         let quicklinks: QuicklinksRepository
+        let notes: NotesController
         do {
             let dataDirectory = try DataDirectory.resolve(environment: environment, bundleIdentifier: bundleIdentifier)
             let database = try HelmDatabase.open(in: dataDirectory)
@@ -40,6 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settings = try SettingsStore(database)
             preferences = try PreferencesRepository(database)
             quicklinks = try QuicklinksRepository(database)
+            notes = try NotesController(dataDirectory: dataDirectory)
         } catch {
             exitWithFault("data directory failed: \(error.localizedDescription)")
         }
@@ -62,6 +65,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             hotkeys: center, settings: settings, policy: policy
         )
         self.settings = settings
+        self.notes = notes
+        panelController?.onNotesCommand = notes.run
         // With no working hotkey, the menu bar item is the way into Settings to pick another one.
         statusItem.isShown = !hotkeyRegistered || settings.value(.showMenuBarIcon)
         appearanceObservation = Tokens.logAppearanceChanges(to: appLog)
@@ -129,6 +134,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc func openLauncher(_ sender: Any?) {
         panelController?.open()
+    }
+
+    @objc func toggleNotes(_ sender: Any?) {
+        notes?.run(.toggle)
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        notes?.terminate(sender) ?? .terminateNow
     }
 
     @objc func openSettings(_ sender: Any?) {

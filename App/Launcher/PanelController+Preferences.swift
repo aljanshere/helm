@@ -23,7 +23,7 @@ extension PanelController {
             open(item, app, recordsVisit: false)
         case .command(let command):
             openCommand(command, byHotkey: true)
-            open()
+            if NotesCommand(command) == nil { open() }
         case .quicklink(let quicklink):
             guard let quicklink = quicklinks[quicklink] else { return }
             // shortcut: a hotkey opens a quicklink with its argument defaults; prompting for them waits for a request.

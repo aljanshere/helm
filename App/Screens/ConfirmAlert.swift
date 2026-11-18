@@ -1,4 +1,5 @@
 import AppKit
+import NotesUI
 
 final class ConfirmAlert: NSPanel {
     private static let width: CGFloat = 280
@@ -32,7 +33,7 @@ final class ConfirmAlert: NSPanel {
     override var canBecomeMain: Bool { false }
 
     private func makeContent() -> NSView {
-        let surface = PanelSurface(cornerRadius: 18)
+        let surface = NSView()
         surface.setAccessibilityElement(true)
         surface.setAccessibilityRole(.group)
         surface.setAccessibilityIdentifier("helm.alert")
@@ -66,7 +67,7 @@ final class ConfirmAlert: NSPanel {
             buttons.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -32),
             messageLabel.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -32)
         ])
-        return surface
+        return PanelSurface(cornerRadius: 18, content: surface)
     }
 
     /// Shows the alert over the center of `parent`; it takes key, so ↵ and Esc reach its buttons.

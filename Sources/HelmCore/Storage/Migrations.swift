@@ -6,7 +6,8 @@ enum Migrations {
         ("settings_v1", SettingsStore.createTable),
         ("preferences_v1", PreferencesRepository.createTable),
         ("quicklinks_v1", QuicklinksRepository.createTable),
-        ("quicklinks_v2_seed", QuicklinksRepository.seedSearchGoogle)
+        ("quicklinks_v2_seed", QuicklinksRepository.seedSearchGoogle),
+        ("notes_v1_hotkey", NotesHotkey.seed)
     ]
 
     static var migrator: DatabaseMigrator {

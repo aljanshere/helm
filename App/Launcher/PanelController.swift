@@ -7,7 +7,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     private static let visitDelay: TimeInterval = 0.1
 
     let panel = LauncherPanel()
-    let surface = PanelSurface()
+    var surface: NSView { panel.surface }
     let header = SearchHeader()
     let results = ResultsTableView()
     let emptyState = EmptyStateView()
@@ -28,6 +28,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     let preferences: PreferencesRepository
     let quicklinks: QuicklinksRepository
     let hotkeys: HotkeyCenter
+    var onNotesCommand: (NotesCommand) -> Void = { _ in }
     private let settings: SettingsStore
     private let policy: ActivationPolicy
     var frecency: [ItemID: FrecencyRecord]
@@ -58,7 +59,6 @@ final class PanelController: NSObject, NSWindowDelegate {
         super.init()
         makeSurface()
         toast.onHiddenChange = { [unowned self] _ in updateLeftPill() }
-        panel.contentView = surface
         surface.layoutSubtreeIfNeeded()
         panel.delegate = self
         panel.onShortcut = { [unowned self] shortcut in handle(shortcut) }
