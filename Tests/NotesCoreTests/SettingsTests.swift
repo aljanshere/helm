@@ -1,0 +1,60 @@
+import Foundation
+import Testing
+@testable import NotesCore
+
+@MainActor
+struct SettingsTests {
+    let repo: NotesRepository
+
+    init() throws {
+        repo = NotesRepository(db: try NotesCore.Database.inMemory())
+    }
+
+    @Test func defaultsThenRoundTripsThroughTheTable() throws {
+        let settings = try Settings(repository: repo)
+        #expect(settings.zoom == 1)
+        #expect(settings.escapeBehavior == .closesWindow)
+        #expect(!settings.showMenuBarToggle)
+        #expect(settings.windowOrigin == nil)
+
+        settings.zoom = 1.1
+        settings.escapeBehavior = .losesFocus
+        settings.showMenuBarToggle = true
+        settings.windowOrigin = CGPoint(x: 12, y: 800)
+        #expect(try repo.settingsGet(key: "zoom") == "1.1")
+        #expect(try repo.settingsGet(key: "escapeBehavior") == "losesFocus")
+        #expect(try repo.settingsGet(key: "showMenuBarToggle") == "true")
+
+        let reloaded = try Settings(repository: repo)
+        #expect(reloaded.zoom == 1.1)
+        #expect(reloaded.escapeBehavior == .losesFocus)
+        #expect(reloaded.showMenuBarToggle)
+        #expect(reloaded.windowOrigin == CGPoint(x: 12, y: 800))
+    }
+
+    @Test func clampsZoomAndIgnoresUnknownValues() throws {
+        try repo.settingsSet(key: "zoom", value: "9")
+        try repo.settingsSet(key: "escapeBehavior", value: "bogus")
+        let settings = try Settings(repository: repo)
+        #expect(settings.zoom == Zoom.maximum)
+        #expect(settings.escapeBehavior == .closesWindow)
+    }
+
+    @Test func migratesWindowOriginFromUserDefaultsOnce() throws {
+        let suite = "SettingsTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(40.0, forKey: "window.x")
+        defaults.set(600.0, forKey: "window.y")
+
+        try Settings(repository: repo).migrateWindowOrigin(from: defaults)
+        #expect(defaults.object(forKey: "window.x") == nil)
+        #expect(try Settings(repository: repo).windowOrigin == CGPoint(x: 40, y: 600))
+
+        // A position already in the table wins over a stale one in UserDefaults.
+        defaults.set(1.0, forKey: "window.x")
+        defaults.set(2.0, forKey: "window.y")
+        try Settings(repository: repo).migrateWindowOrigin(from: defaults)
+        #expect(try Settings(repository: repo).windowOrigin == CGPoint(x: 40, y: 600))
+    }
+}

@@ -1,0 +1,232 @@
+import AppKit
+import NotesCore
+import SwiftUI
+
+/// What the counter counts; the raw value is what is persisted.
+enum CounterMode: String {
+    case characters, words
+
+    var toggled: Self {
+        self == .characters ? .words : .characters
+    }
+
+    func label(characters: Int, words: Int) -> String {
+        self == .characters ? Format.pluralize(characters, "character") : Format.pluralize(words, "word")
+    }
+}
+
+/// The bottom bar's menu popovers (BottomBar.tsx `PopoverId`).
+enum FormatPopover {
+    case heading, format, list
+
+    /// BottomBar.tsx `items`: each row with its shortcut, checked when the caret has its format. Row ids are the
+    /// heading level, `MarkFormat` or `ListFormat` raw value.
+    func rows(marks: Set<MarkFormat>, block: BlockAttr) -> [MenuRow] {
+        switch self {
+        case .heading:
+            headingShortcuts.indices.map { index in
+                Self.row("\(index + 1)", "h.square", "Heading \(index + 1)", headingShortcuts[index],
+                         checked: block == .heading(index + 1))
+            }
+        case .format:
+            MarkFormat.allCases.filter { $0 != .code }.map { mark in
+                Self.row(mark.rawValue, mark.icon, mark.title, mark.shortcut, checked: marks.contains(mark))
+            }
+        case .list:
+            ListFormat.allCases.map { kind in
+                Self.row(kind.rawValue, kind.icon, kind.title, kind.shortcut, checked: block.listFormat == kind)
+            }
+        }
+    }
+
+    private static func row(
+        _ id: String, _ icon: String, _ title: String, _ shortcut: Shortcut, checked: Bool
+    ) -> MenuRow {
+        MenuRow(
+            id: id, icon: icon, title: title,
+            accessory: checked ? .checkedShortcut(shortcut.glyphs) : .shortcut(shortcut.glyphs)
+        )
+    }
+}
+
+/// BottomBar.tsx: the counter or the format pill in the centre, the format bar toggle on the right. Its buttons
+/// never keep focus: every action hands it back to the editor.
+struct BottomBar: View {
+    /// ui.ts's localStorage keys.
+    static let formatBarVisibleKey = "notes-format-bar-visible"
+    static let counterModeKey = "notes-counter-mode"
+
+    let onLink: () -> Void
+
+    @AppStorage(BottomBar.formatBarVisibleKey) private var isFormatBarVisible = false
+    @AppStorage(BottomBar.counterModeKey) private var counterMode = CounterMode.characters
+    @State private var popover: FormatPopover?
+    private let state = EditorState.shared
+
+    /// ⌥⌘, and the toggle button.
+    static func toggleFormatBar(_ defaults: UserDefaults = .standard) {
+        defaults.set(!defaults.bool(forKey: formatBarVisibleKey), forKey: formatBarVisibleKey)
+    }
+
+    static func toggleCounterMode(_ defaults: UserDefaults = .standard) {
+        let mode = defaults.string(forKey: counterModeKey).flatMap(CounterMode.init) ?? .characters
+        defaults.set(mode.toggled.rawValue, forKey: counterModeKey)
+    }
+
+    /// The list button shows the caret's list kind, bullets otherwise.
+    static func listIcon(_ block: BlockAttr) -> String {
+        (block.listFormat ?? .bullet).icon
+    }
+
+    var body: some View {
+        Group {
+            if isFormatBarVisible { pill } else { counter }
+        }
+        .frame(maxWidth: .infinity)
+        .overlay(alignment: .trailing) {
+            Button {
+                Self.toggleFormatBar()
+                focusEditor()
+            } label: {
+                Image(systemName: isFormatBarVisible ? "xmark.circle.fill" : "textformat")
+                    .frame(width: 32, height: 32)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .glassEffect(.regular.interactive(), in: .circle)
+            .focusable(false)
+            .help(Self.help(isFormatBarVisible ? "Hide Format Buttons" : "Show Format Buttons", .toggleFormatBar))
+        }
+        .frame(height: 32)
+        .padding([.horizontal, .bottom], 8)
+        .onChange(of: popover) {
+            if popover == nil { focusEditor() }
+        }
+        .onChange(of: counterMode) {
+            if let textView = state.textView { state.update(textView) }
+        }
+    }
+
+    private var counter: some View {
+        Text(counterMode.label(characters: state.characterCount, words: state.wordCount))
+            .font(.system(size: 13))
+            .monospacedDigit()
+            .foregroundStyle(.quaternary)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                Self.toggleCounterMode()
+                focusEditor()
+            }
+            .help("Toggle between character count and word count")
+    }
+
+    private var pill: some View {
+        let marks = state.activeMarks
+        let block = state.currentBlock
+        let isHeading = if case .heading = block { true } else { false }
+        let isCodeBlock = if case .code = block { true } else { false }
+        return HStack(spacing: 4) {
+            menuButton(.heading, "Heading", icon: "h.square", active: isHeading)
+            menuButton(
+                .format, "Format", icon: "character.cursor.ibeam",
+                active: !marks.isDisjoint(with: [.bold, .italic, .strike, .underline])
+            )
+            iconButton(Self.help("Link", .link), icon: "link", active: state.isInLink) { _ in onLink() }
+            iconButton(
+                Self.help(MarkFormat.code.title, .code), icon: MarkFormat.code.icon, active: marks.contains(.code)
+            ) { $0.toggleMark(.code) }
+            divider
+            iconButton(
+                Self.help(BlockFormat.codeBlock.title, .codeBlock), icon: BlockFormat.codeBlock.icon,
+                active: isCodeBlock
+            ) { $0.toggleCodeBlock() }
+            iconButton(
+                Self.help(BlockFormat.blockquote.title, .blockquote), icon: BlockFormat.blockquote.icon,
+                active: block == .quote
+            ) { $0.toggleBlockquote() }
+            divider
+            menuButton(.list, "List", icon: Self.listIcon(block), active: block.listFormat != nil)
+        }
+        .padding(4)
+        .glassEffect(in: .capsule)
+    }
+
+    private var divider: some View {
+        Divider().frame(height: 16).padding(.horizontal, 4)
+    }
+
+    private func iconButton(
+        _ help: String, icon: String, active: Bool, action: @escaping (NotesTextView) -> Void
+    ) -> some View {
+        formatButton(help, active: active) { run(action) } label: {
+            Image(systemName: icon).frame(width: 24)
+        }
+    }
+
+    private func menuButton(_ popover: FormatPopover, _ help: String, icon: String, active: Bool) -> some View {
+        formatButton(help, active: active) { self.popover = popover } label: {
+            HStack(spacing: 2) {
+                Image(systemName: icon)
+                Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
+            }
+            .padding(.horizontal, 4)
+        }
+        .popover(
+            isPresented: Binding { self.popover == popover } set: { if !$0 { self.popover = nil } },
+            arrowEdge: .top
+        ) {
+            MenuList(
+                searchPlaceholder: nil,
+                sections: [MenuSection(rows: popover.rows(marks: state.activeMarks, block: state.currentBlock))],
+                onActivate: { select(popover, $0) },
+                onEscape: { self.popover = nil }
+            )
+            .frame(width: 240)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// A pill button: primary and filled when the caret has its format.
+    private func formatButton(
+        _ help: String, active: Bool, action: @escaping () -> Void, @ViewBuilder label: () -> some View
+    ) -> some View {
+        Button(action: action) {
+            label().frame(height: 24).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(active ? Theme.foreground : Theme.secondary)
+        .background(active ? Theme.selection : .clear, in: .rect(cornerRadius: 8, style: .continuous))
+        .focusable(false)
+        .help(help)
+    }
+
+    /// Heading and list menus close after a choice; the format menu stays open (BottomBar.tsx `select`).
+    private func select(_ popover: FormatPopover, _ row: MenuRow) {
+        run { textView in
+            switch popover {
+            case .heading: if let level = Int(row.id) { textView.toggleHeading(level) }
+            case .format: if let mark = MarkFormat(rawValue: row.id) { textView.toggleMark(mark) }
+            case .list: if let kind = ListFormat(rawValue: row.id) { textView.toggleList(kind) }
+            }
+        }
+        if popover != .format { self.popover = nil }
+    }
+
+    /// Runs `command` on the editor, then gives it focus back.
+    private func run(_ command: (NotesTextView) -> Void) {
+        guard let textView = state.textView else { return }
+        command(textView)
+        focusEditor()
+    }
+
+    private func focusEditor() {
+        guard let textView = state.textView else { return }
+        textView.window?.makeFirstResponder(textView)
+    }
+
+    private static func help(_ label: String, _ shortcut: Shortcut) -> String {
+        "\(label) \(shortcut.displayString)"
+    }
+}
