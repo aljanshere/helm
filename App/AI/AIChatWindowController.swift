@@ -218,8 +218,9 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
 /// Hands key equivalents to the window controller before the text view or the main menu reads them.
 final class AIChatWindow: NSWindow {
     var onKeys: (KeyCombo) -> Bool = { _ in false }
-    /// The fields Tab and ⇧Tab cycle through; a field in a collapsed pane is hidden and skipped. AppKit's own key
-    /// view loop also stops at toolbar buttons and the transcript, and does not leave the input bar.
+    /// The fields Tab and ⇧Tab cycle through; a field that is hidden or not in the window, as in a pane never shown,
+    /// is skipped. AppKit's own key view loop also stops at toolbar buttons and the transcript, and does not leave the
+    /// input bar.
     var focusOrder: [NSView] = []
 
     override func selectNextKeyView(_ sender: Any?) {
@@ -238,7 +239,7 @@ final class AIChatWindow: NSWindow {
 
     /// False when `current` is no field of `focusOrder`, such as a toolbar button.
     private func moveFocus(from current: NSView?, by offset: Int) -> Bool {
-        let fields = focusOrder.filter { !$0.isHiddenOrHasHiddenAncestor }
+        let fields = focusOrder.filter { $0.window === self && !$0.isHiddenOrHasHiddenAncestor }
         guard let index = fields.firstIndex(where: { $0 === current }) else { return false }
         makeFirstResponder(fields[(index + offset + fields.count) % fields.count])
         return true
