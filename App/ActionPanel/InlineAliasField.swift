@@ -20,14 +20,15 @@ final class InlineAliasField: NSView, NSTextFieldDelegate {
         field.textColor = Tokens.textPrimary
         field.stringValue = alias?.text ?? ""
         field.placeholderString = "Alias"
-        field.focusRingType = .none
-        field.bezelStyle = .roundedBezel
+        field.isBordered = false
+        field.drawsBackground = false
         field.usesSingleLineMode = true
         field.delegate = self
         field.setAccessibilityIdentifier("helm.actionPanel.alias")
         message.setAccessibilityIdentifier("helm.actionPanel.aliasMessage")
         show(Self.hint, isError: false)
-        for subview in [title, field, message] {
+        let box = FieldBox(field)
+        for subview in [title, box, message] {
             subview.translatesAutoresizingMaskIntoConstraints = false
             addSubview(subview)
         }
@@ -35,10 +36,10 @@ final class InlineAliasField: NSView, NSTextFieldDelegate {
         NSLayoutConstraint.activate([
             title.topAnchor.constraint(equalTo: topAnchor, constant: Tokens.sectionGapAbove + Tokens.listPadding),
             title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset),
-            field.topAnchor.constraint(equalTo: title.bottomAnchor, constant: Tokens.sectionGapBelow),
-            field.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset),
-            field.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -inset),
-            message.topAnchor.constraint(equalTo: field.bottomAnchor, constant: Tokens.sectionGapBelow),
+            box.topAnchor.constraint(equalTo: title.bottomAnchor, constant: Tokens.sectionGapBelow),
+            box.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset),
+            box.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -inset),
+            message.topAnchor.constraint(equalTo: box.bottomAnchor, constant: Tokens.sectionGapBelow),
             message.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset),
             message.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -inset)
         ])

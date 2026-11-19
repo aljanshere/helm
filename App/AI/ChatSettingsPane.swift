@@ -11,6 +11,7 @@ final class ChatSettingsPane: NSViewController, NSTextFieldDelegate, NSTextViewD
     let modelButton = NSButton()
     private let folderLabel = ChatSettingsPane.label("Working Folder")
     private let folderField = NSTextField()
+    private lazy var folderBox = FieldBox(folderField)
     private let folderError = NSTextField(labelWithString: "")
     private let instructions = NSTextView()
     private let instructionsPlaceholder = PlaceholderLabel("Pass additional instructions for the current chat.")
@@ -30,16 +31,16 @@ final class ChatSettingsPane: NSViewController, NSTextFieldDelegate, NSTextViewD
         configureControls()
         let instructionsBox = makeInstructions()
         let stack = NSStackView(views: [
-            Self.label("Model"), modelButton, folderLabel, folderField, folderError,
+            Self.label("Model"), modelButton, folderLabel, folderBox, folderError,
             Self.label("Additional Instructions"), instructionsBox
         ])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 8
-        for view in [modelButton, folderField, instructionsBox] {
+        for view in [modelButton, folderBox, instructionsBox] {
             view.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         }
-        for spaced in [modelButton, folderField, folderError] { stack.setCustomSpacing(16, after: spaced) }
+        for spaced in [modelButton, folderBox, folderError] { stack.setCustomSpacing(16, after: spaced) }
 
         for subview in [title, close, stack] as [NSView] {
             subview.translatesAutoresizingMaskIntoConstraints = false
@@ -72,7 +73,9 @@ final class ChatSettingsPane: NSViewController, NSTextFieldDelegate, NSTextViewD
 
         folderField.placeholderString = "~"
         folderField.delegate = self
-        folderField.bezelStyle = .roundedBezel
+        folderField.font = Tokens.inter(size: 13, weight: 400)
+        folderField.isBordered = false
+        folderField.drawsBackground = false
         folderField.setAccessibilityIdentifier("helm.ai.folder")
         folderError.attributedStringValue = NSAttributedString(string: "", attributes: Tokens.errorText)
         folderError.setAccessibilityIdentifier("helm.ai.folder.error")
@@ -99,9 +102,10 @@ final class ChatSettingsPane: NSViewController, NSTextFieldDelegate, NSTextViewD
         instructionsPlaceholder.textColor = Tokens.textPlaceholder
         let box = NSBox()
         box.boxType = .custom
-        box.cornerRadius = 10
+        box.cornerRadius = Tokens.fieldRadius
         box.borderWidth = 1
         box.borderColor = Tokens.border
+        box.fillColor = Tokens.selection5
         box.contentViewMargins = .zero
         for subview in [scroll, instructionsPlaceholder] {
             subview.translatesAutoresizingMaskIntoConstraints = false
@@ -127,7 +131,7 @@ final class ChatSettingsPane: NSViewController, NSTextFieldDelegate, NSTextViewD
     func show(_ thread: ChatThread?, models title: String, isClaudeCode: Bool) {
         loadViewIfNeeded()
         modelButton.title = title
-        for view in [folderLabel, folderField] { view.isHidden = !isClaudeCode }
+        for view in [folderLabel, folderBox] { view.isHidden = !isClaudeCode }
         showFolderError(nil)
         folderField.stringValue = thread?.folder ?? "~"
         // The same chat keeps the instructions being typed.
@@ -149,7 +153,7 @@ final class ChatSettingsPane: NSViewController, NSTextFieldDelegate, NSTextViewD
     }
 
     /// The field ⇧⌘, focuses: Working Folder while it shows, else Additional Instructions.
-    var firstField: NSView { folderField.isHidden ? instructions : folderField }
+    var firstField: NSView { folderBox.isHidden ? instructions : folderField }
     var keyViews: [NSView] { [folderField, instructions] }
 
     func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {

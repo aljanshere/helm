@@ -63,8 +63,7 @@ final class RecorderField: NSView {
         self.onSave = onSave
         super.init(frame: .zero)
         wantsLayer = true
-        layer?.cornerRadius = 6
-        layer?.borderWidth = 1
+        layer?.cornerRadius = Tokens.fieldRadius
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
         setAccessibilityLabel("Helm Hotkey")
@@ -92,8 +91,10 @@ final class RecorderField: NSView {
 
     override func updateLayer() {
         let focused = window?.firstResponder === self
-        let color = conflict != nil ? Tokens.red : focused ? NSColor.controlAccentColor : Tokens.border
+        let color = conflict != nil ? Tokens.red : focused ? Tokens.focusRing : Tokens.border
         layer?.borderColor = color.cgColor
+        layer?.borderWidth = focused ? Tokens.focusRingWidth : 1
+        layer?.backgroundColor = Tokens.selection5.cgColor
     }
 
     override func mouseDown(with event: NSEvent) {
