@@ -186,8 +186,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         panel.alphaValue = 1
         panel.makeKeyAndOrderFront(nil)
         hotkeys.holdPopToRoot(true)
-        (navigation.top?.content as? SearchFilesScreen)?.panelWillShow()
-        (navigation.top?.content as? SwitchWindowsScreen)?.reload()
+        (navigation.top?.content as? PanelShowObserver)?.panelWillShow()
         focusTop()
         log.notice("panel.shown previous=\(PasteService.name(of: self.pasteTarget), privacy: .public)")
         Task { await refreshApps() }
@@ -215,7 +214,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         IconCache.shared.removeAll()
         apps = records.map(RootItem.init(app:))
         rebuildItems()
-        if navigation.top == nil { showResults(keeping: results.selectedItem?.id) }
+        if navigation.top == nil { showResults(keeping: results.pickedItem) }
     }
 
     func rebuildItems() {
@@ -357,6 +356,7 @@ extension PanelController {
     private func run(_ action: Action, on item: RootItem) {
         log.notice("action.run id=\(action.id, privacy: .public) item=\(item.id.raw, privacy: .public)")
         if case .snippet(let id) = item.kind { return runSnippetAction(action, on: id) }
+        if case .menuItem = item.kind { return runMenuItem(item) }
         if case .clipboard(let entry) = item.kind { return runClipboardAction(action, on: entry) }
         if case .window = item.kind { return runWindowAction(action, on: item) }
         guard case .file(let file) = item.kind else { return runItemAction(action, on: item) }

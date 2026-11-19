@@ -26,6 +26,8 @@ public enum ItemKind: Sendable {
     case file(FileResult)
     /// A Search Snippets row, by snippet id. Snippets never enter root search.
     case snippet(String)
+    /// A Search Menu Items row. Menu items never enter root search.
+    case menuItem(MenuItemRecord)
     /// A Clipboard History row. Clipboard entries never enter root search.
     case clipboard(ClipboardEntry)
     /// A Switch Windows row. Windows never enter root search.
@@ -38,7 +40,7 @@ public enum ItemKind: Sendable {
         case .quicklink: "Quicklink"
         case .calculator: "Calculator"
         case .color: "Color"
-        case .file, .snippet, .clipboard, .window: ""
+        case .file, .snippet, .menuItem, .clipboard, .window: ""
         }
     }
 
@@ -47,7 +49,7 @@ public enum ItemKind: Sendable {
         case .application: 5
         case .command: 4
         case .quicklink: 3
-        case .calculator, .color, .file, .snippet, .clipboard, .window: 0
+        case .calculator, .color, .file, .snippet, .menuItem, .clipboard, .window: 0
         }
     }
 }
@@ -118,6 +120,15 @@ public struct RootItem: Sendable {
         self.init(
             id: ItemID("snippet:\(snippet.id)"), title: snippet.name, subtitle: snippet.keyword, keywords: [],
             icon: .symbol("text.quote"), kind: .snippet(snippet.id), bundleID: nil
+        )
+    }
+
+    /// The id is the path, so a row keeps its selection when the menu bar is walked again. `occurrence` counts the
+    /// earlier items with the same path, such as two windows with one title.
+    public init(menuItem: MenuItemRecord, occurrence: Int, icon: IconRef) {
+        self.init(
+            id: ItemID("menu:\(occurrence):\(menuItem.displayPath)"), title: menuItem.displayPath, subtitle: nil,
+            keywords: [], icon: icon, kind: .menuItem(menuItem), bundleID: nil
         )
     }
 

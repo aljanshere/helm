@@ -9,6 +9,12 @@ protocol PushedScreen: NSViewController {
     var icon: HelmCore.IconRef { get }
 }
 
+/// A screen that refreshes its rows each time the launcher shows over it.
+@MainActor
+protocol PanelShowObserver {
+    func panelWillShow()
+}
+
 class ListScreenController: NSViewController, PushedScreen {
     let navigationTitle: String
     let icon: HelmCore.IconRef
@@ -51,10 +57,11 @@ class ListScreenController: NSViewController, PushedScreen {
         view = container
     }
 
-    /// Keeps `kept` selected when it is still listed, so an edit or a duplicate selects its row.
+    /// Keeps `kept` selected when it is still listed, so an edit or a duplicate selects its row. Without `kept`, the
+    /// row the user moved to stays, else the top row is selected.
     func setItems(_ items: [RootItem], keeping kept: ItemID? = nil) {
         self.items = items
-        filter(searchText, keeping: kept ?? results.selectedItem?.id)
+        filter(searchText, keeping: kept ?? results.pickedItem)
     }
 
     func filter(_ text: String, keeping kept: ItemID? = nil) {

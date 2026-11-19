@@ -278,9 +278,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 extension AppDelegate {
     private func exitIfAlreadyRunning(_ bundleIdentifier: String) {
-        let ownPID = ProcessInfo.processInfo.processIdentifier
         let others = NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier)
-            .filter { $0.processIdentifier != ownPID }
+            .filter { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }
         guard others.isEmpty else {
             appLog.notice("already running, exiting")
             exit(0)

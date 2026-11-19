@@ -45,4 +45,5 @@ Each feature file starts with an H1 and one paragraph on the user-visible behavi
 - [Color picker and typed colors](./color.md) covers the inline Color row, copying its hex, Pick Color with the loupe, and `helmctl swatch`.
 - [System commands](./system-commands.md) covers the ten system commands, their confirm alerts, appearance, mute, and hotkeys.
 - [Search Files](./search-files.md) covers Spotlight file search, its actions, Quick Look, the fallback, and its perf probe.
+- [Search Menu Items](./menu-search.md) covers the menu bar walk, keycaps, running an item, the target app, a hung app, and the permission screen.
 - [AI Chat](./ai-chat.md) covers Quick AI, Ask AI, streaming, chats across a relaunch, retry toasts, the Keychain key, Claude Code sessions, and the stubs.

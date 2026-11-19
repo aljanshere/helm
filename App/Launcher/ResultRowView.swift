@@ -14,6 +14,8 @@ final class ResultRowView: NSTableRowView {
     private var badge: AliasBadge?
     private var hotkeyCaps: NSStackView?
     private var hotkey: KeyCombo?
+    private var menuCaps: NSStackView?
+    private var menuKeys: [String] = []
     // The badge sits by frame in the room this constant leaves, so a row that gains or loses an alias on reuse
     // changes one constant instead of swapping constraints.
     private lazy var subtitleLeading = subtitle.leadingAnchor.constraint(
@@ -65,11 +67,17 @@ final class ResultRowView: NSTableRowView {
     }
 
     private func makeHotkeyCaps() -> NSStackView {
+        let caps = makeCaps(identifier: "helm.rowHotkey")
+        hotkeyCaps = caps
+        return caps
+    }
+
+    private func makeCaps(identifier: String) -> NSStackView {
         let caps = NSStackView()
         caps.spacing = 2
         caps.setAccessibilityElement(true)
         caps.setAccessibilityRole(.group)
-        caps.setAccessibilityIdentifier("helm.rowHotkey")
+        caps.setAccessibilityIdentifier(identifier)
         caps.translatesAutoresizingMaskIntoConstraints = false
         addSubview(caps)
         NSLayoutConstraint.activate([
@@ -77,8 +85,19 @@ final class ResultRowView: NSTableRowView {
             caps.leadingAnchor.constraint(greaterThanOrEqualTo: title.trailingAnchor, constant: 16),
             caps.centerYAnchor.constraint(equalTo: centerYAnchor)
         ])
-        hotkeyCaps = caps
         return caps
+    }
+
+    /// A menu item's shortcut shows on every row, not only the selected one, as it does in the app's menu.
+    private func showMenuKeys(of item: RootItem) {
+        let keys = if case .menuItem(let record) = item.kind { record.shortcut?.keycaps ?? [] } else { [String]() }
+        guard keys != menuKeys else { return }
+        menuKeys = keys
+        let caps = menuCaps ?? makeCaps(identifier: "helm.rowMenuShortcut")
+        menuCaps = caps
+        caps.setViews(keys.map(Keycap.init), in: .center)
+        caps.setAccessibilityValue(keys.joined())
+        caps.isHidden = keys.isEmpty
     }
 
     @available(*, unavailable)
@@ -106,6 +125,7 @@ final class ResultRowView: NSTableRowView {
             caps.setViews(hotkey.map(Self.caps(for:)) ?? [], in: .center)
             caps.setAccessibilityValue(hotkey?.description)
         }
+        showMenuKeys(of: item)
         hotkeyCaps?.isHidden = !isSelected || hotkey == nil
         subtitle.attributedStringValue = NSAttributedString(
             string: item.subtitle ?? "", attributes: Tokens.secondaryText

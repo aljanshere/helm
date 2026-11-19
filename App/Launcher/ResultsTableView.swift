@@ -23,6 +23,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     private lazy var colorRow = ColorRowView()
     var onSelectionChange: () -> Void = {}
     private var isReloading = false
+    private var selection = ListSelection()
 
     init() {
         super.init(frame: .zero)
@@ -57,6 +58,10 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         rows.indices.contains(table.selectedRow) ? rows[table.selectedRow].item : nil
     }
 
+    /// The row to keep when the rows change under the same search. Nil while the selection follows the top row.
+    var pickedItem: ItemID? { selection.picked }
+
+    /// Selects `kept` when it is listed, else the top row.
     func show(_ sections: [ResultSection], keeping kept: ItemID? = nil) {
         let before = selectedItem?.id
         rows = sections.flatMap { [.header($0.title)] + $0.rows.map(Row.item) }
@@ -64,7 +69,8 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         // reports one change at the end, and only for another item.
         isReloading = true
         table.reloadData()
-        select(rows.firstIndex { kept != nil && $0.item?.id == kept } ?? rows.firstIndex { $0.item != nil })
+        let shown = selection.show(rows.compactMap(\.item?.id), keeping: kept)
+        select(rows.firstIndex { shown != nil && $0.item?.id == shown })
         isReloading = false
         if selectedItem?.id != before { onSelectionChange() }
     }
@@ -170,6 +176,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
 
     func tableViewSelectionDidChange(_ notification: Notification) {
         guard !isReloading else { return }
+        selection.userMoved(to: selectedItem?.id)
         onSelectionChange()
     }
 }
