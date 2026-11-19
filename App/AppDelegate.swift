@@ -294,8 +294,7 @@ extension AppDelegate {
             """)
     }
 
-    /// Loads the emoji index and draws one emoji, so the first grid open does not wait for either the JSON or the
-    /// emoji font's fallback lookup.
+    /// Loads the emoji index and draws one emoji, so the first grid open waits for neither JSON nor font fallback.
     private func warmEmoji() {
         Task.detached(priority: .utility) { _ = EmojiCommands.index }
         let image = NSImage(size: NSSize(width: 40, height: 40), flipped: false) { rect in
