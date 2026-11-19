@@ -52,6 +52,11 @@ final class LauncherPanel: NSPanel {
             let editor = firstResponder as? NSTextView
             markedRangeAtKeyDown = editor?.hasMarkedText() == true ? editor?.markedRange() : nil
         }
+        // A press while ⌘K shows only closes ⌘K, which closes once it resigns key to the launcher.
+        if event.type == .leftMouseDown, childWindows?.contains(where: { $0 is ActionPanelWindow }) == true {
+            makeKey()
+            return
+        }
         super.sendEvent(event)
     }
 
