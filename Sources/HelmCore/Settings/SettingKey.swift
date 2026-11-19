@@ -1,3 +1,5 @@
+import Foundation
+
 public struct SettingKey<Value: Sendable>: Sendable {
     public let name: String
     public let defaultValue: Value
@@ -19,6 +21,22 @@ extension SettingKey where Value == KeyCombo? {
 extension SettingKey where Value == Bool {
     public static var showMenuBarIcon: Self {
         Self(name: "show_menu_bar_icon", defaultValue: true, parse: { Bool($0) }, format: { String($0) })
+    }
+}
+
+extension SettingKey where Value == [String: CGPoint] {
+    /// Dragged panel places by display UUID, each a `PanelFrame.offset(of:on:)`.
+    public static var panelPositions: Self {
+        Self(
+            name: "panel_positions",
+            defaultValue: [:],
+            parse: { try? JSONDecoder().decode([String: CGPoint].self, from: Data($0.utf8)) },
+            format: { value in
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = .sortedKeys
+                return (try? encoder.encode(value)).flatMap { String(bytes: $0, encoding: .utf8) } ?? "{}"
+            }
+        )
     }
 }
 

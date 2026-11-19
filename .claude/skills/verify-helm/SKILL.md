@@ -54,7 +54,7 @@ All input goes through `helmctl` and lands in the VM. `--bundle-id <id>` works o
 | `helmctl type <text> [--into <bundle id>] [--gap-ms <n>]` | Types into Helm's panel, or into the named frontmost app. Refuses unless that target is frontmost with a window on screen. |
 | `helmctl key <combo> [--into <bundle id>]` | Posts keys such as `esc`, `return`, `down`, `cmd+k`, `cmd+,`, `opt+e`. Same target rule as `type`. |
 | `helmctl click <x> <y>` | Clicks at global top-left coordinates, only on a Helm or TextEdit window. |
-| `helmctl drag <x1> <y1> <x2> <y2>` | Presses on a Helm window, moves in steps, and releases, such as a drag to reorder in Settings. |
+| `helmctl drag <x1> <y1> <x2> <y2> [--gap-ms <n>]` | Presses on a Helm window, moves in steps, holds `n` ms, and releases, such as a drag to reorder in Settings or a panel drag a shot catches mid-way. |
 | `helmctl watch panel --key <combo>` | Posts the key, then samples the panel's x every 5 ms, so a shake shows as `min_x` and `max_x` around `start_x`. |
 | `helmctl warp <screen>` | Moves the pointer to the center of a screen. The VM has one, `0`. |
 | `helmctl activate <bundle id>` | Brings an app to the front and times when the panel hides. |
