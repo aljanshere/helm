@@ -21,6 +21,7 @@ final class ChatTranscriptView: NSScrollView, NSTextViewDelegate {
     init() {
         super.init(frame: .zero)
         hasVerticalScroller = true
+        autohidesScrollers = true
         drawsBackground = false
         textView.isEditable = false
         textView.isSelectable = true

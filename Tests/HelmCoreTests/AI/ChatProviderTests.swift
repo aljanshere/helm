@@ -24,6 +24,49 @@ struct ChatProviderTests {
         #expect(!reflected.contains { $0.contains(Self.key) })
     }
 
+    @Test func instructionsReachEveryProviderAsItsSystemPrompt() throws {
+        let rule = "Answer in Azerbaijani."
+        let history = [ChatTurn(role: .user, text: "salam")]
+        guard case let .http(anthropic) = Self.providers[0].invocation(
+            history: history, sessionID: nil, instructions: rule
+        ), case let .http(openAI) = Self.providers[1].invocation(history: history, sessionID: nil, instructions: rule)
+        else {
+            Issue.record("HTTP providers must send a request")
+            return
+        }
+        let anthropicBody = try #require(
+            JSONSerialization.jsonObject(with: anthropic.httpBody ?? Data()) as? [String: Any]
+        )
+        #expect(anthropicBody["system"] as? String == rule)
+        let openAIBody = try #require(JSONSerialization.jsonObject(with: openAI.httpBody ?? Data()) as? [String: Any])
+        let messages = try #require(openAIBody["messages"] as? [[String: String]])
+        #expect(messages.first == ["role": "system", "content": rule])
+        #expect(messages.count == 2)
+
+        let claude = ClaudeCodeProvider(executable: URL(fileURLWithPath: "/bin/claude"), workingDirectory: URL(
+            fileURLWithPath: "/tmp"
+        ))
+        guard case let .process(_, arguments, _, _) = claude.invocation(
+            history: history, sessionID: nil, instructions: rule
+        ) else {
+            Issue.record("Claude Code must run a process")
+            return
+        }
+        #expect(arguments.split(separator: "--append-system-prompt").last?.first == rule)
+    }
+
+    @Test func noInstructionsSendNoSystemPrompt() throws {
+        let history = [ChatTurn(role: .user, text: "salam")]
+        guard case let .http(anthropic) = Self.providers[0].invocation(
+            history: history, sessionID: nil, instructions: ""
+        ) else {
+            Issue.record("Anthropic must send a request")
+            return
+        }
+        let body = try #require(JSONSerialization.jsonObject(with: anthropic.httpBody ?? Data()) as? [String: Any])
+        #expect(body["system"] == nil)
+    }
+
     @Test func anthropicDefaultsToSonnetFiveFive() {
         #expect(AnthropicProvider.defaultModel == "claude-sonnet-5-5")
     }

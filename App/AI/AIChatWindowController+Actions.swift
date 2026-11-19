@@ -1,0 +1,170 @@
+import AppKit
+import HelmCore
+
+/// What ⌘K, the input bar's +, and the sidebar's context menu offer in AI Chat. New Chat lives in the toolbar and
+/// on ⌘N through the main menu.
+enum AIChatAction: String, CaseIterable {
+    case changeModel, chatSettings, openAISettings, archive, stopReply, delete
+
+    var keys: KeyCombo? {
+        let text: String? = switch self {
+        case .changeModel: "shift+cmd+m"
+        case .chatSettings: "shift+cmd+,"
+        case .openAISettings: "opt+cmd+,"
+        case .stopReply: "cmd+."
+        case .delete: "ctrl+x"
+        case .archive: nil
+        }
+        return text.flatMap(KeyCombo.init)
+    }
+
+    func action(isArchived: Bool) -> Action {
+        let title = switch self {
+        case .changeModel: "Change Model…"
+        case .chatSettings: "Chat Settings…"
+        case .openAISettings: "Open AI Settings"
+        case .archive: isArchived ? "Unarchive Chat" : "Archive Chat"
+        case .stopReply: "Stop Reply"
+        case .delete: "Delete Chat"
+        }
+        return Action(id: rawValue, title: title, shortcut: keys, style: self == .delete ? .destructive : .regular)
+    }
+}
+
+extension AIChatWindowController {
+    /// Archive, Stop Reply, and Delete need a chat; Stop Reply shows only while that chat's reply streams.
+    func actionSections(for chat: ChatID?) -> [ActionSection] {
+        let thread = chat.flatMap { repository[$0] }
+        let chatActions: [AIChatAction] = thread == nil ? []
+            : [.archive] + (active?.chat == chat ? [.stopReply] : []) + [.delete]
+        let isArchived = thread?.isArchived ?? false
+        return [
+            [AIChatAction.changeModel, .chatSettings, .openAISettings], chatActions
+        ].filter { !$0.isEmpty }.map { actions in
+            ActionSection(title: nil, actions: actions.map { $0.action(isArchived: isArchived) })
+        }
+    }
+
+    func runShortcut(_ keys: KeyCombo) -> Bool {
+        if keys == KeyCombo("cmd+k") {
+            openActionPanel()
+            return true
+        }
+        guard let action = actionSections(for: selected).flatMap(\.actions).first(where: { $0.shortcut == keys }),
+              let command = AIChatAction(rawValue: action.id) else { return false }
+        run(command, on: selected)
+        return true
+    }
+
+    @objc func openActionPanel() {
+        guard let window, !actionPanel.isVisible else { return }
+        actionPanel.contentViewController = actionList
+        actionList.onRun = { [unowned self] action in
+            closeActionPanel()
+            if let command = AIChatAction(rawValue: action.id) { run(command, on: selected) }
+        }
+        actionList.onClose = { [unowned self] in closeActionPanel() }
+        actionPanel.onKeys = { [unowned self] keys in
+            if keys == KeyCombo("cmd+k") || keys == KeyCombo("cmd+w") {
+                closeActionPanel()
+                return true
+            }
+            return runShortcut(keys)
+        }
+        let height = actionList.show(actionSections(for: selected))
+        // The list is centered on the window, above the input bar, and shrinks toward it as the search filters.
+        let origin = NSPoint(
+            x: window.frame.midX - ActionPanelWindow.width / 2,
+            y: window.frame.minY + ChatPaneController.inputBarBottom + 44
+        )
+        actionPanel.setFrame(
+            NSRect(origin: origin, size: NSSize(width: ActionPanelWindow.width, height: height)), display: false
+        )
+        window.addChildWindow(actionPanel, ordered: .above)
+        actionPanel.makeKeyAndOrderFront(nil)
+        log.notice("ai.actions.shown")
+    }
+
+    func closeActionPanel() {
+        guard actionPanel.isVisible else { return }
+        window?.removeChildWindow(actionPanel)
+        actionPanel.orderOut(nil)
+        window?.makeKeyAndOrderFront(nil)
+    }
+
+    func run(_ command: AIChatAction, on chat: ChatID?) {
+        log.notice("ai.action id=\(command.rawValue, privacy: .public)")
+        switch command {
+        case .changeModel: showModelPicker()
+        case .chatSettings: toggleChatSettings(nil)
+        case .openAISettings: NSApp.sendAction(#selector(AppDelegate.openSettings(_:)), to: nil, from: self)
+        case .stopReply: stopReply()
+        case .archive: if let chat { toggleArchive(chat) }
+        case .delete: if let chat { delete(chat) }
+        }
+    }
+
+    private func toggleArchive(_ chat: ChatID) {
+        guard let thread = repository[chat] else { return }
+        change("Archive Chat") { try $0.setArchived(!thread.isArchived, for: chat) }
+        select(selected)
+    }
+
+    private func delete(_ chat: ChatID) {
+        if active?.chat == chat { stopReply() }
+        change("Delete Chat") { try $0.delete(chat) }
+        select(selected == chat ? repository.chats.first { !$0.isArchived }?.id : selected)
+    }
+
+    @objc func toggleChatSettings(_ sender: Any?) {
+        guard let item = split.splitViewItems.last else { return }
+        item.animator().isCollapsed.toggle()
+        log.notice("ai.settings.shown=\(!item.isCollapsed)")
+    }
+
+    func showModelPicker() {
+        if split.splitViewItems.last?.isCollapsed == true { split.splitViewItems.last?.isCollapsed = false }
+        let picker = ModelPickerController(providers: providers, current: currentChoice) { [unowned self] choice in
+            pick(choice)
+        }
+        modelPicker.contentViewController = picker
+        modelPicker.behavior = .transient
+        modelPicker.animates = false
+        chatSettings.view.layoutSubtreeIfNeeded()
+        let button = chatSettings.modelButton
+        modelPicker.show(relativeTo: button.bounds, of: button, preferredEdge: .maxY)
+        log.notice("ai.model_picker.shown models=\(AIModelChoice.all(self.providers).count)")
+    }
+
+    /// A folder that is no directory stays unsaved, and the field says why.
+    func setFolder(_ path: String) -> String? {
+        let folder = path.trimmingCharacters(in: .whitespaces)
+        var isDirectory: ObjCBool = false
+        let expanded = (folder as NSString).expandingTildeInPath
+        guard !folder.isEmpty, FileManager.default.fileExists(atPath: expanded, isDirectory: &isDirectory),
+              isDirectory.boolValue else { return "No Such Folder" }
+        do {
+            let chat = try selected ?? repository.createChat(folder: folder).id
+            try repository.setFolder(folder, for: chat)
+            select(chat)
+        } catch {
+            log.error("ai.folder.save failed: \(error, privacy: .public)")
+            return "Failed to Save Folder"
+        }
+        return nil
+    }
+
+    func setInstructions(_ text: String) {
+        guard let selected else { return }
+        change("Save Instructions") { try $0.setInstructions(text, for: selected) }
+    }
+
+    private func change(_ what: String, _ write: (ChatRepository) throws -> Void) {
+        do {
+            try write(repository)
+        } catch {
+            log.error("ai.change failed what=\(what, privacy: .public) \(error, privacy: .public)")
+            showToast("Failed to \(what)", style: .failure)
+        }
+    }
+}

@@ -189,8 +189,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         notes?.run(.toggle)
     }
 
+    /// AI Chat sends this from its Open AI Settings action, which lands on the AI tab.
     @objc func openSettings(_ sender: Any?) {
         guard let controller = settingsWindow ?? makeSettingsWindow() else { return }
+        if sender is AIChatWindowController { controller.tab.selected = .aiTab }
         settingsWindow = controller
         policy.update { $0.open("settings") }
         panelController?.closeForHelmWindow()
@@ -362,7 +364,6 @@ extension AppDelegate {
 
     @objc func openAIChat(_ sender: Any?) {
         guard let chats, let settings, let keychain else { return }
-        let request = sender as? AIChatRequest
         let controller = aiChatWindow ?? AIChatWindowController(
             repository: chats, settings: settings, keychain: keychain,
             environment: .init(ProcessInfo.processInfo.environment)
@@ -372,7 +373,7 @@ extension AppDelegate {
         }
         aiChatWindow = controller
         policy.update { $0.open("aiChat") }
-        controller.show(sending: request?.query, keyDown: request?.keyDown)
+        controller.show(sending: (sender as? AIChatRequest)?.query, keyDown: (sender as? AIChatRequest)?.keyDown)
     }
 
     private func makeAIPage() -> AIPage? {
