@@ -1,6 +1,6 @@
 #!/bin/bash
 # Usage: helmctl <command> [args]   Runs the verify driver inside helm-vm.
-#   launch <Helm.app> --data <dir> [--env NAME=value]...  copy the app into the VM at the same path, start it with those variables, wait for launcher.ready
+#   launch <Helm.app> --data <dir> [--env NAME=value]...  copy the app into the VM at the same path, start it with those variables (HELM_SKIP_ONBOARDING=1 unless given), wait for launcher.ready
 #   quit                             quit Helm Verify and report how long it took
 #   teardown <lane>                  quit Helm Verify, restore the pasteboard and appearance, close the scratch TextEdit, delete the lane's guest folder, free the lock
 #   snap                             Helm's process, windows, panel placement, frontmost app, and pointer screen as JSON

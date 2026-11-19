@@ -201,7 +201,7 @@ func launch(_ options: Options) {
     run("/usr/bin/open", [
         "-n", "--env", "HELM_DATA_DIR=\(dataDirectory)",
         "--env", "HELM_LAUNCHER_HOTKEY=\(launcherHotkey)"
-    ] + options.environment.flatMap { ["--env", $0] } + [app])
+    ] + (["HELM_SKIP_ONBOARDING=1"] + options.environment).flatMap { ["--env", $0] } + [app])
     guard let entry = readyLine(stream: stream, pipe: pipe, timeout: 15) else {
         fail("no launcher.ready line within 15 s")
     }
