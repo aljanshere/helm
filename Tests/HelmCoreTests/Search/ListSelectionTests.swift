@@ -39,6 +39,20 @@ struct ListSelectionTests {
         #expect(selection.show([smartCopy, copy, paste], keeping: selection.picked) == paste)
     }
 
+    @Test func anArrowMovesFromASelectionThatShows() {
+        #expect(ListSelection.arrowStart(selectionShows: true, visible: [2, 3, 4], hovered: 4, down: true) == nil)
+    }
+
+    @Test func anArrowAfterScrollingLandsOnTheHoveredRow() {
+        #expect(ListSelection.arrowStart(selectionShows: false, visible: [10, 11, 12], hovered: 11, down: true) == 11)
+        #expect(ListSelection.arrowStart(selectionShows: false, visible: [10, 11, 12], hovered: 11, down: false) == 11)
+    }
+
+    @Test func anArrowAfterScrollingWithoutHoverLandsOnTheVisibleEdge() {
+        #expect(ListSelection.arrowStart(selectionShows: false, visible: [10, 11, 12], hovered: nil, down: true) == 10)
+        #expect(ListSelection.arrowStart(selectionShows: false, visible: [10, 11, 12], hovered: nil, down: false) == 12)
+    }
+
     @Test func noRowsSelectNothing() {
         var selection = ListSelection()
         #expect(selection.show([], keeping: copy) == nil)

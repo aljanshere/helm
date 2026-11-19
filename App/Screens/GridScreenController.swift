@@ -30,6 +30,7 @@ final class GridScreenController: NSViewController, PushedScreen, NSCollectionVi
     private let collection = GridCollectionView()
     private let emptyState = EmptyStateView()
     private var sections: [GridSection] = []
+    private var query = ""
     private var position: GridPosition?
 
     init(command: Command, primaryTitle: String, sections: @escaping (String) -> [GridSection]) {
@@ -51,6 +52,7 @@ final class GridScreenController: NSViewController, PushedScreen, NSCollectionVi
             withIdentifier: GridHeader.identifier
         )
         collection.isSelectable = true
+        collection.onClick = { [unowned self] path in clicked(path) }
         collection.backgroundColors = [.clear]
         collection.dataSource = self
         collection.delegate = self
@@ -97,9 +99,20 @@ final class GridScreenController: NSViewController, PushedScreen, NSCollectionVi
         return NSCollectionViewCompositionalLayout(section: section)
     }
 
+    /// Reads the cells again for the same search, such as after a pick changed Frequently Used, and keeps the selected
+    /// cell when its section still lists it.
+    func refresh() {
+        let kept = position.map { (sections[$0.section].title, cell(at: $0).value) }
+        filter(query)
+        guard let kept, let section = sections.firstIndex(where: { $0.title == kept.0 }),
+              let item = sections[section].cells.firstIndex(where: { $0.value == kept.1 }) else { return }
+        select(GridPosition(section: section, item: item))
+    }
+
     /// Selects the first cell, so ↵ right after typing acts on the best match.
     func filter(_ text: String) {
         loadViewIfNeeded()
+        query = text
         sections = sectionsForQuery(text)
         collection.reloadData()
         let count = sections.reduce(0) { $0 + $1.cells.count }
@@ -118,7 +131,14 @@ final class GridScreenController: NSViewController, PushedScreen, NSCollectionVi
                                                     .nextRow: .rowBelow]
         if let move = moves[shortcut] {
             guard let position else { return false }
-            select(position.moved(move, counts: sections.map(\.cells.count), columns: Self.columns))
+            let shown = shownRect
+            let selected = collection.layoutAttributesForItem(at: IndexPath(item: position.item,
+                                                                            section: position.section))
+            let start = ListSelection.arrowStart(
+                selectionShows: selected.map { shown.intersects($0.frame) } ?? false,
+                visible: cells(fullyIn: shown), hovered: nil, down: [.right, .rowBelow].contains(move)
+            )
+            select(start ?? position.moved(move, counts: sections.map(\.cells.count), columns: Self.columns))
             return true
         }
         guard let position, [.primaryAction, .secondaryAction, .tertiaryAction].contains(shortcut) else { return false }
@@ -129,6 +149,38 @@ final class GridScreenController: NSViewController, PushedScreen, NSCollectionVi
 
     private func cell(at position: GridPosition) -> GridCell {
         sections[position.section].cells[position.item]
+    }
+
+    /// The grid's visible rect, less the inset the footer pills cover.
+    private var shownRect: NSRect {
+        var shown = scroll.documentVisibleRect
+        shown.size.height -= scroll.contentInsets.bottom
+        return shown
+    }
+
+    /// In reading order.
+    private func cells(fullyIn rect: NSRect) -> [GridPosition] {
+        collection.indexPathsForVisibleItems()
+            .filter { collection.layoutAttributesForItem(at: $0).map { rect.contains($0.frame) } ?? false }
+            .sorted()
+            .map { GridPosition(section: $0.section, item: $0.item) }
+    }
+
+    /// ⌘1 to ⌘9: selects the cell with that number, counted from the top. Returns false when there is none.
+    func select(number: Int) -> Bool {
+        let positions = sections.enumerated().flatMap { section, cells in
+            cells.cells.indices.map { GridPosition(section: section, item: $0) }
+        }
+        guard positions.indices.contains(number - 1) else { return false }
+        select(positions[number - 1])
+        return true
+    }
+
+    /// A click selects the cell and runs ↵ on it.
+    private func clicked(_ path: IndexPath) {
+        let position = GridPosition(section: path.section, item: path.item)
+        select(position)
+        _ = onAction(cell(at: position), .primaryAction)
     }
 
     private func select(_ next: GridPosition?) {
@@ -182,9 +234,17 @@ extension PanelController {
     }
 }
 
-/// Clicks select a cell but leave the search field focused.
+/// Clicks leave the search field focused.
 private final class GridCollectionView: NSCollectionView {
+    var onClick: (IndexPath) -> Void = { _ in }
+
     override var acceptsFirstResponder: Bool { false }
+
+    override func mouseDown(with event: NSEvent) {
+        super.mouseDown(with: event)
+        guard let path = indexPathForItem(at: convert(event.locationInWindow, from: nil)) else { return }
+        onClick(path)
+    }
 }
 
 private final class GridItem: NSCollectionViewItem {

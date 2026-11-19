@@ -16,4 +16,12 @@ public struct ListSelection: Equatable, Sendable {
     public mutating func userMoved(to row: ItemID?) {
         picked = row
     }
+
+    /// Where an arrow press lands while the user scrolled the selected row fully out of view: on the hovered row, else
+    /// on the first fully visible row going down or the last going up. Nil while any part of the selection shows, so
+    /// the press moves from it as usual. `visible` lists the fully visible rows from the top.
+    public static func arrowStart<Row>(selectionShows: Bool, visible: [Row], hovered: Row?, down: Bool) -> Row? {
+        guard !selectionShows, !visible.isEmpty else { return nil }
+        return hovered ?? (down ? visible.first : visible.last)
+    }
 }

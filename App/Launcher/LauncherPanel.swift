@@ -5,6 +5,7 @@ import NotesUI
 final class LauncherPanel: NSPanel {
     let surface = NSView()
     var onShortcut: (Shortcut) -> Bool = { _ in false }
+    var onNumber: (Int) -> Bool = { _ in false }
     private(set) var markedRangeAtKeyDown: NSRange?
     private var isShaking = false
 
@@ -56,7 +57,9 @@ final class LauncherPanel: NSPanel {
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let composing = (firstResponder as? NSTextView)?.hasMarkedText() == true
-        let shortcut = ShortcutTable.shortcut(for: KeyCombo(event: event))
+        let keys = KeyCombo(event: event)
+        if !composing, let number = ShortcutTable.number(for: keys), onNumber(number) { return true }
+        let shortcut = ShortcutTable.shortcut(for: keys)
         guard !composing, let shortcut, onShortcut(shortcut) else { return super.performKeyEquivalent(with: event) }
         return true
     }

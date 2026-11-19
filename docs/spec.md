@@ -42,7 +42,7 @@ Each row lists the plan PR that builds it.
 - Custom themes, Theme Studio, Interface Size, and compact window mode.
 - The "screen with active window" and "primary screen" presentation modes. Helm always opens on the screen under the mouse.
 - Window dragging and remembered window positions.
-- Search history on ↑ at the list edge, ⌘1 to ⌘9 number hotkeys, and auto-switching the input source.
+- Search history on ↑ at the list edge, number hints beside the rows, and auto-switching the input source.
 - File results inside root search. Files live in the Search Files command.
 - Clipboard OCR, window layouts, snippet and quicklink import, and a quicklink library.
 
@@ -317,7 +317,7 @@ The panel background is `NSVisualEffectView` with `material = .headerView`, `ble
 | Alias badge | Height 18, minimum width 18, padding 6, radius 6, `surfaceToken` fill, Inter 13 `textSecondary`; a space shows as "␣" |
 | Hotkey keycaps | Shown on the selected row only; height 18, minimum width 18, font 10, padding 0 by 4, gap 2, 1-point inset border in `borderToken` |
 | Type label | Right side, padding-left 16, Inter 13 `textSecondary`: "Application", "Command", or "Quicklink" |
-| Hover | `selection5` fill; fades back over 70 ms when the pointer leaves |
+| Hover | `selection5` fill on the one row under the pointer; it follows the pointer through a scroll, and fades back over 70 ms when the pointer leaves. An arrow key, new rows, or the panel hiding clear it |
 | Selection | `selection10` fill |
 | Disabled row | 30% opacity |
 | Section header | 12 high, 12 above, 8 below, Inter 11 `textSecondary` |
@@ -435,7 +435,9 @@ When the panel hides, Helm schedules a pop to root. The delay starts as the time
 | ⌘↵ | Secondary action |
 | ⇧⌘↵ | Third action, such as Paste and Keep Window Open |
 | ⌥↵ | Paste as plain text |
-| ↑, ↓, ⌃P, ⌃N | Previous or next row |
+| ↑, ↓, ⌃P, ⌃N | Previous or next row. When a scroll moved the selected row out of view, the key selects the hovered row, else the first fully visible row (↓) or the last (↑) |
+| ⌘1 to ⌘9 | Select that result, counted from the top of the list or grid, and run its primary action |
+| Click | Select the row or cell and run its primary action |
 | ←, → | Previous or next cell in a grid; elsewhere the field moves its cursor |
 | ⌘↑, ⌘↓ | Previous or next section |
 | Esc | See the Escape table |
@@ -651,7 +653,7 @@ H12 ships these choices, each [U], not measured live:
 
 ### Emoji and symbols
 
-- **Search Emoji & Symbols** is a grid of 8 columns with sections by category and a **Frequently Used** section first, ordered by frecency.
+- **Search Emoji & Symbols** is a grid of 8 columns with sections by category and a **Frequently Used** section first, ordered by frecency. A pick updates it at once, while the grid shows, and the selected cell stays.
 - Search matches the emoji name and its CLDR keywords. Emoji I used come first, by frecency. The rest rank by match: exact name, then a name match on one of the 100 most used emoji, then name prefix, exact keyword, name words, and keyword words; inside a match the more used emoji comes first.
 - Actions: ↵ **Paste** into the previous app, ⌘↵ **Copy**, ⇧⌘↵ **Paste and Keep Window Open**.
 - Data: `Resources/emoji.json`, generated from Unicode `emoji-test.txt` and CLDR English annotations, with each emoji's `rank` from Unicode's emoji frequency list (2019), by `scripts/gen-emoji.swift` and committed. Symbols (arrows, math, currency, and the ⌘⌥⇧⌃ keys) come from a short committed list.

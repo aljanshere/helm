@@ -82,6 +82,8 @@ final class PanelController: NSObject, NSWindowDelegate {
         header.onChange = { [unowned self] in searchTextChanged() }
         header.onShortcut = { [unowned self] shortcut in handle(shortcut) }
         results.onSelectionChange = { [unowned self] in selectionChanged() }
+        results.onClick = { [unowned self] in _ = handle(.primaryAction) }
+        panel.onNumber = { [unowned self] number in openResult(number: number) }
         let workspace = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
             workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -294,7 +296,7 @@ extension PanelController {
         return true
     }
 
-    private func handle(_ shortcut: Shortcut) -> Bool {
+    func handle(_ shortcut: Shortcut) -> Bool {
         if handleOnGrid(shortcut) || handleOnScreen(shortcut) || moveArgumentFocus(shortcut)
             || shortcut == .nextField && quickAI() { return true }
         switch shortcut {
