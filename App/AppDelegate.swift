@@ -91,6 +91,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let center: HotkeyCenter
         do {
             center = try HotkeyCenter { [unowned self] target in
+                // A Helm window shown under the loupe would be the next click's sample.
+                guard !ColorCommands.loupeHoldsHotkeys() else {
+                    appLog.notice("hotkey.ignored during color sampler")
+                    return
+                }
                 switch target {
                 case .launcher: panelController?.hotkeyPressed()
                 case .popToRoot: panelController?.send(.popToRootRequested)

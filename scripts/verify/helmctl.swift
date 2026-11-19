@@ -216,7 +216,7 @@ func teardown(_ options: Options) {
     let quitResult = quit(options.bundleID)
     let restored = restorePasteboard()
     helmProcesses("com.apple.TextEdit").forEach { $0.forceTerminate() }
-    FileManager.default.createFile(atPath: scratchPath, contents: Data())
+    resetScratchDocuments()
     emit(["quit": quitResult, "pasteboard_restored": restored, "appearance_restored": restoreAppearance()])
 }
 
@@ -381,7 +381,7 @@ enum Helmctl {
             "launch": launch, "quit": { emit(quit($0.bundleID)) }, "teardown": teardown, "snap": snap,
             "hotkey": hotkey, "key": key, "type": type, "click": click, "warp": warp, "activate": activate,
             "ax": ax, "shot": shot, "pb": pasteboard, "watch": watch, "perf idle": perfIdle, "caret": caret,
-            "perf hotkey": perfHotkey, "perf keystroke": perfKeystroke, "perf cmdk": perfCmdK,
+            "perf hotkey": perfHotkey, "perf keystroke": perfKeystroke, "perf cmdk": perfCmdK, "open-docs": openDocs,
             "perf settings": perfSettings, "appearance": appearance, "press": press, "seed prefs": seedPreferences,
             "seed quicklinks": seedQuicklinks, "perf push": perfPush, "perf argfocus": perfArgFocus, "drag": drag,
             "swatch": swatch, "perf sampler": perfSampler, "windows": windows, "perf window": perfWindow,

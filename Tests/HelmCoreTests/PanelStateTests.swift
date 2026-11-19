@@ -112,6 +112,12 @@ struct PanelStateTests {
         #expect(effects == [.hide, .scheduleTimer(now + 15)])
     }
 
+    @Test func aChosenWindowsAppGetsTheKeyboard() {
+        let (state, effects) = shown.reduce(.windowChosen(pid: 42, at: now))
+        #expect(state == .hidden(popToRootAt: now + 15))
+        #expect(effects == [.hide, .focusApp(42), .scheduleTimer(now + 15)])
+    }
+
     @Test func aHideWithinTwoSecondsOfAnActionIsCapped() {
         let (afterAction, effects) = shown.reduce(.commandRan(closesWindow: false, at: now))
         #expect(afterAction == .shown(actionRanAt: now))

@@ -31,20 +31,23 @@
 #   drag <x1> <y1> <x2> <y2>         press on a Helm window, move in steps, and release, such as a drag to reorder in Settings
 #   swatch <RRGGBB> <x> <y> [--seconds <n>]  show a solid 160-point sRGB square at global top-left x,y from this process for n s (default 120); run it in the background
 #   windows                          every on-screen window with its owner process name, as JSON
+#   open-docs <n>                    open n blank TextEdit documents, /tmp/helm-verify/scratch2.txt and on; teardown deletes them
 #   caret                            the focused field's frame and its field editor's rect for the selection, as JSON
 #   perf sampler --n <count>         with the launcher hidden: hotkey, type "pick color", ↵ to the loupe on screen, then Esc; p50 and p95 over <count> picks
 #   hid mapping                      every keyboard service's UserKeyMapping from hidutil, in hex, and how many are Helm's Caps Lock to F18
 #   capslock                         whether Caps Lock is on
 #   tap listen --key '<steps>' [--into <bundle id>]  post steps such as 'f18:down j f18:up' (:repeat posts an auto-repeat down) and print the keys apps receive, with their modifiers
 # Every command takes --bundle-id <id> (default com.aljan.helm.verify).
+# Every command but snap and teardown needs HELM_LANE=<lane> in the same shell command, and fails unless that lane holds lock.sh's lock.
 set -euo pipefail
 dir=$(cd "$(dirname "$0")" && pwd)
+lane=${HELM_LANE:-}
 if [ "${1:-}" = "teardown" ]; then
   lane=${2:?usage: helmctl teardown <lane>}
   trap '"$dir/lock.sh" release "$lane" || exit 1' EXIT
 fi
 # snap is the read-only doctor check other lanes run while they wait, so it must not keep the holder's lock alive.
-[ "${1:-}" = snap ] || "$dir/lock.sh" renew
+[ "${1:-}" = snap ] || "$dir/lock.sh" renew "$lane"
 bin=/tmp/helm-verify/bin
 sources=("$dir"/helmctl.swift "$dir"/Helmctl*.swift "$dir"/HelmctlKit/*.swift "$dir/../../Sources/HelmCore/KeyCombo.swift")
 hash=$(cat "${sources[@]}" | shasum -a 256 | cut -d ' ' -f 1)

@@ -559,7 +559,9 @@ With a typed query, the sections are the inline results (**Calculator**, then **
   - The Color row shows an 84-point swatch, then the hex in 20-point text over the RGB and HSL forms.
   - ↵ on the row hides the panel and shows the same HUD as a pick, "Copied Color <hex>". A translucent color copies as `#RRGGBBAA`.
   - ⌘K on the row lists only **Copy Hex**, because a typed color is not a saved item: no favorite, alias, hotkey, or ranking.
-  - A pick reads the color in sRGB, and a wide-gamut channel clamps to the nearest byte.
+  - A pick reads the color in sRGB, and a wide-gamut channel clamps to the nearest byte. A pick with a NaN or infinite channel copies nothing, like Esc.
+  - While the loupe shows, Helm's hotkeys do nothing, the launcher hotkey included, so a click never samples a Helm window. Once a pick or Esc ends the loupe, or the loupe window is gone because its process died, the next hotkey press works.
+  - A typed value with `nan`, `inf`, an exponent, a sign, or a number out of range is not a color, so root search shows no Color row for it.
   - Pick Color run from its own hotkey shows the loupe without opening the panel.
 
 ### System commands
@@ -633,8 +635,8 @@ H12 ships these choices, each [U], not measured live in the target app:
 
 ### Window switcher
 
-- **Switch Windows** lists windows on the current Space in front-to-back order from `CGWindowListCopyWindowInfo` (layer 0), then minimized windows. Each row is the window title with the app icon and the app name as subtitle.
-- ↵ **Switch to Window** raises the window with `AXRaise`, sets it as the main window, and activates its app.
+- **Switch Windows** lists windows on the current Space in front-to-back order from `CGWindowListCopyWindowInfo` (layer 0), then the windows that are off screen on purpose: minimized windows and the windows of apps hidden with ⌘H. Each row is the window title with the app icon and the app name as subtitle.
+- ↵ **Switch to Window** shows the window's app if it is hidden, unminimizes the window, raises it with `AXRaise`, sets it as the main window, and activates its app. The keyboard goes to that window, even when Helm's notes window is on screen.
 - Other actions: **Minimize Window**, **Close Window**, **Quit Application**.
 - Windows on other Spaces are not listed in v1.
 - Permission: Accessibility.
