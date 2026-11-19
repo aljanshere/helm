@@ -1,4 +1,5 @@
 import AppKit
+import HelmCore
 import os
 import NotesCore
 import NotesUI
@@ -71,16 +72,22 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
 
     override var canBecomeKey: Bool { true }
 
+    /// The notes window, or its ⌘K panel, popover or sheet, has the keyboard.
+    private var isFocused: Bool {
+        guard let key = NSApp.keyWindow else { return false }
+        return key === self || key.parent === self || key.sheetParent === self
+    }
+
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         Keymap.handle(event, keymap) || super.performKeyEquivalent(with: event)
     }
 
     func toggle() {
-        guard !isVisible else {
-            hide()
+        guard NotesHotkey.togglesToHide(isVisible: isVisible, isFocused: isFocused) else {
+            show()
             return
         }
-        show()
+        hide()
     }
 
     func show() {
