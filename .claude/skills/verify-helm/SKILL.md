@@ -36,9 +36,13 @@ Run each step as its own command. `<sha>` is a 7 to 40 character lowercase hex S
 1. Build. `scripts/verify/build-app.sh <sha>`. It runs only on the host, so build before you take the lock. Note first whether `/tmp/helm-verify/<sha>` already existed, because cleanup only deletes builds you created. The script adds a detached worktree at `/tmp/helm-verify/<sha>/src` when missing, runs a Release build with bundle id `com.aljan.helm.verify`, and copies it to `/tmp/helm-verify/<sha>/Helm.app`. It fails if the app is ad-hoc signed, and on success prints the `Identifier=`, `Authority=` lines and `built /tmp/helm-verify/<sha>/Helm.app`. A build takes a few minutes, and xcodebuild warnings about several destinations are harmless. Add `--bundle-id com.aljan.helm.verify-noperm` for the ungranted build, which goes to `/tmp/helm-verify/<sha>/com.aljan.helm.verify-noperm/Helm.app`. A trunk build uses the same script with the trunk SHA.
 2. Take the lock. `scripts/verify/lock.sh acquire <lane>`. It blocks until the lane that holds it releases, printing `lock: waiting for <holder>` once. Lanes can hold it for many minutes, so run it with a long tool timeout (10 minutes) and simply run it again if the call times out. Continue only after it prints `lock: acquired by <lane>`. From here on, run every `helmctl` call as `HELM_LANE=<lane> scripts/verify/helmctl ...` in the same shell command; the tables and recipes leave the prefix out. Every call except `snap` renews the lock, and fails unless your lane holds it. Another lane may take a lock idle for 15 minutes, so do not pause longer than that while you hold it.
 3. Make sure the VM runs. `scripts/verify/vm up`. It is a no-op when the VM is already up.
-4. Launch. `scripts/verify/helmctl launch /tmp/helm-verify/<sha>/Helm.app --data /tmp/helm-verify/<sha>/<lane>`. It copies the app into the VM at the same path, quits any running Helm Verify, saves the VM pasteboard, opens `/tmp/helm-verify/scratch.txt` in TextEdit as the previous app, starts Helm with `HELM_DATA_DIR=<dir>` and `HELM_LAUNCHER_HOTKEY=ctrl+opt+cmd+f19`, and waits up to 15 s for the `launcher.ready` log line. Ready means it printed JSON with `"ready":"launcher.ready ..."` and a `pid`. Helm has no Dock icon and no window until you press the hotkey.
+4. Launch. `scripts/verify/helmctl launch /tmp/helm-verify/<sha>/Helm.app --data /Users/admin/helm-verify/lanes/<lane>/data`. It copies the app into the VM at the same path, quits any running Helm Verify, saves the VM pasteboard, opens `scratch.txt` from the guest root in TextEdit as the previous app, starts Helm with `HELM_DATA_DIR=<dir>` and `HELM_LAUNCHER_HOTKEY=ctrl+opt+cmd+f19`, and waits up to 15 s for the `launcher.ready` log line. Ready means it printed JSON with `"ready":"launcher.ready ..."` and a `pid`. Helm has no Dock icon and no window until you press the hotkey.
 
 Use a fresh `--data` folder per run so runs do not share state.
+
+### Guest data
+
+Everything a lane keeps inside the VM lives under the guest root `/Users/admin/helm-verify` (`scripts/verify/guest-root.sh`), never in the guest's `/tmp`, which macOS clears at boot. So after a VM crash and `vm up`, the lane's data folder, seeded files, and logs are still there. Put your lane's data folders and seeded files in `/Users/admin/helm-verify/lanes/<lane>/`; `teardown <lane>` deletes that folder and nothing else. The driver keeps its binary, the stubs, and their logs in `bin/` and the guest root, shared by all lanes. The app copy that `launch` makes stays at its host path, and every `launch` copies it again.
 
 ## Drive
 
@@ -103,12 +107,12 @@ Measure every perf rule as 5 interleaved trunk and head runs in `helm-vm` (trunk
 
 ## Cleanup
 
-1. `scripts/verify/helmctl teardown <lane>`. It quits Helm Verify, restores the pasteboard and appearance, force-quits the scratch TextEdit, empties `scratch.txt`, and releases the lock. Run it on every path, including after a failure.
+1. `scripts/verify/helmctl teardown <lane>`. It quits Helm Verify, restores the pasteboard and appearance, force-quits the scratch TextEdit, empties `scratch.txt`, deletes `/Users/admin/helm-verify/lanes/<lane>` in the VM, and releases the lock. It refuses a lane name that is not one plain folder name (letters, digits, `.`, `_`, `-`). Run it on every path, including after a failure.
 2. Check `scripts/verify/lock.sh status` no longer names your lane.
 3. The disk is tight. If `/tmp/helm-verify/<sha>` did not exist before your build, delete it with three separate commands, in this order, from your checkout of the repo:
    - `git worktree remove --force /tmp/helm-verify/<sha>/src` (all checkouts share one git dir, so no `-C` is needed)
    - `rm -rf /tmp/helm-verify/<sha>`
-   - `scripts/verify/vm sh "rm -rf /tmp/helm-verify/<sha>"`, the app copy and data folder that `launch` left in the VM
+   - `scripts/verify/vm sh "rm -rf /tmp/helm-verify/<sha>"`, the app copy that `launch` left in the VM
 
    Do not run `git worktree prune`, because it drops other lanes' entries too. Never delete a build another lane made, and never delete the evidence folder.
 4. Do not stop the VM.

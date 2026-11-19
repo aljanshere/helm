@@ -24,7 +24,7 @@ enum WindowActions {
 }
 
 /// The open windows of other apps, front first, then minimized ones.
-final class SwitchWindowsScreen: ListScreenController {
+final class SwitchWindowsScreen: ListScreenController, PanelShowObserver {
     private static let icon = IconRef.symbol("macwindow")
 
     private var windows: [ItemID: ListedWindow] = [:]
@@ -44,6 +44,10 @@ final class SwitchWindowsScreen: ListScreenController {
                 isFirst = false
             }
         }
+    }
+
+    func panelWillShow() {
+        reload()
     }
 
     private func show(_ listed: [ListedWindow], selectingFront: Bool) {

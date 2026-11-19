@@ -27,6 +27,8 @@ Aljan checks multi-screen behavior by hand on his own Mac.
   `helm-vm`, so two perf runs never share the host.
 - `scripts/verify/build-app.sh <sha> [--bundle-id <id>]` builds `/tmp/helm-verify/<sha>/Helm.app`
   with bundle identifier `com.aljan.helm.verify` by default.
+- Guest-side lane data lives in the VM under `/Users/admin/helm-verify/lanes/<lane>`, which survives a VM reboot;
+  `helmctl teardown <lane>` deletes it.
 - `scripts/verify/grant-tcc.sh <Helm.app>` grants Accessibility, Input Monitoring, and Screen Recording to that
   app's bundle identifier in `helm-vm`. Run it once per new VM. The grant pins the `Helm Dev` certificate, so it
   survives rebuilds.

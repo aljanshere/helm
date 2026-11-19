@@ -2,7 +2,7 @@
 # Usage: helmctl <command> [args]   Runs the verify driver inside helm-vm.
 #   launch <Helm.app> --data <dir> [--env NAME=value]...  copy the app into the VM at the same path, start it with those variables, wait for launcher.ready
 #   quit                             quit Helm Verify and report how long it took
-#   teardown <lane>                  quit Helm Verify, restore the pasteboard and appearance, close the scratch TextEdit, free the lock
+#   teardown <lane>                  quit Helm Verify, restore the pasteboard and appearance, close the scratch TextEdit, delete the lane's guest folder, free the lock
 #   snap                             Helm's process, windows, panel placement, frontmost app, and pointer screen as JSON
 #   hotkey [--type <text>] [--gap-ms <n>]  press the launcher hotkey (ctrl+opt+cmd+f19), then type <text> after n ms
 #   key <combo> [--into <bundle id>] press keys such as esc or opt+e; into Helm's panel unless --into names the frontmost app
@@ -21,7 +21,7 @@
 #   perf cmdk --n <count>            ⌘K to the ⌘K panel on screen, p50 and p95 over <count> opens, as JSON
 #   perf idle --seconds <n>          phys_footprint, CPU percent, and idle wakeups per second as JSON
 #   perf hotkey --n <count>          hotkey to panel on screen, p50 and p95 over <count> opens, as JSON
-#   perf keystroke --script <file>   type each line into the panel (copied to the VM's /tmp), p50 and p95 keystroke_render_ms
+#   perf keystroke --script <file>   type each line into the panel (copied into the VM), p50 and p95 keystroke_render_ms
 #   perf settings --n <count>        ⌘, in the launcher to the Settings window on screen, p50 and p95 over <count> opens
 #   perf window --hotkey <combo> --n <count>  the hotkey to the Helm window it shows (such as opt+n for notes) on screen, after one untimed open
 #   appearance dark|light           set the system appearance; teardown puts back the one the lane started with
@@ -34,7 +34,7 @@
 #   drag <x1> <y1> <x2> <y2>         press on a Helm window, move in steps, and release, such as a drag to reorder in Settings
 #   swatch <RRGGBB> <x> <y> [--seconds <n>]  show a solid 160-point sRGB square at global top-left x,y from this process for n s (default 120); run it in the background
 #   windows                          every on-screen window with its owner process name, as JSON
-#   open-docs <n>                    open n blank TextEdit documents, /tmp/helm-verify/scratch2.txt and on; teardown deletes them
+#   open-docs <n>                    open n blank TextEdit documents, scratch2.txt and on in the guest root; teardown deletes them
 #   caret                            the focused field's frame and its field editor's rect for the selection, as JSON
 #   perf sampler --n <count>         with the launcher hidden: hotkey, type "pick color", ↵ to the loupe on screen, then Esc; p50 and p95 over <count> picks
 #   hid mapping                      every keyboard service's UserKeyMapping from hidutil, in hex, and how many are Helm's Caps Lock to F18
@@ -48,10 +48,14 @@ lane=${HELM_LANE:-}
 if [ "${1:-}" = "teardown" ]; then
   lane=${2:?usage: helmctl teardown <lane>}
   trap '"$dir/lock.sh" release "$lane" || exit 1' EXIT
+  # The name becomes a path that teardown deletes in the guest, so it must stay one plain folder name.
+  [[ "$lane" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "helmctl: lane '$lane' is not a plain name" >&2; exit 1; }
 fi
 # snap is the read-only doctor check other lanes run while they wait, so it must not keep the holder's lock alive.
 [ "${1:-}" = snap ] || "$dir/lock.sh" renew "$lane"
+source "$dir/guest-root.sh"
 bin=/tmp/helm-verify/bin
+guest_bin=$guest_root/bin
 sources=("$dir"/helmctl.swift "$dir"/Helmctl*.swift "$dir"/HelmctlKit/*.swift "$dir/../../Sources/HelmCore/KeyCombo.swift")
 hash=$(cat "${sources[@]}" | shasum -a 256 | cut -d ' ' -f 1)
 if [ "$(cat "$bin/helmctl.hash" 2> /dev/null)" != "$hash" ]; then
@@ -66,8 +70,8 @@ quote() (
   LC_ALL=C
   printf %q "$1"
 )
-if [ "$(guest "cat $bin/helmctl.hash 2> /dev/null" || true)" != "$hash" ]; then
-  tar -C "$bin" -cf - helmctl helmctl.hash | guest "mkdir -p $bin && tar -C $bin -xf -"
+if [ "$(guest "cat $guest_bin/helmctl.hash 2> /dev/null" || true)" != "$hash" ]; then
+  tar -C "$bin" -cf - helmctl helmctl.hash | guest "mkdir -p $guest_bin && tar -C $guest_bin -xf -"
 fi
 if [ "${1:-}" = "launch" ] && [ -d "${2:-}" ]; then
   app=$(cd "$2" && pwd)
@@ -78,15 +82,19 @@ quoted=""
 previous=""
 for arg in "$@"; do
   if [ "$previous" = "--script" ] && [ -f "$arg" ]; then
-    script=/tmp/helm-verify/scripts/$(basename "$arg")
-    guest "mkdir -p /tmp/helm-verify/scripts && cat > $(quote "$script")" < "$arg"
+    script=$guest_root/scripts/$(basename "$arg")
+    guest "mkdir -p $guest_root/scripts && cat > $(quote "$script")" < "$arg"
     arg=$script
   fi
   quoted+=" $(quote "$arg")"
   previous=$arg
 done
 status=0
-guest "$bin/helmctl$quoted" || status=$?
+guest "$guest_bin/helmctl$quoted" || status=$?
+# The guest root survives a reboot, so the lane's folder stays until its teardown deletes it.
+if [ "${1:-}" = "teardown" ]; then
+  guest "rm -rf $(quote "$guest_root/lanes/$lane")" || status=$?
+fi
 if [ "$status" = 0 ] && [ "${1:-}" = "shot" ]; then
   mkdir -p "$(dirname "$2")"
   guest "cat $(quote "$2")" > "$2"

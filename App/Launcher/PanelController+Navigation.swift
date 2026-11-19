@@ -46,7 +46,7 @@ extension PanelController {
             return true
         }
         guard let screen = quicklinkScreen(for: command) ?? fileScreen(for: command) ?? snippetScreen(for: command)
-            ?? clipboardScreen(for: command)
+            ?? menuItemsScreen(for: command) ?? clipboardScreen(for: command)
         else {
             log.error("command.open unknown command=\(command.raw, privacy: .public)")
             return false
@@ -96,7 +96,7 @@ extension PanelController {
         popped.content.view.removeFromSuperview()
         header.field.stringValue = text
         if let list = navigation.top?.content as? ListScreenController {
-            list.filter(text, keeping: list.results.selectedItem?.id)
+            list.filter(text, keeping: list.results.pickedItem)
         }
         showTop()
         log.notice("screen.popped depth=\(self.navigation.screens.count)")

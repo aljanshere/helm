@@ -278,9 +278,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 extension AppDelegate {
     private func exitIfAlreadyRunning(_ bundleIdentifier: String) {
-        let ownPID = ProcessInfo.processInfo.processIdentifier
         let others = NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier)
-            .filter { $0.processIdentifier != ownPID }
+            .filter { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }
         guard others.isEmpty else {
             appLog.notice("already running, exiting")
             exit(0)
@@ -294,7 +293,7 @@ extension AppDelegate {
             """)
     }
 
-    /// Loads the emoji index and draws one emoji, so the first grid open waits for neither JSON nor font fallback.
+    /// Loads the emoji index and draws one emoji, so the first grid open waits on neither the JSON nor the font.
     private func warmEmoji() {
         Task.detached(priority: .utility) { _ = EmojiCommands.index }
         let image = NSImage(size: NSSize(width: 40, height: 40), flipped: false) { rect in

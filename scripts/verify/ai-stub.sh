@@ -1,13 +1,15 @@
 #!/bin/bash
 # Usage: ai-stub.sh start [ai-stub flags] | stop | log
 # Builds scripts/verify/ai-stub.swift on the host, copies it into the test VM ($HELM_VM, else helm-vm), and runs it
-# there on 127.0.0.1 in the background, logging to /tmp/helm-verify/ai-stub.log. `start` replaces a running stub.
-# It also copies claude-stub.sh to /tmp/helm-verify/bin. Launch Helm with
-# `--env HELM_AI_BASE_URL=http://127.0.0.1:8765 --env HELM_CLAUDE_BIN=/tmp/helm-verify/bin/claude-stub.sh`.
+# there on 127.0.0.1 in the background, logging to ai-stub.log in the guest root (guest-root.sh).
+# `start` replaces a running stub. It also copies claude-stub.sh to the guest root's bin. Launch Helm with
+# `--env HELM_AI_BASE_URL=http://127.0.0.1:8765 --env HELM_CLAUDE_BIN=/Users/admin/helm-verify/bin/claude-stub.sh`.
 set -euo pipefail
 dir=$(cd "$(dirname "$0")" && pwd)
+source "$dir/guest-root.sh"
 bin=/tmp/helm-verify/bin
-log=/tmp/helm-verify/ai-stub.log
+guest_bin=$guest_root/bin
+log=$guest_root/ai-stub.log
 guest() { "$dir/vmssh" -- "$@"; }
 case "${1:-}" in
   start)
@@ -19,10 +21,10 @@ case "${1:-}" in
       echo "$hash" > "$bin/ai-stub.hash"
     fi
     cp "$dir/claude-stub.sh" "$bin/claude-stub.sh"
-    tar -C "$bin" -cf - ai-stub claude-stub.sh | guest "mkdir -p $bin && tar -C $bin -xf -"
+    tar -C "$bin" -cf - ai-stub claude-stub.sh | guest "mkdir -p $guest_bin && tar -C $guest_bin -xf -"
     quoted=""
     for arg in "$@"; do quoted+=" $(printf '%q' "$arg")"; done
-    guest "pkill -x ai-stub || true; nohup $bin/ai-stub$quoted > $log 2>&1 < /dev/null & sleep 1; cat $log"
+    guest "pkill -x ai-stub || true; nohup $guest_bin/ai-stub$quoted > $log 2>&1 < /dev/null & sleep 1; cat $log"
     ;;
   stop) guest "pkill -x ai-stub || true" ;;
   log) guest "cat $log" ;;

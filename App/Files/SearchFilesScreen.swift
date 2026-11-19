@@ -3,7 +3,7 @@ import HelmCore
 import os
 
 /// Each keystroke starts a new Spotlight query, which stops the one before it. Rows show only for the newest query.
-final class SearchFilesScreen: ListScreenController {
+final class SearchFilesScreen: ListScreenController, PanelShowObserver {
     private let spotlight = SpotlightQuery()
     private let perfLog = Logger(subsystem: "com.aljan.helm", category: "perf")
     private var generation = 0

@@ -7,7 +7,7 @@ The recipes come from the merged H01 to H05 live lanes in `docs/plan.md`. Only t
 ## Baseline preconditions
 
 - You hold the lock (`scripts/verify/lock.sh acquire <lane>`), and the VM is up (`scripts/verify/vm up`).
-- Helm Verify was launched by this run with `helmctl launch /tmp/helm-verify/<sha>/Helm.app --data /tmp/helm-verify/<sha>/<lane>`, a fresh data folder.
+- Helm Verify was launched by this run with `helmctl launch /tmp/helm-verify/<sha>/Helm.app --data /Users/admin/helm-verify/lanes/<lane>/data`, a fresh data folder.
 - TextEdit is frontmost with the scratch document, and the launcher panel is hidden.
 - `helmctl snap` lists one Helm process.
 - Never drive a Helm that another lane started.
@@ -45,4 +45,5 @@ Each feature file starts with an H1 and one paragraph on the user-visible behavi
 - [Color picker and typed colors](./color.md) covers the inline Color row, copying its hex, Pick Color with the loupe, and `helmctl swatch`.
 - [System commands](./system-commands.md) covers the ten system commands, their confirm alerts, appearance, mute, and hotkeys.
 - [Search Files](./search-files.md) covers Spotlight file search, its actions, Quick Look, the fallback, and its perf probe.
+- [Search Menu Items](./menu-search.md) covers the menu bar walk, keycaps, running an item, the target app, a hung app, and the permission screen.
 - [AI Chat](./ai-chat.md) covers Quick AI, Ask AI, streaming, chats across a relaunch, retry toasts, the Keychain key, Claude Code sessions, and the stubs.

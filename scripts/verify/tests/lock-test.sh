@@ -36,6 +36,15 @@ check "renew with no lane is refused" "$refused" yes
 HELM_LANE=d "$(dirname "$lock_sh")/helmctl" hotkey 2> "$scratch/drive.err" && refused=no || refused=yes
 check "helmctl driving as another lane is refused" "$refused" yes
 check "refused drive names the holder" "$(grep -c 'held by c, not d' "$scratch/drive.err")" 1
+# teardown deletes <guest root>/lanes/<lane> in the guest, so a name that is not one plain folder must stop it first.
+"$(dirname "$lock_sh")/helmctl" teardown '' 2> /dev/null && refused=no || refused=yes
+check "teardown refuses an empty lane" "$refused" yes
+for odd in '../c' '.' '..' 'a/b' 'a b' '-rf'; do
+  "$(dirname "$lock_sh")/helmctl" teardown "$odd" 2> "$scratch/teardown.err" && refused=no || refused=yes
+  check "teardown refuses lane '$odd'" "$refused" yes
+  check "teardown of '$odd' stops at the name check" "$(grep -c 'is not a plain name' "$scratch/teardown.err")" 1
+done
+check "refused teardowns keep the owner" "$("$lock_sh" status)" c
 
 # A crashed lane leaves no process to check, so only the idle time frees its lock.
 touch -t "$(date -v-20M +%Y%m%d%H%M)" "$HELM_VERIFY_LOCK/owner"
