@@ -82,7 +82,7 @@ struct BottomBar: View {
 
     var body: some View {
         Group {
-            if isFormatBarVisible { pill } else { counter }
+            if isFormatBarVisible && isFocused { pill } else { counter }
         }
         .frame(maxWidth: .infinity)
         .overlay(alignment: .trailing) {

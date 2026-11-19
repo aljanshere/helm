@@ -91,13 +91,16 @@ public struct ActionPanelView: View {
     }
 
     /// In AppKit coordinates: centred on the notes window with its top 88 pt below the notes window's top, under the
-    /// title row and the top-right pill (a taller panel overhangs below).
+    /// title row and the top-right pill, and shrunk to stay 8 pt inside the window's sides and bottom (its list
+    /// scrolls).
     public static func frame(for parent: NSRect, size: NSSize) -> NSRect {
-        NSRect(
-            x: parent.minX + (parent.width - size.width) / 2,
-            y: parent.maxY - 88 - size.height,
-            width: size.width,
-            height: size.height
+        let width = min(size.width, parent.width - 16)
+        let height = min(size.height, parent.height - 88 - 8)
+        return NSRect(
+            x: parent.minX + (parent.width - width) / 2,
+            y: parent.maxY - 88 - height,
+            width: width,
+            height: height
         )
     }
 

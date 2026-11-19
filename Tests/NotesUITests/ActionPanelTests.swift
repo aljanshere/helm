@@ -66,12 +66,20 @@ struct ActionPanelTests {
 
     @Test(arguments: [
         (100.0, NSRect(x: 280, y: 354, width: 320, height: 100)),
-        (354.0, NSRect(x: 280, y: 100, width: 320, height: 354)),
-        (420.0, NSRect(x: 280, y: 34, width: 320, height: 420))
+        (346.0, NSRect(x: 280, y: 108, width: 320, height: 346)),
+        (420.0, NSRect(x: 280, y: 108, width: 320, height: 346))
     ])
     func placesCentredUnderTheTitleRow(_ height: Double, _ expected: NSRect) {
-        // Notes window 680×442 at (100, 100), top at 542: the panel's top sits 88 pt below it at any height.
+        // Notes window 680×442 at (100, 100), top at 542: the panel's top sits 88 pt below it at any height, and a
+        // taller panel stops 8 pt above the window's bottom.
         let parent = NSRect(x: 100, y: 100, width: 680, height: 442)
         #expect(ActionPanelView.frame(for: parent, size: NSSize(width: 320, height: height)) == expected)
+    }
+
+    @Test func staysInsideAShortNarrowWindow() {
+        // Notes window 300×200 at (100, 100): 104 pt fit under the title row, 284 pt between the side margins.
+        let parent = NSRect(x: 100, y: 100, width: 300, height: 200)
+        let frame = ActionPanelView.frame(for: parent, size: NSSize(width: 320, height: 420))
+        #expect(frame == NSRect(x: 108, y: 108, width: 284, height: 104))
     }
 }
