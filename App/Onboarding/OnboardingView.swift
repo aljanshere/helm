@@ -81,9 +81,11 @@ struct OnboardingView: View {
         case .hotkey:
             screen("keyboard", "Pick Your Hotkey", "Press the keys that open Helm from any app.") {
                 HotkeyRecorderView(
-                    saved: hotkey(), accessibilityIdentifier: "helm.onboarding.hotkey", onSave: setHotkey
+                    saved: hotkey(), accessibilityIdentifier: "helm.onboarding.hotkey", focusesOnAppear: true,
+                    onSave: setHotkey
                 )
                 .frame(width: 220, height: 32)
+                .focusable()
             }
         case .permissions:
             screen("lock.shield", "Permissions",

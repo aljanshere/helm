@@ -5,6 +5,7 @@ import SwiftUI
 struct HotkeyRecorderView: NSViewRepresentable {
     let saved: KeyCombo?
     var accessibilityIdentifier = "helm.settings.hotkey"
+    var focusesOnAppear = false
     /// Returns why the keys were refused, such as "Used by Safari", or nil once they are saved.
     let onSave: (KeyCombo?) -> String?
 
@@ -17,6 +18,7 @@ struct HotkeyRecorderView: NSViewRepresentable {
         }
         refuse = { [unowned field] combo, reason in field.showConflict(combo, reason: reason) }
         field.setAccessibilityIdentifier(accessibilityIdentifier)
+        field.focusesOnAppear = focusesOnAppear
         return field
     }
 
@@ -29,6 +31,7 @@ final class RecorderField: NSView {
     var onEscape: (() -> Void)?
     var onEnd: (() -> Void)?
     var onKey: () -> Void = {}
+    var focusesOnAppear = false
 
     private let onSave: (KeyCombo?) -> Bool
     private let caps = NSStackView()
@@ -126,6 +129,16 @@ final class RecorderField: NSView {
         }
     }
 
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard focusesOnAppear else { return }
+        // SwiftUI settles its own focus after it adds the view, so the field asks on the next turn.
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            window?.makeFirstResponder(self)
+        }
+    }
+
     private func setRecording(_ recording: Bool) {
         guard recording != isRecording else { return }
         isRecording = recording
@@ -145,7 +158,10 @@ final class RecorderField: NSView {
             onEscape()
             return
         }
+        let passesOn = [KeyCombo("return"), KeyCombo("esc")].contains(combo) && model.candidate == nil
         receive(.key(combo))
+        // ↵ and Esc with no pending keys only end recording, so the window's Continue or Skip button takes them too.
+        if passesOn { _ = window?.performKeyEquivalent(with: event) }
     }
 
     /// ⌘ keys arrive here before `keyDown`, and the main menu would take ⌘, and ⌘Q otherwise.
