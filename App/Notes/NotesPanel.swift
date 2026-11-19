@@ -47,6 +47,8 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
         // An empty unified toolbar makes the title bar 52 pt tall, so the traffic lights sit on the title's line.
         toolbar = NSToolbar()
         toolbarStyle = .unified
+        // The window sizes itself to its text, so zoom stays grey like minimize.
+        standardWindowButton(.zoomButton)?.isEnabled = false
         isMovableByWindowBackground = true
         isFloatingPanel = true
         level = .floating
