@@ -15,7 +15,9 @@ public struct ColorValue: Hashable, Sendable {
     }
 
     /// A sampled color's channels from 0 to 1. A wide-gamut channel outside that range clamps to the nearest byte.
-    public init(unitRed red: Double, green: Double, blue: Double) {
+    /// A NaN or infinite channel is no color, because `UInt8(_:)` traps on it.
+    public init?(unitRed red: Double, green: Double, blue: Double) {
+        guard red.isFinite, green.isFinite, blue.isFinite else { return nil }
         let byte = { (unit: Double) in UInt8((min(max(unit, 0), 1) * 255).rounded()) }
         self.init(red: byte(red), green: byte(green), blue: byte(blue))
     }
