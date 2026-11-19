@@ -9,7 +9,7 @@ Helm has a floating notes window. ⌥N, the Toggle Notes command, and the menu b
 - `notes-create` makes an empty note current, or keeps the current one when it is already empty.
 - `notes-search` opens Browse Notes over the window. ↵ on a row makes that note current.
 - `notes-cmdk` opens the notes action panel as a child window of the notes window.
-- `notes-float` keeps the window on screen while another app comes to the front.
+- `notes-float` keeps the window on screen while another app comes to the front; ⌥N then focuses it instead of hiding it.
 - `notes-coexist` shows the launcher above the notes window, and Esc hides only the launcher.
 
 ## How to get to it (user POV)
@@ -29,7 +29,7 @@ Preconditions:
 - **From root search.** `helmctl hotkey`, `helmctl type "toggle notes"`, `helmctl key return`. `snap` shows the `Notes` window and no launcher.
 - **Type.** With the window shown, `helmctl type hello` types into the note. `helmctl ax panel` holds the editor text.
 - **Status item.** `helmctl press helm.statusItem`, then `helmctl press "Toggle Notes"`.
-- **⌘K.** With the window shown, `helmctl key cmd+k`. `snap` shows a second, smaller layer 3 window over the bottom of `Notes`.
+- **⌘K.** With the window shown, `helmctl key cmd+k`. `snap` shows a second, smaller layer 3 window whose top sits 88 pt below the top of `Notes`.
 - **Data path.** `scripts/verify/vmssh -- "ls -l <data dir>"` lists `notes.sqlite` next to `helm.sqlite`.
 - **Perf.** `helmctl perf window --hotkey opt+n --n 20` with the window hidden. The first press is untimed, because Helm builds the window on first use.
 
