@@ -532,6 +532,18 @@ With a typed query, the sections are the inline results (**Calculator**, then **
 - **⌘Q.** ⌘Q never quits Helm. In the launcher it hides the panel as ⌘W does. In Notes, AI Chat, or Settings it closes or hides that window, as ⌘W does. **Quit Helm** in the About menu and the menu bar item has no keys, and choosing it quits as before: the Hyper mapping is removed, a running reply stops, and notes are saved.
 - **Launch at login.** `SMAppService.mainApp.register()` and `unregister()`. The switch reads `SMAppService.mainApp.status` each time the page opens, because the user can change it in System Settings.
 
+## Onboarding
+
+- **When it shows.** Once, at the first launch on a new data folder. `HelmDatabase.open` writes `show_onboarding=true` to the `settings` table only when the database had no applied migration before it opened, so a data folder from before onboarding has no row and never shows it. **Get Started**, **Skip**, the close button, ⌘W, and ⌘Q set it to `false`. Quitting Helm while it shows leaves it `true`, so the next launch shows it again. The root command **Show Onboarding** (`helm.show-onboarding`) opens it at any time. `HELM_SKIP_ONBOARDING=1` keeps it from showing at launch for that process; `helmctl launch` sets it unless the lane passes its own value.
+- **Window.** A titled `NSWindow`, 640 × 440 pt, with a hidden transparent title bar and the launcher's `PanelSurface` (`.headerView` material, 26 pt radius). Its content is SwiftUI in Inter. It counts as a regular window for the activation policy, so Helm shows a Dock icon while it is open. It hides the launcher and comes to the front as Settings does.
+- **Bottom bar.** Step dots on the left and a glass pill on the right, with no separator above them, as in the launcher. The pill holds **Skip**, **Back** (from step 2), and **Continue** with a ↵ keycap. The last step shows **Get Started ↵** and no Skip. ↵ runs Continue and Esc runs Skip [U, not measured live].
+- **Steps.** Each step has a thin SF Symbol, a 22 pt title, and a short line of text, at the same place on every step.
+  1. Welcome.
+  2. Pick Your Hotkey: the Settings launcher hotkey recorder, saved through the same path, so a combination another command holds shows "Used by <owner>" [U, not measured live in onboarding].
+  3. Permissions: one row each for Accessibility (window commands, paste, menu bar search, Hyper key) and Input Monitoring (snippet keywords). A row shows a green **Granted**, or **Open System Settings**, which opens the same Privacy & Security URL as the permission screen (on macOS 27 the "Device Control and Data Access" list). The status is read every second while the step shows. Helm uses no other permission, so Screen Recording has no row.
+  4. to 8. The tour: Clipboard History, Snippets, Window Commands, AI Chat, and Notes. Each says what the feature does and "Try it:" with the launcher hotkey's keycaps and the command to type (Clipboard History, Create Snippet, Left Half, AI Chat, Toggle Notes). Notes also shows the Toggle Notes hotkey.
+  9. You Are Ready: the launcher hotkey, and that typing "Show Onboarding" or "Settings" opens them again.
+
 ## Features
 
 ### Applications
