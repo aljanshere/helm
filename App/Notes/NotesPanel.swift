@@ -34,12 +34,12 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
         self.store = store
         self.settings = settings
         super.init(
-            // The size the window had when last hidden, or a portrait page at first use.
-            contentRect: NSRect(origin: .zero, size: settings.windowSize ?? NSSize(width: 460, height: 580)),
+            contentRect: NSRect(origin: .zero, size: Self.initialSize(saved: settings.windowSize)),
             styleMask: [.titled, .closable, .resizable, .fullSizeContentView, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
+        minSize = Self.minimumSize
         // The hidden title names the window in the window list, where helmctl finds it.
         title = "Notes"
         titleVisibility = .hidden
@@ -83,6 +83,20 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
             }
         }
         updateFocus()
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.saveFrame() }
+        }
+    }
+
+    /// The title row, about two lines and the bottom bar (the auto-size floor), and the actions panel's width.
+    static let minimumSize = NSSize(width: ActionPanelView.width + 16, height: 128)
+
+    /// The size the window had when last saved, or a portrait page at first use, never under the minimum.
+    private static func initialSize(saved: NSSize?) -> NSSize {
+        let size = saved ?? NSSize(width: 460, height: 580)
+        return NSSize(width: max(size.width, minimumSize.width), height: max(size.height, minimumSize.height))
     }
 
     override var canBecomeKey: Bool { true }
@@ -124,9 +138,14 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
         store.commitEditorEdit()
         Task { _ = await store.flushForCriticalTransition() }
         orderOut(nil)
+        saveFrame()
+        log.notice("notes.hidden")
+    }
+
+    /// On hide, on resize end and on quit, so a quit while the window shows keeps its place and size.
+    private func saveFrame() {
         settings.windowOrigin = NSPoint(x: frame.minX, y: frame.maxY)
         settings.windowSize = frame.size
-        log.notice("notes.hidden")
     }
 
     /// Create Note: a new empty note, or the current note when it is already empty.
@@ -174,6 +193,10 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
 
     func windowDidResize(_ notification: Notification) {
         autoSizer.windowDidResize()
+    }
+
+    func windowDidEndLiveResize(_ notification: Notification) {
+        saveFrame()
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {

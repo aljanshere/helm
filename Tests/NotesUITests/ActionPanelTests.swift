@@ -76,10 +76,28 @@ struct ActionPanelTests {
         #expect(ActionPanelView.frame(for: parent, size: NSSize(width: 320, height: height)) == expected)
     }
 
-    @Test func staysInsideAShortNarrowWindow() {
-        // Notes window 300×200 at (100, 100): 104 pt fit under the title row, 284 pt between the side margins.
-        let parent = NSRect(x: 100, y: 100, width: 300, height: 200)
+    @Test func staysInsideANarrowWindow() {
+        // Notes window 300×442 at (100, 100): 284 pt fit between the side margins.
+        let parent = NSRect(x: 100, y: 100, width: 300, height: 442)
         let frame = ActionPanelView.frame(for: parent, size: NSSize(width: 320, height: 420))
-        #expect(frame == NSRect(x: 108, y: 108, width: 284, height: 104))
+        #expect(frame == NSRect(x: 108, y: 108, width: 284, height: 346))
+    }
+
+    @Test(arguments: [
+        (1.0, NSRect(x: 280, y: -100, width: 320, height: 240)),
+        (1.2, NSRect(x: 280, y: -148, width: 320, height: 288))
+    ])
+    func keepsFiveRowsAndHangsBelowAShortWindow(_ zoom: Double, _ expected: NSRect) {
+        // Auto-size's 128 pt floor at (100, 100), top at 228: only 32 pt fit under the title row, so the panel keeps
+        // its search field and five rows and hangs below the window.
+        let parent = NSRect(x: 100, y: 100, width: 680, height: 128)
+        let size = NSSize(width: 320, height: 420)
+        #expect(ActionPanelView.frame(for: parent, size: size, zoom: zoom) == expected)
+    }
+
+    @Test func aShortListKeepsItsOwnHeightInAShortWindow() {
+        let parent = NSRect(x: 100, y: 100, width: 680, height: 128)
+        let frame = ActionPanelView.frame(for: parent, size: NSSize(width: 320, height: 100))
+        #expect(frame == NSRect(x: 280, y: 40, width: 320, height: 100))
     }
 }

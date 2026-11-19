@@ -62,8 +62,7 @@ final class NotesActionPanelWindow: NSPanel, NSWindowDelegate {
         model.notesWindow = parent
         // Lays the new view out now so its height is reported before the frame is placed.
         contentView?.layoutSubtreeIfNeeded()
-        let size = NSSize(width: ActionPanelView.width * zoom, height: height * zoom)
-        setFrame(ActionPanelView.frame(for: parent.frame, size: size), display: false)
+        setFrame(placement(over: parent), display: false)
         guard !isVisible else { return }
         isShowing = true
         parent.addChildWindow(self, ordered: .above)
@@ -120,8 +119,14 @@ final class NotesActionPanelWindow: NSPanel, NSWindowDelegate {
     }
 
     private func fitHeight() {
-        let height = height * zoom
-        guard isVisible, frame.height != height else { return }
-        setFrame(NSRect(x: frame.minX, y: frame.maxY - height, width: frame.width, height: height), display: true)
+        guard isVisible, let parent else { return }
+        let placement = placement(over: parent)
+        guard frame != placement else { return }
+        setFrame(placement, display: true)
+    }
+
+    private func placement(over parent: NSWindow) -> NSRect {
+        let size = NSSize(width: ActionPanelView.width * zoom, height: height * zoom)
+        return ActionPanelView.frame(for: parent.frame, size: size, zoom: zoom)
     }
 }

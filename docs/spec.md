@@ -604,7 +604,7 @@ The notes window is the one place where a whole window's content is SwiftUI (`No
 
 The notes window stays with Aljan while he works in other apps. It is a non-activating `NSPanel` at level `.floating` with `hidesOnDeactivate = false` and collection behavior `.canJoinAllSpaces`, `.fullScreenAuxiliary`, and `.canJoinAllApplications`, so clicking another app, a browser, a full-screen app, or another Space never hides it [V, helm-vm2]. Only Esc (with the default Escape setting), ⌘W, ⌘Q, the close button, and Toggle Notes hide it. Toggle Notes (⌥N, root search, the menu bar item) hides the window only while it is focused, meaning the window or its ⌘K panel, popover, or sheet has the keyboard. A window on screen but unfocused comes back to the keyboard instead [V, helm-vm2].
 
-The window opens as a 460 × 580 point portrait page at first use, empty or not. The user resizes it freely, and hiding it saves its size with its position in `notes.sqlite`, so the next show and the next launch reuse both [V]. Window auto-sizing, which fits the height to the text between 128 and 860 points, stays as the "Enable Window Auto-Sizing" action and is off by default.
+The window opens as a 460 × 580 point portrait page at first use, empty or not. The user resizes it down to 336 × 128 points (the title row, about two lines, and the bottom bar). Hiding it, ending a resize, and quitting Helm save its size with its position in `notes.sqlite`, so the next show and the next launch reuse both [V]. Window auto-sizing, which fits the height to the text between 128 and 860 points, stays as the "Enable Window Auto-Sizing" action and is off by default.
 
 Layout, top to bottom:
 
@@ -613,7 +613,7 @@ Layout, top to bottom:
 - **Bottom bar.** The character count (a click switches to words) in the center. At the bottom right, a round glass button shows the format bar, a glass pill with heading, text style, link, inline code, code block, quote, and list. The editor has no images, so the format bar has no image button.
 - **Unfocused**, the window keeps only the title, the text, and the count. The traffic lights, the top pill, the format bar, and its toggle hide, and the title drops to 60% opacity. The format bar comes back with the focus when it was on.
 
-The actions panel and Browse Notes open as a 320-point-wide child window centered on the notes window, with the top edge 88 points below the window's top, under the title row. The panel stays 8 points inside the window's sides and bottom, and its list scrolls when the window is shorter. While the panel has the keyboard, the notes window still draws as key, so its traffic lights stay colored. The actions panel's search field reads "Search for actions…". Browse Notes has a "Search for notes…" field, and the selected row shows pin and delete buttons.
+The actions panel and Browse Notes open as a 320-point-wide child window centered on the notes window, with the top edge 88 points below the window's top, under the title row. The panel stays 8 points inside the window's sides and bottom, and its list scrolls when the window is shorter. It never gets shorter than its search field and five rows (240 points × zoom): in a window too short for that, it hangs below the window. While the panel has the keyboard, the notes window still draws as key, so its traffic lights stay colored. The actions panel's search field reads "Search for actions…". Browse Notes has a "Search for notes…" field, and the selected row shows pin and delete buttons.
 
 ### Calculator
 

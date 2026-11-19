@@ -78,6 +78,8 @@ public final class ActionPanelModel {
 public struct ActionPanelView: View {
     public static let width: CGFloat = 320
     public static let maxHeight: CGFloat = 420
+    /// The search field, the list's padding and five 36 pt rows.
+    public static let minHeight: CGFloat = MenuList.searchHeight + 16 + 5 * 36
 
     let model: ActionPanelModel
     let store: NoteStore
@@ -92,10 +94,10 @@ public struct ActionPanelView: View {
 
     /// In AppKit coordinates: centred on the notes window with its top 88 pt below the notes window's top, under the
     /// title row and the top-right pill, and shrunk to stay 8 pt inside the window's sides and bottom (its list
-    /// scrolls).
-    public static func frame(for parent: NSRect, size: NSSize) -> NSRect {
+    /// scrolls). It never shrinks below `minHeight` (× zoom): in a shorter window it hangs below the bottom.
+    public static func frame(for parent: NSRect, size: NSSize, zoom: CGFloat = 1) -> NSRect {
         let width = min(size.width, parent.width - 16)
-        let height = min(size.height, parent.height - 88 - 8)
+        let height = min(size.height, max(parent.height - 88 - 8, minHeight * zoom))
         return NSRect(
             x: parent.minX + (parent.width - width) / 2,
             y: parent.maxY - 88 - height,
