@@ -41,7 +41,6 @@ Each row lists the plan PR that builds it.
 - Script commands, calendar, focus sessions, dictation, Apple Shortcuts, cloud sync, accounts, and telemetry.
 - Custom themes, Theme Studio, Interface Size, and compact window mode.
 - The "screen with active window" and "primary screen" presentation modes. Helm always opens on the screen under the mouse.
-- Window dragging and remembered window positions.
 - Search history on ↑ at the list edge, ⌘1 to ⌘9 number hotkeys, and auto-switching the input source.
 - File results inside root search. Files live in the Search Files command.
 - Clipboard OCR, window layouts, snippet and quicklink import, and a quicklink library.
@@ -278,7 +277,7 @@ All values are points at zoom 1.
 | `level` | `.modalPanel` (8), set after `isFloatingPanel` |
 | `collectionBehavior` | `[.transient, .ignoresCycle, .canJoinAllApplications]` |
 | `tabbingMode` | `.disallowed` |
-| `isMovable`, `isMovableByWindowBackground` | `false`, `false` |
+| `isMovable`, `isMovableByWindowBackground` | `false`, `false` (Helm moves the panel itself, see Drag and remembered place) |
 | Title bar | `titleVisibility = .hidden`, `titlebarAppearsTransparent = true`, traffic-light buttons hidden |
 | `animationBehavior` | `.none` |
 | `isOpaque`, `backgroundColor` | `false`, `.clear` |
@@ -388,12 +387,23 @@ A built-in command's icon is a white SF Symbol on a 22 by 22 tile with radius 6,
 1. The hotkey handler runs on the main thread. If the panel is visible and key, it hides the panel instead (toggle).
 2. Helm records where the keyboard was: its own key window, such as the floating notes window, or else the frontmost application, skipping its own process. Hiding the panel and paste actions return there.
 3. Helm resolves the screen under the mouse with `NSMouseInRect(NSEvent.mouseLocation, screen.frame, false)`. If no screen matches, it uses the first screen.
-4. Helm sets the frame. The window is 750 by 475. It is centered horizontally on `screen.frame`. The top edge sits `0.27 × (screen.frame.height − 475)` points below `screen.frame.maxY`, rounded. This gives 137 points on a 1512 by 982 screen and 163 points on a 1920 by 1080 screen [V live]. The notch safe area is not subtracted [V live]. On a screen shorter than 855 points the gap is `0.46 × (height − 475)` [I, from code].
+4. Helm sets the frame. If the panel was dragged on this screen before, it opens at that place (see Drag and remembered place). Otherwise the window is 750 by 475. It is centered horizontally on `screen.frame`. The top edge sits `0.27 × (screen.frame.height − 475)` points below `screen.frame.maxY`, rounded. This gives 137 points on a 1512 by 982 screen and 163 points on a 1920 by 1080 screen [V live]. The notch safe area is not subtracted [V live]. On a screen shorter than 855 points the gap is `0.46 × (height − 475)` [I, from code].
 5. Helm sets `ignoresMouseEvents = false` and `alphaValue = 1`, then calls `makeKeyAndOrderFront(nil)`. It never calls `NSApp.activate`. The previous app keeps the menu bar.
 6. The search field becomes first responder with its text selected.
 7. Helm cancels the pop-to-root timer.
 
 The panel is built once at launch and kept ordered out at alpha 0, so showing it does no layout work beyond the frame change. Keys typed right after the hotkey reach the search field because the panel becomes key inside the hotkey handler, before the next event is read [I, H01]. Keys that arrive less than about 5 ms after the hotkey reach the previous app instead [V, 2026-11-18]. No human types that fast. Catching them needs an always-on key tap, which waits for H17 ([#3](https://github.com/aljanshere/helm/issues/3), closed).
+
+### Drag and remembered place
+
+- A mouse-down in the search bar (the top 64 points) or the bottom bar (the bottom 44 points) moves the panel, unless the point is on something that takes a click: a button, an editable or selectable text field, a text view, a list row, or a grid item. Images, labels, and empty list space below the rows move the panel.
+- `LauncherPanel.sendEvent` catches that mouse-down and Helm follows the pointer with its own event loop until the button comes up, so the window stays `isMovable = false`.
+- While dragging, a borderless window at level `.floating` draws the vertical and horizontal center lines of the screen under the pointer, behind the panel. A line is drawn at 35 % accent color, and at full accent color while the panel's center sits on it.
+- When the panel's center comes within 8 points of a center line, it snaps onto it.
+- The panel always stays fully inside the screen's `visibleFrame`, so the menu bar and the Dock never cover it. A panel larger than that keeps its top and left edges in.
+- On release, Helm saves the place for that screen in the `settings` table, key `panel_positions`: a JSON object from the display UUID (`CGDisplayCreateUUIDFromDisplayID`) to the panel's top-left corner as a distance from the screen's top-left corner. It survives relaunch, and a screen that moves in the arrangement keeps its place. A screen with no saved place opens the panel at the default place. A saved place is clamped into the screen on each open, so a screen that got smaller still shows the whole panel.
+- The root command **Reset Panel Position** (`helm.reset-panel-position`) deletes every saved place and, when the panel shows, animates it back to the default place and shows the toast "Panel Position Reset".
+- The pure math (`PanelFrame.frame(for:visible:saved:)`, `offset(of:on:)`, `clamped(_:to:)`, `dragged(_:screen:visible:)`) lives in `HelmCore`.
 
 ### Hide triggers
 

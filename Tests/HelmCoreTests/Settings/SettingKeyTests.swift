@@ -1,3 +1,4 @@
+import CoreGraphics
 import GRDB
 import Testing
 @testable import HelmCore
@@ -23,11 +24,13 @@ struct SettingKeyTests {
         try store.set(KeyCombo("ctrl+opt+cmd+f18"), for: .launcherHotkey)
         try store.set(false, for: .showMenuBarIcon)
         try store.set(5, for: .popToRootTimeout)
+        try store.set(["display-a": CGPoint(x: 12, y: 40.5)], for: .panelPositions)
 
         let reopened = try SettingsStore(database)
         #expect(reopened.value(.launcherHotkey) == KeyCombo("ctrl+opt+cmd+f18"))
         #expect(reopened.value(.showMenuBarIcon) == false)
         #expect(reopened.value(.popToRootTimeout) == 5)
+        #expect(reopened.value(.panelPositions) == ["display-a": CGPoint(x: 12, y: 40.5)])
     }
 
     @Test func aClearedHotkeyStaysClearedRatherThanTheDefault() throws {
@@ -56,7 +59,8 @@ struct SettingKeyTests {
     }
 
     @Test(arguments: [
-        ("launcher_hotkey", "cmd+nope"), ("show_menu_bar_icon", "maybe"), ("pop_to_root_timeout", "7")
+        ("launcher_hotkey", "cmd+nope"), ("show_menu_bar_icon", "maybe"), ("pop_to_root_timeout", "7"),
+        ("panel_positions", "[1, 2]")
     ])
     func aCorruptValueReadsAsTheDefault(_ key: String, _ value: String) throws {
         try database.write { db in
@@ -66,5 +70,6 @@ struct SettingKeyTests {
         #expect(store.value(.launcherHotkey) == KeyCombo("opt+space"))
         #expect(store.value(.showMenuBarIcon) == true)
         #expect(store.value(.popToRootTimeout) == 90)
+        #expect(store.value(.panelPositions).isEmpty)
     }
 }
