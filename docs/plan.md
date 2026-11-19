@@ -304,7 +304,7 @@ Tests alone are not sufficient verification. A PR is verified only when its unit
 
 **Build.**
 
-- [ ] Before coding, measure the target ⌘K panel and HUD with `helmctl ax app` and `helmctl snap`, with the operator's OK. Record the search field position, the HUD position, and the HUD duration in the trail and in `docs/spec.md`.
+- [ ] Before coding, measure the target ⌘K panel and HUD with `helmctl ax app <bundle id>` and `helmctl snap`, with the operator's OK. Record the search field position, the HUD position, and the HUD duration in the trail and in `docs/spec.md`.
 - [ ] `ActionPanelWindow` is a child `NSPanel`, 350 wide, at most 280 high, radius 18, with its bottom-right corner 8 points inside the launcher's bottom-right corner.
 - [ ] `ActionFilter` filters fuzzily and flattens sections while a filter is typed.
 - [ ] `ShortcutTable` holds every shortcut in the spec's keyboard table. The panel and the search field read it.
@@ -763,7 +763,7 @@ Tests alone are not sufficient verification. A PR is verified only when its unit
 **Files.**
 
 - [ ] Edit `Package.swift` to add the targets `NotesCore`, `NotesUI`, `NotesCoreTests`, and `NotesUITests`, and swift-markdown 0.9.0.
-- [ ] Create `Sources/NotesCore/**`, `Sources/NotesUI/**`, `Tests/NotesCoreTests/**`, and `Tests/NotesUITests/**` from the same paths in the standalone notes app.
+- [ ] Create `Sources/NotesCore/**`, `Sources/NotesUI/**`, `Tests/NotesCoreTests/**`, and `Tests/NotesUITests/**` from the standalone notes app's Swift package (Appendix D). Its `Sources/*Core`, `Sources/*UI`, `Tests/*CoreTests`, and `Tests/*UITests` folders map one-to-one to `NotesCore`, `NotesUI`, `NotesCoreTests`, and `NotesUITests`.
 - [ ] Create `App/Notes/NotesPanel.swift`, `App/Notes/NotesActionPanelWindow.swift`, `App/Notes/WindowAutoSizer.swift`, and `App/Notes/EditMenu.swift`, ported from the standalone notes app's `App/` folder.
 - [ ] Create `App/Notes/NotesCommands.swift`.
 - [ ] Edit `Sources/NotesCore/Database.swift`, `Sources/NotesUI/SettingsView.swift`, and `Sources/NotesCore/Settings.swift`.
@@ -1540,7 +1540,7 @@ Read before editing:
 - `/Users/aljan/Developer/lab/launcher-research/community.md` for builder pitfalls (IME, Spaces, clipboard privacy, idle leaks).
 - The public-docs notes in the same folder for documented feature behavior.
 - `/Users/aljan/Developer/lab/launcher-research/named-projects.md` (Tinycast's architecture and ranker) and `other-launchers.md` (panel and clipboard patterns).
-- The standalone notes app's folder under `/Users/aljan/Developer/lab/` for H10.
+- The standalone notes app's Swift package for H10. It is the one folder under `/Users/aljan/Developer/lab/`, other than Helm, that has a `Package.swift` and a `Sources/*UI` folder (`ls -d /Users/aljan/Developer/lab/*/Sources/*UI`). The Tauri notes folder next to it is not it.
 - `/tmp/helm-proto/` for the driver method and the prototypes.
 
 Run `/Users/aljan/.claude/plugins/cache/cursor-plugins/pstack/0.15.36/skills/how/SKILL.md` before H01, H02, H12, H17, H18, and H19, because each crosses several functions with a new design. Run `/Users/aljan/.claude/plugins/cache/cursor-plugins/pstack/0.15.36/skills/interrogate/SKILL.md` on the H02 ranker, the H17 key mapping lifecycle, and the H19 expansion path.
