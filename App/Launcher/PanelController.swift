@@ -4,8 +4,6 @@ import os
 
 @MainActor
 final class PanelController: NSObject, NSWindowDelegate {
-    private static let visitDelay: TimeInterval = 0.1
-
     let panel = LauncherPanel()
     var surface: NSView { panel.surface }
     let header = SearchHeader()
@@ -386,21 +384,5 @@ extension PanelController {
         default:
             runPreferenceAction(itemAction, on: item)
         }
-    }
-
-    func open(_ item: RootItem, _ app: AppRecord, recordsVisit: Bool = true) {
-        let term = rootSearchTerm
-        Task { [weak self, log] in
-            do {
-                try await NSWorkspace.shared.openApplication(at: app.url, configuration: .init())
-            } catch {
-                log.error("open \(app.url.path, privacy: .public) failed: \(error, privacy: .public)")
-                return
-            }
-            guard recordsVisit else { return }
-            try? await Task.sleep(for: .seconds(Self.visitDelay))
-            self?.recordVisit(item.id, term: term)
-        }
-        send(.commandRan(closesWindow: true, at: Date()))
     }
 }
