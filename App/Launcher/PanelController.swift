@@ -17,6 +17,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     let actionList = ActionPanelViewController()
     let confirmAlert = ConfirmAlert()
     let hud = HUDWindow()
+    let guides = GuideLinesWindow()
     let quickLook = QuickLook()
     let log = Logger(subsystem: "com.aljan.helm", category: "panel")
     let perfLog = Logger(subsystem: "com.aljan.helm", category: "perf")
@@ -31,7 +32,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     var onSnippetsChange: () -> Void = {}
     let hotkeys: HotkeyCenter
     var onNotesCommand: (NotesCommand) -> Void = { _ in }
-    private let settings: SettingsStore
+    let settings: SettingsStore
     private let policy: ActivationPolicy
     var frecency: [ItemID: FrecencyRecord]
     private(set) var apps: [RootItem] = []
@@ -68,6 +69,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         surface.layoutSubtreeIfNeeded()
         panel.delegate = self
         panel.onShortcut = { [unowned self] shortcut in handle(shortcut) }
+        panel.onDrag = { [unowned self] in dragPanel() }
         actionPanel.contentViewController = actionList
         actionPanel.delegate = self
         actionPanel.onKeys = { [unowned self] keys in handleActionPanelKeys(keys) }
@@ -173,7 +175,7 @@ final class PanelController: NSObject, NSWindowDelegate {
 
     private func show() {
         if let target = PasteService.currentTarget() { pasteTarget = target }
-        guard let screen = PanelFrame.screen(under: NSEvent.mouseLocation, in: NSScreen.screens.map(\.frame)) else {
+        guard let screen = NSScreen.under(NSEvent.mouseLocation) else {
             log.error("panel.show failed: no screen")
             return
         }
@@ -181,7 +183,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         // key and hide. Over Helm's own active Settings window the panel keeps the regular policy.
         let overOtherApp = !NSApp.isActive
         policy.update { $0.panelShows = overOtherApp }
-        panel.setFrame(PanelFrame.frame(for: screen), display: false)
+        panel.setFrame(openingFrame(on: screen), display: false)
         panel.ignoresMouseEvents = false
         panel.alphaValue = 1
         panel.makeKeyAndOrderFront(nil)
