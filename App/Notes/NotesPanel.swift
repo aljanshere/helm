@@ -90,7 +90,7 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
         }
     }
 
-    /// The title row, about two lines and the bottom bar (the auto-size floor), and the actions panel's width.
+    /// The actions panel's width plus margins, and the auto-size floor. A drag by hand stops at 162 pt tall (measured).
     static let minimumSize = NSSize(width: ActionPanelView.width + 16, height: 128)
 
     /// The size the window had when last saved, or a portrait page at first use, never under the minimum.
