@@ -245,7 +245,10 @@ private final class GridCollectionView: NSCollectionView {
 
     override func mouseDown(with event: NSEvent) {
         super.mouseDown(with: event)
-        guard let path = indexPathForItem(at: convert(event.locationInWindow, from: nil)) else { return }
+        // A double click runs one action: its second press would run the cell the first one put under the pointer.
+        guard event.clickCount < 2, let path = indexPathForItem(at: convert(event.locationInWindow, from: nil)) else {
+            return
+        }
         onClick(path)
     }
 }

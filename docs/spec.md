@@ -437,7 +437,7 @@ When the panel hides, Helm schedules a pop to root. The delay starts as the time
 | ⌥↵ | Paste as plain text |
 | ↑, ↓, ⌃P, ⌃N | Previous or next row. When a scroll moved the selected row out of view, the key selects the hovered row, else the first fully visible row (↓) or the last (↑) |
 | ⌘1 to ⌘9 | Select that result, counted from the top of the list or grid, and run its primary action |
-| Click | Select the row or cell and run its primary action |
+| Click | Select the row or cell and run its primary action; a double click runs it once |
 | ←, → | Previous or next cell in a grid; elsewhere the field moves its cursor |
 | ⌘↑, ⌘↓ | Previous or next section |
 | Esc | See the Escape table |

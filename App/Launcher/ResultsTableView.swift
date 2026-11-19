@@ -141,9 +141,12 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         return shown
     }
 
+    /// A double click runs one action: its second press would run the first row of the screen the first one pushed.
     @objc private func rowClicked() {
         let row = table.clickedRow
-        guard rows.indices.contains(row), rows[row].item != nil else { return }
+        guard (NSApp.currentEvent?.clickCount ?? 1) < 2, rows.indices.contains(row), rows[row].item != nil else {
+            return
+        }
         select(row)
         onClick()
     }
