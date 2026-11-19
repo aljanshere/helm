@@ -1,4 +1,5 @@
 import Foundation
+import UniformTypeIdentifiers
 
 public enum ClipboardKind: String, CaseIterable, Sendable {
     case text, link, color, image, file
@@ -50,4 +51,15 @@ public struct ClipboardDetail: Sendable {
     public let wordCount: Int?
     public let imageFile: URL?
     public let types: [String]
+
+    /// The picture the detail pane shows: the stored image, else the first copied file when it is an image, such
+    /// as a screenshot copied as a file.
+    public var shownImage: URL? {
+        if let imageFile { return imageFile }
+        guard types.contains(ClipboardType.fileURL), let path = preview?.split(separator: "\n").first else {
+            return nil
+        }
+        let file = URL(fileURLWithPath: String(path))
+        return UTType(filenameExtension: file.pathExtension)?.conforms(to: .image) == true ? file : nil
+    }
 }

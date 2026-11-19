@@ -5,22 +5,38 @@ import SwiftUI
 struct HotkeyRecorderView: NSViewRepresentable {
     let saved: KeyCombo?
     var accessibilityIdentifier = "helm.settings.hotkey"
-    /// Returns why the keys were refused, such as "Used by Safari", or nil once they are saved.
-    let onSave: (KeyCombo?) -> String?
+    /// Returns false when the keys were refused, so the field goes back to the saved keys.
+    let onSave: (KeyCombo?) -> Bool
+    /// Gets why the recorder stopped on keys it never takes, such as Spotlight's ⌘Space.
+    let onRefuse: (String) -> Void
 
     func makeNSView(context: Context) -> RecorderField {
-        var refuse: (KeyCombo, String) -> Void = { _, _ in }
-        let field = RecorderField(saved: saved) { combo in
-            guard let reason = onSave(combo) else { return true }
-            if let combo { refuse(combo, reason) }
-            return false
+        let field = RecorderField(saved: saved, onSave: onSave)
+        field.onRefuse = { combo in
+            onRefuse(HotkeyRefusal(recorderRefused: combo, systemShortcuts: SystemShortcuts.enabled()).message)
         }
-        refuse = { [unowned field] combo, reason in field.showConflict(combo, reason: reason) }
         field.setAccessibilityIdentifier(accessibilityIdentifier)
         return field
     }
 
-    func updateNSView(_ field: RecorderField, context: Context) {}
+    func updateNSView(_ field: RecorderField, context: Context) {
+        field.show(saved: saved)
+    }
+}
+
+/// Why the keys just recorded were refused, on a line under the recorder, which keeps showing the saved keys.
+struct HotkeyRefusalText: View {
+    let text: String?
+    let id: String
+
+    var body: some View {
+        if let text {
+            Text(text)
+                .font(.caption)
+                .foregroundStyle(.red)
+                .accessibilityIdentifier(id)
+        }
+    }
 }
 
 final class RecorderField: NSView {
@@ -29,17 +45,16 @@ final class RecorderField: NSView {
     var onEscape: (() -> Void)?
     var onEnd: (() -> Void)?
     var onKey: () -> Void = {}
+    var onRefuse: (KeyCombo) -> Void = { _ in }
 
     private let onSave: (KeyCombo?) -> Bool
     private let caps = NSStackView()
     private let placeholder = NSTextField(
         labelWithAttributedString: NSAttributedString(string: "Record Hotkey", attributes: Tokens.secondaryText)
     )
-    private let refusal = NSTextField(labelWithString: "")
     private var model: HotkeyRecorderModel
     private var saveTimer: Timer?
     private var conflict: KeyCombo?
-    private var reason: String?
     private var isRecording = false
     private var keyObservers: [NSObjectProtocol] = []
 
@@ -55,8 +70,7 @@ final class RecorderField: NSView {
         setAccessibilityLabel("Helm Hotkey")
         setAccessibilityIdentifier("helm.settings.hotkey")
         caps.spacing = 4
-        refusal.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        for view in [caps, placeholder, refusal] {
+        for view in [caps, placeholder] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
             NSLayoutConstraint.activate([
@@ -104,6 +118,7 @@ final class RecorderField: NSView {
 
     override func resignFirstResponder() -> Bool {
         needsDisplay = true
+        receive(.end)
         setRecording(false)
         return true
     }
@@ -113,7 +128,7 @@ final class RecorderField: NSView {
         keyObservers.forEach(NotificationCenter.default.removeObserver)
         keyObservers = []
         guard let newWindow else {
-            saveTimer?.invalidate()
+            receive(.end)
             setRecording(false)
             return
         }
@@ -126,16 +141,27 @@ final class RecorderField: NSView {
         }
     }
 
+    /// Counts recording fields, so one field stopping does not turn hotkeys back on while another still records.
+    private static var recordingCount = 0
+
     private func setRecording(_ recording: Bool) {
         guard recording != isRecording else { return }
         isRecording = recording
-        Self.onRecordingChange(recording)
+        Self.recordingCount += recording ? 1 : -1
+        if Self.recordingCount == (recording ? 1 : 0) { Self.onRecordingChange(recording) }
     }
 
-    /// Shows the refused keys in red, and `reason` in their place when the field has no message line of its own.
-    func showConflict(_ combo: KeyCombo, reason: String? = nil) {
+    /// Takes a hotkey saved from outside the field, such as by a reset button, unless keys are pending.
+    func show(saved: KeyCombo?) {
+        guard saved != model.saved, model.candidate == nil else { return }
+        model = HotkeyRecorderModel(saved: saved)
+        conflict = nil
+        render()
+    }
+
+    /// Shows the refused keys in red.
+    func showConflict(_ combo: KeyCombo) {
         conflict = combo
-        self.reason = reason
         render()
     }
 
@@ -162,16 +188,16 @@ final class RecorderField: NSView {
     private func receive(_ event: HotkeyRecorderModel.Event) {
         if case .key = event {
             conflict = nil
-            reason = nil
             onKey()
         }
         let previous = model.saved
         if model.receive(event, at: Date()), !onSave(model.saved) {
             model = HotkeyRecorderModel(saved: previous)
         }
+        if let refused = model.refused { onRefuse(refused) }
         saveTimer?.invalidate()
         switch event {
-        case .modifiers: break
+        case .modifiers, .end: break
         case .key, .tick: if model.candidate == nil { endRecording() }
         }
         if let saveAt = model.saveAt {
@@ -197,15 +223,11 @@ final class RecorderField: NSView {
         let shown = conflict.map { ($0.modifiers, Optional($0.keyCode)) } ?? model.shown
         var views = Keycap.caps(for: KeyCombo(keyCode: shown.1 ?? 0, modifiers: shown.0))
         if shown.1 == nil { views.removeLast() }
-        if reason != nil { views = [] }
         caps.setViews(views, in: .center)
-        refusal.attributedStringValue = NSAttributedString(string: reason ?? "", attributes: Tokens.errorText)
-        refusal.isHidden = reason == nil
-        placeholder.isHidden = !views.isEmpty || reason != nil
-        toolTip = reason
+        placeholder.isHidden = !views.isEmpty
         needsDisplay = true
         setAccessibilityValue(
-            reason ?? conflict?.description ?? model.candidate?.description ?? model.saved?.description ?? ""
+            conflict?.description ?? model.candidate?.description ?? model.saved?.description ?? ""
         )
     }
 }

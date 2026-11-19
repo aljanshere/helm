@@ -10,25 +10,41 @@ struct GeneralPage: View {
         120: "2 minutes", 180: "3 minutes"
     ]
 
-    let hotkey: KeyCombo?
+    private static let defaultHotkey = SettingKey<KeyCombo?>.launcherHotkey.defaultValue
+
     let setHotkey: (KeyCombo?) -> String?
     let setShowMenuBarIcon: (Bool) -> Void
     let setPopToRootTimeout: (Int) -> Void
+    @State var hotkey: KeyCombo?
     @State var showMenuBarIcon: Bool
     @State var popToRootTimeout: Int
     @State private var launchAtLogin = false
+    @State private var refusal: String?
 
     var body: some View {
         Form {
             LabeledContent("Helm Hotkey") {
-                HotkeyRecorderView(saved: hotkey, onSave: setHotkey)
-                    .fixedSize()
-                    // The Form aligns rows on text baselines and the AppKit recorder has none, so it centers on the
-                    // label's capitals instead of hanging from its baseline.
+                VStack(alignment: .trailing, spacing: 4) {
+                    HStack(spacing: 6) {
+                        HotkeyRecorderView(saved: hotkey, onSave: save) { refusal = $0 }
+                            .fixedSize()
+                        Button("Reset Hotkey", systemImage: "arrow.counterclockwise") {
+                            _ = save(Self.defaultHotkey)
+                        }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                        .help("Reset to \(Self.defaultHotkey?.description ?? "none")")
+                        .disabled(hotkey == Self.defaultHotkey)
+                        .accessibilityIdentifier("helm.settings.hotkey.reset")
+                    }
+                    // The Form aligns rows on text baselines and the AppKit recorder has none, so it centers on
+                    // the label's capitals instead of hanging from its baseline.
                     .alignmentGuide(.firstTextBaseline) { dimensions in
                         dimensions[VerticalAlignment.center]
                             + NSFont.systemFont(ofSize: NSFont.systemFontSize).capHeight / 2
                     }
+                    HotkeyRefusalText(text: refusal, id: "helm.settings.hotkey.message")
+                }
             }
             Toggle("Launch at Login", isOn: $launchAtLogin)
                 .accessibilityIdentifier("helm.settings.launchAtLogin")
@@ -42,12 +58,17 @@ struct GeneralPage: View {
             .accessibilityIdentifier("helm.settings.popToRootTimeout")
         }
         .formStyle(.grouped)
-        .frame(width: 800)
-        .fixedSize()
         .onAppear { launchAtLogin = SMAppService.mainApp.status == .enabled }
         .onChange(of: launchAtLogin) { _, isOn in setLaunchAtLogin(isOn) }
         .onChange(of: showMenuBarIcon) { _, isOn in setShowMenuBarIcon(isOn) }
         .onChange(of: popToRootTimeout) { _, seconds in setPopToRootTimeout(seconds) }
+    }
+
+    /// Returns false when the keys were refused, and shows why under the recorder.
+    private func save(_ combo: KeyCombo?) -> Bool {
+        refusal = setHotkey(combo)
+        if refusal == nil { hotkey = combo }
+        return refusal == nil
     }
 
     /// The user can change the login item in System Settings, so the switch shows the status macOS reports.
