@@ -258,7 +258,7 @@ public func actionMenu(_ view: String, _ ctx: ActionContext) -> ActionMenu {
             })
         ])
     default:
-        ActionMenu(sections: rootActions(ctx))
+        ActionMenu(searchPlaceholder: "Search for actions…", sections: rootActions(ctx))
     }
 }
 

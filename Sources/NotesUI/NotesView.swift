@@ -5,23 +5,36 @@ import SwiftUI
 
 private let log = Logger(subsystem: "com.aljan.helm", category: "notes")
 
+/// Whether the notes window, or a window over it (⌘K, a popover, a sheet), has the keyboard. The window's chrome
+/// (top pill, format bar toggle) shows only then; the notes window sets it.
+@MainActor @Observable
+public final class NotesWindowFocus {
+    // shortcut: one notes window, so one shared state; pass an instance if a second window appears.
+    public static let shared = NotesWindowFocus()
+    public var isFocused = false
+}
+
 public struct NotesView: View {
     let store: NoteStore
     let settings: NotesCore.Settings
-    /// The bottom bar's Link button (⌘L).
-    let onLink: () -> Void
+    /// Runs a keymap action by id: the bottom bar's Link button and the top pill's New Note.
+    let onAction: (String) -> Void
+    /// Opens an action panel view: the top pill's ⌘ (`root`) and Browse Notes (`browse`).
+    let onOpenPanel: (String) -> Void
     /// The text, note, zoom, find bar or deleted preview changed: window auto-size re-measures.
     let onContentChange: () -> Void
     private let find = FindController.shared
+    private let focus = NotesWindowFocus.shared
     @State private var isSettingsOpen = false
 
     public init(
-        store: NoteStore, settings: NotesCore.Settings, onLink: @escaping () -> Void = {},
-        onContentChange: @escaping () -> Void = {}
+        store: NoteStore, settings: NotesCore.Settings, onAction: @escaping (String) -> Void = { _ in },
+        onOpenPanel: @escaping (String) -> Void = { _ in }, onContentChange: @escaping () -> Void = {}
     ) {
         self.store = store
         self.settings = settings
-        self.onLink = onLink
+        self.onAction = onAction
+        self.onOpenPanel = onOpenPanel
         self.onContentChange = onContentChange
     }
 
@@ -39,10 +52,16 @@ public struct NotesView: View {
                 Text(Format.untitled((preview ?? store.currentNote)?.title))
                     .foregroundStyle(Theme.secondary)
                     .lineLimit(1)
-                    .padding(.horizontal, 80)
+                    .padding(.horizontal, 112)
                     .frame(maxWidth: .infinity)
                     .frame(height: NotesEditor.chromeInsets.top)
+                    .opacity(focus.isFocused ? 1 : 0.6)
                     .zoomed(by: settings)
+            }
+            .overlay(alignment: .topTrailing) {
+                if focus.isFocused {
+                    TopPill(onAction: onAction, onOpenPanel: onOpenPanel).zoomed(by: settings)
+                }
             }
             .overlay(alignment: .top) {
                 if let preview {
@@ -51,7 +70,7 @@ public struct NotesView: View {
             }
             .overlay(alignment: .bottom) {
                 if preview == nil {
-                    BottomBar(onLink: onLink).zoomed(by: settings)
+                    BottomBar(isFocused: focus.isFocused) { onAction("format-link") }.zoomed(by: settings)
                 }
             }
             .overlay(alignment: .topTrailing) {
