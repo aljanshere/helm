@@ -1,3 +1,4 @@
+import CoreGraphics
 import HelmCore
 import Testing
 
@@ -51,6 +52,12 @@ struct ListSelectionTests {
     @Test func anArrowAfterScrollingWithoutHoverLandsOnTheVisibleEdge() {
         #expect(ListSelection.arrowStart(selectionShows: false, visible: [10, 11, 12], hovered: nil, down: true) == 10)
         #expect(ListSelection.arrowStart(selectionShows: false, visible: [10, 11, 12], hovered: nil, down: false) == 12)
+    }
+
+    @Test func aCellHalfAPointPastTheEdgeStillShowsFully() {
+        let shown = CGRect(x: 0, y: 120, width: 640, height: 300)
+        #expect(ListSelection.showsFully(CGRect(x: 560.5, y: 120, width: 80, height: 80), in: shown))
+        #expect(!ListSelection.showsFully(CGRect(x: 560, y: 100, width: 80, height: 80), in: shown))
     }
 
     @Test func noRowsSelectNothing() {

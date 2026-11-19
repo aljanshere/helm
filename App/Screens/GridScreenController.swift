@@ -161,7 +161,10 @@ final class GridScreenController: NSViewController, PushedScreen, NSCollectionVi
     /// In reading order.
     private func cells(fullyIn rect: NSRect) -> [GridPosition] {
         collection.indexPathsForVisibleItems()
-            .filter { collection.layoutAttributesForItem(at: $0).map { rect.contains($0.frame) } ?? false }
+            .filter { path in
+                guard let frame = collection.layoutAttributesForItem(at: path)?.frame else { return false }
+                return ListSelection.showsFully(frame, in: rect)
+            }
             .sorted()
             .map { GridPosition(section: $0.section, item: $0.item) }
     }

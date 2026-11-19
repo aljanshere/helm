@@ -119,7 +119,8 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         let shown = shownRect
         let start = ListSelection.arrowStart(
             selectionShows: shown.intersects(table.rect(ofRow: table.selectedRow)),
-            visible: items.filter { shown.contains(table.rect(ofRow: $0)) }, hovered: hovered, down: offset > 0
+            visible: items.filter { ListSelection.showsFully(table.rect(ofRow: $0), in: shown) }, hovered: hovered,
+            down: offset > 0
         )
         select(start ?? items[min(max(current + offset, 0), items.count - 1)])
     }
