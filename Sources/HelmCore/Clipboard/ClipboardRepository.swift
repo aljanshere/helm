@@ -13,28 +13,30 @@ public final class ClipboardRepository: Sendable {
         self.imagesDirectory = imagesDirectory
     }
 
+    /// `text` and `data` come last, and representations keep a rowid, so a filter or a key lookup never reads
+    /// through a large copy's overflow pages. A WITHOUT ROWID table compares whole records while it seeks.
     static func createTables(_ db: Database) throws {
         try db.execute(sql: """
             CREATE TABLE clipboard_entries (
                 id TEXT NOT NULL PRIMARY KEY,
                 kind TEXT NOT NULL CHECK (kind IN ('text', 'link', 'color', 'image', 'file')),
                 title TEXT,
-                text TEXT,
                 source_bundle_id TEXT,
                 content_hash TEXT NOT NULL UNIQUE,
                 first_copied_at TEXT NOT NULL,
                 last_copied_at TEXT NOT NULL,
                 copy_count INTEGER NOT NULL DEFAULT 1,
-                pinned_position REAL
+                pinned_position REAL,
+                text TEXT
             ) STRICT;
             CREATE INDEX clipboard_entries_last_copied_at ON clipboard_entries(last_copied_at);
             CREATE TABLE clipboard_representations (
                 entry_id TEXT NOT NULL REFERENCES clipboard_entries(id) ON DELETE CASCADE,
                 uti TEXT NOT NULL,
-                data BLOB,
                 file_name TEXT,
+                data BLOB,
                 PRIMARY KEY (entry_id, uti)
-            ) STRICT, WITHOUT ROWID;
+            ) STRICT;
             CREATE VIRTUAL TABLE clipboard_fts USING fts5(text, content='clipboard_entries', content_rowid='rowid');
             INSERT INTO clipboard_fts(clipboard_fts, rank) VALUES ('secure-delete', 1);
             CREATE TRIGGER clipboard_entries_insert AFTER INSERT ON clipboard_entries BEGIN

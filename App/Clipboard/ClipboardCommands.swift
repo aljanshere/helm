@@ -77,17 +77,20 @@ extension PanelController {
         }
     }
 
+    /// The write runs off the main thread, because deleting a large copy frees and zeroes thousands of pages.
     private func change(
         _ clipboard: ClipboardRepository, _ screen: ClipboardHistoryScreen,
-        _ body: (ClipboardRepository) throws -> Void
+        _ body: @escaping @Sendable (ClipboardRepository) throws -> Void
     ) {
-        do {
-            try body(clipboard)
-        } catch {
-            ClipboardCommands.log.error("clipboard.change failed: \(error, privacy: .public)")
-            toast.show("Failed to Change Entry", style: .failure)
+        Task { [weak self, weak screen] in
+            do {
+                try await Task.detached { try body(clipboard) }.value
+            } catch {
+                ClipboardCommands.log.error("clipboard.change failed: \(error, privacy: .public)")
+                self?.toast.show("Failed to Change Entry", style: .failure)
+            }
+            screen?.reload()
         }
-        screen.reload()
     }
 
     private func confirmDeleteAll(_ clipboard: ClipboardRepository, _ screen: ClipboardHistoryScreen) {
@@ -97,8 +100,10 @@ extension PanelController {
         }
         confirmAlert.onConfirm = { [unowned self] in
             dismissAlert()
-            change(clipboard, screen) { _ = try $0.deleteAllUnpinned() }
-            ClipboardCommands.log.notice("clipboard.deleted_all")
+            change(clipboard, screen) {
+                _ = try $0.deleteAllUnpinned()
+                ClipboardCommands.log.notice("clipboard.deleted_all")
+            }
         }
         confirmAlert.show(
             title: "Delete All Entries", message: "Pinned entries stay. This cannot be undone.",
@@ -142,7 +147,9 @@ extension PanelController {
                     .value
                 let types = Set(items.flatMap(\.keys).map(\.rawValue)).sorted().joined(separator: ",")
                 ClipboardCommands.log.notice("clipboard.paste types=\(types, privacy: .public)")
-                if await PasteService.paste(items, into: target) { try clipboard.touch(entry.id) }
+                if await PasteService.paste(items, into: target) {
+                    try await Task.detached { try clipboard.touch(entry.id) }.value
+                }
             } catch {
                 ClipboardCommands.log.error("clipboard.paste failed: \(error, privacy: .public)")
             }
