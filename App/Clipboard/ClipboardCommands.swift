@@ -63,7 +63,8 @@ extension PanelController {
            !AlertKeyGate(shownAt: panel.shownAt).admits(pressedAt: event.timestamp, isRepeat: event.isARepeat) {
             return
         }
-        guard let clipboard, let screen = navigation.top?.content as? ClipboardHistoryScreen else { return }
+        guard let clipboard, let screen = navigation.top?.content as? ClipboardHistoryScreen, !screen.isChanging
+        else { return }
         switch ClipboardAction(rawValue: action.id) {
         case .paste: pasteClipboardEntry(entry, plainText: false)
         case .pastePlainText: pasteClipboardEntry(entry, plainText: true)
@@ -82,6 +83,7 @@ extension PanelController {
         _ clipboard: ClipboardRepository, _ screen: ClipboardHistoryScreen,
         _ body: @escaping @Sendable (ClipboardRepository) throws -> Void
     ) {
+        screen.isChanging = true
         Task { [weak self, weak screen] in
             do {
                 try await Task.detached { try body(clipboard) }.value
@@ -89,6 +91,7 @@ extension PanelController {
                 ClipboardCommands.log.error("clipboard.change failed: \(error, privacy: .public)")
                 self?.toast.show("Failed to Change Entry", style: .failure)
             }
+            screen?.isChanging = false
             screen?.reload()
         }
     }

@@ -16,6 +16,8 @@ final class ClipboardHistoryScreen: ListScreenController {
     private var searchText = ""
     private var kind: ClipboardKind?
     private var detailGeneration = 0
+    /// True from a pin or delete until the list reloads, so a fast ↵ or ⌃X never acts on a row being deleted.
+    var isChanging = false
 
     init(repository: ClipboardRepository) {
         self.repository = repository
