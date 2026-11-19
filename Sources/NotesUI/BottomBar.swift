@@ -56,6 +56,8 @@ struct BottomBar: View {
     static let formatBarVisibleKey = "notes-format-bar-visible"
     static let counterModeKey = "notes-counter-mode"
 
+    /// The format bar toggle shows only while the notes window has the keyboard.
+    let isFocused: Bool
     let onLink: () -> Void
 
     @AppStorage(BottomBar.formatBarVisibleKey) private var isFormatBarVisible = false
@@ -84,18 +86,7 @@ struct BottomBar: View {
         }
         .frame(maxWidth: .infinity)
         .overlay(alignment: .trailing) {
-            Button {
-                Self.toggleFormatBar()
-                focusEditor()
-            } label: {
-                Image(systemName: isFormatBarVisible ? "xmark.circle.fill" : "textformat")
-                    .frame(width: 32, height: 32)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .glassEffect(.regular.interactive(), in: .circle)
-            .focusable(false)
-            .help(Self.help(isFormatBarVisible ? "Hide Format Buttons" : "Show Format Buttons", .toggleFormatBar))
+            if isFocused { formatBarToggle }
         }
         .frame(height: 32)
         .padding([.horizontal, .bottom], 8)
@@ -105,6 +96,21 @@ struct BottomBar: View {
         .onChange(of: counterMode) {
             if let textView = state.textView { state.update(textView) }
         }
+    }
+
+    private var formatBarToggle: some View {
+        Button {
+            Self.toggleFormatBar()
+            focusEditor()
+        } label: {
+            Image(systemName: isFormatBarVisible ? "xmark.circle.fill" : "textformat")
+                .frame(width: 32, height: 32)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: .circle)
+        .focusable(false)
+        .help(Self.help(isFormatBarVisible ? "Hide Format Buttons" : "Show Format Buttons", .toggleFormatBar))
     }
 
     private var counter: some View {

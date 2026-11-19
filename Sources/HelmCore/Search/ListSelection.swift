@@ -1,3 +1,5 @@
+import CoreGraphics
+
 /// The selected row of a result list. It follows the top row until the user moves it, so rows that arrive late
 /// never leave ↵ on a weaker row. After the user moves it, it stays on the user's row while that row is listed.
 public struct ListSelection: Equatable, Sendable {
@@ -15,5 +17,19 @@ public struct ListSelection: Equatable, Sendable {
 
     public mutating func userMoved(to row: ItemID?) {
         picked = row
+    }
+
+    /// Where an arrow press lands while the user scrolled the selected row fully out of view: on the hovered row, else
+    /// on the first fully visible row going down or the last going up. Nil while any part of the selection shows, so
+    /// the press moves from it as usual. `visible` lists the fully visible rows from the top.
+    public static func arrowStart<Row>(selectionShows: Bool, visible: [Row], hovered: Row?, down: Bool) -> Row? {
+        guard !selectionShows, !visible.isEmpty else { return nil }
+        return hovered ?? (down ? visible.first : visible.last)
+    }
+
+    /// Whether a row or cell counts as fully visible for `arrowStart`. Layout can leave a frame up to a point past the
+    /// visible rect, as the last grid column's half point is, and that frame still shows to the eye.
+    public static func showsFully(_ frame: CGRect, in shown: CGRect) -> Bool {
+        shown.insetBy(dx: -1, dy: -1).contains(frame)
     }
 }

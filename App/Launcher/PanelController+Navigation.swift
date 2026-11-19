@@ -7,6 +7,13 @@ extension PanelController {
         return (top as? ListScreenController)?.results
     }
 
+    /// ⌘1 to ⌘9 select that result of the list or grid on top, then run ↵ on it.
+    func openResult(number: Int) -> Bool {
+        let grid = navigation.top?.content as? GridScreenController
+        guard activeList?.select(number: number) ?? grid?.select(number: number) ?? false else { return false }
+        return handle(.primaryAction)
+    }
+
     var rootSearchTerm: String {
         navigation.top == nil ? header.field.stringValue : ""
     }
@@ -89,7 +96,10 @@ extension PanelController {
             screen.view.trailingAnchor.constraint(equalTo: surface.trailingAnchor),
             screen.view.bottomAnchor.constraint(equalTo: surface.bottomAnchor)
         ])
-        if let list = screen as? ListScreenController { list.filter("") }
+        if let list = screen as? ListScreenController {
+            list.results.onClick = { [unowned self] in _ = handle(.primaryAction) }
+            list.filter("")
+        }
         showTop()
         panel.displayIfNeeded()
         guard let event = NSApp.currentEvent, event.type == .keyDown else { return }

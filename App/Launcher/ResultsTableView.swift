@@ -22,8 +22,20 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     /// Root search shows at most one Color row, so one view serves every query.
     private lazy var colorRow = ColorRowView()
     var onSelectionChange: () -> Void = {}
+    /// A click on a row selects it, then runs this as ↵ would.
+    var onClick: () -> Void = {}
     private var isReloading = false
     private var selection = ListSelection()
+    /// The one row under the pointer. Rows never track the pointer themselves: a row that scrolls or hides away
+    /// from under a still pointer gets no exit event, which left several rows lit at once.
+    private var hoveredRow: Int? {
+        didSet {
+            guard hoveredRow != oldValue else { return }
+            for row in [oldValue, hoveredRow].compactMap(\.self) where row < table.numberOfRows {
+                (table.rowView(atRow: row, makeIfNecessary: false) as? ListRowView)?.isHovered = row == hoveredRow
+            }
+        }
+    }
 
     init() {
         super.init(frame: .zero)
@@ -41,7 +53,16 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         table.dataSource = self
         table.delegate = self
         table.setAccessibilityIdentifier("helm.results")
+        table.target = self
+        table.action = #selector(rowClicked)
         documentView = table
+        addTrackingArea(NSTrackingArea(
+            rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self
+        ))
+        contentView.postsBoundsChangedNotifications = true
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(contentScrolled), name: NSView.boundsDidChangeNotification, object: contentView
+        )
         drawsBackground = false
         hasVerticalScroller = true
         scrollerStyle = .overlay
@@ -68,6 +89,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         // reloadData can move the selection to the first row before the kept item is selected again, so the reload
         // reports one change at the end, and only for another item.
         isReloading = true
+        hoveredRow = nil
         table.reloadData()
         let shown = selection.show(rows.compactMap(\.item?.id), keeping: kept)
         select(rows.firstIndex { shown != nil && $0.item?.id == shown })
@@ -91,7 +113,90 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     func moveSelection(by offset: Int) {
         let items = rows.indices.filter { rows[$0].item != nil }
         guard let current = items.firstIndex(of: table.selectedRow) else { return }
-        select(items[min(max(current + offset, 0), items.count - 1)])
+        let hovered = hoveredRow
+        // The key takes over from the pointer, so the hover goes before the selection scrolls under a still pointer.
+        hoveredRow = nil
+        let shown = shownRect
+        let start = ListSelection.arrowStart(
+            selectionShows: shown.intersects(table.rect(ofRow: table.selectedRow)),
+            visible: items.filter { ListSelection.showsFully(table.rect(ofRow: $0), in: shown) }, hovered: hovered,
+            down: offset > 0
+        )
+        select(start ?? items[min(max(current + offset, 0), items.count - 1)])
+    }
+
+    /// ⌘1 to ⌘9: selects the result with that number, counted from the top. Returns false when there is none.
+    func select(number: Int) -> Bool {
+        let items = rows.indices.filter { rows[$0].item != nil }
+        guard items.indices.contains(number - 1) else { return false }
+        select(items[number - 1])
+        return true
+    }
+
+    /// The table's visible rect, less the insets the header gap and footer pills cover.
+    private var shownRect: NSRect {
+        var shown = contentView.documentVisibleRect
+        shown.origin.y += contentInsets.top
+        shown.size.height -= contentInsets.top + contentInsets.bottom
+        return shown
+    }
+
+    /// A double click runs one action: its second press would run the first row of the screen the first one pushed.
+    @objc private func rowClicked() {
+        let row = table.clickedRow
+        guard (NSApp.currentEvent?.clickCount ?? 1) < 2, rows.indices.contains(row), rows[row].item != nil else {
+            return
+        }
+        select(row)
+        onClick()
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        updateHover()
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        updateHover()
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        hoveredRow = nil
+    }
+
+    override func scrollWheel(with event: NSEvent) {
+        super.scrollWheel(with: event)
+        updateHover()
+    }
+
+    /// Smooth and momentum scrolling move the rows after the wheel event, so the hover follows each bounds change
+    /// while the pointer hovers the list.
+    @objc private func contentScrolled() {
+        if hoveredRow != nil { updateHover() }
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        NotificationCenter.default.removeObserver(self, name: NSWindow.didResignKeyNotification, object: nil)
+        guard let window else { return }
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(windowResignedKey), name: NSWindow.didResignKeyNotification, object: window
+        )
+    }
+
+    /// A hidden panel gets no exit event, so the hover would still show when the panel opens again.
+    @objc private func windowResignedKey() {
+        hoveredRow = nil
+    }
+
+    private func updateHover() {
+        guard let window else { return }
+        let location = window.mouseLocationOutsideOfEventStream
+        guard bounds.contains(convert(location, from: nil)) else {
+            hoveredRow = nil
+            return
+        }
+        let row = table.row(at: table.convert(location, from: nil))
+        hoveredRow = rows.indices.contains(row) && rows[row].item != nil ? row : nil
     }
 
     func moveSection(by offset: Int) {
@@ -146,6 +251,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
             if case .calculator(let result) = item.kind {
                 let view = spareCalculatorRows.popLast() ?? CalculatorRowView()
                 view.configure(expression: item.title, result: result)
+                view.isHovered = row == hoveredRow
                 return view
             }
             if case .color(let color) = item.kind {
@@ -155,6 +261,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
             let view = spareRows.popLast() ?? ResultRowView()
             view.configure(item, preferences: preferences[item.id])
             view.showsRunning = isRunning(item)
+            view.isHovered = row == hoveredRow
             return view
         }
     }

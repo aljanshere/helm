@@ -50,7 +50,7 @@ Aljan checks multi-screen behavior by hand on his own Mac.
   Every other `helmctl` call but `snap` runs as `HELM_LANE=<lane> scripts/verify/helmctl ...` and fails unless
   that lane holds the lock.
 - `scripts/verify/helmctl <command>` runs the driver inside `helm-vm`: `launch <app> --data <dir>`, `quit`,
-  `teardown <lane>`, `snap`, `hotkey`, `key`, `type`, `click`, `warp`, `activate`, `ax panel`, `ax app`, `shot`,
+  `teardown <lane>`, `snap`, `hotkey`, `key`, `type`, `click`, `move`, `scroll`, `warp`, `activate`, `ax panel`, `ax app`, `shot`,
   `pb get`, `pb set <text>`, `watch <ax id> --key <combo>`, `perf idle --seconds <n>`, `perf hotkey --n <count>`,
   `perf keystroke --script <file>`, `perf cmdk --n <count>`, `perf push --n <count>`, `perf argfocus --n <count>`,
   `watch panel --key <combo>`, `drag <x1> <y1> <x2> <y2>`,
