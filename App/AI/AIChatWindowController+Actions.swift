@@ -64,11 +64,14 @@ extension AIChatWindowController {
         }
         actionList.onClose = { [unowned self] in closeActionPanel() }
         actionPanel.onKeys = { [unowned self] keys in
-            if keys == KeyCombo("cmd+k") || keys == KeyCombo("cmd+w") {
+            if ["cmd+k", "cmd+w", "cmd+q"].compactMap(KeyCombo.init).contains(keys) {
                 closeActionPanel()
                 return true
             }
-            return runShortcut(keys)
+            if runShortcut(keys) { return true }
+            // Any other ⌘ key goes on to the menu (⌘N, ⌘,) with the list closed, so typing never lands in its search.
+            if keys.modifiers.contains(.cmd), !MainMenu.editKeys.contains(keys) { closeActionPanel() }
+            return false
         }
         let height = actionList.show(actionSections(for: selected))
         // The list is centered on the window, above the input bar, and shrinks toward it as the search filters.
