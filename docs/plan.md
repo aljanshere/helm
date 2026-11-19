@@ -797,7 +797,7 @@ Tests alone are not sufficient verification. A PR is verified only when its unit
 - [ ] Lane 3. Post ⌥N twice. Save `h10-hotkey.log`. Pass when the notes window shows, then hides.
 - [ ] Lane 4. Run Create Note. Save `h10-create.png`. Pass when an empty note is current.
 - [ ] Lane 5. Run Search Notes, select the `hello` note, and press ↵. Save `h10-search.png`. Pass when the notes window shows that note.
-- [ ] Lane 6. Show the notes window, then `helmctl activate com.apple.TextEdit`. Save `h10-floats.png`. Pass when the notes window stays on screen.
+- [ ] Lane 6. Show the notes window, then `helmctl activate com.apple.TextEdit`. Save `h10-floats.png`. Pass when the notes window stays on screen, and a following ⌥N keeps it on screen and focuses it.
 - [ ] Lane 7. Press ⌘K in the notes window. Save `h10-notes-cmdk.png`. Pass when the notes action panel shows as its child.
 - [ ] Lane 8. Use the status item's **Toggle Notes**. Save `h10-status-item.log`. Pass when the window toggles.
 - [ ] Lane 9. List the data folders after lane 2. Save `h10-data-path.log`. Pass when `notes.sqlite` is under the lane's data folder and the standalone notes app's `notes.sqlite` has an unchanged modification date.

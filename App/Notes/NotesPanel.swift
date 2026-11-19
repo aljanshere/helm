@@ -1,4 +1,5 @@
 import AppKit
+import HelmCore
 import os
 import NotesCore
 import NotesUI
@@ -42,19 +43,25 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
         title = "Notes"
         titleVisibility = .hidden
         titlebarAppearsTransparent = true
+        // An empty unified toolbar makes the title bar 52 pt tall, so the traffic lights sit on the title's line.
+        toolbar = NSToolbar()
+        toolbarStyle = .unified
         isMovableByWindowBackground = true
         isFloatingPanel = true
         level = .floating
-        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        // Every Space, over full-screen apps, and in every app's Stage Manager set: it stays while the user works.
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .canJoinAllApplications]
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
         backgroundColor = .clear
         isOpaque = false
         delegate = self
 
-        let host = NSHostingView(rootView: NotesView(store: store, settings: settings) { [weak self] in
+        let host = NSHostingView(rootView: NotesView(store: store, settings: settings) { [weak self] id in
             guard let self else { return }
-            Keymap.runAction("format-link", keymap)
+            Keymap.runAction(id, keymap)
+        } onOpenPanel: { [weak self] view in
+            self?.keymap.onOpenPanel(view)
         } onContentChange: { [weak self] in
             self?.autoSizer.scheduleFit()
         })
@@ -67,20 +74,43 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
         } else {
             center()
         }
+
+        // Any window's key change can move the keyboard into or out of the notes window or a window over it.
+        for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.updateFocus() }
+            }
+        }
+        updateFocus()
     }
 
     override var canBecomeKey: Bool { true }
+
+    /// The notes window, or its ⌘K panel, popover or sheet, has the keyboard.
+    private var isFocused: Bool {
+        guard let key = NSApp.keyWindow else { return false }
+        return key === self || key.parent === self || key.sheetParent === self
+    }
+
+    /// Unfocused, the window shows only its title, text and count: no traffic lights, top pill or format toggle.
+    private func updateFocus() {
+        let focused = isFocused
+        for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+            standardWindowButton(button)?.isHidden = !focused
+        }
+        NotesWindowFocus.shared.isFocused = focused
+    }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         Keymap.handle(event, keymap) || super.performKeyEquivalent(with: event)
     }
 
     func toggle() {
-        guard !isVisible else {
-            hide()
+        guard NotesHotkey.togglesToHide(isVisible: isVisible, isFocused: isFocused) else {
+            show()
             return
         }
-        show()
+        hide()
     }
 
     func show() {

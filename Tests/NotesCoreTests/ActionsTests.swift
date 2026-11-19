@@ -83,6 +83,10 @@ struct ActionsTests {
         #expect(action("delete", ctx())?.destructive == true)
     }
 
+    @Test func rootMenuSearchesForActions() {
+        #expect(actionMenu("root", ctx()).searchPlaceholder == "Search for actions…")
+    }
+
     @Test func formatSubmenu() {
         let menu = actionMenu("format", ctx())
         #expect(menu.searchPlaceholder == "Search for actions...")
