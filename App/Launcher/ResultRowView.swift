@@ -1,15 +1,13 @@
 import AppKit
 import HelmCore
 
-final class ResultRowView: NSTableRowView {
+final class ResultRowView: ListRowView {
     private let icon = SymbolImageView()
     private let runningDot = RunningDot()
     private let title = NSTextField(labelWithString: "")
     private let subtitle = NSTextField(labelWithString: "")
     private let typeLabel = NSTextField(labelWithString: "")
-    private let fill = CALayer()
     private var iconURL: URL?
-    private var isHovered = false
     // The badge and keycaps are added on first use, so the rows of items with neither lay out as before H05.
     private var badge: AliasBadge?
     private var hotkeyCaps: NSStackView?
@@ -22,12 +20,8 @@ final class ResultRowView: NSTableRowView {
         equalTo: title.trailingAnchor, constant: Tokens.rowIconGap
     )
 
-    init() {
-        super.init(frame: .zero)
-        wantsLayer = true
-        fill.cornerRadius = Tokens.rowRadius
-        fill.cornerCurve = .continuous
-        layer?.addSublayer(fill)
+    override init() {
+        super.init()
         icon.imageScaling = .scaleProportionallyUpOrDown
         title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         subtitle.setContentCompressionResistancePriority(.defaultLow - 1, for: .horizontal)
@@ -109,8 +103,6 @@ final class ResultRowView: NSTableRowView {
     }
 
     func configure(_ item: RootItem, preferences: ItemPreferences?) {
-        isHovered = false
-        updateFill(fading: false)
         title.attributedStringValue = NSAttributedString(string: item.title, attributes: Tokens.bodyText)
         let alias = preferences?.alias
         if badge?.alias != alias, badge != nil || alias != nil {
@@ -151,55 +143,16 @@ final class ResultRowView: NSTableRowView {
     }
 
     override var isSelected: Bool {
-        didSet {
-            updateFill(fading: false)
-            hotkeyCaps?.isHidden = !isSelected || hotkey == nil
-        }
+        didSet { hotkeyCaps?.isHidden = !isSelected || hotkey == nil }
     }
 
     override func layout() {
         super.layout()
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        fill.frame = bounds
-        CATransaction.commit()
         guard let badge, !badge.isHidden else { return }
         badge.frame = NSRect(
             x: title.frame.maxX + Tokens.rowPadding, y: ((bounds.height - AliasBadge.height) / 2).rounded(),
             width: badge.width, height: AliasBadge.height
         )
-    }
-
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        trackingAreas.forEach(removeTrackingArea)
-        addTrackingArea(NSTrackingArea(
-            rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self
-        ))
-    }
-
-    override func mouseEntered(with event: NSEvent) {
-        isHovered = true
-        updateFill(fading: false)
-    }
-
-    override func mouseExited(with event: NSEvent) {
-        isHovered = false
-        updateFill(fading: true)
-    }
-
-    override func viewDidChangeEffectiveAppearance() {
-        super.viewDidChangeEffectiveAppearance()
-        updateFill(fading: false)
-    }
-
-    private func updateFill(fading: Bool) {
-        let color = isSelected ? Tokens.selection10 : isHovered ? Tokens.selection5 : .clear
-        CATransaction.begin()
-        CATransaction.setAnimationDuration(fading ? 0.07 : 0)
-        CATransaction.setDisableActions(!fading)
-        effectiveAppearance.performAsCurrentDrawingAppearance { fill.backgroundColor = color.cgColor }
-        CATransaction.commit()
     }
 }
 

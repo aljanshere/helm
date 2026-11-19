@@ -1,0 +1,51 @@
+import AppKit
+
+/// A result row's rounded fill: `selection10` when selected, `selection5` while `ResultsTableView` hovers it.
+class ListRowView: NSTableRowView {
+    private let fill = CALayer()
+
+    /// Set only by `ResultsTableView`, which keeps one hovered row for the whole list.
+    var isHovered = false {
+        didSet {
+            guard isHovered != oldValue else { return }
+            updateFill(fading: !isHovered)
+        }
+    }
+
+    init() {
+        super.init(frame: .zero)
+        wantsLayer = true
+        fill.cornerRadius = Tokens.rowRadius
+        fill.cornerCurve = .continuous
+        layer?.addSublayer(fill)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override var isSelected: Bool {
+        didSet { updateFill(fading: false) }
+    }
+
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        fill.frame = bounds
+        CATransaction.commit()
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateFill(fading: false)
+    }
+
+    private func updateFill(fading: Bool) {
+        let color = isSelected ? Tokens.selection10 : isHovered ? Tokens.selection5 : .clear
+        CATransaction.begin()
+        CATransaction.setAnimationDuration(fading ? 0.07 : 0)
+        CATransaction.setDisableActions(!fading)
+        effectiveAppearance.performAsCurrentDrawingAppearance { fill.backgroundColor = color.cgColor }
+        CATransaction.commit()
+    }
+}

@@ -102,10 +102,11 @@ func type(_ options: Options) {
 }
 
 /// The hit test reads app layers up to the panel's, because system overlays above it (Notification Center's) let
-/// clicks through.
+/// clicks through. `dclick` posts a double click: a second press with click state 2, 80 ms after the first.
 func click(_ options: Options) {
+    let presses: Int64 = options.words.first == "dclick" ? 2 : 1
     guard options.words.count == 3, let left = Double(options.words[1]), let top = Double(options.words[2]) else {
-        fail("usage: helmctl click <x> <y>")
+        fail("usage: helmctl click|dclick <x> <y>")
     }
     let point = CGPoint(x: left, y: top)
     guard let hit = windowRecords(.optionOnScreenOnly).first(where: {
@@ -118,11 +119,14 @@ func click(_ options: Options) {
              "or a swatch")
     }
     let before = panelOnScreen(pid)
-    for type in [CGEventType.leftMouseDown, .leftMouseUp] {
-        let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)
-        // A text field or a dropdown ignores a press whose click count is 0.
-        event?.setIntegerValueField(.mouseEventClickState, value: 1)
-        event?.post(tap: .cghidEventTap)
+    for state in 1...presses {
+        if state > 1 { Thread.sleep(forTimeInterval: 0.08) }
+        for type in [CGEventType.leftMouseDown, .leftMouseUp] {
+            let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)
+            // A text field or a dropdown ignores a press whose click count is 0.
+            event?.setIntegerValueField(.mouseEventClickState, value: state)
+            event?.post(tap: .cghidEventTap)
+        }
     }
     let changedMS = waitForPanelChange(pid, from: before, timeout: 1)
     emit(["clicked_window": json(hit), "panel_visible": panelOnScreen(pid), "changed_ms": changedMS ?? NSNull(),
@@ -156,6 +160,38 @@ func drag(_ options: Options) {
     Thread.sleep(forTimeInterval: 0.3 + options.gap)
     mouse(.leftMouseUp, at: target)
     emit(["dragged_window": json(hit), "from": [from.x, from.y], "to": [target.x, target.y]])
+}
+
+/// Moves the pointer to the point in small mouse-moved steps, so hover tracking sees each step as a user's move would.
+func move(_ options: Options) {
+    let numbers = options.words.dropFirst().compactMap(Double.init)
+    guard options.words.count == 3, numbers.count == 2 else { fail("usage: helmctl move <x> <y>") }
+    let target = CGPoint(x: numbers[0], y: numbers[1])
+    let start = CGEvent(source: nil)?.location ?? target
+    let steps = 10
+    for step in 1...steps {
+        let fraction = Double(step) / Double(steps)
+        CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: CGPoint(
+            x: start.x + (target.x - start.x) * fraction, y: start.y + (target.y - start.y) * fraction
+        ), mouseButton: .left)?.post(tap: .cghidEventTap)
+        Thread.sleep(forTimeInterval: 0.01)
+    }
+    Thread.sleep(forTimeInterval: 0.1)
+    emit(["mouse": mouseJSON()])
+}
+
+/// Posts <lines> one-line wheel steps at the pointer; a positive count shows later rows, as a swipe up does.
+func scroll(_ options: Options) {
+    guard options.words.count == 2, let lines = Int32(options.words[1]), lines != 0 else {
+        fail("usage: helmctl scroll <lines>")
+    }
+    for _ in 0..<abs(lines) {
+        CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: lines > 0 ? -1 : 1, wheel2: 0,
+                wheel3: 0)?.post(tap: .cghidEventTap)
+        Thread.sleep(forTimeInterval: 0.02)
+    }
+    Thread.sleep(forTimeInterval: 0.3)
+    emit(["scrolled_lines": lines, "mouse": mouseJSON()])
 }
 
 func warp(_ options: Options) {
