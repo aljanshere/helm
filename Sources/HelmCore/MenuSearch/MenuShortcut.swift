@@ -12,6 +12,9 @@ public struct MenuShortcut: Equatable, Sendable {
         (.control, .ctrl), (.option, .opt), (.shift, .shift)
     ]
 
+    /// The Fn bit, which `AXMenuItemModifiers` does not name, as on Window › Center.
+    static let function = AXMenuItemModifiers(rawValue: 1 << 4)
+
     private static let modifierGlyphs: [(modifier: Modifiers, glyph: String)] = [
         (.ctrl, "⌃"), (.opt, "⌥"), (.shift, "⇧"), (.cmd, "⌘")
     ]
@@ -69,8 +72,11 @@ public struct MenuShortcut: Equatable, Sendable {
         for entry in Self.modifierMap where modifiers.contains(entry.ax) {
             modifierSet.insert(entry.modifier)
         }
-        keycaps = Self.modifierGlyphs.filter { modifierSet.contains($0.modifier) }.map(\.glyph) + [key]
-        let comboName = resolvedGlyph.map { Self.glyphKeys[$0] } ?? char?.lowercased()
+        let hasFunction = modifiers.contains(Self.function)
+        keycaps = (hasFunction ? ["fn"] : []) + Self.modifierGlyphs.filter { modifierSet.contains($0.modifier) }
+            .map(\.glyph) + [key]
+        // `KeyCombo` has no Fn modifier.
+        let comboName = hasFunction ? nil : resolvedGlyph.map { Self.glyphKeys[$0] } ?? char?.lowercased()
         combo = comboName.flatMap { KeyCombo.keyCodes[$0] }.map { KeyCombo(keyCode: $0, modifiers: modifierSet) }
     }
 

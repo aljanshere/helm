@@ -32,6 +32,13 @@ struct MenuShortcutTests {
         #expect(Self.text(char: "F", modifiers: [.noCommand, .control]) == "ctrl+f")
     }
 
+    /// Window › Center reports modifiers 28: Control, no Command, and the Fn bit.
+    @Test func fnBitLeadsTheKeycapsAndHasNoCombo() {
+        let center = AXMenuItemModifiers(rawValue: 28)
+        #expect(Self.caps(char: "C", modifiers: center) == "fn ⌃ C")
+        #expect(Self.text(char: "C", modifiers: center) == nil)
+    }
+
     @Test(arguments: [
         (0x17, "cmd+delete"), (0x64, "cmd+left"), (0x65, "cmd+right"), (0x68, "cmd+up"), (0x6A, "cmd+down"),
         (0x0B, "cmd+return"), (0x1B, "cmd+esc"), (0x09, "cmd+space"), (0x02, "cmd+tab"),
