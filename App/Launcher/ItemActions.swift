@@ -66,6 +66,8 @@ enum ItemAction: String {
             return [ActionSection(title: item.title, actions: SnippetActions.actions)]
         case .clipboard(let entry):
             return [ActionSection(title: item.title, actions: ClipboardAction.actions(for: entry))]
+        case .window:
+            return [ActionSection(title: item.title, actions: WindowActions.actions)]
         case .color:
             // A typed color is no saved item, so it has nothing to configure or rank.
             return [ActionSection(title: item.title, actions: [open.action(title: "Copy Hex")])]

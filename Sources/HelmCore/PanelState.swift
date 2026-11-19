@@ -34,13 +34,17 @@ public enum PanelEvent: Equatable, Sendable {
     case commandRan(closesWindow: Bool, at: Date)
     /// A command that shows one of Helm's own windows, such as notes or Settings, which takes the keyboard.
     case helmWindowOpened(at: Date)
+    /// Switch to Window on a window of the app `pid`, which gets the keyboard.
+    case windowChosen(pid: pid_t, at: Date)
     case timerFired
 
-    /// A resign already sent the keyboard where the user wanted, and a Helm window takes it on purpose.
-    var leavesFocusWhereItWent: Bool {
+    /// Where the keyboard goes when this event hides the panel. A resign already sent it where the user wanted, and a
+    /// Helm window takes it on purpose.
+    var focusOnHide: PanelEffect? {
         switch self {
-        case .resignedKey, .helmWindowOpened: true
-        default: false
+        case .resignedKey, .helmWindowOpened: nil
+        case .windowChosen(let pid, _): .focusApp(pid)
+        default: .handFocusBack
         }
     }
 }
@@ -49,6 +53,8 @@ public enum PanelEffect: Equatable, Sendable {
     case show, hide, clearSearch, popToRoot, popScreen
     /// Give the keyboard back to where it was before the panel showed, because a floating Helm window would take it.
     case handFocusBack
+    /// Give the keyboard to the app `pid`, for the same reason.
+    case focusApp(pid_t)
     case scheduleTimer(Date), cancelTimer
 }
 
@@ -60,7 +66,7 @@ extension PanelState {
                 delay = min(delay, Self.maximumPopToRootDelayAfterAction)
             }
             let popAt = now.addingTimeInterval(max(delay, Self.minimumPopToRootDelayAtRoot))
-            let focus: [PanelEffect] = event.leavesFocusWhereItWent ? [] : [.handFocusBack]
+            let focus = event.focusOnHide.map { [$0] } ?? []
             return (.hidden(popToRootAt: popAt), [.hide] + focus + [.scheduleTimer(popAt)])
         }
         switch (self, event) {
@@ -78,7 +84,8 @@ extension PanelState {
             return (self, navigation == .root ? [] : [.popScreen])
         case (.shown, .close(.immediate, _)):
             return (.hidden(popToRootAt: nil), [.hide, .handFocusBack, .popToRoot])
-        case (.shown, .commandRan(closesWindow: true, let now)), (.shown, .helmWindowOpened(let now)):
+        case (.shown, .commandRan(closesWindow: true, let now)), (.shown, .helmWindowOpened(let now)),
+             (.shown, .windowChosen(_, let now)):
             return hide(at: now, actionRanAt: now)
         case (.shown, .commandRan(closesWindow: false, let now)):
             return (.shown(actionRanAt: now), [])

@@ -1,25 +1,7 @@
 import AppKit
 import HelmCore
 
-private let visitDelay: TimeInterval = 0.1
-
 extension PanelController {
-    func open(_ item: RootItem, _ app: AppRecord, recordsVisit: Bool = true) {
-        let term = rootSearchTerm
-        Task { [weak self, log] in
-            do {
-                try await NSWorkspace.shared.openApplication(at: app.url, configuration: .init())
-            } catch {
-                log.error("open \(app.url.path, privacy: .public) failed: \(error, privacy: .public)")
-                return
-            }
-            guard recordsVisit else { return }
-            try? await Task.sleep(for: .seconds(visitDelay))
-            self?.recordVisit(item.id, term: term)
-        }
-        send(.commandRan(closesWindow: true, at: Date()))
-    }
-
     func resetRanking(_ item: ItemID) {
         closeActionPanel()
         send(.commandRan(closesWindow: false, at: Date()))
@@ -62,5 +44,23 @@ extension PanelController {
                 log.error("frecency.save failed item=\(item.raw, privacy: .public): \(error, privacy: .public)")
             }
         }
+    }
+
+    private static let visitDelay: TimeInterval = 0.1
+
+    func open(_ item: RootItem, _ app: AppRecord, recordsVisit: Bool = true) {
+        let term = rootSearchTerm
+        Task { [weak self, log] in
+            do {
+                try await NSWorkspace.shared.openApplication(at: app.url, configuration: .init())
+            } catch {
+                log.error("open \(app.url.path, privacy: .public) failed: \(error, privacy: .public)")
+                return
+            }
+            guard recordsVisit else { return }
+            try? await Task.sleep(for: .seconds(Self.visitDelay))
+            self?.recordVisit(item.id, term: term)
+        }
+        send(.commandRan(closesWindow: true, at: Date()))
     }
 }
