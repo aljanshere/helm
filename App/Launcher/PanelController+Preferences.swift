@@ -157,6 +157,10 @@ extension PanelController {
                     """)
                 return .taken(owner: owner.name, canOverwrite: owner.canOverwrite)
             }
+            if let combo,
+               let refusal = HotkeyRefusal(combo, helmOwner: nil, systemShortcuts: SystemShortcuts.enabled()) {
+                return .refused(refusal.message)
+            }
             return saveHotkey(combo, for: item.id) ? .saved : .failed
         }
         editor.onBack = { [unowned self] in actionList.closeEditor() }

@@ -1,6 +1,7 @@
 import AppKit
 import HelmCore
 import os
+import SwiftUI
 
 @main
 @MainActor
@@ -76,6 +77,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         startCurrency()
         self.settings = settings
         panelController?.onNotesCommand = { [unowned self] in notes?.run($0) }
+        panelController?.onOpenSettings = { [unowned self] in openSettings($0) }
         // A crash leaves the mapping set, so every launch puts it back in line with the setting.
         hyperKey.apply(enabled: settings.value(.hyperKeyEnabled), includeShift: settings.value(.hyperKeyIncludeShift))
         startKeywordMonitor(snippets, settings: settings)
@@ -189,11 +191,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         notes?.run(.toggle)
     }
 
-    /// AI Chat sends this from its Open AI Settings action, which lands on the AI tab.
+    /// A `SettingsPage` sender, from root search, opens that page, and AI Chat's Open AI Settings action opens the
+    /// AI page; otherwise Settings shows the page it showed last.
     @objc func openSettings(_ sender: Any?) {
         guard let controller = settingsWindow ?? makeSettingsWindow() else { return }
-        if sender is AIChatWindowController { controller.tab.selected = .aiTab }
         settingsWindow = controller
+        if let page = sender as? SettingsPage { controller.show(page) }
+        if sender is AIChatWindowController { controller.show(.aiChat) }
         policy.update { $0.open("settings") }
         panelController?.closeForHelmWindow()
         controller.showWindow(nil)
@@ -209,36 +213,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func makeSettingsWindow() -> SettingsWindowController? {
-        guard let settings, let panelController, let aiPage = makeAIPage(), let clipboardHistory else { return nil }
-        let general = GeneralPage(
-            hotkey: hotkeyCenter?.current,
-            setHotkey: { [unowned self] combo in save(hotkey: combo) },
-            setShowMenuBarIcon: { [unowned self] isOn in
-                save(isOn, for: .showMenuBarIcon)
-                statusItem.isShown = isOn
-            },
-            setPopToRootTimeout: { [unowned self] seconds in save(seconds, for: .popToRootTimeout) },
-            showMenuBarIcon: settings.value(.showMenuBarIcon),
-            popToRootTimeout: settings.value(.popToRootTimeout)
-        )
-        let commands = CommandsPage(
-            items: panelController.rootItems,
-            setEnabled: { panelController.setEnabled($0, for: $1) },
-            setAlias: panelController.setAlias,
-            setHotkey: { combo, item in
-                if let combo, let owner = panelController.hotkeyOwner(of: combo, excluding: item) {
-                    return "Used by \(owner.name)"
-                }
-                return panelController.setHotkey(combo, for: item) ? nil : "Failed to Save"
-            },
-            setFallback: panelController.setFallback,
-            orderFallbacks: panelController.orderFallbacks,
-            preferences: panelController.itemPreferences
-        )
-        return SettingsWindowController(
-            general: general, commands: commands, hyperKey: makeHyperKeyPage(settings),
-            snippets: makeSnippetsPage(settings), aiPage: aiPage, clipboard: clipboardHistory.makePage()
-        ) { [unowned self] in
+        guard let settings, let panelController, keychain != nil, let clipboardHistory else { return nil }
+        return SettingsWindowController { [unowned self] page in
+            switch page {
+            case .general: AnyView(makeGeneralPage(settings))
+            case .commands: AnyView(CommandsPage(panelController))
+            case .hyperKey: AnyView(makeHyperKeyPage(settings))
+            case .permissions: AnyView(PermissionsPage())
+            case .aiChat: AnyView(makeAIPage())
+            case .clipboard: AnyView(clipboardHistory.makePage())
+            case .snippets: AnyView(makeSnippetsPage(settings))
+            }
+        } onClose: { [unowned self] in
             settingsWindow = nil
             policy.update { $0.close("settings") }
             appLog.notice("settings.closed")
@@ -247,17 +233,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Returns why the hotkey was refused, or nil once it is registered and saved.
     private func save(hotkey combo: KeyCombo?) -> String? {
-        if let combo, let owner = panelController?.itemTitle(holding: combo) {
-            appLog.notice("""
-                hotkey.conflict keys=\(combo.description, privacy: .public) owner=\(owner, privacy: .public)
-                """)
-            return "Used by \(owner)"
+        if let combo, let refusal = HotkeyRefusal(
+            combo, helmOwner: panelController?.itemTitle(holding: combo), systemShortcuts: SystemShortcuts.enabled()
+        ) {
+            appLog.notice("hotkey.refused \(combo.description, privacy: .public): \(refusal.message, privacy: .public)")
+            return refusal.message
         }
         do {
             try hotkeyCenter?.register(combo)
         } catch {
             appLog.error("hotkey \(combo?.description ?? "none", privacy: .public) failed to register: \(error)")
-            return "Failed to Register"
+            return combo.map { HotkeyRefusal.notAllowed($0).message }
         }
         save(combo, for: .launcherHotkey)
         appLog.notice("hotkey.registered \(combo?.description ?? "none", privacy: .public)")
@@ -329,6 +315,20 @@ extension AppDelegate {
         } catch {
             exitWithFault("font registration failed: \(error.localizedDescription)")
         }
+    }
+
+    private func makeGeneralPage(_ settings: SettingsStore) -> GeneralPage {
+        GeneralPage(
+            setHotkey: { [unowned self] combo in save(hotkey: combo) },
+            setShowMenuBarIcon: { [unowned self] isOn in
+                save(isOn, for: .showMenuBarIcon)
+                statusItem.isShown = isOn
+            },
+            setPopToRootTimeout: { [unowned self] seconds in save(seconds, for: .popToRootTimeout) },
+            hotkey: hotkeyCenter?.current,
+            showMenuBarIcon: settings.value(.showMenuBarIcon),
+            popToRootTimeout: settings.value(.popToRootTimeout)
+        )
     }
 
     private func makeHyperKeyPage(_ settings: SettingsStore) -> HyperKeyPage {
