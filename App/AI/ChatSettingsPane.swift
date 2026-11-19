@@ -82,12 +82,12 @@ final class ChatSettingsPane: NSViewController, NSTextFieldDelegate, NSTextViewD
         folderError.isHidden = true
     }
 
-    private func makeInstructions() -> NSBox {
+    private func makeInstructions() -> FieldBox {
         instructions.isRichText = false
         instructions.font = Tokens.inter(size: 13, weight: 400)
         instructions.textColor = Tokens.textPrimary
         instructions.drawsBackground = false
-        instructions.textContainerInset = NSSize(width: 8, height: 8)
+        instructions.textContainerInset = NSSize(width: 0, height: 7)
         instructions.isVerticallyResizable = true
         instructions.autoresizingMask = [.width]
         instructions.delegate = self
@@ -100,25 +100,14 @@ final class ChatSettingsPane: NSViewController, NSTextFieldDelegate, NSTextViewD
         scroll.autohidesScrollers = true
         instructionsPlaceholder.font = Tokens.inter(size: 13, weight: 400)
         instructionsPlaceholder.textColor = Tokens.textPlaceholder
-        let box = NSBox()
-        box.boxType = .custom
-        box.cornerRadius = Tokens.fieldRadius
-        box.borderWidth = 1
-        box.borderColor = Tokens.border
-        box.fillColor = Tokens.selection5
-        box.contentViewMargins = .zero
-        for subview in [scroll, instructionsPlaceholder] {
-            subview.translatesAutoresizingMaskIntoConstraints = false
-            box.addSubview(subview)
-        }
+        let box = FieldBox(scroll, height: nil)
+        instructionsPlaceholder.translatesAutoresizingMaskIntoConstraints = false
+        box.addSubview(instructionsPlaceholder)
+        // The text view's line padding is 5 points, so the placeholder starts where typed text starts.
         NSLayoutConstraint.activate([
-            scroll.topAnchor.constraint(equalTo: box.topAnchor, constant: 1),
-            scroll.bottomAnchor.constraint(equalTo: box.bottomAnchor, constant: -1),
-            scroll.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: 1),
-            scroll.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -1),
             instructionsPlaceholder.topAnchor.constraint(equalTo: box.topAnchor, constant: 9),
-            instructionsPlaceholder.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: 14),
-            instructionsPlaceholder.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -14)
+            instructionsPlaceholder.leadingAnchor.constraint(equalTo: scroll.leadingAnchor, constant: 5),
+            instructionsPlaceholder.trailingAnchor.constraint(equalTo: scroll.trailingAnchor)
         ])
         return box
     }
