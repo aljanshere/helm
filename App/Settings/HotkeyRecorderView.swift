@@ -184,6 +184,15 @@ final class RecorderField: NSView {
             onEscape()
             return
         }
+        // Tab and ⇧Tab alone are never hotkeys, so with no pending keys they move focus as in any form.
+        if model.candidate == nil, combo == KeyCombo("tab") || combo == KeyCombo("shift+tab") {
+            if combo.modifiers.isEmpty {
+                window?.selectNextKeyView(self)
+            } else {
+                window?.selectPreviousKeyView(self)
+            }
+            return
+        }
         let passesOn = [KeyCombo("return"), KeyCombo("esc")].contains(combo) && model.candidate == nil
         receive(.key(combo))
         // ↵ and Esc with no pending keys only end recording, so the window's Continue or Skip button takes them too.
