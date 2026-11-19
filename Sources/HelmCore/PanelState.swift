@@ -34,12 +34,15 @@ public enum PanelEvent: Equatable, Sendable {
     case commandRan(closesWindow: Bool, at: Date)
     /// A command that shows one of Helm's own windows, such as notes or Settings, which takes the keyboard.
     case helmWindowOpened(at: Date)
+    /// Switch to Window, which hands the keyboard to the window the user chose.
+    case windowChosen(at: Date)
     case timerFired
 
-    /// A resign already sent the keyboard where the user wanted, and a Helm window takes it on purpose.
+    /// A resign already sent the keyboard where the user wanted, and a Helm window or a chosen window takes it on
+    /// purpose.
     var leavesFocusWhereItWent: Bool {
         switch self {
-        case .resignedKey, .helmWindowOpened: true
+        case .resignedKey, .helmWindowOpened, .windowChosen: true
         default: false
         }
     }
@@ -78,7 +81,8 @@ extension PanelState {
             return (self, navigation == .root ? [] : [.popScreen])
         case (.shown, .close(.immediate, _)):
             return (.hidden(popToRootAt: nil), [.hide, .handFocusBack, .popToRoot])
-        case (.shown, .commandRan(closesWindow: true, let now)), (.shown, .helmWindowOpened(let now)):
+        case (.shown, .commandRan(closesWindow: true, let now)), (.shown, .helmWindowOpened(let now)),
+             (.shown, .windowChosen(let now)):
             return hide(at: now, actionRanAt: now)
         case (.shown, .commandRan(closesWindow: false, let now)):
             return (.shown(actionRanAt: now), [])

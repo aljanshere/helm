@@ -26,6 +26,8 @@ public enum ItemKind: Sendable {
     case file(FileResult)
     /// A Search Snippets row, by snippet id. Snippets never enter root search.
     case snippet(String)
+    /// A Switch Windows row. Windows never enter root search.
+    case window(WindowRecord)
 
     public var typeLabel: String {
         switch self {
@@ -34,7 +36,7 @@ public enum ItemKind: Sendable {
         case .quicklink: "Quicklink"
         case .calculator: "Calculator"
         case .color: "Color"
-        case .file, .snippet: ""
+        case .file, .snippet, .window: ""
         }
     }
 
@@ -43,7 +45,7 @@ public enum ItemKind: Sendable {
         case .application: 5
         case .command: 4
         case .quicklink: 3
-        case .calculator, .color, .file, .snippet: 0
+        case .calculator, .color, .file, .snippet, .window: 0
         }
     }
 }
@@ -100,6 +102,14 @@ public struct RootItem: Sendable {
         self.init(
             id: ItemID("snippet:\(snippet.id)"), title: snippet.name, subtitle: snippet.keyword, keywords: [],
             icon: .symbol("text.quote"), kind: .snippet(snippet.id), bundleID: nil
+        )
+    }
+
+    /// The app name is the subtitle, so search finds a window by its app too.
+    public init(window: WindowRecord, icon: IconRef) {
+        self.init(
+            id: ItemID("window:\(window.windowNumber)"), title: window.title, subtitle: window.appName, keywords: [],
+            icon: icon, kind: .window(window), bundleID: nil
         )
     }
 

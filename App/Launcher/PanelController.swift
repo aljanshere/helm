@@ -181,6 +181,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         panel.makeKeyAndOrderFront(nil)
         hotkeys.holdPopToRoot(true)
         (navigation.top?.content as? SearchFilesScreen)?.panelWillShow()
+        (navigation.top?.content as? SwitchWindowsScreen)?.reload()
         focusTop()
         log.notice("panel.shown previous=\(PasteService.name(of: self.pasteTarget), privacy: .public)")
         Task { await refreshApps() }
@@ -349,6 +350,7 @@ extension PanelController {
     private func run(_ action: Action, on item: RootItem) {
         log.notice("action.run id=\(action.id, privacy: .public) item=\(item.id.raw, privacy: .public)")
         if case .snippet(let id) = item.kind { return runSnippetAction(action, on: id) }
+        if case .window = item.kind { return runWindowAction(action, on: item) }
         guard case .file(let file) = item.kind else { return runItemAction(action, on: item) }
         runFileAction(action, on: file)
     }
