@@ -20,6 +20,10 @@ public struct ChatThread: Equatable, Sendable {
     public var sessionID: String?
     /// Claude Code's working folder.
     public var folder: String
+    /// Sent with every reply as the system prompt; empty sends none.
+    public var instructions = ""
+    /// An archived chat leaves Recent for the sidebar's Archive section.
+    public var isArchived = false
 
     /// A chat is named after the first line of its first message.
     static func title(from text: String) -> String {
@@ -77,9 +81,18 @@ public final class ChatRepository {
         chats = rows.map { row in
             ChatThread(
                 id: ChatID(row["id"]), title: row["title"], createdAt: row["created_at"], updatedAt: row["updated_at"],
-                sessionID: row["session_id"], folder: row["folder"]
+                sessionID: row["session_id"], folder: row["folder"], instructions: row["instructions"],
+                isArchived: row["archived"]
             )
         }
+    }
+
+    /// Chat Settings' Additional Instructions and the sidebar's Archive. Runs once, as migration `ai_v3`.
+    nonisolated static func addInstructionsAndArchive(_ db: Database) throws {
+        try db.execute(sql: """
+            ALTER TABLE ai_chats ADD COLUMN instructions TEXT NOT NULL DEFAULT '';
+            ALTER TABLE ai_chats ADD COLUMN archived INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0, 1));
+            """)
     }
 
     nonisolated static func createTables(_ db: Database) throws {
@@ -201,6 +214,24 @@ public final class ChatRepository {
         }
         chats[index].folder = folder
         chats[index].sessionID = nil
+    }
+
+    public func setInstructions(_ instructions: String, for chat: ChatID) throws {
+        guard let index = chats.firstIndex(where: { $0.id == chat }) else { throw MissingChat() }
+        try writer.write { db in
+            try db.execute(
+                sql: "UPDATE ai_chats SET instructions = ? WHERE id = ?", arguments: [instructions, chat.raw]
+            )
+        }
+        chats[index].instructions = instructions
+    }
+
+    public func setArchived(_ isArchived: Bool, for chat: ChatID) throws {
+        guard let index = chats.firstIndex(where: { $0.id == chat }) else { throw MissingChat() }
+        try writer.write { db in
+            try db.execute(sql: "UPDATE ai_chats SET archived = ? WHERE id = ?", arguments: [isArchived, chat.raw])
+        }
+        chats[index].isArchived = isArchived
     }
 
     public func delete(_ chat: ChatID) throws {

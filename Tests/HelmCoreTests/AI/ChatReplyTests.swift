@@ -85,7 +85,7 @@ struct AIProviderConfigTests {
             model: "default", apiKey: nil, baseURLOverride: nil, claudeExecutable: claude, folder: folder
         )
         guard case let .process(executable, arguments, directory, _) = provider.invocation(
-            history: [ChatTurn(role: .user, text: "hi")], sessionID: nil
+            history: [ChatTurn(role: .user, text: "hi")], sessionID: nil, instructions: ""
         ) else {
             Issue.record("Claude Code must run a process")
             return
@@ -96,7 +96,9 @@ struct AIProviderConfigTests {
         let opus = try AIProviderConfig.claudeCode.provider(
             model: "opus", apiKey: nil, baseURLOverride: nil, claudeExecutable: claude, folder: folder
         )
-        guard case let .process(_, opusArguments, _, _) = opus.invocation(history: [], sessionID: nil) else {
+        guard case let .process(_, opusArguments, _, _) = opus.invocation(
+            history: [], sessionID: nil, instructions: ""
+        ) else {
             Issue.record("Claude Code must run a process")
             return
         }
@@ -109,7 +111,7 @@ struct AIProviderConfigTests {
             let provider = try config.provider(
                 model: "m", apiKey: "k", baseURLOverride: stub, claudeExecutable: claude, folder: folder
             )
-            guard case let .http(request) = provider.invocation(history: [], sessionID: nil) else {
+            guard case let .http(request) = provider.invocation(history: [], sessionID: nil, instructions: "") else {
                 Issue.record("\(config.kind) must send an HTTP request")
                 continue
             }

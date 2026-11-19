@@ -1,8 +1,12 @@
 import AppKit
+import HelmCore
 
 /// Helm shows a menu bar only while Settings is open, but ⌘X, ⌘C, ⌘V, ⌘A, and ⌘Z in the search field reach the field
 /// editor only through the main menu's key equivalents.
 enum MainMenu {
+    /// The Edit menu's keys, which a search field keeps for its own text.
+    static let editKeys = Set(["cmd+z", "shift+cmd+z", "cmd+x", "cmd+c", "cmd+v", "cmd+a"].compactMap(KeyCombo.init))
+
     static func make() -> NSMenu {
         let helm = NSMenu(title: "Helm")
         helm.items = [AboutMenu.settingsItem(), .separator(), AboutMenu.quitItem()]

@@ -110,6 +110,59 @@ struct ChatRepositoryTests {
         #expect(fallbacks.last?.item == ChatRepository.askAIItemID)
     }
 
+    @Test func instructionsAndArchivePersist() throws {
+        let repository = try ChatRepository(database)
+        let chat = try repository.createChat(folder: "~", at: start)
+        try repository.setInstructions("Answer in Azerbaijani.", for: chat.id)
+        try repository.setArchived(true, for: chat.id)
+        let reopened = try ChatRepository(database)
+        #expect(reopened[chat.id]?.instructions == "Answer in Azerbaijani.")
+        #expect(reopened[chat.id]?.isArchived == true)
+        try reopened.setArchived(false, for: chat.id)
+        #expect(try ChatRepository(database)[chat.id]?.isArchived == false)
+    }
+
+    @Test func aChatFromBeforeAIV3HasNoInstructionsAndIsNotArchived() throws {
+        let old = try DatabaseQueue()
+        var migrator = DatabaseMigrator()
+        for migration in Migrations.all.prefix(while: { $0.id != "ai_v3" }) {
+            migrator.registerMigration(migration.id, migrate: migration.migrate)
+        }
+        try migrator.migrate(old)
+        let chat = try ChatRepository(old).createChat(folder: "~", at: start)
+        try Migrations.migrator.migrate(old)
+        let upgraded = try ChatRepository(old)
+        #expect(upgraded[chat.id]?.instructions == "")
+        #expect(upgraded[chat.id]?.isArchived == false)
+    }
+
+    @Test func sidebarListsRecentThenArchiveAndSearchesBoth() throws {
+        let repository = try ChatRepository(database)
+        let kept = try repository.createChat(folder: "~", at: start)
+        let archived = try repository.createChat(folder: "~", at: start.addingTimeInterval(1))
+        try repository.append(.user, "trip plans", to: kept.id, at: start.addingTimeInterval(2))
+        try repository.append(.user, "old trip", to: archived.id, at: start.addingTimeInterval(3))
+        try repository.setArchived(true, for: archived.id)
+        let chats = repository.chats
+
+        #expect(ChatSidebar(chats: chats, search: "", showsArchive: false).rows == [
+            .section("Recent"), .chat(kept.id), .section("Archive")
+        ])
+        #expect(ChatSidebar(chats: chats, search: "", showsArchive: true).rows == [
+            .section("Recent"), .chat(kept.id), .section("Archive"), .chat(archived.id)
+        ])
+        #expect(ChatSidebar(chats: chats, search: "TRIP", showsArchive: false).rows == [
+            .section("Recent"), .chat(kept.id), .section("Archive"), .chat(archived.id)
+        ])
+        #expect(ChatSidebar(chats: chats, search: "old", showsArchive: false).rows == [
+            .section("Recent"), .section("Archive"), .chat(archived.id)
+        ])
+        #expect(ChatSidebar(chats: [], search: "", showsArchive: false).rows == [
+            .section("Recent"), .section("Archive")
+        ])
+        #expect(ChatSidebar(chats: chats, search: "zzz", showsArchive: true).rows == [.noChats])
+    }
+
     @Test func turnsDropToolRowsAndJoinTurnsOfOneRole() {
         let chat = ChatID("c")
         let messages: [(ChatMessageRole, String)] = [

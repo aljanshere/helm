@@ -1,11 +1,11 @@
 import AppKit
 import HelmCore
 
-extension AIChatWindowController {
+extension AIChatWindowController: NSTextViewDelegate {
     func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         let isNewline = selector == #selector(NSResponder.insertNewline(_:))
         let isLineBreak = selector == #selector(NSResponder.insertLineBreak(_:))
-        guard isNewline || isLineBreak else { return false }
+        guard isNewline || isLineBreak else { return window?.moveFocus(for: selector) ?? false }
         if isLineBreak || NSApp.currentEvent?.modifierFlags.contains(.shift) == true {
             textView.insertText("\n", replacementRange: textView.selectedRange())
         } else {
@@ -18,7 +18,7 @@ extension AIChatWindowController {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         guard active == nil else {
-            input.string = raw
+            chatPane.setInput(raw)
             NSSound.beep()
             return
         }
@@ -31,7 +31,7 @@ extension AIChatWindowController {
             showToast("Failed to Save Message", style: .failure)
             return
         }
-        input.string = ""
+        chatPane.setInput("")
         select(chat)
         log.notice("ai.sent chat=\(chat.raw, privacy: .public) lines=\(text.split(separator: "\n").count)")
         startReply(in: chat)
@@ -63,7 +63,9 @@ extension AIChatWindowController {
             showToast("Failed to Read the API Key", style: .failure)
             return
         }
-        let invocation = provider.invocation(history: ChatMessage.turns(messages), sessionID: chat.sessionID)
+        let invocation = provider.invocation(
+            history: ChatMessage.turns(messages), sessionID: chat.sessionID, instructions: chat.instructions
+        )
         active = ActiveReply(chat: chatID, provider: provider.name, folder: chat.folder)
         log.notice("ai.reply.started provider=\(provider.name, privacy: .public) resumes=\(chat.sessionID != nil)")
         let task = Task { [weak self] in
@@ -133,6 +135,7 @@ extension AIChatWindowController {
         active?.drawQueued = false
         guard selected == current.chat else { return }
         transcript.showDraft(current.reply.draft)
+        chatPane.showsEmptyState = false
         drew(current, arrived: arrived, hasText: !current.reply.draft.isEmpty)
         let end = DispatchTime.now()
         active?.nextDraw = end + .nanoseconds(Int(end.uptimeNanoseconds - start.uptimeNanoseconds))

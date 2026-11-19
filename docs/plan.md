@@ -1414,7 +1414,7 @@ Tests alone are not sufficient verification. A PR is verified only when its unit
 - [ ] `ChatRepository` stores chats and messages from migration `ai_v1`.
 - [ ] `ProviderClient` streams one reply, retries once with a warning toast, then fails with a toast naming the status code and the provider. `HELM_AI_BASE_URL` points it at the stub in verify runs.
 - [ ] `KeychainStore` keeps the API key under service `<bundle identifier>` and account `ai`. No code path logs it.
-- [ ] `AIChatWindowController` owns a titled `NSWindow` with the 232-wide chat list, the transcript, and the input, takes a `.regular` policy token while open, and renders Markdown with `AttributedString(markdown:)`.
+- [ ] `AIChatWindowController` owns the one AI Chat window, takes a `.regular` policy token while open, and renders Markdown with `AttributedString(markdown:)`. Everything opens inside it (2026-11-19 rebuild): an `NSSplitViewController` with the sidebar (Search chats, Recent, Archive), the chat with its "Ask anything…" input bar, and the Chat Settings inspector (model, Claude Code folder, Additional Instructions); the model picker popover; and the launcher's action list for ⌘K. Migration `ai_v3` adds each chat's instructions and archive flag.
 - [ ] `PanelController` opens AI Chat with the query on Tab when the query is not empty. `SearchHeader` shows "Quick AI ⇥" then. `AICommands` registers AI Chat and the Ask AI fallback.
 
 **You see.**

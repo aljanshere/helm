@@ -66,12 +66,78 @@ struct ActionPanelTests {
 
     @Test(arguments: [
         (100.0, NSRect(x: 280, y: 354, width: 320, height: 100)),
-        (354.0, NSRect(x: 280, y: 100, width: 320, height: 354)),
-        (420.0, NSRect(x: 280, y: 34, width: 320, height: 420))
+        (346.0, NSRect(x: 280, y: 108, width: 320, height: 346)),
+        (420.0, NSRect(x: 280, y: 108, width: 320, height: 346))
     ])
     func placesCentredUnderTheTitleRow(_ height: Double, _ expected: NSRect) {
-        // Notes window 680×442 at (100, 100), top at 542: the panel's top sits 88 pt below it at any height.
+        // Notes window 680×442 at (100, 100), top at 542: the panel's top sits 88 pt below it at any height, and a
+        // taller panel stops 8 pt above the window's bottom.
         let parent = NSRect(x: 100, y: 100, width: 680, height: 442)
-        #expect(ActionPanelView.frame(for: parent, size: NSSize(width: 320, height: height)) == expected)
+        let frame = ActionPanelView.frame(for: parent, size: NSSize(width: 320, height: height), screen: screen)
+        #expect(frame == expected)
+    }
+
+    /// The VM's 1024×1000 screen below a 25 pt menu bar, in AppKit coordinates.
+    private let screen = NSRect(x: 0, y: 0, width: 1024, height: 975)
+
+    @Test(arguments: [
+        (1.0, NSRect(x: 158, y: 108, width: 320, height: 346)),
+        (1.2, NSRect(x: 126, y: 108, width: 384, height: 346))
+    ])
+    func followsZoomAndOverhangsANarrowWindow(_ zoom: Double, _ expected: NSRect) {
+        // Notes window 336×442 at (150, 100): the panel keeps its zoomed width and overhangs both sides evenly.
+        let parent = NSRect(x: 150, y: 100, width: 336, height: 442)
+        let size = NSSize(width: 320 * zoom, height: 420 * zoom)
+        #expect(ActionPanelView.frame(for: parent, size: size, zoom: zoom, screen: screen) == expected)
+    }
+
+    @Test(arguments: [
+        (1.0, NSRect(x: 280, y: -100, width: 320, height: 240)),
+        (1.2, NSRect(x: 248, y: -148, width: 384, height: 288))
+    ])
+    func keepsFiveRowsAndHangsBelowAShortWindow(_ zoom: Double, _ expected: NSRect) {
+        // Auto-size's 128 pt floor at (100, 100), top at 228: only 32 pt fit under the title row, so the panel keeps
+        // its search field and five rows and hangs below the window (the screen here reaches far below it).
+        let parent = NSRect(x: 100, y: 100, width: 680, height: 128)
+        let size = NSSize(width: 320 * zoom, height: 420 * zoom)
+        let tall = NSRect(x: 0, y: -1000, width: 1024, height: 1975)
+        #expect(ActionPanelView.frame(for: parent, size: size, zoom: zoom, screen: tall) == expected)
+    }
+
+    @Test(arguments: [
+        (1.0, NSRect(x: 340, y: 8, width: 320, height: 240)),
+        (1.2, NSRect(x: 308, y: 8, width: 384, height: 288))
+    ])
+    func movesUpOverAShortWindowAtTheScreenBottom(_ zoom: Double, _ expected: NSRect) {
+        // The re-verify case: a 460×154 window resting on the screen's bottom edge. Hanging below it would put every
+        // row off screen, so the panel rises to 8 pt above the bottom and covers the window's title row instead.
+        let parent = NSRect(x: 270, y: 0, width: 460, height: 154)
+        let size = NSSize(width: 320 * zoom, height: 420 * zoom)
+        let frame = ActionPanelView.frame(for: parent, size: size, zoom: zoom, screen: screen)
+        #expect(frame == expected)
+        #expect(screen.insetBy(dx: 8, dy: 8).contains(frame))
+    }
+
+    @Test(arguments: [1.0, 1.2])
+    func staysUnderTheTitleRowOfATallWindowAtTheScreenTop(_ zoom: Double) {
+        // A window filling the screen: the panel's top stays 88 pt under the window's top, its full height fits.
+        let parent = screen
+        let size = NSSize(width: 320 * zoom, height: 420 * zoom)
+        let frame = ActionPanelView.frame(for: parent, size: size, zoom: zoom, screen: screen)
+        #expect(frame == NSRect(x: 512 - 160 * zoom, y: 975 - 88 - 420 * zoom, width: 320 * zoom, height: 420 * zoom))
+    }
+
+    @Test func keepsInsideTheScreenSidesForAWindowAtTheEdge() {
+        // A 336 pt window flush with the screen's right edge at zoom 1.2: the 384 pt panel shifts left to 8 pt inside.
+        let parent = NSRect(x: 688, y: 300, width: 336, height: 442)
+        let size = NSSize(width: 384, height: 504)
+        let frame = ActionPanelView.frame(for: parent, size: size, zoom: 1.2, screen: screen)
+        #expect(frame == NSRect(x: 632, y: 308, width: 384, height: 346))
+    }
+
+    @Test func aShortListKeepsItsOwnHeightInAShortWindow() {
+        let parent = NSRect(x: 100, y: 100, width: 680, height: 128)
+        let frame = ActionPanelView.frame(for: parent, size: NSSize(width: 320, height: 100), screen: screen)
+        #expect(frame == NSRect(x: 280, y: 40, width: 320, height: 100))
     }
 }

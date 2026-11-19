@@ -37,7 +37,7 @@ struct ClaudeCodeParserTests {
             ChatTurn(role: .assistant, text: "reply"),
             ChatTurn(role: .user, text: "-second")
         ]
-        let invocation = provider.invocation(history: history, sessionID: "abc")
+        let invocation = provider.invocation(history: history, sessionID: "abc", instructions: "")
         guard case let .process(_, arguments, directory, input) = invocation else {
             Issue.record("Claude Code must run a process")
             return
@@ -49,8 +49,9 @@ struct ClaudeCodeParserTests {
         #expect(input == Data("-second".utf8))
         #expect(directory.path == "/tmp")
 
-        guard case let .process(_, firstArguments, _, _) = provider.invocation(history: [history[0]], sessionID: nil)
-        else {
+        guard case let .process(_, firstArguments, _, _) = provider.invocation(
+            history: [history[0]], sessionID: nil, instructions: ""
+        ) else {
             Issue.record("Claude Code must run a process")
             return
         }

@@ -617,14 +617,16 @@ The notes window is the one place where a whole window's content is SwiftUI (`No
 
 The notes window stays with Aljan while he works in other apps. It is a non-activating `NSPanel` at level `.floating` with `hidesOnDeactivate = false` and collection behavior `.canJoinAllSpaces`, `.fullScreenAuxiliary`, and `.canJoinAllApplications`, so clicking another app, a browser, a full-screen app, or another Space never hides it [V, helm-vm2]. Only Esc (with the default Escape setting), ⌘W, ⌘Q, the close button, and Toggle Notes hide it. Toggle Notes (⌥N, root search, the menu bar item) hides the window only while it is focused, meaning the window or its ⌘K panel, popover, or sheet has the keyboard. A window on screen but unfocused comes back to the keyboard instead [V, helm-vm2].
 
+The window opens as a 460 × 580 point portrait page at first use, empty or not. The user resizes it down to 336 points wide (the actions panel plus margins) and 162 points tall (the title row, about three lines, and the bottom bar) [V]. Hiding it, ending a resize, and quitting Helm save its size with its position in `notes.sqlite`, so the next show and the next launch reuse both [V]. Window auto-sizing, which fits the height to the text between 128 and 860 points, stays as the "Enable Window Auto-Sizing" action and is off by default.
+
 Layout, top to bottom:
 
 - **Title row**, 52 points tall: the note's title centered, and the traffic lights on the same line (an empty `.unified` toolbar sets the title bar height). At the top right, a glass pill with three buttons: ⌘ opens the actions panel (⌘K), the second opens Browse Notes (⌘P), and + makes a new note (⌘N).
 - **Editor.** An empty note shows "Start writing…".
 - **Bottom bar.** The character count (a click switches to words) in the center. At the bottom right, a round glass button shows the format bar, a glass pill with heading, text style, link, inline code, code block, quote, and list. The editor has no images, so the format bar has no image button.
-- **Unfocused**, the window keeps only the title, the text, and the count. The traffic lights, the top pill, and the format bar toggle hide, and the title drops to 60% opacity.
+- **Unfocused**, the window keeps only the title, the text, and the count. The traffic lights, the top pill, the format bar, and its toggle hide, and the title drops to 60% opacity. The format bar comes back with the focus when it was on.
 
-The actions panel and Browse Notes open as a 320-point-wide child window centered on the notes window, with the top edge 88 points below the window's top, under the title row. A panel taller than the window hangs below it. The actions panel's search field reads "Search for actions…". Browse Notes has a "Search for notes…" field, and the selected row shows pin and delete buttons.
+The actions panel and Browse Notes open as a child window 320 points × zoom wide, centered on the notes window, with the top edge 88 points below the window's top, under the title row. The panel stays 8 points above the window's bottom, and its list scrolls when the window is shorter. It never gets shorter than its search field and five rows (240 points × zoom): in a window too short for that, it hangs below the window, and in a narrower window it overhangs the sides. It always stays 8 points inside the screen's visible frame: near the screen's bottom it moves up over the window's title row, so the search field and every row stay on screen. While the panel has the keyboard, the notes window still draws as key, so its traffic lights stay colored. The actions panel's search field reads "Search for actions…". Browse Notes has a "Search for notes…" field, and the selected row shows pin and delete buttons.
 
 ### Calculator
 
@@ -748,14 +750,22 @@ H12 ships these choices, each [U], not measured live:
 
 ### AI chat
 
-- **AI Chat** opens a titled `NSWindow` with a 232-wide chat list and a transcript. The input field is at the bottom. ↵ sends. ⇧↵ adds a line. ⌘N starts a chat. Replies stream in as they arrive.
+- **AI Chat** is one window, and everything in AI Chat happens inside it: no picker, sheet, or second window opens from it. Only **Open AI Settings** leaves it, for the Settings window's AI page.
+  - **Sidebar.** A collapsible sidebar (the toolbar's sidebar button) holds **Search chats**, which filters chat titles as you type, then **Recent** with the chats newest first, then **Archive**. A click on Archive shows or hides the archived chats; a search lists matching archived chats too. A right-click on a chat offers its chat actions. A search that matches no chat shows a "No Chats" row. Helm has no chat folders.
+  - **Layout.** Whether the sidebar and Chat Settings show is saved in Helm's settings table, so it follows the data folder. A new data folder shows the sidebar and hides Chat Settings. The chat keeps at least 440 pt: opening Chat Settings widens the window, within its screen, when the chat would be narrower.
+  - **Keyboard.** Tab and ⇧Tab cycle through Search chats, the chat list, the input bar, and the Chat Settings fields that show; in the input bar and Additional Instructions they move focus instead of typing a tab. Opening Chat Settings (⇧⌘, or the sliders button) focuses its first field, and closing it focuses the input bar.
+  - **Toolbar.** New Chat (⌘N) sits over the sidebar. The chat's title is the window title. On the right, ⌘ opens the actions list and the sliders button shows or hides Chat Settings.
+  - **Input bar.** A rounded bar at the bottom reads "Ask anything…". ↵ sends. ⇧↵ adds a line. The bar grows with its text up to six lines. The + on its left opens the actions list. Replies stream in as they arrive. An empty chat shows the Helm mark.
+  - **Chat Settings** is an inspector pane inside the window with a close button: **Model** (opens the model picker), **Working Folder** for Claude Code only (typed; a path that is no folder shows "No Such Folder" and is not saved), and **Additional Instructions**, saved per chat as you type and sent with every reply as the system prompt. A click anywhere in the box, its placeholder included, puts the caret in it. Helm has no extensions or tool toggles, so none show.
+  - **Model picker** is a popover under the Model button: a search field, every configured provider's models under the provider's name, and a card about the highlighted model (what runs it and where). A search with no hits shows "No Matching Models"; "No Models" shows only when no provider has a model. The popover stays inside the window. ↑ and ↓ move from the field; ↵ or a click picks.
+  - **Actions (⌘K)** is the launcher's action list, centered over the chat: Change Model… ⇧⌘M, Chat Settings… ⇧⌘,, Open AI Settings ⌥⌘,; then for the shown chat Archive Chat or Unarchive Chat, Stop Reply ⌘. while its reply streams, and Delete Chat ⌃X (with confirmation, an alert over the window; ⌃X has no text editing meaning in macOS, so it works from any field). The shortcuts also work without opening the list; pressed while the list shows, they close it first, as a click on a row does. Every other ⌘ key pressed in the list, such as ⌘N or ⌘,, also closes it first; ⌘K, ⌘W, and ⌘Q only close it, and the Edit keys (⌘Z, ⇧⌘Z, ⌘X, ⌘C, ⌘V, ⌘A) stay in its search field. Cancelling the delete alert puts focus back where it was, or in the input bar when that field is gone (the model picker closes as the alert shows). Deleting the shown chat clears the input bar. ⌘N always opens a new chat that is not archived; it reuses the shown chat only while that chat is empty and not archived. The new chat starts with an empty input bar, so a draft never carries over. Helm has no attachments or dictation, so the list offers neither.
 - **Quick AI.** In root search, Tab with a non-empty query opens AI Chat with the query as the first message. The header shows "Quick AI ⇥" on the right while the query is not empty.
 - **Ask AI** is a fallback command that does the same.
 - Messages render Markdown through `AttributedString(markdown:)`. Code blocks use JetBrains Mono.
-- **Provider-agnostic.** One `ChatProvider` protocol streams a reply as text deltas, a finish event, and error events. A model picker in the chat header lists every model of every configured provider. Three provider kinds ship in v1.
+- **Provider-agnostic.** One `ChatProvider` protocol streams a reply as text deltas, a finish event, and error events. The model picker lists every model of every configured provider. Three provider kinds ship in v1.
   - **Anthropic.** The Messages API with streaming.
   - **OpenAI-compatible.** A base URL, a key, and a model list. One kind covers OpenAI, OpenRouter, Ollama, and LM Studio.
-  - **Claude Code.** Helm runs the local `claude` CLI as a subprocess in print mode with streaming JSON output, so chats use Aljan's Claude subscription and his Claude Code setup (tools, MCP, skills). Each Helm chat keeps the CLI session id and resumes it for the next message. A per-chat working folder is chosen in the chat header (default `~`). Tool-use events show as collapsed rows in the transcript. The H20 owner confirms the exact flags with `claude --help` and records them.
+  - **Claude Code.** Helm runs the local `claude` CLI as a subprocess in print mode with streaming JSON output, so chats use Aljan's Claude subscription and his Claude Code setup (tools, MCP, skills). Each Helm chat keeps the CLI session id and resumes it for the next message. A per-chat working folder is set in Chat Settings (default `~`). Tool-use events show as collapsed rows in the transcript. The H20 owner confirms the exact flags with `claude --help` and records them.
 - API keys live in the Keychain and never in the database, the defaults, or a log. The Claude Code provider needs no key.
 - Network errors retry once with a warning toast, then fail with a toast that names the status code and the provider. A 401 fails at once, because a retry cannot fix a wrong key. A Claude Code subprocess that exits non-zero fails with a toast that shows its last stderr line.
 
@@ -908,6 +918,8 @@ Each budget names the probe that measures it. `helmctl` is the verify driver in 
 | Menu Items, first rows | ≤ 300 ms for Safari | Helm logs `menu_first_rows_ms` |
 | Switch Windows list | ≤ 100 ms | Helm logs `window_list_ms` |
 | Emoji grid first frame | ≤ 50 ms | Helm logs `emoji_first_frame_ms` |
+| Tab to AI Chat window on screen | p95 ≤ 300 ms over 20 Quick AI runs | `helmctl perf ai`; Helm also logs `ai_window_ms` |
+| Stub first chunk to first reply text drawn | p95 ≤ 50 ms | Helm logs `ai_first_token_ms` |
 
 ## Verification hooks
 
