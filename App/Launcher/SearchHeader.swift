@@ -125,7 +125,7 @@ final class SearchHeader: NSView, NSTextFieldDelegate {
         updateQuickAIHint()
     }
 
-    /// [U] the target app's Quick AI hint style, not measured live.
+    /// [U] The Quick AI hint style is not measured live.
     private func layoutQuickAIHint() {
         quickAIHint.font = Tokens.inter(size: 13, weight: 400)
         quickAIHint.textColor = Tokens.textTertiary

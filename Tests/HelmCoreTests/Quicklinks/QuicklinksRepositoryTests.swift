@@ -67,7 +67,7 @@ struct QuicklinksRepositoryTests {
         #expect(url("/tmp/helm-verify/target.txt") == URL(fileURLWithPath: "/tmp/helm-verify/target.txt"))
         #expect(url("~/Documents")?.path == NSHomeDirectory() + "/Documents")
         #expect(url("file:///tmp/a.txt")?.isFileURL == true)
-        #expect(url("the target app://extensions")?.scheme == "the target app")
+        #expect(url("slack://open")?.scheme == "slack")
         #expect(url("example.com") == nil)
     }
 }
