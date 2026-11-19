@@ -23,14 +23,7 @@ extension PanelController {
             return false
         }
         didRun()
-        if let notesCommand = NotesCommand(command) {
-            runNotesCommand(notesCommand)
-            return false
-        }
-        if command == SettingsPage.openID || SettingsPage(command) != nil {
-            onOpenSettings(SettingsPage(command))
-            return false
-        }
+        if openWindowCommand(command) { return false }
         if openAICommand(command, query: query) { return false }
         if command == ColorCommands.pick {
             log.notice("command.open command=\(command.raw, privacy: .public) hotkey=\(byHotkey)")
@@ -65,6 +58,17 @@ extension PanelController {
         guard let query, let list = screen as? ListScreenController else { return true }
         header.field.stringValue = query
         list.filter(query)
+        return true
+    }
+
+    /// Notes and Settings run in their own windows. Plain **Settings** passes nil, which opens the page shown last.
+    private func openWindowCommand(_ command: CommandID) -> Bool {
+        if let notesCommand = NotesCommand(command) {
+            runNotesCommand(notesCommand)
+            return true
+        }
+        guard command == SettingsPage.openID || SettingsPage(command) != nil else { return false }
+        onOpenSettings(SettingsPage(command))
         return true
     }
 

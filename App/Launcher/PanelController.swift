@@ -32,7 +32,6 @@ final class PanelController: NSObject, NSWindowDelegate {
     var onSnippetsChange: () -> Void = {}
     let hotkeys: HotkeyCenter
     var onNotesCommand: (NotesCommand) -> Void = { _ in }
-    /// Nil opens Settings at the page it showed last.
     var onOpenSettings: (SettingsPage?) -> Void = { _ in }
     let settings: SettingsStore
     private let policy: ActivationPolicy
