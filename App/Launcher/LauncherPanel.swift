@@ -5,6 +5,7 @@ import NotesUI
 final class LauncherPanel: NSPanel {
     let surface = NSView()
     var onShortcut: (Shortcut) -> Bool = { _ in false }
+    var onNumber: (Int) -> Bool = { _ in false }
     var onDrag: () -> Void = {}
     private(set) var markedRangeAtKeyDown: NSRange?
     private var isShaking = false
@@ -48,6 +49,11 @@ final class LauncherPanel: NSPanel {
     }
 
     override func sendEvent(_ event: NSEvent) {
+        // A press while ⌘K shows only closes ⌘K, which closes once it resigns key to the launcher.
+        if event.type == .leftMouseDown, childWindows?.contains(where: { $0 is ActionPanelWindow }) == true {
+            makeKey()
+            return
+        }
         if event.type == .leftMouseDown, startsDrag(at: event.locationInWindow) { return onDrag() }
         if event.type == .keyDown {
             let editor = firstResponder as? NSTextView
@@ -78,7 +84,9 @@ final class LauncherPanel: NSPanel {
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let composing = (firstResponder as? NSTextView)?.hasMarkedText() == true
-        let shortcut = ShortcutTable.shortcut(for: KeyCombo(event: event))
+        let keys = KeyCombo(event: event)
+        if !composing, let number = ShortcutTable.number(for: keys), onNumber(number) { return true }
+        let shortcut = ShortcutTable.shortcut(for: keys)
         guard !composing, let shortcut, onShortcut(shortcut) else { return super.performKeyEquivalent(with: event) }
         return true
     }

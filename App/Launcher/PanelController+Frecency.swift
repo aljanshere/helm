@@ -36,6 +36,7 @@ extension PanelController {
         let record = FrecencyRecord.visit(frecency[item], item: item, term: term, at: Date())
         frecency[item] = record
         if navigation.top == nil { showResults() }
+        (navigation.top?.content as? GridScreenController)?.refresh()
         log.notice("frecency.visit item=\(item.raw, privacy: .public) term=\(term, privacy: .public)")
         Task { [frecencyStore, log] in
             do {

@@ -30,4 +30,12 @@ struct ShortcutTableTests {
     @Test func plainCommandKeysAreNotShortcuts() throws {
         #expect(ShortcutTable.shortcut(for: try #require(KeyCombo("cmd+c"))) == nil)
     }
+
+    @Test func commandDigitsOpenTheFirstNineResults() throws {
+        #expect(ShortcutTable.number(for: try #require(KeyCombo("cmd+1"))) == 1)
+        #expect(ShortcutTable.number(for: try #require(KeyCombo("cmd+9"))) == 9)
+        #expect(ShortcutTable.number(for: try #require(KeyCombo("cmd+0"))) == nil)
+        #expect(ShortcutTable.number(for: try #require(KeyCombo("shift+cmd+1"))) == nil)
+        #expect(ShortcutTable.bindings.allSatisfy { ShortcutTable.number(for: $0.keys) == nil })
+    }
 }

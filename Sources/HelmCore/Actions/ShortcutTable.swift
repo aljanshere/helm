@@ -31,6 +31,15 @@ public enum ShortcutTable {
         byKeys[keys]
     }
 
+    private static let numbers = Dictionary(uniqueKeysWithValues: (1...9).compactMap { number in
+        KeyCombo("cmd+\(number)").map { ($0, number) }
+    })
+
+    /// ⌘1 to ⌘9 open the first nine results.
+    public static func number(for keys: KeyCombo) -> Int? {
+        numbers[keys]
+    }
+
     public static func keys(for shortcut: Shortcut) -> KeyCombo {
         guard let binding = bindings.first(where: { $0.shortcut == shortcut }) else {
             preconditionFailure("\(shortcut) has no binding")
