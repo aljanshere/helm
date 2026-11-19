@@ -92,7 +92,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         do {
             center = try HotkeyCenter { [unowned self] target in
                 // A Helm window shown under the loupe would be the next click's sample.
-                guard !ColorCommands.isSampling else {
+                guard !ColorCommands.loupeHoldsHotkeys() else {
                     appLog.notice("hotkey.ignored during color sampler")
                     return
                 }
