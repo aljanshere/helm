@@ -13,6 +13,8 @@ public struct FormModel: Equatable, Sendable {
 
     public enum Kind: Equatable, Sendable {
         case text(placeholder: String)
+        /// Several lines; ↵ starts a new line.
+        case textArea
         case dropdown([Option])
     }
 
@@ -56,6 +58,12 @@ public struct FormModel: Equatable, Sendable {
             Self.error(in: field).map { (field.id, $0) }
         })
         return errors.isEmpty
+    }
+
+    /// An error only the caller can find, such as a keyword another snippet holds. It shows until the field changes.
+    public mutating func setError(_ error: String, for id: String) {
+        hasSubmitted = true
+        errors[id] = error
     }
 
     private static func error(in field: Field) -> String? {

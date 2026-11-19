@@ -24,7 +24,7 @@ struct HyperKeyPage: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 600)
+        .frame(width: 700)
         .fixedSize()
         .onChange(of: isEnabled) { _, isOn in apply(isOn) }
         .onChange(of: includeShift) { _, _ in apply(isEnabled) }

@@ -5,8 +5,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private let onClose: () -> Void
 
     init(
-        general: GeneralPage, commands: CommandsPage, hyperKey: HyperKeyPage, aiPage: AIPage,
-        clipboard: ClipboardPage, onClose: @escaping () -> Void
+        general: GeneralPage, commands: CommandsPage, hyperKey: HyperKeyPage, snippets: SnippetsPage,
+        aiPage: AIPage, clipboard: ClipboardPage, onClose: @escaping () -> Void
     ) {
         self.onClose = onClose
         let window = NSWindow(
@@ -20,6 +20,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             general.tabItem { Label("General", systemImage: "gearshape") }
             commands.tabItem { Label("Commands", systemImage: "command") }
             hyperKey.tabItem { Label("Hyper Key", systemImage: "capslock") }
+            snippets.tabItem { Label("Snippets", systemImage: "text.quote") }
             aiPage.tabItem { Label("AI", systemImage: "sparkles") }
             clipboard.tabItem { Label("Clipboard", systemImage: "doc.on.clipboard") }
             PermissionsPage().tabItem { Label("Permissions", systemImage: "lock.shield") }

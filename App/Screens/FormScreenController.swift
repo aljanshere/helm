@@ -2,7 +2,7 @@ import AppKit
 import HelmCore
 
 /// ⌘↵ submits; the launcher routes it here through its shortcut table.
-final class FormScreenController: NSViewController, PushedScreen, NSTextFieldDelegate {
+final class FormScreenController: NSViewController, PushedScreen, NSTextFieldDelegate, NSTextViewDelegate {
     private static let titleWidth: CGFloat = 160
     private static let controlWidth: CGFloat = 380
 
@@ -11,8 +11,10 @@ final class FormScreenController: NSViewController, PushedScreen, NSTextFieldDel
     let submitTitle: String
     var onSubmit: (FormModel) -> Void = { _ in }
     var onEscape: () -> Void = {}
+    /// Styles each text area's text on load and after any field changes, such as a language dropdown.
+    var styleTextArea: (NSTextStorage, FormModel) -> Void = { _, _ in }
     private var model: FormModel
-    private var controls: [String: NSControl] = [:]
+    private var controls: [String: NSView] = [:]
     private var errorLabels: [String: NSTextField] = [:]
     private let grid = NSGridView()
 
@@ -37,7 +39,7 @@ final class FormScreenController: NSViewController, PushedScreen, NSTextFieldDel
                 labelWithAttributedString: NSAttributedString(string: field.title, attributes: Tokens.secondaryText)
             )
             let control = makeControl(for: field)
-            control.setAccessibilityIdentifier("helm.form.\(field.id)")
+            Self.keyView(of: control).setAccessibilityIdentifier("helm.form.\(field.id)")
             controls[field.id] = control
             grid.addRow(with: [title, control])
             let error = NSTextField(labelWithString: "")
@@ -46,8 +48,9 @@ final class FormScreenController: NSViewController, PushedScreen, NSTextFieldDel
             grid.addRow(with: [NSGridCell.emptyContentView, error])
             grid.row(at: grid.numberOfRows - 1).isHidden = true
         }
-        let order = model.fields.compactMap { controls[$0.id] }
+        let order = model.fields.compactMap { controls[$0.id].map(Self.keyView) }
         for (control, next) in zip(order, order.dropFirst() + order.prefix(1)) { control.nextKeyView = next }
+        restyleTextAreas()
         grid.column(at: 0).xPlacement = .trailing
         grid.column(at: 0).width = Self.titleWidth
         grid.column(at: 1).width = Self.controlWidth
@@ -60,10 +63,21 @@ final class FormScreenController: NSViewController, PushedScreen, NSTextFieldDel
         view = container
     }
 
-    private func makeControl(for field: FormModel.Field) -> NSControl {
+    private static func keyView(of control: NSView) -> NSView {
+        (control as? FormTextArea)?.textView ?? control
+    }
+
+    private func makeControl(for field: FormModel.Field) -> NSView {
         switch field.kind {
+        case .textArea:
+            let area = FormTextArea(text: field.value)
+            // A scroll view has no width of its own, so the grid would shrink it when a row below relayouts.
+            area.widthAnchor.constraint(equalToConstant: Self.controlWidth).isActive = true
+            area.textView.delegate = self
+            area.textView.identifier = NSUserInterfaceItemIdentifier(field.id)
+            return area
         case .text(let placeholder):
-            let text = NSTextField(string: field.value)
+            let text = InputField(string: field.value)
             text.font = Tokens.inter(size: 13, weight: 400)
             text.placeholderString = placeholder
             text.bezelStyle = .roundedBezel
@@ -89,7 +103,7 @@ final class FormScreenController: NSViewController, PushedScreen, NSTextFieldDel
 
     func focus() {
         guard let first = model.fields.first.flatMap({ controls[$0.id] }) else { return }
-        view.window?.makeFirstResponder(first)
+        view.window?.makeFirstResponder(Self.keyView(of: first))
     }
 
     func submit() {
@@ -98,9 +112,41 @@ final class FormScreenController: NSViewController, PushedScreen, NSTextFieldDel
         if passed { onSubmit(model) }
     }
 
+    func showError(_ error: String, for id: String) {
+        model.setError(error, for: id)
+        showErrors()
+    }
+
     @objc private func popUpChanged(_ popUp: NSPopUpButton) {
         guard let id = popUp.identifier?.rawValue else { return }
         model.set(popUp.selectedItem?.representedObject as? String ?? "", for: id)
+        restyleTextAreas()
+    }
+
+    func textDidChange(_ notification: Notification) {
+        guard let textView = notification.object as? NSTextView, let id = textView.identifier?.rawValue else { return }
+        model.set(textView.string, for: id)
+        showErrors()
+        restyleTextAreas()
+    }
+
+    /// Tab and ⇧Tab leave a text area as they leave a text field; Esc closes the form.
+    func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+        guard !textView.hasMarkedText() else { return false }
+        switch selector {
+        case #selector(insertTab(_:)): view.window?.selectNextKeyView(nil)
+        case #selector(insertBacktab(_:)): view.window?.selectPreviousKeyView(nil)
+        case #selector(cancelOperation(_:)): onEscape()
+        default: return false
+        }
+        return true
+    }
+
+    private func restyleTextAreas() {
+        for case let area as FormTextArea in controls.values {
+            guard let storage = area.textView.textStorage else { continue }
+            styleTextArea(storage, model)
+        }
     }
 
     func controlTextDidChange(_ notification: Notification) {

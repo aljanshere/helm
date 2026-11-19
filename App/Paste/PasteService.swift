@@ -34,17 +34,30 @@ enum PasteService {
         }
     }
 
-    /// Call after the panel hid and handed focus back. Returns, once the pasteboard is restored, false when `target`
-    /// never got the keyboard.
+    /// The text the user last put on the pasteboard, even while a paste's own write still sits there, so a snippet
+    /// expanded right after another fills `{clipboard}` with the user's copy.
+    static func clipboardText() -> String? {
+        let pasteboard = NSPasteboard.general
+        guard let saved = pendingRestore.pendingContents(changeCount: pasteboard.changeCount) else {
+            return pasteboard.string(forType: .string)
+        }
+        return saved.lazy.compactMap { $0[.string].flatMap { String(data: $0, encoding: .utf8) } }.first
+    }
+
+    /// Call after the panel hid and handed focus back. `afterPosting` runs right after ⌘V is posted, so keys it
+    /// posts reach the target after the paste. Returns, once the pasteboard is restored, false when `target` never
+    /// got the keyboard.
     @discardableResult
-    static func paste(_ text: String, into target: Target) async -> Bool {
-        await paste([[.string: Data(text.utf8)]], into: target)
+    static func paste(_ text: String, into target: Target, afterPosting: () -> Void = {}) async -> Bool {
+        await paste([[.string: Data(text.utf8)]], into: target, afterPosting: afterPosting)
     }
 
     /// Pastes pasteboard items, one dictionary of types per item, such as a clipboard history entry with its rich
     /// text or several files.
     @discardableResult
-    static func paste(_ items: [[NSPasteboard.PasteboardType: Data]], into target: Target) async -> Bool {
+    static func paste(
+        _ items: [[NSPasteboard.PasteboardType: Data]], into target: Target, afterPosting: () -> Void = {}
+    ) async -> Bool {
         let pasteboard = NSPasteboard.general
         let saved = pendingRestore.contentsToSave(changeCount: pasteboard.changeCount) { savedItems(of: pasteboard) }
         pasteboard.clearContents()
@@ -59,6 +72,7 @@ enum PasteService {
         let isKey = await waitUntilKeys(reach: target)
         if isKey {
             postCommandV()
+            afterPosting()
             log.notice("paste.posted target=\(name(of: target), privacy: .public)")
         } else {
             log.error("paste.failed target=\(name(of: target), privacy: .public) never became key")
@@ -93,11 +107,18 @@ enum PasteService {
     }
 
     private static func postCommandV() {
+        post(kVK_ANSI_V, flags: .maskCommand)
+    }
+
+    /// Posts a key press and release. Explicit `flags` keep a modifier the user still holds off the posted key.
+    static func post(_ key: Int, flags: CGEventFlags = [], times: Int = 1) {
         let source = CGEventSource(stateID: .combinedSessionState)
-        for isDown in [true, false] {
-            let event = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: isDown)
-            event?.flags = .maskCommand
-            event?.post(tap: .cghidEventTap)
+        for _ in 0..<times {
+            for isDown in [true, false] {
+                let event = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(key), keyDown: isDown)
+                event?.flags = flags
+                event?.post(tap: .cghidEventTap)
+            }
         }
     }
 

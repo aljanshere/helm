@@ -9,7 +9,8 @@ enum MainMenu {
         let file = NSMenu(title: "File")
         file.items = [
             NSMenuItem(title: "New Chat", action: #selector(AIChatWindowController.newChat(_:)), keyEquivalent: "n"),
-            NSMenuItem(title: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+            NSMenuItem(title: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"),
+            closeOnQuitKeys()
         ]
         let edit = NSMenu(title: "Edit")
         edit.items = [
@@ -29,5 +30,13 @@ enum MainMenu {
             menu.addItem(item)
         }
         return menu
+    }
+
+    /// ⌘Q closes the window in front instead of quitting, so a habit press never takes the hotkeys away.
+    private static func closeOnQuitKeys() -> NSMenuItem {
+        let item = NSMenuItem(title: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "q")
+        item.isHidden = true
+        item.allowsKeyEquivalentWhenHidden = true
+        return item
     }
 }

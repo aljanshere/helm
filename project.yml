@@ -1,11 +1,14 @@
 name: Helm
 options:
   bundleIdPrefix: com.aljan
+  preGenCommand: scripts/fetch-grammars.sh
   deploymentTarget:
     macOS: "26.0"
 packages:
   Helm:
     path: .
+  Grammars:
+    path: Packages/Grammars
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -22,6 +25,8 @@ targets:
         product: HelmCore
       - package: Helm
         product: NotesUI
+      - package: Grammars
+        product: Grammars
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.aljan.helm

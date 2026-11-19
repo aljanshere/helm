@@ -4,8 +4,6 @@ import os
 
 @MainActor
 final class PanelController: NSObject, NSWindowDelegate {
-    private static let visitDelay: TimeInterval = 0.1
-
     let panel = LauncherPanel()
     var surface: NSView { panel.surface }
     let header = SearchHeader()
@@ -29,6 +27,8 @@ final class PanelController: NSObject, NSWindowDelegate {
     let frecencyStore: FrecencyRepository
     let preferences: PreferencesRepository
     let quicklinks: QuicklinksRepository
+    let snippets: SnippetsRepository
+    var onSnippetsChange: () -> Void = {}
     let hotkeys: HotkeyCenter
     var onNotesCommand: (NotesCommand) -> Void = { _ in }
     private let settings: SettingsStore
@@ -50,13 +50,14 @@ final class PanelController: NSObject, NSWindowDelegate {
 
     init(
         frecencyStore: FrecencyRepository, frecency: [ItemID: FrecencyRecord], preferences: PreferencesRepository,
-        quicklinks: QuicklinksRepository, hotkeys: HotkeyCenter, settings: SettingsStore, policy: ActivationPolicy,
-        clipboard: ClipboardRepository?
+        quicklinks: QuicklinksRepository, snippets: SnippetsRepository, hotkeys: HotkeyCenter, settings: SettingsStore,
+        policy: ActivationPolicy, clipboard: ClipboardRepository?
     ) {
         self.clipboard = clipboard
         self.frecencyStore = frecencyStore
         self.preferences = preferences
         self.quicklinks = quicklinks
+        self.snippets = snippets
         self.hotkeys = hotkeys
         self.frecency = frecency
         self.settings = settings
@@ -309,9 +310,14 @@ extension PanelController {
     /// An inline editor gets every key first, and its recorder refuses the reserved combos itself.
     private func handleActionPanelKeys(_ keys: KeyCombo) -> Bool {
         guard !actionList.isEditing else { return false }
-        if ShortcutTable.shortcut(for: keys) == .toggleActionPanel {
+        switch ShortcutTable.shortcut(for: keys) {
+        case .toggleActionPanel:
             closeActionPanel()
             return true
+        case .closeWindow:
+            send(.close(.default, at: Date()))
+            return true
+        default: break
         }
         return run(keys, on: actionPanelItem)
     }
@@ -345,6 +351,7 @@ extension PanelController {
 
     private func run(_ action: Action, on item: RootItem) {
         log.notice("action.run id=\(action.id, privacy: .public) item=\(item.id.raw, privacy: .public)")
+        if case .snippet(let id) = item.kind { return runSnippetAction(action, on: id) }
         if case .clipboard(let entry) = item.kind { return runClipboardAction(action, on: entry) }
         guard case .file(let file) = item.kind else { return runItemAction(action, on: item) }
         runFileAction(action, on: file)
@@ -380,21 +387,5 @@ extension PanelController {
         default:
             runPreferenceAction(itemAction, on: item)
         }
-    }
-
-    func open(_ item: RootItem, _ app: AppRecord, recordsVisit: Bool = true) {
-        let term = rootSearchTerm
-        Task { [weak self, log] in
-            do {
-                try await NSWorkspace.shared.openApplication(at: app.url, configuration: .init())
-            } catch {
-                log.error("open \(app.url.path, privacy: .public) failed: \(error, privacy: .public)")
-                return
-            }
-            guard recordsVisit else { return }
-            try? await Task.sleep(for: .seconds(Self.visitDelay))
-            self?.recordVisit(item.id, term: term)
-        }
-        send(.commandRan(closesWindow: true, at: Date()))
     }
 }

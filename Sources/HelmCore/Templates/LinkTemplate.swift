@@ -4,6 +4,11 @@ public enum Placeholder: Equatable, Sendable {
     /// An index into `LinkTemplate.arguments`.
     case argument(Int)
     case clipboard, date, time, datetime, day, uuid
+
+    /// The placeholders without attributes, by the name written between the braces.
+    static let named: [String: Placeholder] = [
+        "clipboard": .clipboard, "date": .date, "time": .time, "datetime": .datetime, "day": .day, "uuid": .uuid
+    ]
 }
 
 public enum TemplatePart: Equatable, Sendable {
@@ -26,10 +31,6 @@ public struct LinkTemplate: Equatable, Sendable {
     }
 
     public static let argumentLimit = 3
-
-    private static let simplePlaceholders: [String: Placeholder] = [
-        "clipboard": .clipboard, "date": .date, "time": .time, "datetime": .datetime, "day": .day, "uuid": .uuid
-    ]
 
     public let raw: String
     public let parts: [TemplatePart]
@@ -89,7 +90,7 @@ public struct LinkTemplate: Equatable, Sendable {
 
     private static func placeholder(_ body: Substring, arguments: inout [Argument]) -> Placeholder? {
         let body = body.trimmingCharacters(in: .whitespaces)
-        if let simple = simplePlaceholders[body] { return simple }
+        if let simple = Placeholder.named[body] { return simple }
         guard body == "argument" || body.hasPrefix("argument ") else { return nil }
         let attributes = Dictionary(
             body.matches(of: #/(\w+)\s*=\s*"([^"]*)"/#).map { (String($0.output.1), String($0.output.2)) }

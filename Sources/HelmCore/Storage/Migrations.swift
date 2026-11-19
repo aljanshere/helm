@@ -11,6 +11,7 @@ enum Migrations {
         ("notes_v1_hotkey", NotesHotkey.seed),
         ("ai_v1", ChatRepository.createTables),
         ("ai_v2_seed", ChatRepository.seedAskAIFallback),
+        ("snippets_v1", SnippetsRepository.createTable),
         ("clipboard_v1", ClipboardRepository.createTables)
     ]
 

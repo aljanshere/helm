@@ -4,6 +4,9 @@ included:
   - Tests
   - scripts/verify
   - Package.swift
+  - Packages/Grammars/Sources/Grammars
+  - Packages/Grammars/Tests
+  - Packages/Grammars/Package.swift
 excluded:
   - .build
   - DerivedData

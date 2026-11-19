@@ -22,7 +22,7 @@ struct PermissionsPage: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 600)
+        .frame(width: 700)
         .fixedSize()
         .onAppear(perform: refresh)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in

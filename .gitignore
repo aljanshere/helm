@@ -4,3 +4,5 @@ DerivedData/
 *.xcodeproj/
 .audit/
 .DS_Store
+Packages/Grammars/Sources/TreeSitter*/
+Packages/Grammars/Sources/Grammars/Queries/

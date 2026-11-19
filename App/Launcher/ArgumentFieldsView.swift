@@ -10,7 +10,7 @@ final class ArgumentFieldsView: NSStackView {
     private static let maxWidth: CGFloat = 140
     private static let font = Tokens.inter(size: 14, weight: 400)
 
-    let fields: [NSTextField]
+    let fields: [InputField]
     private let boxes: [NSView]
     private let widths: [NSLayoutConstraint]
     private(set) var item: ItemID?
@@ -18,7 +18,7 @@ final class ArgumentFieldsView: NSStackView {
 
     init() {
         fields = (0..<LinkTemplate.argumentLimit).map { index in
-            let field = NSTextField()
+            let field = InputField()
             field.isBordered = false
             field.drawsBackground = false
             field.focusRingType = .none
@@ -53,7 +53,7 @@ final class ArgumentFieldsView: NSStackView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    var visibleFields: ArraySlice<NSTextField> {
+    var visibleFields: ArraySlice<InputField> {
         fields.prefix(arguments.count)
     }
 

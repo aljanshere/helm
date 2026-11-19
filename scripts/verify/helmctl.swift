@@ -379,7 +379,7 @@ enum Helmctl {
         let commands: [String: (Options) -> Void] = [
             "launch": launch, "quit": { emit(quit($0.bundleID)) }, "teardown": teardown, "snap": snap,
             "hotkey": hotkey, "key": key, "type": type, "click": click, "warp": warp, "activate": activate,
-            "ax": ax, "shot": shot, "pb": pasteboard, "watch": watch, "perf idle": perfIdle,
+            "ax": ax, "shot": shot, "pb": pasteboard, "watch": watch, "perf idle": perfIdle, "caret": caret,
             "perf hotkey": perfHotkey, "perf keystroke": perfKeystroke, "perf cmdk": perfCmdK,
             "perf settings": perfSettings, "appearance": appearance, "press": press, "seed prefs": seedPreferences,
             "seed quicklinks": seedQuicklinks, "perf push": perfPush, "perf argfocus": perfArgFocus, "drag": drag,

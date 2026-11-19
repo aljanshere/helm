@@ -1,0 +1,64 @@
+import AppKit
+import HelmCore
+
+/// The snippet list with the selected snippet's text beside it, colored as in the editor.
+final class SearchSnippetsScreen: ListScreenController {
+    private static let listFraction: CGFloat = 0.4
+
+    private let snippet: (ItemID) -> Snippet?
+    private let detail = NSTextView(usingTextLayoutManager: true)
+
+    init(snippet: @escaping (ItemID) -> Snippet?) {
+        self.snippet = snippet
+        super.init(title: "Search Snippets", icon: .symbol("text.quote"), sectionTitle: "Snippets")
+    }
+
+    override func loadView() {
+        super.loadView()
+        let list = view
+        let scroll = NSScrollView()
+        detail.isEditable = false
+        detail.drawsBackground = false
+        detail.textContainerInset = NSSize(width: 12, height: 12)
+        detail.isVerticallyResizable = true
+        detail.autoresizingMask = [.width]
+        detail.textContainer?.widthTracksTextView = true
+        detail.setAccessibilityIdentifier("helm.snippets.detail")
+        scroll.documentView = detail
+        scroll.hasVerticalScroller = true
+        scroll.drawsBackground = false
+        let divider = NSBox()
+        divider.boxType = .separator
+        let container = NSView()
+        for subview in [list, divider, scroll] {
+            subview.translatesAutoresizingMaskIntoConstraints = false
+            container.addSubview(subview)
+        }
+        NSLayoutConstraint.activate([
+            list.topAnchor.constraint(equalTo: container.topAnchor),
+            list.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            list.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            list.widthAnchor.constraint(equalTo: container.widthAnchor, multiplier: Self.listFraction),
+            divider.topAnchor.constraint(equalTo: container.topAnchor),
+            divider.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            divider.leadingAnchor.constraint(equalTo: list.trailingAnchor),
+            scroll.topAnchor.constraint(equalTo: container.topAnchor),
+            scroll.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            scroll.leadingAnchor.constraint(equalTo: divider.trailingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: container.trailingAnchor)
+        ])
+        view = container
+    }
+
+    override func show(_ rows: [RootItem], section title: String, keeping kept: ItemID?) {
+        super.show(rows, section: title, keeping: kept)
+        showDetail()
+    }
+
+    func showDetail() {
+        let selected = results.selectedItem.flatMap { snippet($0.id) }
+        detail.textStorage?.setAttributedString(
+            selected.map { SnippetHighlighter.attributedString($0.text, language: $0.language) } ?? NSAttributedString()
+        )
+    }
+}

@@ -7,7 +7,7 @@ enum AboutMenu {
     }
 
     static func quitItem() -> NSMenuItem {
-        NSMenuItem(title: "Quit Helm", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        NSMenuItem(title: "Quit Helm", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
     }
 
     /// ⇧⌘K opens the menu, and a hidden item with the same keys closes it, because a tracking menu eats the keys.

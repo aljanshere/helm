@@ -62,6 +62,8 @@ enum ItemAction: String {
             main = [open.action(title: "Open Quicklink")] + [ItemAction.edit, .duplicate, .delete].map { $0.action() }
         case .file(let file):
             return [ActionSection(title: item.title, actions: FileActions.actions(for: file))]
+        case .snippet:
+            return [ActionSection(title: item.title, actions: SnippetActions.actions)]
         case .clipboard(let entry):
             return [ActionSection(title: item.title, actions: ClipboardAction.actions(for: entry))]
         case .color:

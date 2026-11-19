@@ -31,7 +31,7 @@ struct ClipboardPage: View {
                 .accessibilityIdentifier("helm.settings.clipboard.access")
         }
         .formStyle(.grouped)
-        .frame(width: 600)
+        .frame(width: 700)
         .fixedSize()
         .onChange(of: retentionDays) { _, days in setRetentionDays(days) }
         .onChange(of: ignoredApps) { _, apps in setIgnoredApps(apps) }

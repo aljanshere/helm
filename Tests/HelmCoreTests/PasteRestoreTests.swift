@@ -17,6 +17,17 @@ struct PasteRestoreTests {
         #expect(restore.finish(second, changeCount: 3) == "original")
     }
 
+    /// A second snippet's `{clipboard}` reads the user's copy, not the first snippet still on the pasteboard.
+    @Test func pendingContentsAreTheUsersCopyOnlyWhileHelmsWriteIsThere() {
+        var restore = PasteRestore<String>()
+        #expect(restore.pendingContents(changeCount: 1) == nil)
+        let ticket = restore.wrote(restore.contentsToSave(changeCount: 1) { "original" }, changeCount: 2)
+        #expect(restore.pendingContents(changeCount: 2) == "original")
+        #expect(restore.pendingContents(changeCount: 3) == nil)
+        _ = restore.finish(ticket, changeCount: 2)
+        #expect(restore.pendingContents(changeCount: 2) == nil)
+    }
+
     @Test func aCopyByAnotherAppIsNeverOverwritten() {
         var restore = PasteRestore<String>()
         let ticket = restore.wrote(restore.contentsToSave(changeCount: 1) { "original" }, changeCount: 2)

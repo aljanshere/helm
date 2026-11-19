@@ -331,7 +331,7 @@ The footer is two floating glass pills, not a bar. The footer area is 44 high, a
 | Part | Token |
 |---|---|
 | Pill | Height 36, padding 4, fully rounded, minimum width 36; an empty pill is hidden |
-| Left pill at root | Icon button that opens the About menu (⇧⌘K) with **Settings…** (⌘,) and **Quit Helm** (⌘Q) |
+| Left pill at root | Icon button that opens the About menu (⇧⌘K) with **Settings…** (⌘,) and **Quit Helm**, which has no keys |
 | Left pill on a pushed screen | The screen's icon and navigation title |
 | Right pill | The primary action's title and an ↵ keycap, then **Actions** and a ⌘K keycap |
 | Action button | Height 28, minimum width 28, padding 6, gap 4, title Inter 12, icon 18 by 18, hover `fg5` |
@@ -402,7 +402,7 @@ The panel is built once at launch and kept ordered out at alpha 0, so showing it
 | Hotkey while visible | Hide |
 | Panel resigns key to anything but its own child window (click outside, ⌘Tab, another app activates, Space switch) | Hide |
 | Esc | See the Escape table |
-| ⌘W | Hide with the default pop-to-root |
+| ⌘W, ⌘Q | Hide with the default pop-to-root, also while ⌘K is open |
 | A command or action that closes the window | Hide; the pop-to-root rule records that an action ran |
 
 Hiding sets `ignoresMouseEvents = true` and `alphaValue = 0`, then calls `orderOut(nil)`. Helm never calls `NSApp.hide`. After `orderOut`, AppKit makes a floating notes window key if one shows, even when another app is active, so the hide then gives the keyboard back to the place recorded at show: Helm's window that was key, or the other app. Two hides leave the keyboard alone: a resign, because the user already sent it elsewhere, and a command that shows a Helm window (Toggle Notes, Create Note, Search Notes, Settings), because that window takes it [V, helm-vm2].
@@ -443,7 +443,7 @@ When the panel hides, Helm schedules a pop to root. The delay starts as the time
 | ⌘K | Toggle the action panel |
 | ⇧⌘K | Toggle the About menu |
 | ⌘, | Open Settings |
-| ⌘W | Close the launcher |
+| ⌘W, ⌘Q | Close the launcher |
 | ⇧⌘F | Add to or remove from Favorites |
 | ⇧⌘↑, ⇧⌘↓ | Move a favorite up or down |
 | ⇧⌘D | Disable the command |
@@ -517,6 +517,7 @@ With a typed query, the sections are the inline results (**Calculator**, then **
 - **General page.** Launcher hotkey recorder, **Launch at Login**, **Show Menu Bar Icon**, and the pop-to-root timeout.
 - **Permissions page.** One row per permission with its live status and a **Grant** button that opens the matching System Settings pane.
 - **Menu bar item.** An `NSStatusItem` with **Open Helm**, **Toggle Notes**, **Settings…**, and **Quit Helm**.
+- **⌘Q.** ⌘Q never quits Helm. In the launcher it hides the panel as ⌘W does. In Notes, AI Chat, or Settings it closes or hides that window, as ⌘W does. **Quit Helm** in the About menu and the menu bar item has no keys, and choosing it quits as before: the Hyper mapping is removed, a running reply stops, and notes are saved.
 - **Launch at login.** `SMAppService.mainApp.register()` and `unregister()`. The switch reads `SMAppService.mainApp.status` each time the page opens, because the user can change it in System Settings.
 
 ## Features
@@ -697,11 +698,11 @@ H12 ships these choices, each [U], not measured live in the target app:
 ### Snippets
 
 - Commands: **Create Snippet** (form with **Name**, **Snippet**, **Keyword**, and **Language**) and **Search Snippets** (list with a detail pane).
-- A snippet is at most 65,536 characters. A keyword has no spaces, quotes, or backticks.
-- Placeholders: `{clipboard}`, `{date}`, `{time}`, `{datetime}`, `{day}`, `{uuid}`, and `{cursor}`. `{cursor}` puts the caret there after expansion by posting ← key events.
+- A snippet is at most 65,536 characters. A keyword has 1 to 64 characters and no spaces, quotes, or backticks, because the typed-keyword buffer holds 64 characters.
+- Placeholders: `{clipboard}`, `{date}`, `{time}`, `{datetime}`, `{day}`, `{uuid}`, and `{cursor}`. `{cursor}` puts the caret there after expansion by posting ← key events. The others fill as in a quicklink, with one `{uuid}` value per expansion. `{clipboard}` reads what the user copied, even while an earlier paste still waits to restore the pasteboard.
 - **Highlighting.** The **Snippet** field in the form and the Search Snippets detail pane color the text as you see it; the saved and pasted text stays plain. Placeholders always get the accent color. The **Language** dropdown picks the code colors: **Plain Text** (the default), JSON, Shell, Swift, JavaScript, TypeScript, Python, SQL, or HTML. Helm does not guess the language. Code colors come from tree-sitter, a native C parser, with each language's own `highlights.scm` query; no JavaScript runs. With a language other than Plain Text, the text uses the monospaced font. Helm loads a language's grammar the first time a snippet needs it. Token colors are system colors, so they follow light and dark mode. Measured on 2026-11-18 on my Mac with a 65,536-character JSON snippet: parse and color take 12 ms p95. Guessing the language from the text did not work (plain sentences parsed as valid bash and HTML), which is why the field exists [V]. This goes beyond the target app because I want it [U, the target app's own snippet editor not measured live].
 - Search Snippets actions: ↵ **Paste**, ⌘↵ **Copy**, ⌘E **Edit**, ⌘D **Duplicate**, ⌃X **Delete** (with confirmation).
-- **Expansion.** A listen-only `CGEventTap` on key-down events keeps the last 64 typed characters. A mouse click, an arrow key, a ⌘ combination, or an app switch clears the buffer. When the buffer ends with a keyword, Helm posts one Backspace per keyword character, then pastes the expansion through `PasteService` with pasteboard restore. Expansion never runs while Helm's own panel is key.
+- **Expansion.** A listen-only `CGEventTap` on key-down events keeps the last 64 typed characters. A mouse click, an arrow key, a ⌘ or ⌃ combination, a caret jump or word delete (⌥⌫, Home, End, Page Up, Page Down), or an app switch clears the buffer. When the buffer ends with a keyword, Helm posts one Backspace per keyword character, then pastes the expansion through `PasteService` with pasteboard restore. Expansion never runs while one of Helm’s own windows is key or while secure input is on, as in a password field; those keys never reach the buffer, and Helm logs no typed text.
 - **Settings, Snippets page:** an **Expand Keywords** switch (default on).
 - Permissions: Input Monitoring for the listen-only tap, Accessibility for posting keys.
 
