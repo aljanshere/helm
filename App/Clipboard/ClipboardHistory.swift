@@ -16,7 +16,11 @@ final class ClipboardHistory {
     init(database: any DatabaseWriter, dataDirectory: URL, settings: SettingsStore) {
         repository = ClipboardRepository(database, imagesDirectory: dataDirectory.appending(path: "clipboard"))
         self.settings = settings
-        watcher = ClipboardWatcher(repository: repository) { Set(settings.value(.clipboardIgnoredApps)) }
+        watcher = ClipboardWatcher(
+            repository: repository,
+            ignoredApps: { Set(settings.value(.clipboardIgnoredApps)) },
+            skipSecrets: { settings.value(.clipboardSkipSecrets) }
+        )
         watcher.start()
         log.notice("clipboard.access_behavior=\(NSPasteboard.general.accessBehavior.rawValue)")
         Task.detached(priority: .utility) { [repository, log] in
@@ -74,7 +78,9 @@ final class ClipboardHistory {
                 purge()
             },
             setIgnoredApps: { [unowned self] apps in save(apps, for: .clipboardIgnoredApps) },
-            retentionDays: settings.value(.clipboardRetentionDays), ignoredApps: settings.value(.clipboardIgnoredApps)
+            setSkipSecrets: { [unowned self] skip in save(skip, for: .clipboardSkipSecrets) },
+            retentionDays: settings.value(.clipboardRetentionDays), ignoredApps: settings.value(.clipboardIgnoredApps),
+            skipSecrets: settings.value(.clipboardSkipSecrets)
         )
     }
 

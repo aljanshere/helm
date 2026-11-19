@@ -6,8 +6,10 @@ import UniformTypeIdentifiers
 struct ClipboardPage: View {
     let setRetentionDays: (Int) -> Void
     let setIgnoredApps: ([String]) -> Void
+    let setSkipSecrets: (Bool) -> Void
     @State var retentionDays: Int
     @State var ignoredApps: [String]
+    @State var skipSecrets: Bool
 
     var body: some View {
         Form {
@@ -17,6 +19,8 @@ struct ClipboardPage: View {
                 }
             }
             .accessibilityIdentifier("helm.settings.clipboard.retention")
+            Toggle("Skip Copies That Look Like Secrets", isOn: $skipSecrets)
+                .accessibilityIdentifier("helm.settings.clipboard.skipSecrets")
             Section("Ignored Applications") {
                 ForEach(ignoredApps, id: \.self) { bundleID in
                     LabeledContent(Self.appName(bundleID)) {
@@ -35,6 +39,7 @@ struct ClipboardPage: View {
         .fixedSize()
         .onChange(of: retentionDays) { _, days in setRetentionDays(days) }
         .onChange(of: ignoredApps) { _, apps in setIgnoredApps(apps) }
+        .onChange(of: skipSecrets) { _, skip in setSkipSecrets(skip) }
     }
 
     private func addApp() {
