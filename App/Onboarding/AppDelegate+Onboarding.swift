@@ -3,6 +3,7 @@ import HelmCore
 
 extension AppDelegate {
     @objc func showOnboarding(_ sender: Any?) {
+        onboardingWindow?.showWelcome()
         let notesItem = ItemID("cmd:\(NotesHotkey.toggleNotes.raw)")
         let controller = onboardingWindow ?? OnboardingWindowController(
             hotkey: { [unowned self] in hotkeyCenter?.current },

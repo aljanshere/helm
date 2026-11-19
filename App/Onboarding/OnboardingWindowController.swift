@@ -13,6 +13,7 @@ enum OnboardingCommand {
 final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
     private let onClose: (_ skipped: Bool?) -> Void
     private var skipped: Bool?
+    private var view: OnboardingView?
 
     init(
         hotkey: @escaping () -> KeyCombo?, notesHotkey: KeyCombo?, setHotkey: @escaping (KeyCombo?) -> String?,
@@ -32,13 +33,19 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
         window.backgroundColor = .clear
         window.isOpaque = false
         super.init(window: window)
-        let view = OnboardingView(hotkey: hotkey, notesHotkey: notesHotkey, setHotkey: setHotkey) { [weak self] in
+        view = OnboardingView(hotkey: hotkey, notesHotkey: notesHotkey, setHotkey: setHotkey) { [weak self] in
             self?.skipped = $0
             self?.window?.close()
         }
-        window.contentView = PanelSurface(cornerRadius: Tokens.windowRadius, content: NSHostingView(rootView: view))
+        showWelcome()
         window.center()
         window.delegate = self
+    }
+
+    /// A new hosting view starts the steps again from Welcome.
+    func showWelcome() {
+        guard let view else { return }
+        window?.contentView = PanelSurface(cornerRadius: Tokens.windowRadius, content: NSHostingView(rootView: view))
     }
 
     @available(*, unavailable)
