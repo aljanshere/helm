@@ -153,7 +153,7 @@ func drag(_ options: Options) {
                                              y: from.y + (target.y - from.y) * fraction))
         Thread.sleep(forTimeInterval: 0.02)
     }
-    Thread.sleep(forTimeInterval: 0.3)
+    Thread.sleep(forTimeInterval: 0.3 + options.gap)
     mouse(.leftMouseUp, at: target)
     emit(["dragged_window": json(hit), "from": [from.x, from.y], "to": [target.x, target.y]])
 }

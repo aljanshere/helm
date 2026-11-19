@@ -11,6 +11,49 @@ public enum PanelFrame {
         } ?? screens.first
     }
 
+    /// The opening frame: the place `saved` from a drag (see `offset(of:on:)`), clamped into `visible`, else the
+    /// default.
+    public static func frame(for screen: CGRect, visible: CGRect, saved: CGPoint?) -> CGRect {
+        guard let saved else { return frame(for: screen) }
+        let origin = CGPoint(x: screen.minX + saved.x, y: screen.maxY - saved.y - size.height)
+        return clamped(CGRect(origin: origin, size: size), to: visible)
+    }
+
+    /// A dragged panel's place, kept as its top-left corner's distance from the screen's top-left corner, so a moved
+    /// screen keeps it.
+    public static func offset(of frame: CGRect, on screen: CGRect) -> CGPoint {
+        CGPoint(x: frame.minX - screen.minX, y: screen.maxY - frame.maxY)
+    }
+
+    /// Moves `frame` fully inside `visible`. A panel taller or wider than `visible` keeps its top and left edges in.
+    public static func clamped(_ frame: CGRect, to visible: CGRect) -> CGRect {
+        var frame = frame
+        frame.origin.x = max(min(frame.minX, visible.maxX - frame.width), visible.minX)
+        frame.origin.y = min(max(frame.minY, visible.minY), visible.maxY - frame.height)
+        return frame
+    }
+
+    public static let snapDistance: CGFloat = 8
+
+    public struct Drag: Equatable, Sendable {
+        public let frame: CGRect
+        /// Whether the panel's center sits on the screen's vertical or horizontal center line.
+        public let onVerticalCenter: Bool
+        public let onHorizontalCenter: Bool
+    }
+
+    /// A drag's frame: within `snapDistance` of a screen center line it snaps onto it, then it is clamped into
+    /// `visible`.
+    public static func dragged(_ frame: CGRect, screen: CGRect, visible: CGRect) -> Drag {
+        var frame = frame
+        if abs(frame.midX - screen.midX) <= snapDistance { frame.origin.x = screen.midX - frame.width / 2 }
+        if abs(frame.midY - screen.midY) <= snapDistance { frame.origin.y = screen.midY - frame.height / 2 }
+        frame = clamped(frame, to: visible)
+        return Drag(
+            frame: frame, onVerticalCenter: frame.midX == screen.midX, onHorizontalCenter: frame.midY == screen.midY
+        )
+    }
+
     public static func frame(for screen: CGRect) -> CGRect {
         let freeHeight = screen.height - size.height
         let topGap = ((screen.height < 855 ? 0.46 : 0.27) * freeHeight).rounded()

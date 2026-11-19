@@ -31,7 +31,7 @@
 #   perf argfocus --n <count> [--type <alias>]  type <alias> (default fb0) and a space, then Esc, <count> times; p50 and p95 argument_focus_ms
 #   perf ai --n <count> [--type <query>]  type <query> (default hello) and Tab <count> times; Tab to AI Chat on screen, ai_window_ms, ai_first_token_ms
 #   watch panel --key <combo> [--seconds <n>]  post the key, then sample the panel's x every 5 ms (a shake moves it and brings it back)
-#   drag <x1> <y1> <x2> <y2>         press on a Helm window, move in steps, and release, such as a drag to reorder in Settings
+#   drag <x1> <y1> <x2> <y2> [--gap-ms <n>]  press on a Helm window, move in steps, hold n ms, and release, such as a drag to reorder in Settings
 #   swatch <RRGGBB> <x> <y> [--seconds <n>]  show a solid 160-point sRGB square at global top-left x,y from this process for n s (default 120); run it in the background
 #   windows                          every on-screen window with its owner process name, as JSON
 #   open-docs <n>                    open n blank TextEdit documents, scratch2.txt and on in the guest root; teardown deletes them

@@ -5,6 +5,7 @@ import NotesUI
 final class LauncherPanel: NSPanel {
     let surface = NSView()
     var onShortcut: (Shortcut) -> Bool = { _ in false }
+    var onDrag: () -> Void = {}
     private(set) var markedRangeAtKeyDown: NSRange?
     private var isShaking = false
 
@@ -47,11 +48,32 @@ final class LauncherPanel: NSPanel {
     }
 
     override func sendEvent(_ event: NSEvent) {
+        if event.type == .leftMouseDown, startsDrag(at: event.locationInWindow) { return onDrag() }
         if event.type == .keyDown {
             let editor = firstResponder as? NSTextView
             markedRangeAtKeyDown = editor?.hasMarkedText() == true ? editor?.markedRange() : nil
         }
         super.sendEvent(event)
+    }
+
+    /// The search bar and the bottom bar move the panel, unless what is under the pointer takes the click.
+    private func startsDrag(at point: NSPoint) -> Bool {
+        let height = surface.convert(point, from: nil).y
+        guard height < Tokens.footerHeight || height > surface.bounds.height - Tokens.headerHeight,
+              let hit = contentView?.hitTest(point)
+        else { return false }
+        return !sequence(first: hit, next: \.superview).contains { Self.takesClick($0, at: point) }
+    }
+
+    private static func takesClick(_ view: NSView, at point: NSPoint) -> Bool {
+        switch view {
+        case let table as NSTableView: table.row(at: table.convert(point, from: nil)) >= 0
+        case let grid as NSCollectionView: grid.indexPathForItem(at: grid.convert(point, from: nil)) != nil
+        case let field as NSTextField: field.isEditable || field.isSelectable
+        case is NSImageView: false
+        case is NSControl, is NSText: true
+        default: false
+        }
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
