@@ -16,7 +16,6 @@ struct CommandsPage: View {
     let orderFallbacks: ([ItemID]) -> [ItemID: ItemPreferences]
     @State var preferences: [ItemID: ItemPreferences]
     @State private var filter = ""
-    @FocusState private var filterFocused: Bool
 
     private var rows: [Row] {
         let text = filter.trimmingCharacters(in: .whitespaces)
@@ -31,7 +30,6 @@ struct CommandsPage: View {
         VStack(alignment: .leading, spacing: 12) {
             TextField("Search Commands", text: $filter)
                 .textFieldStyle(.roundedBorder)
-                .focused($filterFocused)
                 .accessibilityIdentifier("helm.commands.search")
             Table(rows) {
                 TableColumn("Name") { row in
@@ -43,21 +41,23 @@ struct CommandsPage: View {
                     }
                     .opacity(isEnabled(row.item.id) ? 1 : 0.3)
                 }
-                .width(min: 160, ideal: 200)
+                .width(min: 120, ideal: 140)
                 TableColumn("Type") { row in Text(row.item.kind.typeLabel).foregroundStyle(.secondary) }
-                    .width(90)
+                    .width(80)
                 TableColumn("Alias") { row in
                     AliasCell(alias: preferences[row.item.id]?.alias?.text ?? "", id: row.id) { text in
                         setAlias(text, row.item.id)
                     }
                 }
-                .width(110)
+                .width(100)
                 TableColumn("Hotkey") { row in
-                    HotkeyRecorderView(
-                        saved: preferences[row.item.id]?.hotkey,
-                        accessibilityIdentifier: "helm.commands.hotkey.\(row.id)"
-                    ) { combo in setHotkey(combo, row.item.id) }
-                    .frame(width: 140, height: 24)
+                    HotkeyCell(saved: preferences[row.item.id]?.hotkey, id: row.id) { combo in
+                        let refusal = setHotkey(combo, row.item.id)
+                        if refusal == nil {
+                            preferences[row.item.id, default: ItemPreferences(item: row.item.id)].hotkey = combo
+                        }
+                        return refusal
+                    }
                 }
                 .width(150)
                 TableColumn("Enabled") { row in
@@ -65,7 +65,7 @@ struct CommandsPage: View {
                         .labelsHidden()
                         .accessibilityIdentifier("helm.commands.enabled.\(row.id)")
                 }
-                .width(70)
+                .width(60)
                 TableColumn("Fallback") { row in
                     if row.item.takesQuery {
                         Toggle("Fallback", isOn: fallbackBinding(row.item.id))
@@ -73,7 +73,7 @@ struct CommandsPage: View {
                             .accessibilityIdentifier("helm.commands.fallback.\(row.id)")
                     }
                 }
-                .width(70)
+                .width(60)
             }
             Text("Fallback Commands").font(.headline)
             List {
@@ -90,9 +90,6 @@ struct CommandsPage: View {
             .accessibilityIdentifier("helm.commands.fallbacks")
         }
         .padding(20)
-        .frame(width: 860, height: 640)
-        // The tab view sets focus after its page appears, so the search field asks on the next turn.
-        .onAppear { DispatchQueue.main.async { filterFocused = true } }
     }
 
     private func isEnabled(_ item: ItemID) -> Bool {
@@ -121,6 +118,25 @@ struct CommandsPage: View {
     }
 }
 
+private struct HotkeyCell: View {
+    let saved: KeyCombo?
+    let id: String
+    /// Returns why the keys were refused, or nil once they are saved.
+    let save: (KeyCombo?) -> String?
+    @State private var refusal: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HotkeyRecorderView(saved: saved, accessibilityIdentifier: "helm.commands.hotkey.\(id)") { combo in
+                refusal = save(combo)
+                return refusal == nil
+            } onRefuse: { refusal = $0 }
+            .frame(width: 140, height: 24)
+            HotkeyRefusalText(text: refusal, id: "helm.commands.hotkey.\(id).message")
+        }
+    }
+}
+
 private struct AliasCell: View {
     let id: String
     let save: (String) -> String?
@@ -141,5 +157,27 @@ private struct AliasCell: View {
             .onSubmit { error = save(text) }
             .onChange(of: text) { error = nil }
             .accessibilityIdentifier("helm.commands.alias.\(id)")
+    }
+}
+
+extension CommandsPage {
+    init(_ panelController: PanelController) {
+        self.init(
+            items: panelController.rootItems,
+            setEnabled: { panelController.setEnabled($0, for: $1) },
+            setAlias: panelController.setAlias,
+            setHotkey: { combo, item in
+                if let combo, let refusal = HotkeyRefusal(
+                    combo, helmOwner: panelController.hotkeyOwner(of: combo, excluding: item)?.name,
+                    systemShortcuts: SystemShortcuts.enabled()
+                ) {
+                    return refusal.message
+                }
+                return panelController.setHotkey(combo, for: item) ? nil : "Failed to Save"
+            },
+            setFallback: panelController.setFallback,
+            orderFallbacks: panelController.orderFallbacks,
+            preferences: panelController.itemPreferences
+        )
     }
 }

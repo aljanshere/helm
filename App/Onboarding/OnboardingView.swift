@@ -54,6 +54,7 @@ struct OnboardingView: View {
     let setHotkey: (KeyCombo?) -> String?
     let finish: (_ skipped: Bool) -> Void
     @State private var step = OnboardingStep.welcome
+    @State private var hotkeyRefusal: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -80,12 +81,17 @@ struct OnboardingView: View {
                        + "Setup takes a minute.")
         case .hotkey:
             screen("keyboard", "Pick Your Hotkey", "Press the keys that open Helm from any app.") {
-                HotkeyRecorderView(
-                    saved: hotkey(), accessibilityIdentifier: "helm.onboarding.hotkey", focusesOnAppear: true,
-                    onSave: setHotkey
-                )
-                .frame(width: 220, height: 32)
-                .focusable()
+                VStack(spacing: 6) {
+                    HotkeyRecorderView(
+                        saved: hotkey(), accessibilityIdentifier: "helm.onboarding.hotkey", focusesOnAppear: true
+                    ) { combo in
+                        hotkeyRefusal = setHotkey(combo)
+                        return hotkeyRefusal == nil
+                    } onRefuse: { hotkeyRefusal = $0 }
+                    .frame(width: 220, height: 32)
+                    .focusable()
+                    HotkeyRefusalText(text: hotkeyRefusal, id: "helm.onboarding.hotkey.message")
+                }
             }
         case .permissions:
             screen("lock.shield", "Permissions",

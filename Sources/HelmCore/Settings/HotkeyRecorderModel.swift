@@ -1,11 +1,13 @@
 import Foundation
 
 /// The hotkey recorder shows keys live and saves 1.5 s after the last key, or at once on ↵. Backspace clears the
-/// hotkey, and Esc drops the pending keys. Modifiers alone show but never save. Only F1–F20 save without ⌘, ⌃ or ⌥,
-/// and a reserved combo drops the pending keys.
+/// hotkey, and Esc drops the pending keys. Modifiers alone show but never save. Only F1–F20 save without ⌘, ⌃ or ⌥.
+/// Recording that ends any other way, such as a reserved combo like ⌘W or the window closing, saves the pending keys,
+/// because the user already sees them as the hotkey.
 public struct HotkeyRecorderModel: Equatable, Sendable {
     public enum Event: Equatable, Sendable {
-        case modifiers(Modifiers), key(KeyCombo), tick
+        /// `end` is the field losing focus or leaving its window.
+        case modifiers(Modifiers), key(KeyCombo), tick, end
     }
 
     public static let saveDelay: TimeInterval = 1.5
@@ -17,6 +19,9 @@ public struct HotkeyRecorderModel: Equatable, Sendable {
     public private(set) var candidate: KeyCombo?
     public private(set) var heldModifiers: Modifiers = []
     public private(set) var saveAt: Date?
+    /// The keys the last event pressed when they cannot be a hotkey and nothing was pending, so the recorder can say
+    /// why it stopped instead of only stopping.
+    public private(set) var refused: KeyCombo?
 
     public init(saved: KeyCombo?) {
         self.saved = saved
@@ -24,6 +29,7 @@ public struct HotkeyRecorderModel: Equatable, Sendable {
 
     /// Returns true when the event wrote `saved`.
     public mutating func receive(_ event: Event, at now: Date) -> Bool {
+        refused = nil
         switch event {
         case .modifiers(let modifiers):
             heldModifiers = modifiers
@@ -34,17 +40,12 @@ public struct HotkeyRecorderModel: Equatable, Sendable {
         case .key(Self.cancel):
             stop()
             return false
-        case .key(Self.save):
-            guard let candidate else {
-                stop()
-                return false
-            }
-            commit(candidate)
-            return true
+        case .key(Self.save), .end:
+            return commitPending()
         case .key(let combo):
             guard Self.accepts(combo) else {
-                stop()
-                return false
+                if candidate == nil { refused = combo }
+                return commitPending()
             }
             candidate = combo
             saveAt = now.addingTimeInterval(Self.saveDelay)
@@ -76,6 +77,15 @@ public struct HotkeyRecorderModel: Equatable, Sendable {
         let system = ["q", "w", "h", "m", "tab", "space", "c", "v", "x", "a", "z"].compactMap { KeyCombo("cmd+\($0)") }
         return Set(panel + system)
     }()
+
+    private mutating func commitPending() -> Bool {
+        guard let candidate else {
+            stop()
+            return false
+        }
+        commit(candidate)
+        return true
+    }
 
     private mutating func commit(_ combo: KeyCombo?) {
         saved = combo
