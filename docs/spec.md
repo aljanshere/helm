@@ -600,7 +600,18 @@ Helm absorbs Aljan's standalone notes app as two library targets, `NotesCore` an
 
 Why absorb and not link: the standalone notes app has no commits, so a SwiftPM path dependency would build Helm from an unversioned folder outside its repository. Its window code lives in its app target, not in its library products, so linking would still mean duplicating `NotesPanel`. Two apps would also mean two menu bar items and two hotkey sets. The cost of absorbing is that Helm's notes code and the standalone app can drift. The standalone app stops being the place where notes change.
 
-The notes window is the one place where a whole window's content is SwiftUI (`NotesView` in an `NSHostingView`). It is reused as-is.
+The notes window is the one place where a whole window's content is SwiftUI (`NotesView` in an `NSHostingView`).
+
+The notes window stays with Aljan while he works in other apps. It is a non-activating `NSPanel` at level `.floating` with `hidesOnDeactivate = false` and collection behavior `.canJoinAllSpaces`, `.fullScreenAuxiliary`, and `.canJoinAllApplications`, so clicking another app, a browser, a full-screen app, or another Space never hides it [V, helm-vm2]. Only Esc (with the default Escape setting), ⌘W, ⌘Q, the close button, and Toggle Notes hide it. Toggle Notes (⌥N, root search, the menu bar item) hides the window only while it is focused, meaning the window or its ⌘K panel, popover, or sheet has the keyboard. A window on screen but unfocused comes back to the keyboard instead [V, helm-vm2].
+
+Layout, top to bottom:
+
+- **Title row**, 52 points tall: the note's title centered, and the traffic lights on the same line (an empty `.unified` toolbar sets the title bar height). At the top right, a glass pill with three buttons: ⌘ opens the actions panel (⌘K), the second opens Browse Notes (⌘P), and + makes a new note (⌘N).
+- **Editor.** An empty note shows "Start writing…".
+- **Bottom bar.** The character count (a click switches to words) in the center. At the bottom right, a round glass button shows the format bar, a glass pill with heading, text style, link, inline code, code block, quote, and list. The editor has no images, so the format bar has no image button.
+- **Unfocused**, the window keeps only the title, the text, and the count. The traffic lights, the top pill, and the format bar toggle hide, and the title drops to 60% opacity.
+
+The actions panel and Browse Notes open as a 320-point-wide child window centered on the notes window, with the top edge 88 points below the window's top, under the title row. A panel taller than the window hangs below it. The actions panel's search field reads "Search for actions…". Browse Notes has a "Search for notes…" field, and the selected row shows pin and delete buttons.
 
 ### Calculator
 

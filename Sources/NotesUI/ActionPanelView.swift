@@ -90,12 +90,12 @@ public struct ActionPanelView: View {
         self.onHeightChange = onHeightChange
     }
 
-    /// panel.rs `panel_show` in AppKit coordinates: centred on the notes window, bottom-aligned with it, and its top
-    /// at most `parent.height − 88` above the notes window's bottom (a taller panel overhangs below).
+    /// In AppKit coordinates: centred on the notes window with its top 88 pt below the notes window's top, under the
+    /// title row and the top-right pill (a taller panel overhangs below).
     public static func frame(for parent: NSRect, size: NSSize) -> NSRect {
         NSRect(
             x: parent.minX + (parent.width - size.width) / 2,
-            y: parent.minY - (size.height - min(size.height, parent.height - 88)),
+            y: parent.maxY - 88 - size.height,
             width: size.width,
             height: size.height
         )
