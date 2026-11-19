@@ -69,6 +69,9 @@ private struct SettingsView: View {
                 Section { rows(pages.filter { !$0.isFeature }) }
                 Section { rows(pages.filter(\.isFeature)) }
             }
+            .overlay {
+                if pages.isEmpty { ContentUnavailableView.search }
+            }
             .searchable(text: $search, placement: .sidebar, prompt: "Search settings...")
             .navigationSplitViewColumnWidth(232)
             .accessibilityIdentifier("helm.settings.sidebar")
