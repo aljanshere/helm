@@ -1,6 +1,6 @@
 import AppKit
 
-enum Permission {
+enum Permission: CaseIterable {
     case accessibility
     case inputMonitoring
 

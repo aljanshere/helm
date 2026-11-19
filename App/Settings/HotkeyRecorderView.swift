@@ -5,6 +5,7 @@ import SwiftUI
 struct HotkeyRecorderView: NSViewRepresentable {
     let saved: KeyCombo?
     var accessibilityIdentifier = "helm.settings.hotkey"
+    var focusesOnAppear = false
     /// Returns false when the keys were refused, so the field goes back to the saved keys.
     let onSave: (KeyCombo?) -> Bool
     /// Gets why the recorder stopped on keys it never takes, such as Spotlight's ⌘Space.
@@ -16,6 +17,7 @@ struct HotkeyRecorderView: NSViewRepresentable {
             onRefuse(HotkeyRefusal(recorderRefused: combo, systemShortcuts: SystemShortcuts.enabled()).message)
         }
         field.setAccessibilityIdentifier(accessibilityIdentifier)
+        field.focusesOnAppear = focusesOnAppear
         return field
     }
 
@@ -45,6 +47,7 @@ final class RecorderField: NSView {
     var onEscape: (() -> Void)?
     var onEnd: (() -> Void)?
     var onKey: () -> Void = {}
+    var focusesOnAppear = false
     var onRefuse: (KeyCombo) -> Void = { _ in }
 
     private let onSave: (KeyCombo?) -> Bool
@@ -141,6 +144,16 @@ final class RecorderField: NSView {
         }
     }
 
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard focusesOnAppear else { return }
+        // SwiftUI settles its own focus after it adds the view, so the field asks on the next turn.
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            window?.makeFirstResponder(self)
+        }
+    }
+
     /// Counts recording fields, so one field stopping does not turn hotkeys back on while another still records.
     private static var recordingCount = 0
 
@@ -171,7 +184,19 @@ final class RecorderField: NSView {
             onEscape()
             return
         }
+        // Tab and ⇧Tab alone are never hotkeys, so with no pending keys they move focus as in any form.
+        if model.candidate == nil, combo == KeyCombo("tab") || combo == KeyCombo("shift+tab") {
+            if combo.modifiers.isEmpty {
+                window?.selectNextKeyView(self)
+            } else {
+                window?.selectPreviousKeyView(self)
+            }
+            return
+        }
+        let passesOn = [KeyCombo("return"), KeyCombo("esc")].contains(combo) && model.candidate == nil
         receive(.key(combo))
+        // ↵ and Esc with no pending keys only end recording, so the window's Continue or Skip button takes them too.
+        if passesOn { _ = window?.performKeyEquivalent(with: event) }
     }
 
     /// ⌘ keys arrive here before `keyDown`, and the main menu would take ⌘, and ⌘Q otherwise.
