@@ -93,14 +93,18 @@ public struct ActionPanelView: View {
     }
 
     /// In AppKit coordinates: centred on the notes window with its top 88 pt below the notes window's top, under the
-    /// title row and the top-right pill, and shrunk to stay 8 pt inside the window's sides and bottom (its list
-    /// scrolls). It never shrinks below `minHeight` (× zoom): in a shorter window it hangs below the bottom.
-    public static func frame(for parent: NSRect, size: NSSize, zoom: CGFloat = 1) -> NSRect {
-        let width = min(size.width, parent.width - 16)
-        let height = min(size.height, max(parent.height - 88 - 8, minHeight * zoom))
+    /// title row and the top-right pill, and shrunk to stay 8 pt above the window's bottom (its list scrolls). It never
+    /// shrinks below `minHeight` (× zoom), so in a shorter window it hangs below the bottom, and in a narrower window
+    /// it overhangs the sides. It stays 8 pt inside `screen` (the visible frame): near the screen's bottom it moves
+    /// up over the window's title row, keeping its search field and rows on screen.
+    public static func frame(for parent: NSRect, size: NSSize, zoom: CGFloat = 1, screen: NSRect) -> NSRect {
+        let width = min(size.width, screen.width - 16)
+        let height = min(size.height, max(parent.height - 88 - 8, minHeight * zoom), screen.height - 16)
+        let left = parent.midX - width / 2
+        let bottom = parent.maxY - 88 - height
         return NSRect(
-            x: parent.minX + (parent.width - width) / 2,
-            y: parent.maxY - 88 - height,
+            x: min(max(left, screen.minX + 8), screen.maxX - 8 - width),
+            y: min(max(bottom, screen.minY + 8), screen.maxY - 8 - height),
             width: width,
             height: height
         )

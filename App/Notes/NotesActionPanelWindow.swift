@@ -127,6 +127,8 @@ final class NotesActionPanelWindow: NSPanel, NSWindowDelegate {
 
     private func placement(over parent: NSWindow) -> NSRect {
         let size = NSSize(width: ActionPanelView.width * zoom, height: height * zoom)
-        return ActionPanelView.frame(for: parent.frame, size: size, zoom: zoom)
+        // A visible notes window is always on a screen; AppKit keeps titled windows there.
+        let screen = parent.screen?.visibleFrame ?? parent.frame
+        return ActionPanelView.frame(for: parent.frame, size: size, zoom: zoom, screen: screen)
     }
 }
