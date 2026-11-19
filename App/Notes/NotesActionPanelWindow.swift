@@ -49,6 +49,10 @@ final class NotesActionPanelWindow: NSPanel, NSWindowDelegate {
 
     override var canBecomeKey: Bool { true }
 
+    // AppKit's private hook, as popovers use it: while this child is key, the notes window keeps its key look, so
+    // its traffic lights stay colored.
+    @objc(_sharesParentKeyState) var sharesParentKeyState: Bool { true }
+
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         model.handle(event) || super.performKeyEquivalent(with: event)
     }
@@ -58,8 +62,7 @@ final class NotesActionPanelWindow: NSPanel, NSWindowDelegate {
         model.notesWindow = parent
         // Lays the new view out now so its height is reported before the frame is placed.
         contentView?.layoutSubtreeIfNeeded()
-        let size = NSSize(width: ActionPanelView.width * zoom, height: height * zoom)
-        setFrame(ActionPanelView.frame(for: parent.frame, size: size), display: false)
+        setFrame(placement(over: parent), display: false)
         guard !isVisible else { return }
         isShowing = true
         parent.addChildWindow(self, ordered: .above)
@@ -116,8 +119,16 @@ final class NotesActionPanelWindow: NSPanel, NSWindowDelegate {
     }
 
     private func fitHeight() {
-        let height = height * zoom
-        guard isVisible, frame.height != height else { return }
-        setFrame(NSRect(x: frame.minX, y: frame.maxY - height, width: frame.width, height: height), display: true)
+        guard isVisible, let parent else { return }
+        let placement = placement(over: parent)
+        guard frame != placement else { return }
+        setFrame(placement, display: true)
+    }
+
+    private func placement(over parent: NSWindow) -> NSRect {
+        let size = NSSize(width: ActionPanelView.width * zoom, height: height * zoom)
+        // A visible notes window is always on a screen; AppKit keeps titled windows there.
+        let screen = parent.screen?.visibleFrame ?? parent.frame
+        return ActionPanelView.frame(for: parent.frame, size: size, zoom: zoom, screen: screen)
     }
 }

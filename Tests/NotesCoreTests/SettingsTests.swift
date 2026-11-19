@@ -31,6 +31,12 @@ struct SettingsTests {
         #expect(reloaded.windowOrigin == CGPoint(x: 12, y: 800))
     }
 
+    @Test func remembersTheWindowSize() throws {
+        #expect(try Settings(repository: repo).windowSize == nil)
+        try Settings(repository: repo).windowSize = CGSize(width: 460, height: 580)
+        #expect(try Settings(repository: repo).windowSize == CGSize(width: 460, height: 580))
+    }
+
     @Test func clampsZoomAndIgnoresUnknownValues() throws {
         try repo.settingsSet(key: "zoom", value: "9")
         try repo.settingsSet(key: "escapeBehavior", value: "bogus")

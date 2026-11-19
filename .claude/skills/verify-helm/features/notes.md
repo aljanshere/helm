@@ -39,5 +39,5 @@ Preconditions:
 - `key opt+n --into com.apple.TextEdit` refuses while the notes window shows, because a Helm window is on screen. Drop `--into` then.
 - `key` reads `notes_visible` 0.3 s after the post, and the hide can still be fading then. Read `snap` 0.5 s later to judge a toggle.
 - In the notes ⌘K panel and Browse Notes, Esc first clears the search, then closes the panel. A second ⌘K also closes it.
-- Notes keep their own settings (zoom, Escape behavior, window position) in `notes.sqlite`, not in Helm's Settings.
+- Notes keep their own settings (zoom, Escape behavior, window position and size) in `notes.sqlite`, not in Helm's Settings.
 - A new data folder starts with one empty note.
