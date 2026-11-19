@@ -49,6 +49,10 @@ final class NotesActionPanelWindow: NSPanel, NSWindowDelegate {
 
     override var canBecomeKey: Bool { true }
 
+    // AppKit's private hook, as popovers use it: while this child is key, the notes window keeps its key look, so
+    // its traffic lights stay colored.
+    @objc(_sharesParentKeyState) var sharesParentKeyState: Bool { true }
+
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         model.handle(event) || super.performKeyEquivalent(with: event)
     }
