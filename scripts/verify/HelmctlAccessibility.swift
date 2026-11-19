@@ -29,7 +29,8 @@ func axTree(_ element: AXUIElement, depth: Int, into nodes: inout [[String: Any]
     var node: [String: Any] = ["depth": depth, "role": axText(element, kAXRoleAttribute) ?? ""]
     let attributes = [("id", "AXIdentifier"), ("title", kAXTitleAttribute), ("description", kAXDescriptionAttribute),
                       ("value", kAXValueAttribute), ("selected", kAXSelectedAttribute),
-                      ("main", kAXMainAttribute), ("minimized", kAXMinimizedAttribute)]
+                      ("main", kAXMainAttribute), ("minimized", kAXMinimizedAttribute),
+                      ("focused", kAXFocusedAttribute)]
     for (key, attribute) in attributes {
         if let text = axText(element, attribute), !text.isEmpty { node[key] = text }
     }
