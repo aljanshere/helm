@@ -241,7 +241,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             try hotkeyCenter?.register(combo)
         } catch {
             appLog.error("hotkey \(combo?.description ?? "none", privacy: .public) failed to register: \(error)")
-            return combo.map { HotkeyRefusal.unregisterable($0).message }
+            return combo.map { HotkeyRefusal.notAllowed($0).message }
         }
         save(combo, for: .launcherHotkey)
         appLog.notice("hotkey.registered \(combo?.description ?? "none", privacy: .public)")

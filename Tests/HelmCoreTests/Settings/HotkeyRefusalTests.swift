@@ -36,8 +36,18 @@ struct HotkeyRefusalTests {
     }
 
     @Test func unregisterableKeysSaySo() throws {
-        #expect(HotkeyRefusal.unregisterable(try #require(KeyCombo("ctrl+opt+cmd+f19"))).message
+        #expect(HotkeyRefusal.notAllowed(try #require(KeyCombo("ctrl+opt+cmd+f19"))).message
             == "⌃⌥⌘F19 cannot be a hotkey")
+    }
+
+    /// The recorder never takes ⌘Space, and when Spotlight holds it the message names Spotlight, not only "cannot".
+    @Test func keysTheRecorderRefusesNameTheirOwner() throws {
+        let space = try #require(commandSpace)
+        #expect(HotkeyRefusal(recorderRefused: space, systemShortcuts: system).message
+            == "⌘Space is used by Spotlight")
+        #expect(HotkeyRefusal(recorderRefused: space, systemShortcuts: []).message == "⌘Space cannot be a hotkey")
+        let quit = try #require(KeyCombo("cmd+q"))
+        #expect(HotkeyRefusal(recorderRefused: quit, systemShortcuts: system).message == "⌘Q cannot be a hotkey")
     }
 
     @Test func carbonModifiersReadAsKeyCombo() {

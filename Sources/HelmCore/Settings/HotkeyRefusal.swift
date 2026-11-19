@@ -4,8 +4,8 @@ public enum HotkeyRefusal: Equatable, Sendable {
     case usedBy(String)
     /// An enabled macOS shortcut, such as Spotlight's ⌘Space, takes the keys before any app sees them.
     case system(KeyCombo)
-    /// `RegisterEventHotKey` refused the keys.
-    case unregisterable(KeyCombo)
+    /// The recorder never takes the keys (⌘Q, a bare letter), or `RegisterEventHotKey` refused them.
+    case notAllowed(KeyCombo)
 
     private static let spotlight: Set<KeyCombo?> = [KeyCombo("cmd+space"), KeyCombo("opt+cmd+space")]
 
@@ -21,12 +21,17 @@ public enum HotkeyRefusal: Equatable, Sendable {
         }
     }
 
+    /// Keys the recorder never takes. Spotlight's ⌘Space is among them, so it still says who holds it.
+    public init(recorderRefused combo: KeyCombo, systemShortcuts: Set<KeyCombo>) {
+        self = systemShortcuts.contains(combo) ? .system(combo) : .notAllowed(combo)
+    }
+
     public var message: String {
         switch self {
         case .usedBy(let owner): "Used by \(owner)"
         case .system(let combo):
             "\(combo.symbols) is used by \(Self.spotlight.contains(combo) ? "Spotlight" : "macOS")"
-        case .unregisterable(let combo): "\(combo.symbols) cannot be a hotkey"
+        case .notAllowed(let combo): "\(combo.symbols) cannot be a hotkey"
         }
     }
 }

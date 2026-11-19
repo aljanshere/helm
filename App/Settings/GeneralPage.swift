@@ -26,7 +26,7 @@ struct GeneralPage: View {
             LabeledContent("Helm Hotkey") {
                 VStack(alignment: .trailing, spacing: 4) {
                     HStack(spacing: 6) {
-                        HotkeyRecorderView(saved: hotkey, onSave: save)
+                        HotkeyRecorderView(saved: hotkey, onSave: save) { refusal = $0 }
                             .fixedSize()
                         Button("Reset Hotkey", systemImage: "arrow.counterclockwise") {
                             _ = save(Self.defaultHotkey)

@@ -19,6 +19,9 @@ public struct HotkeyRecorderModel: Equatable, Sendable {
     public private(set) var candidate: KeyCombo?
     public private(set) var heldModifiers: Modifiers = []
     public private(set) var saveAt: Date?
+    /// The keys the last event pressed when they cannot be a hotkey and nothing was pending, so the recorder can say
+    /// why it stopped instead of only stopping.
+    public private(set) var refused: KeyCombo?
 
     public init(saved: KeyCombo?) {
         self.saved = saved
@@ -26,6 +29,7 @@ public struct HotkeyRecorderModel: Equatable, Sendable {
 
     /// Returns true when the event wrote `saved`.
     public mutating func receive(_ event: Event, at now: Date) -> Bool {
+        refused = nil
         switch event {
         case .modifiers(let modifiers):
             heldModifiers = modifiers
@@ -39,7 +43,10 @@ public struct HotkeyRecorderModel: Equatable, Sendable {
         case .key(Self.save), .end:
             return commitPending()
         case .key(let combo):
-            guard Self.accepts(combo) else { return commitPending() }
+            guard Self.accepts(combo) else {
+                if candidate == nil { refused = combo }
+                return commitPending()
+            }
             candidate = combo
             saveAt = now.addingTimeInterval(Self.saveDelay)
             return false

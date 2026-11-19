@@ -130,7 +130,7 @@ private struct HotkeyCell: View {
             HotkeyRecorderView(saved: saved, accessibilityIdentifier: "helm.commands.hotkey.\(id)") { combo in
                 refusal = save(combo)
                 return refusal == nil
-            }
+            } onRefuse: { refusal = $0 }
             .frame(width: 140, height: 24)
             HotkeyRefusalText(text: refusal, id: "helm.commands.hotkey.\(id).message")
         }

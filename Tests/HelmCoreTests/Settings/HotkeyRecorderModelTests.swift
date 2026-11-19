@@ -87,10 +87,12 @@ struct HotkeyRecorderModelTests {
     func aRefusedComboIsNeverSaved(_ text: String) throws {
         var model = HotkeyRecorderModel(saved: f19)
         let refused = model.receive(try key(text), at: now)
+        #expect(model.refused == KeyCombo(text), "the recorder can say why it stopped")
         let late = model.receive(.tick, at: now + 5)
         #expect(!refused)
         #expect(!late)
         #expect(model.saved == f19)
+        #expect(model.refused == nil)
     }
 
     /// ⌘W right after the keys used to drop them, so Settings closed with the old hotkey still in place.
@@ -102,6 +104,7 @@ struct HotkeyRecorderModelTests {
         #expect(saved)
         #expect(model.saved == f18)
         #expect(model.candidate == nil)
+        #expect(model.refused == nil, "the pending keys saved, so nothing was refused")
     }
 
     @Test func endingBeforeTheDelaySavesThePendingKeys() throws {

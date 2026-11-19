@@ -7,9 +7,14 @@ struct HotkeyRecorderView: NSViewRepresentable {
     var accessibilityIdentifier = "helm.settings.hotkey"
     /// Returns false when the keys were refused, so the field goes back to the saved keys.
     let onSave: (KeyCombo?) -> Bool
+    /// Gets why the recorder stopped on keys it never takes, such as Spotlight's ⌘Space.
+    let onRefuse: (String) -> Void
 
     func makeNSView(context: Context) -> RecorderField {
         let field = RecorderField(saved: saved, onSave: onSave)
+        field.onRefuse = { combo in
+            onRefuse(HotkeyRefusal(recorderRefused: combo, systemShortcuts: SystemShortcuts.enabled()).message)
+        }
         field.setAccessibilityIdentifier(accessibilityIdentifier)
         return field
     }
@@ -40,6 +45,7 @@ final class RecorderField: NSView {
     var onEscape: (() -> Void)?
     var onEnd: (() -> Void)?
     var onKey: () -> Void = {}
+    var onRefuse: (KeyCombo) -> Void = { _ in }
 
     private let onSave: (KeyCombo?) -> Bool
     private let caps = NSStackView()
@@ -184,6 +190,7 @@ final class RecorderField: NSView {
         if model.receive(event, at: Date()), !onSave(model.saved) {
             model = HotkeyRecorderModel(saved: previous)
         }
+        if let refused = model.refused { onRefuse(refused) }
         saveTimer?.invalidate()
         switch event {
         case .modifiers, .end: break
