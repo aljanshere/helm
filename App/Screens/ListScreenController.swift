@@ -9,20 +9,29 @@ protocol PushedScreen: NSViewController {
     var icon: HelmCore.IconRef { get }
 }
 
+/// A screen that refreshes its rows each time the launcher shows over it.
+@MainActor
+protocol PanelShowObserver {
+    func panelWillShow()
+}
+
 class ListScreenController: NSViewController, PushedScreen {
     let navigationTitle: String
     let icon: HelmCore.IconRef
     let results = ResultsTableView()
     let emptyState = EmptyStateView()
     private let sectionTitle: String
+    private let sortsByTitle: Bool
     private let matcher = Matcher()
     private var items: [RootItem] = []
     private var searchText = ""
 
-    init(title: String, icon: HelmCore.IconRef, sectionTitle: String) {
+    /// Without `sortsByTitle`, an empty search keeps the items in the order `setItems` gave them.
+    init(title: String, icon: HelmCore.IconRef, sectionTitle: String, sortsByTitle: Bool = true) {
         navigationTitle = title
         self.icon = icon
         self.sectionTitle = sectionTitle
+        self.sortsByTitle = sortsByTitle
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -56,13 +65,17 @@ class ListScreenController: NSViewController, PushedScreen {
 
     func filter(_ text: String, keeping kept: ItemID? = nil) {
         searchText = text
-        let rows = Matcher.normalize(text).isEmpty
-            ? items.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
-            : matcher.matches(for: text, in: items).sorted { lhs, rhs in
+        guard Matcher.normalize(text).isEmpty else {
+            let rows = matcher.matches(for: text, in: items).sorted { lhs, rhs in
                 lhs.match.score != rhs.match.score
                     ? lhs.match.score > rhs.match.score
                     : lhs.item.title.localizedStandardCompare(rhs.item.title) == .orderedAscending
             }.map(\.item)
+            return show(rows, section: sectionTitle, keeping: kept)
+        }
+        let rows = sortsByTitle
+            ? items.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+            : items
         show(rows, section: sectionTitle, keeping: kept)
     }
 
