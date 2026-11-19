@@ -5,15 +5,16 @@ import os
 @main
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private let appLog = Logger(subsystem: "com.aljan.helm", category: "app")
+    let appLog = Logger(subsystem: "com.aljan.helm", category: "app")
     private let perfLog = Logger(subsystem: "com.aljan.helm", category: "perf")
-    private let policy = ActivationPolicy()
+    let policy = ActivationPolicy()
     private let statusItem = StatusItemController()
-    private var panelController: PanelController?
+    private(set) var panelController: PanelController?
     private(set) var notes: NotesController?
-    private var hotkeyCenter: HotkeyCenter?
+    private(set) var hotkeyCenter: HotkeyCenter?
     private var settings: SettingsStore?
     private var settingsWindow: SettingsWindowController?
+    var onboardingWindow: OnboardingWindowController?
     private var chats: ChatRepository?
     private var keychain: KeychainStore?
     private var aiChatWindow: AIChatWindowController?
@@ -84,6 +85,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         appearanceObservation = Tokens.logAppearanceChanges(to: appLog)
         logLauncherReady()
         warmEmoji()
+        // Verify lanes start from new data folders, so helmctl sets the variable unless a lane checks onboarding.
+        if settings.value(.showOnboarding), environment["HELM_SKIP_ONBOARDING"] != "1" { showOnboarding(nil) }
     }
 
     private func makeHotkeyCenter() -> HotkeyCenter {
@@ -192,18 +195,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func openSettings(_ sender: Any?) {
         guard let controller = settingsWindow ?? makeSettingsWindow() else { return }
         settingsWindow = controller
-        policy.update { $0.open("settings") }
-        panelController?.closeForHelmWindow()
-        controller.showWindow(nil)
-        // AppKit counts Helm active until the hidden launcher hands focus back, and until then it sends no
-        // activation. Plain `activate()` then defers to the app the user was in, so Settings would open behind it.
-        DispatchQueue.main.async {
-            NSApp.activate(ignoringOtherApps: true)
-            controller.window?.makeKeyAndOrderFront(nil)
-            // AppKit focuses the hotkey recorder, which would record ⌘W and ⌘Q instead of closing the window.
-            controller.window?.makeFirstResponder(nil)
-        }
-        appLog.notice("settings.shown")
+        present(controller, as: "settings")
     }
 
     private func makeSettingsWindow() -> SettingsWindowController? {
@@ -244,7 +236,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Returns why the hotkey was refused, or nil once it is registered and saved.
-    private func save(hotkey combo: KeyCombo?) -> String? {
+    func save(hotkey combo: KeyCombo?) -> String? {
         if let combo, let owner = panelController?.itemTitle(holding: combo) {
             appLog.notice("""
                 hotkey.conflict keys=\(combo.description, privacy: .public) owner=\(owner, privacy: .public)
@@ -262,7 +254,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return nil
     }
 
-    private func save<Value>(_ value: Value, for key: SettingKey<Value>) {
+    func save<Value>(_ value: Value, for key: SettingKey<Value>) {
         do {
             try settings?.set(value, for: key)
         } catch {

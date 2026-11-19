@@ -22,6 +22,11 @@ extension SettingKey where Value == Bool {
     public static var showMenuBarIcon: Self {
         Self(name: "show_menu_bar_icon", defaultValue: true, parse: { Bool($0) }, format: { String($0) })
     }
+
+    /// True only in a data folder `HelmDatabase.open` created, until the onboarding is finished or skipped.
+    public static var showOnboarding: Self {
+        Self(name: "show_onboarding", defaultValue: false, parse: { Bool($0) }, format: { String($0) })
+    }
 }
 
 extension SettingKey where Value == [String: CGPoint] {
