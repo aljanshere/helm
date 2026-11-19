@@ -8,14 +8,27 @@ import Synchronization
 private final class Shared: Sendable {
     struct State {
         var buffer = KeywordBuffer(keywords: [])
+        /// The current keyboard layout's dead keys, nil for a layout without Unicode key data.
+        var deadKeys: DeadKeys?
         /// Helm's own fields never expand, so the snippet form can hold a keyword.
         var helmHasKey = false
+
+        mutating func handle(_ event: KeywordEvent) -> KeywordMatch? {
+            if case .typed = event {} else { deadKeys?.reset() }
+            return buffer.handle(event)
+        }
     }
 
     let state = Mutex(State())
 
     func handle(_ event: KeywordEvent) -> KeywordMatch? {
-        state.withLock { $0.buffer.handle(event) }
+        state.withLock { $0.handle(event) }
+    }
+
+    /// Text Input Sources wants the main thread, where the input-source notification arrives.
+    func layoutChanged() {
+        let deadKeys = TISCopyCurrentKeyboardLayoutInputSource().flatMap { DeadKeys($0.takeRetainedValue()) }
+        state.withLock { $0.deadKeys = deadKeys }
     }
 }
 
@@ -35,9 +48,12 @@ final class KeywordMonitor {
         self.thread = thread
         self.snippets = snippets
         keywordsChanged()
+        shared.layoutChanged()
         observe(NSWorkspace.shared.notificationCenter, NSWorkspace.didActivateApplicationNotification) { shared in
             _ = shared.handle(.appSwitch)
         }
+        let inputSourceChanged = Notification.Name(kTISNotifySelectedKeyboardInputSourceChanged as String)
+        observe(DistributedNotificationCenter.default(), inputSourceChanged) { shared in shared.layoutChanged() }
         observe(.default, NSWindow.didBecomeKeyNotification) { shared in
             shared.state.withLock { $0.helmHasKey = true }
         }
@@ -80,15 +96,14 @@ final class KeywordMonitor {
     ) -> EventTapThread.Handler {
         { type, event in
             let start = DispatchTime.now().uptimeNanoseconds
-            let input = keywordEvent(type, event)
             let match = shared.state.withLock { state -> KeywordMatch? in
                 // Secure input (a password field) and Helm's own windows never reach the buffer, so nothing typed
                 // there can complete a keyword later.
                 guard !state.helmHasKey, !IsSecureEventInputEnabled() else {
-                    _ = state.buffer.handle(.caretJump)
+                    _ = state.handle(.caretJump)
                     return nil
                 }
-                return input.flatMap { state.buffer.handle($0) }
+                return keywordEvent(type, event, &state.deadKeys).flatMap { state.handle($0) }
             }
             if let match {
                 DispatchQueue.main.async { MainActor.assumeIsolated { onMatch(match, start) } }
@@ -98,7 +113,9 @@ final class KeywordMonitor {
         }
     }
 
-    private nonisolated static func keywordEvent(_ type: CGEventType, _ event: CGEvent) -> KeywordEvent? {
+    private nonisolated static func keywordEvent(
+        _ type: CGEventType, _ event: CGEvent, _ deadKeys: inout DeadKeys?
+    ) -> KeywordEvent? {
         switch type {
         case .leftMouseDown, .rightMouseDown, .otherMouseDown:
             return .click
@@ -108,10 +125,14 @@ final class KeywordMonitor {
             event.keyboardGetUnicodeString(
                 maxStringLength: characters.count, actualStringLength: &length, unicodeString: &characters
             )
-            return KeywordEvent(
-                keyCode: Int(event.getIntegerValueField(.keyboardEventKeycode)), modifiers: modifiers(event.flags),
-                characters: String(utf16CodeUnits: characters, count: length)
-            )
+            let keyCode = Int(event.getIntegerValueField(.keyboardEventKeycode))
+            let modifiers = modifiers(event.flags)
+            let text = String(utf16CodeUnits: characters, count: length)
+            guard deadKeys != nil else {
+                return KeywordEvent(keyCode: keyCode, modifiers: modifiers, characters: text)
+            }
+            let capsLock = event.flags.contains(.maskAlphaShift)
+            return deadKeys?.event(keyCode: keyCode, modifiers: modifiers, capsLock: capsLock, characters: text)
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
             // Keys went by unseen, so the buffer no longer matches the text.
             return .caretJump
