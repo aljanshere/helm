@@ -1,11 +1,13 @@
 import Foundation
 
 /// The hotkey recorder shows keys live and saves 1.5 s after the last key, or at once on ↵. Backspace clears the
-/// hotkey, and Esc drops the pending keys. Modifiers alone show but never save. Only F1–F20 save without ⌘, ⌃ or ⌥,
-/// and a reserved combo drops the pending keys.
+/// hotkey, and Esc drops the pending keys. Modifiers alone show but never save. Only F1–F20 save without ⌘, ⌃ or ⌥.
+/// Recording that ends any other way, such as a reserved combo like ⌘W or the window closing, saves the pending keys,
+/// because the user already sees them as the hotkey.
 public struct HotkeyRecorderModel: Equatable, Sendable {
     public enum Event: Equatable, Sendable {
-        case modifiers(Modifiers), key(KeyCombo), tick
+        /// `end` is the field losing focus or leaving its window.
+        case modifiers(Modifiers), key(KeyCombo), tick, end
     }
 
     public static let saveDelay: TimeInterval = 1.5
@@ -34,18 +36,10 @@ public struct HotkeyRecorderModel: Equatable, Sendable {
         case .key(Self.cancel):
             stop()
             return false
-        case .key(Self.save):
-            guard let candidate else {
-                stop()
-                return false
-            }
-            commit(candidate)
-            return true
+        case .key(Self.save), .end:
+            return commitPending()
         case .key(let combo):
-            guard Self.accepts(combo) else {
-                stop()
-                return false
-            }
+            guard Self.accepts(combo) else { return commitPending() }
             candidate = combo
             saveAt = now.addingTimeInterval(Self.saveDelay)
             return false
@@ -76,6 +70,15 @@ public struct HotkeyRecorderModel: Equatable, Sendable {
         let system = ["q", "w", "h", "m", "tab", "space", "c", "v", "x", "a", "z"].compactMap { KeyCombo("cmd+\($0)") }
         return Set(panel + system)
     }()
+
+    private mutating func commitPending() -> Bool {
+        guard let candidate else {
+            stop()
+            return false
+        }
+        commit(candidate)
+        return true
+    }
 
     private mutating func commit(_ combo: KeyCombo?) {
         saved = combo

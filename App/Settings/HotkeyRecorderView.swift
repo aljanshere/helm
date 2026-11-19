@@ -104,6 +104,7 @@ final class RecorderField: NSView {
 
     override func resignFirstResponder() -> Bool {
         needsDisplay = true
+        receive(.end)
         setRecording(false)
         return true
     }
@@ -113,7 +114,7 @@ final class RecorderField: NSView {
         keyObservers.forEach(NotificationCenter.default.removeObserver)
         keyObservers = []
         guard let newWindow else {
-            saveTimer?.invalidate()
+            receive(.end)
             setRecording(false)
             return
         }
@@ -171,7 +172,7 @@ final class RecorderField: NSView {
         }
         saveTimer?.invalidate()
         switch event {
-        case .modifiers: break
+        case .modifiers, .end: break
         case .key, .tick: if model.candidate == nil { endRecording() }
         }
         if let saveAt = model.saveAt {

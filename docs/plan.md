@@ -377,7 +377,7 @@ Tests alone are not sufficient verification. A PR is verified only when its unit
 - [ ] `PolicyTokens` counts open regular windows and the panel's accessory override. `ActivationPolicy` applies it.
 - [ ] `SettingsWindowController` owns a titled `NSWindow` whose content is a SwiftUI `Form`. ⌘, opens it. Closing it tears the SwiftUI tree down.
 - [ ] `GeneralPage` has the launcher hotkey recorder, **Launch at Login** over `SMAppService.mainApp`, **Show Menu Bar Icon**, and the pop-to-root timeout.
-- [ ] `HotkeyRecorderModel` saves 1.5 s after the last key change or on ↵, and Backspace clears. `HotkeyCenter` re-registers on change.
+- [ ] `HotkeyRecorderModel` saves 1.5 s after the last key change or on ↵, and Backspace clears. Recording that ends early any way but Esc saves the pending keys. `HotkeyCenter` re-registers on change.
 - [ ] `StatusItemController` shows **Open Helm**, **Settings…**, and **Quit Helm**.
 - [ ] `AboutMenu` opens from the left pill at root and from ⇧⌘K.
 - [ ] `Tokens` follows `effectiveAppearance` and logs `appearance=<dark|light>` on change.
