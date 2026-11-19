@@ -75,7 +75,8 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
         let window = AIChatWindow(
             contentRect: .zero,
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
-            backing: .buffered, defer: false
+            // Deferred, so the window server builds the window once, as it shows, not again on each resize before.
+            backing: .buffered, defer: true
         )
         window.title = ChatThread.untitled
         window.isReleasedWhenClosed = false
