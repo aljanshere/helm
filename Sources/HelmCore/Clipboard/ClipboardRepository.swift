@@ -36,6 +36,7 @@ public final class ClipboardRepository: Sendable {
                 PRIMARY KEY (entry_id, uti)
             ) STRICT, WITHOUT ROWID;
             CREATE VIRTUAL TABLE clipboard_fts USING fts5(text, content='clipboard_entries', content_rowid='rowid');
+            INSERT INTO clipboard_fts(clipboard_fts, rank) VALUES ('secure-delete', 1);
             CREATE TRIGGER clipboard_entries_insert AFTER INSERT ON clipboard_entries BEGIN
                 INSERT INTO clipboard_fts(rowid, text) VALUES (new.rowid, new.text);
             END;
@@ -233,6 +234,8 @@ public final class ClipboardRepository: Sendable {
             try db.execute(sql: "DELETE FROM clipboard_entries WHERE \(condition)", arguments: arguments)
             return (db.changesCount, files)
         }
+        // secure_delete zeroes the freed pages; TRUNCATE also drops the WAL frames that still hold the text.
+        _ = try writer.writeWithoutTransaction { try $0.checkpoint(.truncate) }
         for file in files { try? FileManager.default.removeItem(at: imagesDirectory.appending(path: file)) }
         return count
     }

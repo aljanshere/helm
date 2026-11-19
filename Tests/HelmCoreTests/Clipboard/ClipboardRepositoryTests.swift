@@ -94,6 +94,25 @@ struct ClipboardRepositoryTests {
         #expect(try repository.entries(matching: "alpha").count == 1)
     }
 
+    @Test func deletedTextLeavesNoBytesInTheDataFolder() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "helm-clipboard-disk-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let pool = try HelmDatabase.open(in: folder)
+        let onDisk = ClipboardRepository(pool, imagesDirectory: folder.appending(path: "clipboard"))
+        let small = try onDisk.save(candidate("zebracornsmall"))
+        _ = try onDisk.save(candidate(String(repeating: "lorem ", count: 20_000) + "zebracornlarge"))
+        _ = try onDisk.save(candidate("zebracornpurged"), at: Date(timeIntervalSince1970: 1))
+        try onDisk.delete(small.id)
+        try onDisk.deleteUnpinned(lastCopiedBefore: Date(timeIntervalSince1970: 2))
+        try onDisk.deleteAllUnpinned()
+        for suffix in ["", "-wal", "-shm"] {
+            let url = folder.appending(path: "helm.sqlite\(suffix)")
+            let bytes = (try? Data(contentsOf: url)) ?? Data()
+            #expect(bytes.range(of: Data("zebracorn".utf8)) == nil, "zebracorn in helm.sqlite\(suffix)")
+        }
+    }
+
     @Test func touchMovesAnEntryToTheTop() throws {
         let alpha = try save("alpha", at: 1)
         _ = try save("beta", at: 2)
