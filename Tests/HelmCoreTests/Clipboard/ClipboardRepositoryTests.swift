@@ -103,6 +103,8 @@ struct ClipboardRepositoryTests {
         let small = try onDisk.save(candidate("zebracornsmall"))
         _ = try onDisk.save(candidate(String(repeating: "lorem ", count: 20_000) + "zebracornlarge"))
         _ = try onDisk.save(candidate("zebracornpurged"), at: Date(timeIntervalSince1970: 1))
+        // Enough later copies that FTS5 merges, and frees, the segments that hold the marker terms.
+        for index in 0..<40 { _ = try onDisk.save(candidate("filler \(index)")) }
         try onDisk.delete(small.id)
         try onDisk.deleteUnpinned(lastCopiedBefore: Date(timeIntervalSince1970: 2))
         try onDisk.deleteAllUnpinned()
