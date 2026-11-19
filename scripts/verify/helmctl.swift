@@ -1,7 +1,7 @@
 import AppKit
 import Darwin
 
-let root = "/tmp/helm-verify"
+let root = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent().deletingLastPathComponent().path
 let pasteboardSnapshot = "\(root)/pasteboard.plist"
 let scratchPath = "\(root)/scratch.txt"
 let appearanceSnapshot = "\(root)/appearance.txt"
