@@ -106,6 +106,27 @@ struct ColorValueTests {
         #expect(ColorValue(unitRed: 1.07, green: -0.02, blue: 0.5) == ColorValue(red: 255, green: 0, blue: 128))
     }
 
+    @Test(arguments: [Double.nan, -.nan, .signalingNaN, .infinity, -.infinity])
+    func rejectsANonFiniteSampledChannel(_ channel: Double) {
+        #expect(ColorValue(unitRed: channel, green: 0.5, blue: 0.5) == nil)
+        #expect(ColorValue(unitRed: 0.5, green: channel, blue: 0.5) == nil)
+        #expect(ColorValue(unitRed: 0.5, green: 0.5, blue: channel) == nil)
+    }
+
+    @Test(arguments: [
+        "rgb(nan, 0, 0)", "rgb(inf, 0, 0)", "rgb(infinity, 0, 0)", "rgb(1e400, 0, 0)", "rgb(0x10, 0, 0)",
+        "rgb(\(String(repeating: "9", count: 400)), 0, 0)", "rgba(1, 2, 3, .)", "rgba(1, 2, 3, inf)",
+        "rgba(1, 2, 3, \(String(repeating: "9", count: 400)))", "hsl(nan, 50%, 50%)", "hsl(inf, 50%, 50%)",
+        "hsl(-inf, 50%, 50%)", "hsl(1e400, 50%, 50%)", "hsl(\(String(repeating: "9", count: 400)), 50%, 50%)",
+        "hsl(0, nan%, 50%)", "hsl(0, 50%, inf%)", "hsl(0, 50%, 1e999%)", "hsl(., 50%, 50%)", "hsl(0, .%, 50%)",
+        "hsl(1.2.3, 50%, 50%)", "hsla(0, 50%, 50%, nan)", "hsla(0, 50%, 50%, 0x1)", "hsl(360.0001, 50%, 50%)",
+        "oklch(0.7 0.1 200)", "oklch(nan nan nan)", "#nan", "#infinity", "#4fa3f8nan", "#4fa3f8 junk", "#0x4fa",
+        "1/0", "0/0", "sqrt(-1)", "rgb(1/0, 0, 0)", "hsl(0/0, 50%, 50%)"
+    ])
+    func rejectsNonFiniteAndOddTypedValues(_ text: String) {
+        #expect(ColorValue(text) == nil)
+    }
+
     @Test func rejectsAPlainWordInUnderAMicrosecond() {
         let runs = 100_000
         let clock = ContinuousClock()
