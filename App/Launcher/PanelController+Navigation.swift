@@ -46,6 +46,7 @@ extension PanelController {
             return true
         }
         guard let screen = quicklinkScreen(for: command) ?? fileScreen(for: command) ?? snippetScreen(for: command)
+            ?? clipboardScreen(for: command)
         else {
             log.error("command.open unknown command=\(command.raw, privacy: .public)")
             return false

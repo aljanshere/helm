@@ -64,6 +64,8 @@ enum ItemAction: String {
             return [ActionSection(title: item.title, actions: FileActions.actions(for: file))]
         case .snippet:
             return [ActionSection(title: item.title, actions: SnippetActions.actions)]
+        case .clipboard(let entry):
+            return [ActionSection(title: item.title, actions: ClipboardAction.actions(for: entry))]
         case .window:
             return [ActionSection(title: item.title, actions: WindowActions.actions)]
         case .color:

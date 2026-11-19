@@ -26,6 +26,8 @@ public enum ItemKind: Sendable {
     case file(FileResult)
     /// A Search Snippets row, by snippet id. Snippets never enter root search.
     case snippet(String)
+    /// A Clipboard History row. Clipboard entries never enter root search.
+    case clipboard(ClipboardEntry)
     /// A Switch Windows row. Windows never enter root search.
     case window(WindowRecord)
 
@@ -36,7 +38,7 @@ public enum ItemKind: Sendable {
         case .quicklink: "Quicklink"
         case .calculator: "Calculator"
         case .color: "Color"
-        case .file, .snippet, .window: ""
+        case .file, .snippet, .clipboard, .window: ""
         }
     }
 
@@ -45,7 +47,7 @@ public enum ItemKind: Sendable {
         case .application: 5
         case .command: 4
         case .quicklink: 3
-        case .calculator, .color, .file, .snippet, .window: 0
+        case .calculator, .color, .file, .snippet, .clipboard, .window: 0
         }
     }
 }
@@ -85,6 +87,20 @@ public struct RootItem: Sendable {
         self.init(
             id: ItemID("file:\(file.url.path)"), title: file.name, subtitle: file.parentPath, keywords: [],
             icon: .file(file.url), kind: .file(file), bundleID: nil
+        )
+    }
+
+    public init(clipboard entry: ClipboardEntry) {
+        let symbol = switch entry.kind {
+        case .text: "doc.text"
+        case .link: "link"
+        case .color: "paintpalette"
+        case .image: "photo"
+        case .file: "doc"
+        }
+        self.init(
+            id: ItemID("clipboard:\(entry.id)"), title: entry.title, subtitle: nil, keywords: [],
+            icon: .symbol(entry.isPinned ? "pin" : symbol), kind: .clipboard(entry), bundleID: nil
         )
     }
 

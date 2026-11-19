@@ -14,6 +14,9 @@
 #   press <ax id or title>           AX-press a Helm element, such as helm.statusItem or a Settings switch
 #   shot <out.png> [--into <id>]     capture Helm's on-screen windows (or the app's front window) and copy to <out.png> here
 #   pb get | pb set <text>           read or write the general pasteboard's string
+#   pb set <text> --type <uti>       write the string with an empty <uti> beside it, such as org.nspasteboard.ConcealedType
+#   pb set-image | pb set-rtf | pb set-long --count <bytes>  write a 64x32 PNG, rich text, or <bytes> of text ending in "zebracorn"
+#   seed clipboard --data <dir> --count <n>  write n text entries last copied two days ago into a data folder Helm opened once
 #   watch <ax id> [--key <combo>] [--seconds <n>]  post the key, then time when the element shows and leaves
 #   perf cmdk --n <count>            ⌘K to the ⌘K panel on screen, p50 and p95 over <count> opens, as JSON
 #   perf idle --seconds <n>          phys_footprint, CPU percent, and idle wakeups per second as JSON
