@@ -17,7 +17,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     init(page: @escaping (SettingsPage) -> AnyView, onClose: @escaping () -> Void) {
         self.onClose = onClose
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 920, height: 640),
+            contentRect: NSRect(x: 0, y: 0, width: 1010, height: 640),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered, defer: false
         )
@@ -25,12 +25,12 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         window.titleVisibility = .hidden
         window.toolbarStyle = .unified
         window.isReleasedWhenClosed = false
-        window.minSize = NSSize(width: 760, height: 480)
+        window.minSize = NSSize(width: 860, height: 480)
         let content = NSHostingController(rootView: SettingsView(navigation: navigation, page: page))
         content.sizingOptions = []
         content.sceneBridgingOptions = [.toolbars]
         window.contentViewController = content
-        window.setContentSize(NSSize(width: 920, height: 640))
+        window.setContentSize(NSSize(width: 1010, height: 640))
         window.center()
         super.init(window: window)
         window.delegate = self
