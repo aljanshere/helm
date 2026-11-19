@@ -65,12 +65,7 @@ final class SearchHeader: NSView, NSTextFieldDelegate {
         backButton.setAccessibilityIdentifier("helm.back")
         backButton.isHidden = true
 
-        let hairline = NSBox()
-        hairline.boxType = .custom
-        hairline.borderWidth = 0
-        hairline.fillColor = Tokens.separator
-
-        for view in [logo, backButton, field, arguments, quickAIHint, hairline] as [NSView] {
+        for view in [logo, backButton, field, arguments, quickAIHint] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
@@ -87,11 +82,7 @@ final class SearchHeader: NSView, NSTextFieldDelegate {
             backButton.widthAnchor.constraint(equalToConstant: Tokens.logoSize),
             backButton.heightAnchor.constraint(equalToConstant: Tokens.logoSize),
             field.leadingAnchor.constraint(equalTo: logo.trailingAnchor, constant: Tokens.headerGap),
-            field.centerYAnchor.constraint(equalTo: centerYAnchor),
-            hairline.leadingAnchor.constraint(equalTo: leadingAnchor),
-            hairline.trailingAnchor.constraint(equalTo: trailingAnchor),
-            hairline.bottomAnchor.constraint(equalTo: bottomAnchor),
-            hairline.heightAnchor.constraint(equalToConstant: 1)
+            field.centerYAnchor.constraint(equalTo: centerYAnchor)
         ])
     }
 
