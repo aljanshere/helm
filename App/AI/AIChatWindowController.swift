@@ -66,7 +66,7 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate, NSTabl
         self.keychain = keychain
         self.environment = environment
         self.onClose = onClose
-        // [U] the target app's AI Chat window size, not measured live.
+        // [U] The AI Chat window size is not measured live.
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 860, height: 600),
             styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false

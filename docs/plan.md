@@ -1,6 +1,6 @@
 # Helm v1 plan
 
-Helm is Aljan's personal macOS launcher's window, keys, and ranking for the features he picked. This plan builds it as 21 stacked PRs. The rule the program enforces is that no PR is verified until Helm, built at the PR head, has been driven live in the `helm-vm` Tart VM and measured against an absolute budget. Only multi-screen lanes run on Aljan's Mac, with his OK.
+Helm is Aljan's personal macOS launcher, with the window, keys, and ranking that `docs/spec.md` defines for the features he picked. This plan builds it as 21 stacked PRs. The rule the program enforces is that no PR is verified until Helm, built at the PR head, has been driven live in the `helm-vm` Tart VM and measured against an absolute budget. Only multi-screen lanes run on Aljan's Mac, with his OK.
 
 The core shell is H00, H01, H02, H03, H04, H05, H06, and H07, in that order.
 
@@ -69,7 +69,7 @@ Tests alone are not sufficient verification. A PR is verified only when its unit
 
 ### Boot recipe, for every live lane
 
-`Skipped in Claude Code: one cloud VM per lane. Claude Code has no cloud VMs.` Every live lane runs in a local Tart VM named `helm-vm`, never on Aljan's own desktop, so no key or click reaches his apps. `helm-vm` is a clone of `mac-test-base` (macOS 27, `sshd` already holds Accessibility, Screen Recording, and Apple Events). `scripts/verify/vm` and `scripts/verify/vmssh` are copied from `/Users/aljan/Developer/lab/aside-handoff/vm/` with the default VM renamed to `helm-vm`; read `aside-handoff/verify-in-vm.md` for their use. Lanes run one at a time in the one VM, because they share its keyboard, pointer, and global hotkey. At most two Tart VMs run on this Mac, so leave the aside VMs alone. `Skipped in Claude Code: control-ui and control-cli. They drive web and terminal surfaces, not native AppKit.` Inside the VM, lanes drive Helm through `helmctl`, which posts `CGEvent` keys, reads `CGWindowListCopyWindowInfo`, and reads Accessibility trees. That is the method that verified the target app on 2026-11-17 in `/tmp/probe-full.swift` and `/tmp/probe6.swift`. Every `helmctl` command below runs on the host as `scripts/verify/helmctl <args>`, which runs the driver inside the VM.
+`Skipped in Claude Code: one cloud VM per lane. Claude Code has no cloud VMs.` Every live lane runs in a local Tart VM named `helm-vm`, never on Aljan's own desktop, so no key or click reaches his apps. `helm-vm` is a clone of `mac-test-base` (macOS 27, `sshd` already holds Accessibility, Screen Recording, and Apple Events). `scripts/verify/vm` and `scripts/verify/vmssh` are copied from `/Users/aljan/Developer/lab/aside-handoff/vm/` with the default VM renamed to `helm-vm`; read `aside-handoff/verify-in-vm.md` for their use. Lanes run one at a time in the one VM, because they share its keyboard, pointer, and global hotkey. At most two Tart VMs run on this Mac, so leave the aside VMs alone. `Skipped in Claude Code: control-ui and control-cli. They drive web and terminal surfaces, not native AppKit.` Inside the VM, lanes drive Helm through `helmctl`, which posts `CGEvent` keys, reads `CGWindowListCopyWindowInfo`, and reads Accessibility trees. The window-behavior measurements of 2026-11-17 used the same method. Every `helmctl` command below runs on the host as `scripts/verify/helmctl <args>`, which runs the driver inside the VM.
 
 - [ ] Start the VM with `scripts/verify/vm up`. On first use, `scripts/verify/vm create` clones `mac-test-base`, and H00 grants Accessibility, Input Monitoring, and Screen Recording to `com.aljan.helm.verify` inside the VM the same way `mac-test-base` granted them to `sshd`. `com.aljan.helm.verify-noperm` stays ungranted.
 - [ ] The VM has one display. Checks that need two or more screens (H01 screen choice, H12 Next Display) are manual checks Aljan does by hand on his own Mac, and their screen math is also covered by unit tests on fake `NSScreen` frames.
@@ -205,7 +205,7 @@ Tests alone are not sufficient verification. A PR is verified only when its unit
 
 - [ ] Copy lane 1, 2, and 8 screenshots into `/tmp/helm-review/H01-review-<slug>.png`.
 - [ ] Inside `helm-vm`, record a 30 to 60 second video of the panel opening on each screen, typing, and Esc with `screencapture -v -V 45`. Save it as `/tmp/helm-review/H01-review.mov`.
-- [ ] Ask the operator to open the target app and Helm one after the other over the same window and compare the material, because the launcher backdrop is unmeasured.
+- [ ] Ask the operator to check the panel material on his Mac against the target backdrop, because the launcher backdrop is unmeasured.
 - [ ] Post the screenshot and video paths in chat. Stop at merge-ready. Wait for the operator's click.
 
 **Merge.**
@@ -304,7 +304,7 @@ Tests alone are not sufficient verification. A PR is verified only when its unit
 
 **Build.**
 
-- [ ] Before coding, read the target app's ⌘K panel and a the target app HUD with `helmctl ax app com.the target app.macos` and `helmctl snap`, with the operator's OK. Record the search field position, the HUD position, and the HUD duration in the trail and in `docs/spec.md`.
+- [ ] Before coding, measure the target ⌘K panel and HUD with `helmctl ax app` and `helmctl snap`, with the operator's OK. Record the search field position, the HUD position, and the HUD duration in the trail and in `docs/spec.md`.
 - [ ] `ActionPanelWindow` is a child `NSPanel`, 350 wide, at most 280 high, radius 18, with its bottom-right corner 8 points inside the launcher's bottom-right corner.
 - [ ] `ActionFilter` filters fuzzily and flattens sections while a filter is typed.
 - [ ] `ShortcutTable` holds every shortcut in the spec's keyboard table. The panel and the search field read it.
@@ -332,7 +332,7 @@ Tests alone are not sufficient verification. A PR is verified only when its unit
 - [ ] Lane 3. In ⌘K, type `co`, press Esc, then Esc again. Save `h03-esc-ladder.png`. Pass when the filter is empty after the first Esc and ⌘K is closed with the launcher still visible and key after the second.
 - [ ] Lane 4. Press ⌘↵ on the Calculator row. Save `h03-secondary.log`. Pass when Finder is frontmost and the launcher is hidden.
 - [ ] Lane 5. Press ⇧⌘C on the Calculator row. Save `h03-hud.png`. Pass when `helmctl pb get` reads `/System/Applications/Calculator.app` and a Helm window at level 101 shows "Copied Path".
-- [ ] Lane 6. Repeat lane 5 and time the HUD. Save `h03-hud-timing.log`. Pass when the HUD leaves the screen within the duration recorded from the target app, plus 0.3 s.
+- [ ] Lane 6. Repeat lane 5 and time the HUD. Save `h03-hud-timing.log`. Pass when the HUD leaves the screen within the duration recorded in `docs/spec.md`, plus 0.3 s.
 - [ ] Lane 7. Run Reset Ranking from ⌘K. Save `h03-toast.png`. Pass when a toast replaces the left pill and disappears after 3 s, within 0.3 s.
 - [ ] Lane 8. Open ⌘K, then `helmctl click` outside both windows. Save `h03-click-outside.log`. Pass when both windows are hidden.
 - [ ] Lane 9. Type `calc`, press ↵, then reopen after 10 s and again after 16 s. Save `h03-after-action.png`. Pass when the field reads `calc` at 10 s and is empty at 16 s.
@@ -514,7 +514,7 @@ Tests alone are not sufficient verification. A PR is verified only when its unit
 - [ ] `NavigationStack` pushes and pops `Screen` values. `PanelState` routes Esc, ⌘Esc, and Backspace in an empty field per the Escape table.
 - [ ] `SearchHeader` shows the back button on pushed screens. `FooterPills` shows the screen's icon and title in the left pill.
 - [ ] `FormModel` holds text and dropdown fields, validates on submit, and keeps errors per field.
-- [ ] `FormScreenController` draws a target-style form in AppKit and submits on ⌘↵.
+- [ ] `FormScreenController` draws the form in AppKit and submits on ⌘↵.
 - [ ] `ConfirmAlert` is a child panel with a red destructive button and Cancel.
 - [ ] `QuicklinksRepository` stores quicklinks from migration `quicklinks_v1`.
 - [ ] `QuicklinkCommands` registers Create Quicklink and Search Quicklinks. Each quicklink is a root item with the label "Quicklink".
@@ -763,22 +763,22 @@ Tests alone are not sufficient verification. A PR is verified only when its unit
 **Files.**
 
 - [ ] Edit `Package.swift` to add the targets `NotesCore`, `NotesUI`, `NotesCoreTests`, and `NotesUITests`, and swift-markdown 0.9.0.
-- [ ] Create `Sources/NotesCore/**`, `Sources/NotesUI/**`, `Tests/NotesCoreTests/**`, and `Tests/NotesUITests/**` as copies of the same paths in `/Users/aljan/Developer/lab/notes-swift`.
-- [ ] Create `App/Notes/NotesPanel.swift`, `App/Notes/NotesActionPanelWindow.swift`, `App/Notes/WindowAutoSizer.swift`, and `App/Notes/EditMenu.swift`, ported from `notes-swift/App/`.
+- [ ] Create `Sources/NotesCore/**`, `Sources/NotesUI/**`, `Tests/NotesCoreTests/**`, and `Tests/NotesUITests/**` from the same paths in the standalone notes app.
+- [ ] Create `App/Notes/NotesPanel.swift`, `App/Notes/NotesActionPanelWindow.swift`, `App/Notes/WindowAutoSizer.swift`, and `App/Notes/EditMenu.swift`, ported from the standalone notes app's `App/` folder.
 - [ ] Create `App/Notes/NotesCommands.swift`.
 - [ ] Edit `Sources/NotesCore/Database.swift`, `Sources/NotesUI/SettingsView.swift`, and `Sources/NotesCore/Settings.swift`.
 - [ ] Edit `App/MenuBar/StatusItemController.swift`, `App/Registry/AllCommands.swift`, `Sources/HelmCore/Storage/Migrations.swift`, and `scripts/verify/helmctl.swift`.
 - [ ] Edit `App/Launcher/LauncherPanel.swift` to use `PanelSurface` from `NotesUI`.
-- [ ] Delete `App/Launcher/PanelSurface.swift`.
+- [ ] Delete the app-local `App/Launcher/PanelSurface.swift`.
 
 **Build.**
 
 - [ ] Copy the two library targets and their tests unchanged first, and run `scripts/test.sh` before any edit.
 - [ ] `Database.defaultURL` takes Helm's data folder and opens `notes.sqlite` there.
 - [ ] `SettingsView` loses the `KeyboardShortcuts` recorder row and the menu bar toggle row. `Settings.showMenuBarToggle` goes with it, and the `KeyboardShortcuts` dependency leaves `Package.swift`.
-- [ ] `NotesCommands` registers Toggle Notes, Create Note, and Search Notes. Migration `notes_v1_hotkey` gives Toggle Notes the hotkey `opt+n`, as notes-swift had.
+- [ ] `NotesCommands` registers Toggle Notes, Create Note, and Search Notes. Migration `notes_v1_hotkey` gives Toggle Notes the hotkey `opt+n`.
 - [ ] `StatusItemController` gains **Toggle Notes**.
-- [ ] `LauncherPanel` uses `PanelSurface`, and `PanelSurface` is deleted in the same PR.
+- [ ] `LauncherPanel` uses `PanelSurface` from `NotesUI`, and the app-local `PanelSurface` is deleted in the same PR.
 - [ ] `helmctl` gains `perf window --hotkey <combo>`.
 
 **You see.**
@@ -800,7 +800,7 @@ Tests alone are not sufficient verification. A PR is verified only when its unit
 - [ ] Lane 6. Show the notes window, then `helmctl activate com.apple.TextEdit`. Save `h10-floats.png`. Pass when the notes window stays on screen.
 - [ ] Lane 7. Press ⌘K in the notes window. Save `h10-notes-cmdk.png`. Pass when the notes action panel shows as its child.
 - [ ] Lane 8. Use the status item's **Toggle Notes**. Save `h10-status-item.log`. Pass when the window toggles.
-- [ ] Lane 9. List the data folders after lane 2. Save `h10-data-path.log`. Pass when `notes.sqlite` is under the lane's data folder and `~/Library/Application Support/Notes/notes.sqlite` has an unchanged modification date.
+- [ ] Lane 9. List the data folders after lane 2. Save `h10-data-path.log`. Pass when `notes.sqlite` is under the lane's data folder and the standalone notes app's `notes.sqlite` has an unchanged modification date.
 - [ ] Lane 10. With notes shown, press the launcher hotkey, then Esc. Save `h10-coexist.png` with both shown. Pass when the launcher is above the notes window and the notes window stays after Esc.
 
 **Verify, perf.** Tests alone are not sufficient verification. A PR is verified only when its unit, live, and perf boxes are all checked.
@@ -1473,13 +1473,13 @@ These questions were settled before the plan. None has a branch or SHA, because 
 - **Spotlight query API.** `/tmp/helm-proto/mdq.swift` on 2026-11-17, macOS 27.2.1, M4 Pro. `MDQuery` with `MDQuerySetMaxCount(200)`, synchronous and warm, took 13 to 35 ms for 1 or 2 letter queries and 100 to 250 ms for "read" and "package.json". The first cold run took 1.6 s. `NSMetadataQuery` worked on 27.2.1 but took 5.1 s for "re" and has no maximum count. The "zero results on 26.5" report did not reproduce. Decision is `MDQuery`, async, cancelled on each keystroke, in Search Files only. H16 copies the script into `scripts/proto/`.
 - **Pasteboard access.** `/tmp/helm-proto/pb.swift` read `NSPasteboard.accessBehavior` as `alwaysAllow` (2) for the terminal.
 - **Helm's background pasteboard read (H18).** On 2026-11-18 in `helm-vm` (macOS 27.2), Helm Verify at `6ee6692` logged `clipboard.access_behavior=2` (`alwaysAllow`) at launch. Copying text in TextEdit stored it within 8 ms of the poll, and macOS showed no alert or prompt: the window list held no alert window, and the whole-screen capture `/tmp/helm-verify-evidence/h18/h18-access-first-read.png` shows none.
-- **the target app window behavior.** `/tmp/probe-full.swift` and `/tmp/probe6.swift`, driven with `CGEvent` and `CGWindowListCopyWindowInfo` against the target app 2.11.1 on three screens. the target app never activates itself. It opens on the screen under the pointer, centered on `screen.frame`, with the top gap `0.27 × (height − 475)` (137 points on 1512 by 982, 163 on 1920 by 1080). The hotkey toggles it. Esc clears text first and hides second. Another app activating hides it. ⌘K is a 350-wide child window at layer 8, anchored 8 points inside the bottom-right corner. Results are in `target-focus-screens.md`.
+- **Launcher window behavior.** Measured on 2026-11-17 with `CGEvent` and `CGWindowListCopyWindowInfo` on three screens. The panel never activates its app. It opens on the screen under the pointer, centered on `screen.frame`, with the top gap `0.27 × (height − 475)` (137 points on 1512 by 982, 163 on 1920 by 1080). The hotkey toggles it. Esc clears text first and hides second. Another app activating hides it. ⌘K is a 350-wide child window at layer 8, anchored 8 points inside the bottom-right corner. Results are in the focus and screens notes in `/Users/aljan/Developer/lab/launcher-research/`.
 
 These stay unproven, and the PR named settles each one:
 
-- Whether `.headerView` matches the target app's launcher backdrop (H01 review gate).
+- Whether `.headerView` meets the target launcher backdrop (H01 review gate).
 - The ⌘K search field position and the HUD position and duration (H03, first Build box).
-- What Carbon does when Helm and the target app both register ⌥Space (Aljan quits the target app for daily use; verify runs avoid it with `ctrl+opt+cmd+f19`).
+- What Carbon does when Helm and another app both register ⌥Space (Aljan frees ⌥Space for daily use; verify runs avoid it with `ctrl+opt+cmd+f19`).
 - Whether `NSColorSampler` needs a Screen Recording grant (H08 lane 8).
 - Each system command mechanism on 27.2.1 (H09 lanes and the operator's manual runs).
 - The FuzzyMatch mode and minimum score (H02 fixture).
@@ -1490,13 +1490,13 @@ These stay unproven, and the PR named settles each one:
 ## Appendix B. Alternatives rejected
 
 - **SwiftUI `List` for results.** Selection, key handling, and per-keystroke replacement are where SwiftUI fails in a nonactivating panel. `NSTableView` with known row heights wins.
-- **A WebView UI like the target app 2.** It is the reason the target app 2 uses 350 to 450 MB. Helm targets 100 MB.
+- **A WebView UI.** A WebView launcher uses 350 to 450 MB. Helm targets 100 MB.
 - **A Rust core.** Swift FuzzyMatch ranks 1,000 items in under 1 ms, and file search uses Spotlight.
 - **`NSMetadataQuery`.** No maximum count, and 5.1 s for a 2-letter query.
 - **Helm's own file index.** Weeks of FSEvents, exclusion, and Full Disk Access work for a feature Aljan uses at medium frequency.
-- **The KeyboardShortcuts package.** It stores hotkeys in `UserDefaults`, which verify runs cannot isolate with `HELM_DATA_DIR`, and its recorder does not look like the target app's. Carbon `RegisterEventHotKey` is about 100 lines.
-- **Linking notes-swift as a path dependency.** The folder has no commits, its window code is in its app target, and two apps would mean two menu bar items. See the spec's Floating notes section.
-- **SwiftData.** Reference-type models and main-actor defaults fight a background clipboard writer. GRDB is already in notes-swift.
+- **The KeyboardShortcuts package.** It stores hotkeys in `UserDefaults`, which verify runs cannot isolate with `HELM_DATA_DIR`, and its recorder does not match Helm's design. Carbon `RegisterEventHotKey` is about 100 lines.
+- **Linking the standalone notes app as a path dependency.** The folder has no commits, its window code is in its app target, and two apps would mean two menu bar items. See the spec's Floating notes section.
+- **SwiftData.** Reference-type models and main-actor defaults fight a background clipboard writer. GRDB is already in the standalone notes app.
 - **`NSExpression` for the calculator.** It raises Objective-C exceptions on bad input.
 - **An active tap for snippets.** A stalled Helm would block all typing. The listen-only tap cannot.
 - **One flat stack of 21 PRs.** It would invent dependencies between unrelated features and serialize their owners. The graph keeps only real dependencies.
@@ -1507,20 +1507,20 @@ These stay unproven, and the PR named settles each one:
 
 ## Appendix C. Risks
 
-- **Real key events (H00 to H20).** `notes-swift/CLAUDE.md` records that driving an app on 2026-10-12 typed into other apps, and on 2026-11-17 a ⌘K meant for the target app reached Finder. Lanes therefore run in `helm-vm`. Only multi-screen lanes run on Aljan's Mac, with his OK, the driver lock, and the frontmost-window check in `helmctl`.
+- **Real key events (H00 to H20).** The standalone notes app's `CLAUDE.md` records that driving an app on 2026-10-12 typed into other apps, and on 2026-11-17 a ⌘K meant for another app reached Finder. Lanes therefore run in `helm-vm`. Only multi-screen lanes run on Aljan's Mac, with his OK, the driver lock, and the frontmost-window check in `helmctl`.
 - **VM differs from a real Mac (all PRs).** The VM has one display, may draw Liquid Glass and vibrancy more weakly (seen in the aside projects), and runs slower. Owners judge behavior, layout, sizes, and text in the VM. Aljan judges material and glass on his Mac at the review gate. Perf budgets are measured in the VM; a budget that fails only in the VM is re-measured once on Aljan's Mac with his OK before it blocks.
 - **VM permission grants (H00).** If granting Accessibility to `com.aljan.helm.verify` in the VM cannot be scripted the way `mac-test-base` did for `sshd`, the H00 owner stops and reports, because H12 to H19 depend on it.
 - **No control skill for native macOS (H00, H01).** `helmctl` is the substitute. A wrong reading in `helmctl` would pass a broken lane, so H00 and H01 unit-test its JSON parsing and owners spot-check one lane by screenshot.
 - **Serial lanes (all PRs).** Ten lanes per PR run one at a time, and H01 lane 9 waits 95 s. A full swarm takes about 30 to 60 minutes. The tick prompt's stuck rule uses that runtime.
 - **Screenshots and video (all review gates).** They are taken inside `helm-vm` and need no OK.
 - **Permission grants (H12 to H19).** Grants follow the signing identity and the bundle identifier. The operator grants `com.aljan.helm.verify` once. `com.aljan.helm.verify-noperm` must stay ungranted.
-- **the target app holds ⌥Space (H01).** Verify runs use `ctrl+opt+cmd+f19`. The daily Helm takes ⌥Space after Aljan quits the target app.
+- **Another app holds ⌥Space (H01).** Verify runs use `ctrl+opt+cmd+f19`. The daily Helm takes ⌥Space after Aljan frees it.
 - **Left-over Caps Lock mapping (H17).** A crash leaves Caps Lock as F18 until Helm relaunches. Every H17 lane ends by reading the mapping, and teardown removes Helm's entry.
 - **Pasteboard privacy (H18).** If macOS alerts on each background read, the clipboard design changes. H18 measures this first.
 - **Private API (H09).** `SACLockScreenImmediate` can disappear in a macOS update. Lock Screen then fails with a toast, not a crash.
 - **Destructive system commands (H09).** Lanes never confirm them. The operator runs them by hand.
-- **Shared system state (H04, H09, H18, H19).** Lanes flip appearance and mute and write the pasteboard. Teardown restores each one. the target app's own clipboard history records test strings during H18 and H19.
-- **Absorbed notes code (H10).** The copy and notes-swift can drift, and two apps writing one notes database would corrupt the in-memory state. The standalone Notes is retired, and Helm uses its own empty `notes.sqlite`.
+- **Shared system state (H04, H09, H18, H19).** Lanes flip appearance and mute and write the pasteboard. Teardown restores each one. Another clipboard manager on the Mac records test strings during H18 and H19.
+- **Absorbed notes code (H10).** Helm's notes code and the standalone notes app can drift, and two apps writing one notes database would corrupt the in-memory state. The standalone app is retired, and Helm uses its own empty `notes.sqlite`.
 - **Spotlight predicate injection (H16).** User text enters a query string. `QueryEscaping` is the guard, with unit tests.
 - **AI cost (H20).** Lanes use the local stub. One real call happens only with the operator's OK.
 - **Carbon, Accessibility, and event tap callbacks under Swift 6 (H01, H12, H17, H19).** C callbacks arrive off the main actor. Owners hop to the main actor explicitly, and strict concurrency checking stays on.
@@ -1534,14 +1534,14 @@ These stay unproven, and the PR named settles each one:
 Read before editing:
 
 - `docs/spec.md`, the product spec.
-- `/Users/aljan/Developer/lab/launcher-research/target-main-window.md` for tokens, ranking, and ⌘K.
-- `/Users/aljan/Developer/lab/launcher-research/target-focus-screens.md` for focus, screens, hide rules, and the live results.
+- The main-window notes in `/Users/aljan/Developer/lab/launcher-research/` for tokens, ranking, and ⌘K.
+- The focus and screens notes in the same folder for focus, screens, hide rules, and the live results.
 - `/Users/aljan/Developer/lab/launcher-research/stack.md` and `fuzzy-search.md` for the stack choices.
 - `/Users/aljan/Developer/lab/launcher-research/community.md` for builder pitfalls (IME, Spaces, clipboard privacy, idle leaks).
-- `/Users/aljan/Developer/lab/launcher-research/target-public.md` for the target app's documented feature behavior.
+- The public-docs notes in the same folder for documented feature behavior.
 - `/Users/aljan/Developer/lab/launcher-research/named-projects.md` (Tinycast's architecture and ranker) and `other-launchers.md` (panel and clipboard patterns).
-- `/Users/aljan/Developer/lab/notes-swift` for H10.
-- `/tmp/probe-full.swift`, `/tmp/probe6.swift`, and `/tmp/helm-proto/` for the driver method and the prototypes.
+- The standalone notes app's folder under `/Users/aljan/Developer/lab/` for H10.
+- `/tmp/helm-proto/` for the driver method and the prototypes.
 
 Run `/Users/aljan/.claude/plugins/cache/cursor-plugins/pstack/0.15.36/skills/how/SKILL.md` before H01, H02, H12, H17, H18, and H19, because each crosses several functions with a new design. Run `/Users/aljan/.claude/plugins/cache/cursor-plugins/pstack/0.15.36/skills/interrogate/SKILL.md` on the H02 ranker, the H17 key mapping lifecycle, and the H19 expansion path.
 

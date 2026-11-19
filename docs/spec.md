@@ -1,12 +1,12 @@
 # Helm product spec
 
-Helm is a personal macOS launcher for Aljan that looks and behaves like the target app 2.11 for the features he picked on 2026-11-17. It is native Swift 6 and AppKit, runs on macOS 26 and later on Apple silicon, and has no account, sync, telemetry, or extension runtime. The the target app author allowed Aljan to study the target app for this personal app. The build plan is `docs/plan.md`.
+Helm is a personal macOS launcher for Aljan, with the features he picked on 2026-11-17. It is native Swift 6 and AppKit, runs on macOS 26 and later on Apple silicon, and has no account, sync, telemetry, or extension runtime. The build plan is `docs/plan.md`.
 
-Evidence labels used below. **[V]** means seen in the target app's code or measured live. **[I]** means inferred from code or docs. **[U]** means unverified, and the plan PR named next to it settles it before shipping.
+Evidence labels used below. **[V]** means verified by reading code or measuring live. **[I]** means inferred from code or docs. **[U]** means unverified, and the plan PR named next to it settles it before shipping.
 
 ## Goal
 
-Open Helm with one hotkey from any app, type a few letters, and run the thing you meant, with the same window, the same keys, and the same ranking feel as the target app. Helm must open faster than the target app 2.x and use a fraction of its memory (the target app reports 350 to 450 MB for v2).
+Open Helm with one hotkey from any app, type a few letters, and run the thing you meant, with the window, keys, and ranking this spec defines. Helm must open fast and stay small in memory (it targets 100 MB, where a WebView launcher uses 350 to 450 MB).
 
 ## User
 
@@ -23,7 +23,7 @@ Each row lists the plan PR that builds it.
 | Quicklinks | Create, search, open, edit, delete; inline arguments; fallback commands | H06, H07 |
 | Color picker | Pick Color from the screen; color values typed in root search | H08 |
 | System commands | Lock, sleep, restart, shut down, log out, screen saver, empty trash, appearance, mute | H09 |
-| Floating notes | The notes-swift notes window, absorbed as a module | H10 |
+| Floating notes | The standalone notes app's window, absorbed as a module | H10 |
 | Calculator | Arithmetic, percentages, functions, unit conversion inline in root search | H11 |
 | Window management | Halves, thirds, quarters, maximize, center, reasonable size, displays, restore | H12 |
 | Window switcher | Switch Windows list of open windows | H13 |
@@ -37,7 +37,7 @@ Each row lists the plan PR that builds it.
 
 ## Non-goals for v1
 
-- the target app extensions and the Store. The runtime choice (JavaScriptCore or a Node host) waits until after v1.
+- Third-party extensions and an extension store. The runtime choice (JavaScriptCore or a Node host) waits until after v1.
 - Script commands, calendar, focus sessions, dictation, Apple Shortcuts, cloud sync, accounts, and telemetry.
 - Custom themes, Theme Studio, Interface Size, and compact window mode.
 - The "screen with active window" and "primary screen" presentation modes. Helm always opens on the screen under the mouse.
@@ -266,7 +266,7 @@ The main actor owns `PanelState`, `NavigationStack`, the visible results, and ev
 
 ## Window and visual tokens
 
-Helm copies the target app 2.11.1 tokens on macOS. All values are points at zoom 1.
+All values are points at zoom 1.
 
 ### Launcher panel configuration [V]
 
@@ -293,7 +293,7 @@ The app is `LSUIElement`, so it starts with the `.accessory` activation policy. 
 
 ### Material
 
-The panel background is `NSVisualEffectView` with `material = .headerView`, `blendingMode = .behindWindow`, and `state = .active`, with the 26-point continuous corner. This material matched the target app's measured backdrop for the Notes window (25, 49, and 72 against the target app's 17, 44, and 73 over black, grey, and white) [V for Notes]. The launcher backdrop is unmeasured [U, H01]. Footer pills use `NSGlassEffectView`. When the panel is not key, the pills drop their glass and the pill content drops to 40% opacity.
+The panel background is `NSVisualEffectView` with `material = .headerView`, `blendingMode = .behindWindow`, and `state = .active`, with the 26-point continuous corner. For the Notes window this material measures 25, 49, and 72 over black, grey, and white, within 8 of the target 17, 44, and 73 [V for Notes]. The launcher backdrop is unmeasured [U, H01]. Footer pills use `NSGlassEffectView`. When the panel is not key, the pills drop their glass and the pill content drops to 40% opacity.
 
 ### Layout
 
@@ -337,7 +337,7 @@ The footer is two floating glass pills, not a bar. The footer area is 44 high, a
 | Action button | Height 28, minimum width 28, padding 6, gap 4, title Inter 12, icon 18 by 18, hover `fg5` |
 | Toast | Replaces the left pill with the same pill shape; styles pending (spinner), success (green glow), and failure (red glow) |
 | Toast timing | Success and failure are gone 3 s after they show, the last 200 ms a fade; pending stays until replaced |
-| HUD | A pill in its own window at level 101, shown with `orderFrontRegardless` after the panel hides, centered horizontally on the panel's screen with the 36-point pill's bottom edge 158 points above the bottom of the screen frame. It stays fully visible 1.2 s, then fades out over about 1 s with an ease-out curve. Measured live on the target app 2.11.1 on 2026-11-18: its HUD window is 218x52 with its bottom 150 points above the screen frame's bottom, alpha 1 from 0.08 s to 1.27 s after ↵, alpha 0 at 2.25 s [V]. The 8-point shadow margin inside that window is inferred from 52 − 36 [I] |
+| HUD | A pill in its own window at level 101, shown with `orderFrontRegardless` after the panel hides, centered horizontally on the panel's screen with the 36-point pill's bottom edge 158 points above the bottom of the screen frame. It stays fully visible 1.2 s, then fades out over about 1 s with an ease-out curve. Target, measured live on 2026-11-18: a 218x52 HUD window with its bottom 150 points above the screen frame's bottom, alpha 1 from 0.08 s to 1.27 s after ↵, alpha 0 at 2.25 s [V]. The 8-point shadow margin inside that window is inferred from 52 − 36 [I] |
 
 ### ⌘K action panel
 
@@ -348,7 +348,7 @@ The footer is two floating glass pills, not a bar. The footer area is 44 high, a
 | Maximum height | 280; the panel fits its rows up to that height |
 | Radius | 18 |
 | Anchor | Its bottom-right corner sits 8 points inside the launcher panel's bottom-right corner [V live] |
-| Search field | Height 40, padding 16, placeholder "Search for actions…"; "Search…" inside a submenu [V]; it sits at the bottom of the panel, under a 1-point hairline; on the target app 2.11.1 the field is 350x40 and its bottom edge is the visible panel's bottom edge [V, measured live 2026-11-18] |
+| Search field | Height 40, padding 16, placeholder "Search for actions…"; "Search…" inside a submenu [V]; it sits at the bottom of the panel, under a 1-point hairline; the field is 350x40 and its bottom edge is the visible panel's bottom edge [V, measured live 2026-11-18] |
 | Row height | 36, title on the left, shortcut keycaps on the right |
 | Destructive actions | Red title, confirmation alert before running |
 | Filtering | Fuzzy; while filtering, sections flatten into one list without titles |
@@ -470,11 +470,11 @@ When the panel hides, Helm schedules a pop to root. The delay starts as the time
 
 ### Matching
 
-Helm matches with FuzzyMatch (ordo-one, 1.4.x). It lowercases and NFC-normalizes the query and trims leading spaces. Fields are tried in this order, and the best field wins: alias (exact or prefix only, never fuzzy), title, subtitle when it differs from the title, keywords, and the bundle identifier when the query contains a dot. The matching mode (Smith-Waterman or edit distance) and the minimum score are chosen in H02 by a fixture of query and expected-top-item pairs taken from the target app, such as "ftime" to FaceTime and "vsc" to Visual Studio Code.
+Helm matches with FuzzyMatch (ordo-one, 1.4.x). It lowercases and NFC-normalizes the query and trims leading spaces. Fields are tried in this order, and the best field wins: alias (exact or prefix only, never fuzzy), title, subtitle when it differs from the title, keywords, and the bundle identifier when the query contains a dot. The matching mode (Smith-Waterman or edit distance) and the minimum score are chosen in H02 by a fixture of query and expected-top-item pairs, such as "ftime" to FaceTime and "vsc" to Visual Studio Code.
 
 ### Frecency
 
-Helm copies the target app's model exactly [V].
+Helm uses this model [V].
 
 - An item stores one `frecencyDate` in seconds.
 - Its score at time `now` is `max(1, 2^((frecencyDate − now) / 864000))`. The half-life is 10 days.
@@ -539,9 +539,9 @@ With a typed query, the sections are the inline results (**Calculator**, then **
 - A quicklink with exactly one argument can be a fallback. It receives the query as that argument.
 - A fresh install seeds **Search Google** (`https://www.google.com/search?q={argument name="query"}`) as the only fallback.
 - Search Quicklinks actions: **Open** (↵), **Edit** (⌘E), **Duplicate** (⌘D), **Delete** (⌃X, with confirmation).
-- H06 picked these details without a live the target app check [U, not measured live]: the Open With dropdown starts with **Default** (the link's default app), then the default browser, the other browsers, and every other installed app, because a file link needs an app such as TextEdit. The form hides the search field and shows the back button. An empty required field shows "<Field> is required". Create pops to root with the toast "Created Quicklink"; Edit pops one screen with "Saved Quicklink"; Duplicate shows "Duplicated Quicklink"; Delete asks "Delete Quicklink" / "Are you sure you want to delete “<name>”?" with a red **Delete** and **Cancel**, then shows "Deleted Quicklink". Search Quicklinks lists every quicklink under a **Quicklinks** section, A to Z, with the link as subtitle and the placeholder "Search…". With an empty query, root search lists quicklinks in the **Commands** section.
+- H06 picked these details [U, not measured live]: the Open With dropdown starts with **Default** (the link's default app), then the default browser, the other browsers, and every other installed app, because a file link needs an app such as TextEdit. The form hides the search field and shows the back button. An empty required field shows "<Field> is required". Create pops to root with the toast "Created Quicklink"; Edit pops one screen with "Saved Quicklink"; Duplicate shows "Duplicated Quicklink"; Delete asks "Delete Quicklink" / "Are you sure you want to delete “<name>”?" with a red **Delete** and **Cancel**, then shows "Deleted Quicklink". Search Quicklinks lists every quicklink under a **Quicklinks** section, A to Z, with the link as subtitle and the placeholder "Search…". With an empty query, root search lists quicklinks in the **Commands** section.
 
-- H07 picked these details without a live the target app check [U, not measured live]:
+- H07 picked these details [U, not measured live]:
   - An argument field's placeholder is the argument's `name` as written, or "Argument" for a plain `{argument}`. A name used twice in one link is one argument; each plain `{argument}` is its own. An argument with `default="…"` is optional and takes its default when empty.
   - In a URL link every filled-in value (arguments, `{clipboard}`, dates, `{uuid}`) is percent-encoded with only the RFC 3986 unreserved characters left as is, so a space becomes `%20`. A path link (starting with `/` or `~`) gets the values as typed.
   - `{date}` is the medium date style, `{time}` the short time style, `{datetime}` both, and `{day}` the weekday name, all in the user's locale. `{uuid}` is uppercase.
@@ -556,7 +556,7 @@ With a typed query, the sections are the inline results (**Calculator**, then **
 - **Pick Color** is a no-view command. Helm hides the panel and shows the system loupe with `NSColorSampler`. A pick copies the color as uppercase `#RRGGBB` and shows the HUD "Copied Color #RRGGBB". Esc in the loupe cancels with no change.
 - In root search, a query that parses as `#RGB`, `#RRGGBB`, `#RRGGBBAA`, `rgb()`, `rgba()`, `hsl()`, or `hsla()` shows a 124-high **Color** row with a swatch and the hex, RGB, and HSL forms. ↵ copies the hex.
 - Permissions: none. Measured on 2026-11-18 in `helm-vm` with a build that holds no Screen Recording grant: the pick read `#FF6363` and no permission alert showed. The loupe runs in AppKit's own `ColorSampler.xpc` process [V].
-- H08 picked these details without a live the target app check [U, not measured live]:
+- H08 picked these details [U, not measured live]:
   - The Color row shows an 84-point swatch, then the hex in 20-point text over the RGB and HSL forms.
   - ↵ on the row hides the panel and shows the same HUD as a pick, "Copied Color <hex>". A translucent color copies as `#RRGGBBAA`.
   - ⌘K on the row lists only **Copy Hex**, because a typed color is not a saved item: no favorite, alias, hotkey, or ranking.
@@ -584,9 +584,9 @@ All are no-view commands. Each hides the panel and runs. A failure shows a failu
 
 ### Floating notes
 
-Helm absorbs `notes-swift` as two library targets, `NotesCore` and `NotesUI`, copied with their tests. Its app-layer files (`NotesPanel.swift`, `ActionPanelWindow.swift`, `WindowAutoSizer.swift`, `EditMenu.swift`) move into `App/Notes/`. The notes window keeps its own behavior and settings. Commands: **Toggle Notes**, **Create Note**, and **Search Notes**. The notes hotkey becomes Helm's per-command hotkey on **Toggle Notes**, so the `KeyboardShortcuts` dependency leaves `NotesUI`. Notes stay in their own database file, `notes.sqlite`, in Helm's data folder.
+Helm absorbs Aljan's standalone notes app as two library targets, `NotesCore` and `NotesUI`, with their tests. Its app-layer files (`NotesPanel.swift`, `ActionPanelWindow.swift`, `WindowAutoSizer.swift`, `EditMenu.swift`) move into `App/Notes/`. The notes window keeps its own behavior and settings. Commands: **Toggle Notes**, **Create Note**, and **Search Notes**. The notes hotkey becomes Helm's per-command hotkey on **Toggle Notes**, so the `KeyboardShortcuts` dependency leaves `NotesUI`. Notes stay in their own database file, `notes.sqlite`, in Helm's data folder.
 
-Why absorb and not link: `notes-swift` has no commits, so a SwiftPM path dependency would build Helm from an unversioned folder outside its repository. Its window code lives in its app target, not in its library products, so linking would still mean copying `NotesPanel`. Two apps would also mean two menu bar items and two hotkey sets. The cost of absorbing is that the copy and the original can drift. The standalone Notes app stops being the place where notes change.
+Why absorb and not link: the standalone notes app has no commits, so a SwiftPM path dependency would build Helm from an unversioned folder outside its repository. Its window code lives in its app target, not in its library products, so linking would still mean duplicating `NotesPanel`. Two apps would also mean two menu bar items and two hotkey sets. The cost of absorbing is that Helm's notes code and the standalone app can drift. The standalone app stops being the place where notes change.
 
 The notes window is the one place where a whole window's content is SwiftUI (`NotesView` in an `NSHostingView`). It is reused as-is.
 
@@ -596,7 +596,7 @@ The notes window is the one place where a whole window's content is SwiftUI (`No
 - Grammar: numbers with `.` decimals, `+`, `-`, `*`, `x`, `/`, `^`, `%`, `mod`, parentheses, unary minus, the functions `sqrt`, `abs`, `round`, `floor`, `ceil`, `sin`, `cos`, `tan`, `log`, and `ln`, and the constants `pi` and `e`.
 - Percentages: `20% of 50`, `50 + 10%`, and `50 - 10%`. A `%` followed by an operator, `of`, or the end is a percent.
 - Modulo: `7 mod 3` and `7 % 3` give `1`. A `%` followed by a number, a constant, a function, or `(` is modulo. It binds like `×` and `÷`. The result takes the sign of the dividend (`-7 mod 3` is `-1`). `x mod 0` shows no row.
-- Implicit multiplication: an operand followed directly by `(` or a constant multiplies, with the precedence of `×`: `2(3)`, `(2)(3)`, and `2 (3+1)` give `6`, `6`, and `8`; `2pi` gives `6.28318530718`. `3e` and `3 e` are 3 × e. A digit followed by `e` or `E`, an optional sign, and digits is scientific notation, as in the target app: `1e-20`, `1e5`, and `2E+3` are single numbers. `0x10` is a hex literal, which is unsupported, so it shows no row.
+- Implicit multiplication: an operand followed directly by `(` or a constant multiplies, with the precedence of `×`: `2(3)`, `(2)(3)`, and `2 (3+1)` give `6`, `6`, and `8`; `2pi` gives `6.28318530718`. `3e` and `3 e` are 3 × e. A digit followed by `e` or `E`, an optional sign, and digits is scientific notation: `1e-20`, `1e5`, and `2E+3` are single numbers. `0x10` is a hex literal, which is unsupported, so it shows no row.
 - Arithmetic runs in `Double`. Whole numbers are exact up to 2^53, so answers there show every digit. Past 2^53 a result is the nearest `Double`, so `2^53+1` shows `9007199254740992`. Larger numbers show 15 significant digits, and fractions show 12.
 - Units: `<number> <unit> in|to <unit>` over Foundation `Measurement` for length, mass, volume, temperature, speed, area, duration (milliseconds to days and weeks), and information storage. Information units keep case: `Mb` is megabits, `MB` and `mb` are megabytes. The number in a unit or currency query may use scientific notation (`1e5 m in km`), and a result past the `Double` range shows "Too large".
 - A lone number shows no row, so "1" still finds 1Password.
@@ -625,9 +625,9 @@ Each command hides the panel, then sets position and size through `AXUIElement`.
 
 Permission: Accessibility. When Helm is not trusted, the command pushes a permission screen with **Open System Settings**. Helm polls `AXIsProcessTrusted()` every 0.3 s while that screen shows and runs the command once trust arrives.
 
-H12 ships these choices, each [U], not measured live in the target app:
+H12 ships these choices, each [U], not measured live:
 
-- Command titles follow the target app's manual ("Left Half", "Top Left Quarter", "Next Display"), with the subtitle "Window Management". The row icons are SF Symbols Helm picked.
+- Command titles are "Left Half", "Top Left Quarter", "Next Display", and so on, with the subtitle "Window Management". The row icons are SF Symbols Helm picked.
 - Restore applies the remembered frame once and forgets it, so a second Restore does nothing until Helm moves the window again.
 - With no focused window in the frontmost app, the command shows the HUD "No Focused Window".
 - When the window refuses the move, as a full-screen window does, the command shows the HUD "Could Not Move Window" and Restore keeps its earlier frame. Restore forgets the frame of a window that closed.
@@ -704,7 +704,7 @@ H12 ships these choices, each [U], not measured live in the target app:
 - Commands: **Create Snippet** (form with **Name**, **Snippet**, **Keyword**, and **Language**) and **Search Snippets** (list with a detail pane).
 - A snippet is at most 65,536 characters. A keyword has 1 to 64 characters and no spaces, quotes, or backticks, because the typed-keyword buffer holds 64 characters.
 - Placeholders: `{clipboard}`, `{date}`, `{time}`, `{datetime}`, `{day}`, `{uuid}`, and `{cursor}`. `{cursor}` puts the caret there after expansion by posting ← key events. The others fill as in a quicklink, with one `{uuid}` value per expansion. `{clipboard}` reads what the user copied, even while an earlier paste still waits to restore the pasteboard.
-- **Highlighting.** The **Snippet** field in the form and the Search Snippets detail pane color the text as you see it; the saved and pasted text stays plain. Placeholders always get the accent color. The **Language** dropdown picks the code colors: **Plain Text** (the default), JSON, Shell, Swift, JavaScript, TypeScript, Python, SQL, or HTML. Helm does not guess the language. Code colors come from tree-sitter, a native C parser, with each language's own `highlights.scm` query; no JavaScript runs. With a language other than Plain Text, the text uses the monospaced font. Helm loads a language's grammar the first time a snippet needs it. Token colors are system colors, so they follow light and dark mode. Measured on 2026-11-18 on my Mac with a 65,536-character JSON snippet: parse and color take 12 ms p95. Guessing the language from the text did not work (plain sentences parsed as valid bash and HTML), which is why the field exists [V]. This goes beyond the target app because I want it [U, the target app's own snippet editor not measured live].
+- **Highlighting.** The **Snippet** field in the form and the Search Snippets detail pane color the text as you see it; the saved and pasted text stays plain. Placeholders always get the accent color. The **Language** dropdown picks the code colors: **Plain Text** (the default), JSON, Shell, Swift, JavaScript, TypeScript, Python, SQL, or HTML. Helm does not guess the language. Code colors come from tree-sitter, a native C parser, with each language's own `highlights.scm` query; no JavaScript runs. With a language other than Plain Text, the text uses the monospaced font. Helm loads a language's grammar the first time a snippet needs it. Token colors are system colors, so they follow light and dark mode. Measured on 2026-11-18 on my Mac with a 65,536-character JSON snippet: parse and color take 12 ms p95. Guessing the language from the text did not work (plain sentences parsed as valid bash and HTML), which is why the field exists [V]. Aljan wants this feature.
 - Search Snippets actions: ↵ **Paste**, ⌘↵ **Copy**, ⌘E **Edit**, ⌘D **Duplicate**, ⌃X **Delete** (with confirmation).
 - **Expansion.** A listen-only `CGEventTap` on key-down events keeps the last 64 typed characters. A mouse click, an arrow key, a ⌘ or ⌃ combination, a caret jump or word delete (⌥⌫, Home, End, Page Up, Page Down), or an app switch clears the buffer. When the buffer ends with a keyword, Helm posts one Backspace per keyword character, then pastes the expansion through `PasteService` with pasteboard restore. Expansion never runs while one of Helm’s own windows is key or while secure input is on, as in a password field; those keys never reach the buffer, and Helm logs no typed text.
 - **Settings, Snippets page:** an **Expand Keywords** switch (default on).
@@ -878,7 +878,7 @@ Each budget names the probe that measures it. `helmctl` is the verify driver in 
 These hooks exist so the verify driver can run Helm without touching Aljan's own data or hotkeys.
 
 - `HELM_DATA_DIR` moves the data folder, including `notes.sqlite` and clipboard image files.
-- `HELM_LAUNCHER_HOTKEY` overrides the launcher hotkey for that process, with the same canonical format as the `launcherHotkey` setting. Verify runs use `ctrl+opt+cmd+f19`, because the target app owns ⌥Space on Aljan's Mac.
+- `HELM_LAUNCHER_HOTKEY` overrides the launcher hotkey for that process, with the same canonical format as the `launcherHotkey` setting. Verify runs use `ctrl+opt+cmd+f19`, because another app may own ⌥Space on Aljan's Mac.
 - Every control the driver reads has an accessibility identifier: `helm.search`, `helm.results`, `helm.row.<n>`, `helm.footer.primary`, `helm.footer.actions`, `helm.toast`, `helm.actionPanel`, `helm.actionPanel.search`, `helm.actionPanel.section`, `helm.actionPanel.row`, and `helm.hud`.
 - Helm logs `launcher.ready`, `panel.shown`, and `panel.hidden` at notice level.
 - Verify builds use the bundle identifier `com.aljan.helm.verify`, so their defaults and permissions never mix with the daily app's `com.aljan.helm`.
@@ -889,5 +889,5 @@ These hooks exist so the verify driver can run Helm without touching Aljan's own
 2. **Signing identity.** The local self-signed certificate `Helm Dev` in the login keychain (created 2026-11-17, valid 10 years, trusted for code signing only). Aljan chose it over his company team certificates. Sign with `codesign -s "Helm Dev"`; there is no Team ID, so XcodeGen uses manual signing with `CODE_SIGN_IDENTITY = "Helm Dev"` and an empty `DEVELOPMENT_TEAM`. The VM does not have this certificate, so H00 grants VM permissions to the identity Helm is signed with.
 3. **AI provider.** Provider-agnostic, with a Claude Code provider that runs the local `claude` CLI. See AI chat.
 4. **Currency.** Yes, from a free keyless rate API with a daily cache. See Calculator.
-5. **Notes.** The standalone app is retired. Helm starts with an empty `notes.sqlite` and imports nothing.
-6. **Hotkey.** The daily Helm uses ⌥Space. Aljan quits the target app (or rebinds it) before daily use. Verify runs keep `ctrl+opt+cmd+f19`.
+5. **Standalone notes app.** It is retired. Helm starts with an empty `notes.sqlite` and imports nothing.
+6. **Hotkey.** The daily Helm uses ⌥Space. Aljan frees ⌥Space in any other app before daily use. Verify runs keep `ctrl+opt+cmd+f19`.

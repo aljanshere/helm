@@ -32,7 +32,7 @@ final class CalculatorRowView: NSTableRowView {
             addSubview(view)
         }
         for label in [expression, answer] {
-            // shortcut: size 24 is not measured against the target app's Calculator row; match it when measured.
+            // shortcut: size 24 is not measured; set the measured size once the Calculator row is measured.
             label.font = Tokens.inter(size: 24, weight: 400)
             label.textColor = Tokens.textPrimary
             label.lineBreakMode = .byTruncatingTail

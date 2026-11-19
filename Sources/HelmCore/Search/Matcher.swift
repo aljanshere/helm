@@ -70,7 +70,7 @@ public struct Matcher: Sendable {
     private func score(_ candidate: String, against prepared: FuzzyQuery, buffer: inout ScoringBuffer) -> Int? {
         guard let scored = fuzzy.score(candidate, against: prepared, buffer: &buffer) else { return nil }
         let score = Int((scored.score * 1000).rounded())
-        // the target app scores a match that starts at index 0 above one at a later word start; FuzzyMatch ties them.
+        // A match that starts at index 0 ranks above one at a later word start; FuzzyMatch alone ties them.
         guard candidate.first?.lowercased() == prepared.original.first?.lowercased(),
               fuzzy.highlight(candidate, against: prepared)?.first?.lowerBound == candidate.startIndex else {
             return score
