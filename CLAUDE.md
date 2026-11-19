@@ -15,6 +15,14 @@ Personal macOS launcher. Spec: `docs/spec.md`. Plan: `docs/plan.md`.
 - `Packages/Grammars` builds the tree-sitter grammars. Their sources are not committed: `scripts/fetch-grammars.sh`
   fetches the commits pinned in `Packages/Grammars/grammars.pins`. `scripts/test.sh` and `xcodegen generate` run it.
 
+## Program runs
+
+- Once a PR's independent verification is clean, the coordinating session merges it without asking Aljan,
+  UI PRs included.
+- Parallel jobs (owners, core jobs, verifiers, reviewers counted together): the default limit is 2. Aljan can
+  raise it for the current run only (2026-11-18: raised to 5). While raised, refill free slots whenever useful
+  work exists. If all remaining work is blocked on one PR, use free slots for early reviews of that PR.
+
 ## Live runs
 
 Live runs happen inside the Tart VM `helm-vm`, never on Aljan's desktop. The VM has one screen, so
@@ -22,9 +30,15 @@ Aljan checks multi-screen behavior by hand on his own Mac.
 
 - `scripts/verify/vm create` clones `mac-test-base` into `helm-vm` once. `scripts/verify/vm up` and `vm down`
   start and stop it. At most two Tart VMs run at once. Leave the `aside-*` VMs alone.
-- A second VM, `helm-vm2`, takes functional lanes in parallel. Set `HELM_VM=helm-vm2` for every `vm`, `vmssh`,
+- A second VM, `helm-vm2` (Tart clone of `mac-test-base`, 6 GB RAM, 4 CPU), takes functional lanes in parallel.
+  Set `HELM_VM=helm-vm2` for every `vm`, `vmssh`,
   `lock.sh`, `grant-tcc.sh`, and `helmctl` call of that lane; each VM has its own lock. Perf lanes run only in
   `helm-vm`, so two perf runs never share the host.
+- macOS allows only two macOS VMs at once, so while `helm-vm` and `helm-vm2` run, no `aside-*` VM can start.
+  Stop `helm-vm2` when the Helm run ends or another project needs a VM.
+- A verifier that starts background processes (race tests, lock loops) must kill every one before it reports.
+  Say so in the verifier brief. Afterwards run `pgrep -f <its scratch path>` and kill leftovers; stray
+  `lock.sh acquire` loops once pushed host load to ~90 and stalled perf runs (PR #17).
 - `scripts/verify/build-app.sh <sha> [--bundle-id <id>]` builds `/tmp/helm-verify/<sha>/Helm.app`
   with bundle identifier `com.aljan.helm.verify` by default.
 - Guest-side lane data lives in the VM under `/Users/admin/helm-verify/lanes/<lane>`, which survives a VM reboot;
