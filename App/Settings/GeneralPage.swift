@@ -42,7 +42,7 @@ struct GeneralPage: View {
             .accessibilityIdentifier("helm.settings.popToRootTimeout")
         }
         .formStyle(.grouped)
-        .frame(width: 700)
+        .frame(width: 800)
         .fixedSize()
         .onAppear { launchAtLogin = SMAppService.mainApp.status == .enabled }
         .onChange(of: launchAtLogin) { _, isOn in setLaunchAtLogin(isOn) }

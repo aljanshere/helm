@@ -10,7 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let policy = ActivationPolicy()
     private let statusItem = StatusItemController()
     private var panelController: PanelController?
-    private var notes: NotesController?
+    private(set) var notes: NotesController?
     private var hotkeyCenter: HotkeyCenter?
     private var settings: SettingsStore?
     private var settingsWindow: SettingsWindowController?
@@ -24,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let eventTaps = EventTapThread()
     private lazy var hyperKey = HyperKeyController(thread: eventTaps)
     private var keywordMonitor: KeywordMonitor?
+    private(set) var clipboardHistory: ClipboardHistory?
 
     static func main() {
         let app = NSApplication.shared
@@ -55,22 +56,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             currency = try CurrencyRatesRepository(database)
             notes = try NotesController(dataDirectory: dataDirectory)
             chats = try ChatRepository(database)
+            clipboardHistory = ClipboardHistory(database: database, dataDirectory: dataDirectory, settings: settings)
         } catch {
             exitWithFault("data directory failed: \(error.localizedDescription)")
         }
         NSApp.mainMenu = MainMenu.make()
         logPermissions()
-        do {
-            try Tokens.registerFonts()
-        } catch {
-            exitWithFault("font registration failed: \(error.localizedDescription)")
-        }
+        registerFonts()
         let center = makeHotkeyCenter()
         // The launcher registers before the item hotkeys, so it keeps its keys if an item holds the same ones.
         let hotkeyRegistered = startHotkey(center, settings: settings, environment: environment)
         panelController = PanelController(
             frecencyStore: frecencyStore, frecency: frecency, preferences: preferences, quicklinks: quicklinks,
-            snippets: snippets, hotkeys: center, settings: settings, policy: policy
+            snippets: snippets, hotkeys: center, settings: settings, policy: policy,
+            clipboard: clipboardHistory?.repository
         )
         keychain = KeychainStore(service: bundleIdentifier)
         WindowManagementCommands.forgetWindowsOfQuitApps()
@@ -164,16 +163,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         currencyTimer = timer
     }
 
-    private func exitIfAlreadyRunning(_ bundleIdentifier: String) {
-        let ownPID = ProcessInfo.processInfo.processIdentifier
-        let others = NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier)
-            .filter { $0.processIdentifier != ownPID }
-        guard others.isEmpty else {
-            appLog.notice("already running, exiting")
-            exit(0)
-        }
-    }
-
     /// Opening Helm.app again shows the launcher: the way back in with no hotkey and no menu bar icon. While
     /// Settings shows, it brings Settings forward instead, as a Dock click on any app does.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -200,10 +189,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         notes?.run(.toggle)
     }
 
-    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        notes?.terminate(sender) ?? .terminateNow
-    }
-
     @objc func openSettings(_ sender: Any?) {
         guard let controller = settingsWindow ?? makeSettingsWindow() else { return }
         settingsWindow = controller
@@ -222,7 +207,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func makeSettingsWindow() -> SettingsWindowController? {
-        guard let settings, let panelController, let aiPage = makeAIPage() else { return nil }
+        guard let settings, let panelController, let aiPage = makeAIPage(), let clipboardHistory else { return nil }
         let general = GeneralPage(
             hotkey: hotkeyCenter?.current,
             setHotkey: { [unowned self] combo in save(hotkey: combo) },
@@ -250,7 +235,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         return SettingsWindowController(
             general: general, commands: commands, hyperKey: makeHyperKeyPage(settings),
-            snippets: makeSnippetsPage(settings), aiPage: aiPage
+            snippets: makeSnippetsPage(settings), aiPage: aiPage, clipboard: clipboardHistory.makePage()
         ) { [unowned self] in
             settingsWindow = nil
             policy.update { $0.close("settings") }
@@ -292,6 +277,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 extension AppDelegate {
+    private func exitIfAlreadyRunning(_ bundleIdentifier: String) {
+        let others = NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier)
+            .filter { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }
+        guard others.isEmpty else {
+            appLog.notice("already running, exiting")
+            exit(0)
+        }
+    }
+
     private func logLauncherReady() {
         perfLog.notice("""
             launcher.ready launcher_ready_ms=\(Self.millisecondsSinceProcessStart()) \
@@ -326,6 +320,14 @@ extension AppDelegate {
             input_monitoring=\(CGPreflightListenEventAccess()) \
             screen_recording=\(CGPreflightScreenCaptureAccess())
             """)
+    }
+
+    private func registerFonts() {
+        do {
+            try Tokens.registerFonts()
+        } catch {
+            exitWithFault("font registration failed: \(error.localizedDescription)")
+        }
     }
 
     private func makeHyperKeyPage(_ settings: SettingsStore) -> HyperKeyPage {
