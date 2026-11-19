@@ -3,6 +3,8 @@ import Testing
 @testable import HelmCore
 
 /// Every fake key is built from parts at run time, so no literal in this file has a real key's shape.
+/// Serialized because parallel cases queue on the shared regexes, which would break the cost test's time bound.
+@Suite(.serialized)
 struct SecretDetectorTests {
     private static func body(_ count: Int) -> String {
         String(String(repeating: "aZ3kQ9xW7mB2", count: count / 12 + 1).prefix(count))
@@ -21,6 +23,7 @@ struct SecretDetectorTests {
     static let secrets: [(String, SecretDetector.Kind)] = [
         (["sk", "ant", "api03", body(93)].joined(separator: "-"), .anthropicKey),
         (["sk", "proj", body(48)].joined(separator: "-"), .openAIKey),
+        (["sk", "proj", body(30), body(20) + "_" + body(40)].joined(separator: "-"), .openAIKey),
         ("sk-" + body(48), .openAIKey),
         ("gh" + "p_" + body(36), .githubToken),
         ("gh" + "o_" + body(36), .githubToken),
@@ -60,7 +63,7 @@ struct SecretDetectorTests {
         #expect(SecretDetector.detect(log) == kind)
     }
 
-    @Test(arguments: [
+    static let nearMisses: [String] = [
         "Ask-driven task-based tooling for sk-learn users, with risk-free desk-side help.",
         "sk-" + "this-is-a-very-long-kebab-case-identifier-name-without-digits",
         "2c64927e8a1f0b3d5c7e9f1a2b4c6d8e0f1a3b5c",
@@ -77,10 +80,59 @@ struct SecretDetectorTests {
         "a.b.c and v1.2.3 and file.tar.gz",
         [base64URL(#"{"typ":"JWT"}"#), base64URL(#"{"sub":"1"}"#), "c2ln"].joined(separator: "."),
         "The -----BEGIN CERTIFICATE----- block is public.",
-        "Hello, world. This is a normal sentence about secrets, tokens and passwords."
-    ])
+        "Hello, world. This is a normal sentence about secrets, tokens and passwords.",
+        "https://blog.example.com/posts/" + "sk-" + "2024-review-of-the-best-mechanical-keyboards",
+        "." + "sk-" + "button-primary-2xl-rounded-shadow-hover { color: red }",
+        "let flag = \"" + "sk-" + "checkout-v2-rollout-2026-eu-west-canary\""
+    ]
+
+    @Test(arguments: nearMisses)
     func passesTextThatOnlyLooksClose(_ text: String) {
         #expect(SecretDetector.detect(text) == nil)
+    }
+
+    /// Known gaps: these hold a secret but have no shape the detector knows, so they are stored by design.
+    static let storedByDesign: [String] = [
+        "export KEY=" + body(40),
+        "{\"api_key\": \"" + body(40) + "\"}",
+        "token: " + body(40),
+        "openai_api_key=" + body(40),
+        "Authorization: Bearer " + body(40),
+        String(["sk", "proj", body(48)].joined(separator: "-").prefix(20)) + "\n"
+            + String(["sk", "proj", body(48)].joined(separator: "-").dropFirst(20)),
+        "-----BEGIN PGP " + "PRIVATE KEY BLOCK-----\n" + body(60),
+        "gl" + "pat-" + body(20)
+    ]
+
+    @Test(arguments: storedByDesign)
+    func storesSecretsWithNoKnownShape(_ text: String) {
+        #expect(SecretDetector.detect(text) == nil)
+    }
+
+    private static func fill(_ unit: String) -> String {
+        String(String(repeating: unit, count: SecretDetector.scanLimit / unit.utf8.count + 1)
+            .utf8.prefix(SecretDetector.scanLimit))!
+    }
+
+    /// 64 KB of repeated near-matches per pattern. A backtracking pattern takes seconds here; a linear one under 30 ms
+    /// in a debug build.
+    static let adversarial: [String] = [
+        fill(" sk-ant-a"), "sk-ant-" + String(repeating: "a", count: SecretDetector.scanLimit),
+        fill(" sk-" + String(repeating: "a", count: 210)), fill(" sk-" + body(31) + "-"),
+        fill(" gh" + "p_" + String(repeating: "a", count: 35)), "github" + "_pat_" + fill("a_"),
+        fill(" AK" + "IA" + String(repeating: "A", count: 15)),
+        fill(" xo" + "xb-"), fill(" sk" + "_live_" + String(repeating: "a", count: 23)),
+        fill(" AI" + "za" + String(repeating: "a", count: 34)),
+        fill("-----BEGIN A B C D E F "), "-----BEGIN " + fill("AB "),
+        fill("eyJa."), fill("eyJa.b.c "),
+        fill("TOKEN_"), fill(String(repeating: "TOKEN_", count: 200) + "X\n"), fill("A_"), fill("export \t")
+    ]
+
+    @Test(arguments: adversarial)
+    func everyPatternStaysFastOnAdversarialInput(_ text: String) {
+        let clock = ContinuousClock()
+        let fastest = (0..<3).map { _ in clock.measure { _ = SecretDetector.detect(text) } }.min()!
+        #expect(fastest < .milliseconds(100))
     }
 
     @Test func passesABase64Image() {
