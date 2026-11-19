@@ -16,7 +16,8 @@ enum ClipboardCapture {
     private static let storedTypes = [ClipboardType.plainText, ClipboardType.rtf, ClipboardType.html, ClipboardType.png]
 
     nonisolated static func capture(
-        changeCount: Int, sourceBundleID: String?, ignoredApps: Set<String>, into repository: ClipboardRepository
+        changeCount: Int, sourceBundleID: String?, ignoredApps: Set<String>, skipSecrets: Bool,
+        into repository: ClipboardRepository
     ) throws -> Outcome {
         let pasteboard = NSPasteboard.general
         let items = pasteboard.pasteboardItems ?? []
@@ -26,7 +27,7 @@ enum ClipboardCapture {
         }
         let copy = ClipboardCopy(representations: representations(of: items), sourceBundleID: sourceBundleID)
         guard pasteboard.changeCount == changeCount else { return .superseded }
-        switch ClipboardClassifier.classify(copy) {
+        switch ClipboardClassifier.classify(copy, skipSecrets: skipSecrets) {
         case .success(let candidate): return .stored(try repository.save(candidate))
         case .failure(let skip): return .skipped(skip)
         }

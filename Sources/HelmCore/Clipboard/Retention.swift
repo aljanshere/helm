@@ -41,6 +41,13 @@ extension SettingKey where Value == Int {
     }
 }
 
+extension SettingKey where Value == Bool {
+    /// Whether copies that `SecretDetector` flags stay out of the history.
+    public static var clipboardSkipSecrets: Self {
+        Self(name: "clipboard_skip_secrets", defaultValue: true, parse: { Bool($0) }, format: { String($0) })
+    }
+}
+
 extension SettingKey where Value == [String] {
     /// Bundle identifiers whose copies Helm never stores.
     public static var clipboardIgnoredApps: Self {

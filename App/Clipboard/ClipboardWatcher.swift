@@ -12,14 +12,18 @@ final class ClipboardWatcher {
     private let log = Logger(subsystem: "com.aljan.helm", category: "clipboard")
     private let repository: ClipboardRepository
     private let ignoredApps: () -> Set<String>
+    private let skipSecrets: () -> Bool
     private var lastChangeCount = NSPasteboard.general.changeCount
     private var timer: Timer?
     private var capture: Task<Void, Never>?
 
     /// The copy on the pasteboard at launch was made before Helm watched, so it is not stored.
-    init(repository: ClipboardRepository, ignoredApps: @escaping () -> Set<String>) {
+    init(
+        repository: ClipboardRepository, ignoredApps: @escaping () -> Set<String>, skipSecrets: @escaping () -> Bool
+    ) {
         self.repository = repository
         self.ignoredApps = ignoredApps
+        self.skipSecrets = skipSecrets
     }
 
     func start() {
@@ -45,13 +49,15 @@ final class ClipboardWatcher {
         let source = front?.processIdentifier == getpid() ? Bundle.main.bundleIdentifier : front?.bundleIdentifier
         let previous = capture
         let ignored = ignoredApps()
+        let skipSecrets = skipSecrets()
         let repository = repository
         let detectedAt = ProcessInfo.processInfo.systemUptime
         capture = Task.detached(priority: .utility) { [log] in
             await previous?.value
             do {
                 let outcome = try ClipboardCapture.capture(
-                    changeCount: changeCount, sourceBundleID: source, ignoredApps: ignored, into: repository
+                    changeCount: changeCount, sourceBundleID: source, ignoredApps: ignored, skipSecrets: skipSecrets,
+                    into: repository
                 )
                 ClipboardCapture.describe(
                     outcome, elapsedMilliseconds: (ProcessInfo.processInfo.systemUptime - detectedAt) * 1000
