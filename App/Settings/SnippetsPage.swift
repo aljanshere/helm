@@ -24,7 +24,7 @@ struct SnippetsPage: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 700)
+        .frame(width: 800)
         .fixedSize()
         .onAppear(perform: refresh)
         .onChange(of: isEnabled) { _, isOn in
