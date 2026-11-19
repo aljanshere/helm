@@ -292,13 +292,15 @@ The app is `LSUIElement`, so it starts with the `.accessory` activation policy. 
 
 ### Material
 
-The panel background is `NSVisualEffectView` with `material = .headerView`, `blendingMode = .behindWindow`, and `state = .active`, with the 26-point continuous corner. For the Notes window this material measures 25, 49, and 72 over black, grey, and white, within 8 of the target 17, 44, and 73 [V for Notes]. The launcher backdrop is unmeasured [U, H01]. Footer pills use `NSGlassEffectView`. When the panel is not key, the pills drop their glass and the pill content drops to 40% opacity.
+Every Helm panel (launcher, ⌘K, confirm alert, Notes and its ⌘K) sits on one `PanelSurface`: `NSVisualEffectView` with `material = .popover`, `blendingMode = .behindWindow`, and `state = .active`, under a tint of black at 35% in dark mode and white at 60% in light mode, with the 26-point continuous corner (18 for ⌘K). The window frame draws the 1-point edge, and the system draws the shadow.
+
+The target backdrop reads 8 darker than `.headerView` over black, 5 darker over grey, and 1 lighter over white [V for Notes], and about 10 darker over a dark desktop [V, the launcher on Aljan's Mac, 2026-11-19]. Measured side by side in helm-vm in dark mode, the surface lands within 3 of that target over black, grey, white, and a dark desktop, where `.headerView` was 9 off. Light mode has no target sample, so its tint keeps the light look within 9 of `.headerView` [V helm-vm, 2026-11-19]. Footer pills use `NSGlassEffectView`. When the panel is not key, the pills drop their glass and the pill content drops to 40% opacity.
 
 ### Layout
 
 | Part | Token |
 |---|---|
-| Header | Height 64, horizontal padding 16, gap 12, 1-point bottom hairline in `separator` |
+| Header | Height 64, horizontal padding 16, gap 12, no bottom hairline [V, the target root panel on Aljan's Mac] |
 | Logo | SF Symbol `helm`, 22 by 22, `textTertiary` |
 | Search field | Height 32, Inter 18 at weight 350, letter spacing −0.1, line height 32 |
 | Placeholder | "Search for apps or commands…" in `textPlaceholder`; when the selected item has arguments, the item's title |
@@ -373,6 +375,8 @@ Helm follows the system appearance. Opacity tokens are the foreground color at t
 | Window base | `#262626` | `#FFFFFF` |
 
 `textPrimary` is fg 100%. `textSecondary` is fg 60%. `textTertiary` is fg 40%. `textPlaceholder` is fg 40%. `separator` is fg 10%. `borderToken` is fg 20%. `surfaceToken` is fg 10%. `selection5` is fg 5%. `selection10` is fg 10%. The focus ring is 2 points at fg 30%.
+
+Every editable field on every screen (form fields, text areas, dropdowns, argument fields, the alias field, the hotkey recorder, AI Chat's folder and instructions) uses one field look, `FieldBox`: a `selection5` fill, a 1-point `borderToken` edge, radius 8, and height 34 for one line (30 for argument fields in the search bar). While the focus is inside a field, its edge becomes the 2-point fg 30% focus ring. No field shows the system accent focus ring [V, measured on the target's chat settings fields: fill fg 5%, edge fg 20%, focused edge 2 points at fg 30%, radius 8, height 34].
 
 ### Typography and icons
 

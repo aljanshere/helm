@@ -165,7 +165,7 @@ Tests alone are not sufficient verification. A PR is verified only when its unit
 - [ ] `HotkeyCenter` registers the launcher hotkey with `RegisterEventHotKey` from `HELM_LAUNCHER_HOTKEY`, or `opt+space` when unset.
 - [ ] `PanelController` runs the reducer's effects, resolves the screen under the mouse, records the previous app, and never calls `NSApp.activate`.
 - [ ] `SearchHeader` draws the 64-point header with the 22-point `helm` symbol and the 18/350 Inter search field, and guards Return, arrows, and Esc with `hasMarkedText()`.
-- [ ] `PanelSurface` is the `.headerView` behind-window material with the 26-point continuous corner.
+- [ ] `PanelSurface` is the `.popover` behind-window material under the dark and light tints of spec.md Material, with the 26-point continuous corner.
 - [ ] Helm logs `panel.shown` and `panel.hidden` at notice level, and moves `launcher.ready` after the hotkey registers.
 - [ ] `helmctl` gains `hotkey`, `key`, `type`, `click`, `warp`, `activate`, `ax panel`, `ax app`, `shot`, and `perf hotkey`.
 
@@ -1477,7 +1477,7 @@ These questions were settled before the plan. None has a branch or SHA, because 
 
 These stay unproven, and the PR named settles each one:
 
-- Whether `.headerView` meets the target launcher backdrop (H01 review gate).
+- Whether the `PanelSurface` tint meets a light-mode target, which has no sample yet.
 - The ⌘K search field position and the HUD position and duration (H03, first Build box).
 - What Carbon does when Helm and another app both register ⌥Space (Aljan frees ⌥Space for daily use; verify runs avoid it with `ctrl+opt+cmd+f19`).
 - Whether `NSColorSampler` needs a Screen Recording grant (H08 lane 8).
