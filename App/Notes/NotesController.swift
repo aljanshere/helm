@@ -39,11 +39,10 @@ final class NotesController {
     }
 
     /// `applicationWillTerminate` returns before a flush `Task` could run, so termination waits for it.
-    func terminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+    /// False when the flush failed; it already toasted, and quitting would drop the unsaved edit.
+    func flushForQuit() async -> Bool {
         store.commitEditorEdit()
-        // A failed flush already toasted; quitting would drop the unsaved edit.
-        Task { [store] in sender.reply(toApplicationShouldTerminate: await store.flushForCriticalTransition()) }
-        return .terminateLater
+        return await store.flushForCriticalTransition()
     }
 
     /// Recently Deleted keeps notes for 60 days.
