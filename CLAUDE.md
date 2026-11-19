@@ -31,6 +31,8 @@ Aljan checks multi-screen behavior by hand on his own Mac.
   app's bundle identifier in `helm-vm`. Run it once per new VM. The grant pins the `Helm Dev` certificate, so it
   survives rebuilds.
 - `scripts/verify/lock.sh acquire <lane>` before a lane. `scripts/verify/helmctl teardown <lane>` releases it.
+  Every other `helmctl` call but `snap` runs as `HELM_LANE=<lane> scripts/verify/helmctl ...` and fails unless
+  that lane holds the lock.
 - `scripts/verify/helmctl <command>` runs the driver inside `helm-vm`: `launch <app> --data <dir>`, `quit`,
   `teardown <lane>`, `snap`, `hotkey`, `key`, `type`, `click`, `warp`, `activate`, `ax panel`, `ax app`, `shot`,
   `pb get`, `pb set <text>`, `watch <ax id> --key <combo>`, `perf idle --seconds <n>`, `perf hotkey --n <count>`,

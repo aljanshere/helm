@@ -33,7 +33,7 @@ Preconditions:
 
 - The panel hides when the loupe opens, so `key` refuses to post unless `--into com.apple.TextEdit` names the frontmost app. The loupe takes the key anyway.
 - `click` allows a swatch window by its title `helmctl swatch`, and the loupe takes the click there.
-- Run `swatch` with the tool's own background mode, not `( … &)`. A detached shell loses the lock owner, so `lock.sh renew` refuses it.
+- A background `swatch` needs `HELM_LANE=<lane>` in its own command too, or `lock.sh renew` refuses it.
 - The VM's pasteboard follows the host's clipboard, so `pb get` can show a host value a few seconds after a step, and `change_count` can grow by itself. Read `pb get` right after the step, and back it with the `color.copied` log line.
 - The fuzzy matcher needs every typed character, `#` included, so `#4FA3F8` matches a quicklink named `#4FA3F8 notes` but not `4FA3F8 notes`.
 - Trunk builds before H08 show only fallbacks for `#4FA3F8`, and have no Pick Color.

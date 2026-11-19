@@ -23,20 +23,28 @@ check "second lane acquires after release" "$("$lock_sh" status)" b
 "$lock_sh" release b > /dev/null
 check "release frees the lock" "$("$lock_sh" status)" free
 
-# perl is a non-shell parent that exits at once, so the recorded owner pid is dead.
-perl -e 'exit system @ARGV' "$lock_sh" acquire crashed > /dev/null
-check "crashed lane holds the lock" "$("$lock_sh" status)" crashed
-"$lock_sh" acquire c > "$scratch/c.log"
-check "stale lock is recovered" "$(grep -c 'recovering stale lock of crashed' "$scratch/c.log")" 1
-check "recovering lane owns the lock" "$("$lock_sh" status)" c
+"$lock_sh" renew c 2> /dev/null && refused=no || refused=yes
+check "renew of a free lock is refused" "$refused" yes
 
-# A crashed subagent leaves its live parent's pid behind, so only the idle time frees its lock.
+# Sibling subagents share one process, so only the lane name may tell them apart.
+"$lock_sh" acquire c > /dev/null
+"$lock_sh" renew d 2> "$scratch/renew.err" && refused=no || refused=yes
+check "renew by another lane is refused" "$refused" yes
+check "refused renew names the holder" "$(grep -c 'held by c, not d' "$scratch/renew.err")" 1
+"$lock_sh" renew 2> /dev/null && refused=no || refused=yes
+check "renew with no lane is refused" "$refused" yes
+HELM_LANE=d "$(dirname "$lock_sh")/helmctl" hotkey 2> "$scratch/drive.err" && refused=no || refused=yes
+check "helmctl driving as another lane is refused" "$refused" yes
+check "refused drive names the holder" "$(grep -c 'held by c, not d' "$scratch/drive.err")" 1
+
+# A crashed lane leaves no process to check, so only the idle time frees its lock.
 touch -t "$(date -v-20M +%Y%m%d%H%M)" "$HELM_VERIFY_LOCK/owner"
-"$lock_sh" renew
+"$lock_sh" renew c
 "$lock_sh" acquire d > /dev/null &
 sleep 2
 check "a renewed lock is not idle" "$("$lock_sh" status)" c
 touch -t "$(date -v-20M +%Y%m%d%H%M)" "$HELM_VERIFY_LOCK/owner"
 wait $!
-check "an idle lock with a live owner is recovered" "$("$lock_sh" status)" d
+check "an idle lock is recovered" "$("$lock_sh" status)" d
+"$lock_sh" release d > /dev/null
 echo "lock-test: all passed"
