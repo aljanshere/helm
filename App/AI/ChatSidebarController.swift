@@ -95,6 +95,10 @@ final class ChatSidebarController: NSViewController, NSTableViewDataSource, NSTa
             title = NSTextField(labelWithString: chats.first { $0.id == id }?.title ?? "")
             title.font = Tokens.inter(size: 13, weight: 500)
             title.textColor = Tokens.textPrimary
+        case .noChats:
+            title = NSTextField(labelWithString: "No Chats")
+            title.font = Tokens.inter(size: 13, weight: 400)
+            title.textColor = Tokens.textSecondary
         }
         title.lineBreakMode = .byTruncatingTail
         for subview in [icon, title] {

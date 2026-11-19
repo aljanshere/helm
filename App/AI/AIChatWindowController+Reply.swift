@@ -5,7 +5,7 @@ extension AIChatWindowController: NSTextViewDelegate {
     func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         let isNewline = selector == #selector(NSResponder.insertNewline(_:))
         let isLineBreak = selector == #selector(NSResponder.insertLineBreak(_:))
-        guard isNewline || isLineBreak else { return false }
+        guard isNewline || isLineBreak else { return window?.moveFocus(for: selector) ?? false }
         if isLineBreak || NSApp.currentEvent?.modifierFlags.contains(.shift) == true {
             textView.insertText("\n", replacementRange: textView.selectedRange())
         } else {

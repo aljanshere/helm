@@ -130,8 +130,9 @@ final class ModelPickerController: NSViewController, NSTableViewDataSource, NSTa
 
     private func showCard(_ choice: AIModelChoice?) {
         guard let choice, let provider = providers.first(where: { $0.id == choice.providerID }) else {
-            cardTitle.stringValue = "No Models"
-            cardText.stringValue = "Add a provider and its models in Settings, AI."
+            let hasModels = !AIModelChoice.all(providers).isEmpty
+            cardTitle.stringValue = hasModels ? "No Matching Models" : "No Models"
+            cardText.stringValue = hasModels ? "Try another search." : "Add a provider and its models in Settings, AI."
             return
         }
         cardTitle.stringValue = Self.title(of: choice, in: providers)

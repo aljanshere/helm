@@ -17,6 +17,7 @@ struct SettingKeyTests {
         #expect(store.value(.launcherHotkey) == KeyCombo("opt+space"))
         #expect(store.value(.showMenuBarIcon) == true)
         #expect(store.value(.popToRootTimeout) == 90)
+        #expect(store.value(.aiChatLayout) == AIChatLayout(showsSidebar: true, showsChatSettings: false))
     }
 
     @Test func eachTypeRoundTripsThroughANewStore() throws {
@@ -25,12 +26,14 @@ struct SettingKeyTests {
         try store.set(false, for: .showMenuBarIcon)
         try store.set(5, for: .popToRootTimeout)
         try store.set(["display-a": CGPoint(x: 12, y: 40.5)], for: .panelPositions)
+        try store.set(AIChatLayout(showsSidebar: false, showsChatSettings: true), for: .aiChatLayout)
 
         let reopened = try SettingsStore(database)
         #expect(reopened.value(.launcherHotkey) == KeyCombo("ctrl+opt+cmd+f18"))
         #expect(reopened.value(.showMenuBarIcon) == false)
         #expect(reopened.value(.popToRootTimeout) == 5)
         #expect(reopened.value(.panelPositions) == ["display-a": CGPoint(x: 12, y: 40.5)])
+        #expect(reopened.value(.aiChatLayout) == AIChatLayout(showsSidebar: false, showsChatSettings: true))
     }
 
     @Test func aClearedHotkeyStaysClearedRatherThanTheDefault() throws {

@@ -13,9 +13,7 @@ final class ChatSettingsPane: NSViewController, NSTextFieldDelegate, NSTextViewD
     private let folderField = NSTextField()
     private let folderError = NSTextField(labelWithString: "")
     private let instructions = NSTextView()
-    private let instructionsPlaceholder = NSTextField(
-        wrappingLabelWithString: "Pass additional instructions for the current chat."
-    )
+    private let instructionsPlaceholder = PlaceholderLabel("Pass additional instructions for the current chat.")
     private var chat: ChatID?
 
     override func loadView() {
@@ -148,6 +146,13 @@ final class ChatSettingsPane: NSViewController, NSTextFieldDelegate, NSTextViewD
     private func showFolderError(_ error: String?) {
         folderError.attributedStringValue = NSAttributedString(string: error ?? "", attributes: Tokens.errorText)
         folderError.isHidden = error == nil
+    }
+
+    /// The field ⇧⌘, focuses: Working Folder while it shows, else Additional Instructions.
+    var firstField: NSView { folderField.isHidden ? instructions : folderField }
+
+    func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+        textView.window?.moveFocus(for: selector) ?? false
     }
 
     func textDidChange(_ notification: Notification) {

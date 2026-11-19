@@ -13,7 +13,7 @@ final class ChatPaneController: NSViewController {
     let toast = ToastPill()
     var onPlus: () -> Void = {}
     private let emptyMark = SymbolImageView()
-    private let placeholder = NSTextField(labelWithString: "Ask anything…")
+    private let placeholder = PlaceholderLabel("Ask anything…")
     private let inputScroll = NSScrollView()
     private lazy var inputHeight = inputScroll.heightAnchor.constraint(equalToConstant: Self.inputMinHeight - 2)
 

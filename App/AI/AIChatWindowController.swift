@@ -35,6 +35,8 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
     }
 
     static let retryDelay = Duration.seconds(1)
+    /// The chat keeps this width while the side panes show; opening Chat Settings widens the window for it.
+    static let chatMinWidth: CGFloat = 440
 
     let repository: ChatRepository
     let settings: SettingsStore
@@ -51,12 +53,14 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
     let actionPanel = ActionPanelWindow()
     let actionList = ActionPanelViewController()
     let modelPicker = NSPopover()
+    let confirmAlert = ConfirmAlert()
     var transcript: ChatTranscriptView { chatPane.transcript }
     var input: NSTextView { chatPane.input }
 
     private(set) var selected: ChatID?
     private(set) var messages: [ChatMessage] = []
     var active: ActiveReply?
+    var layoutObservers: [NSKeyValueObservation] = []
 
     init(
         repository: ChatRepository, settings: SettingsStore, keychain: KeychainStore, environment: Environment,
@@ -81,7 +85,7 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
         window.onKeys = { [unowned self] keys in runShortcut(keys) }
         makeContent()
         // A content view controller sizes the window to its fitting size, which is the minimum.
-        window.setContentSize(NSSize(width: 860, height: 600))
+        window.setContentSize(NSSize(width: max(860, split.view.fittingSize.width), height: 600))
         window.center()
     }
 
@@ -120,10 +124,13 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
         log.notice("ai_chat.shown chats=\(self.repository.chats.count)")
     }
 
-    /// The shown chat is reused while it is still empty, so ⌘N and Quick AI never pile up empty chats.
+    /// The shown chat is reused while it is still empty and not archived, so ⌘N and Quick AI never pile up empty
+    /// chats and never write into the archive.
     @objc func newChat(_ sender: Any?) {
         defer { window?.makeFirstResponder(input) }
-        if let selected, messages.isEmpty, active?.chat != selected { return }
+        if let selected, messages.isEmpty, active?.chat != selected, repository[selected]?.isArchived == false {
+            return
+        }
         do {
             select(try repository.createChat(folder: "~").id)
         } catch {
@@ -197,6 +204,7 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         closeActionPanel()
+        confirmAlert.dismiss()
         modelPicker.close()
         stopReply()
         chatPane.toast.dismiss()

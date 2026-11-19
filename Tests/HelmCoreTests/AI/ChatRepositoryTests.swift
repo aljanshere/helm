@@ -160,6 +160,7 @@ struct ChatRepositoryTests {
         #expect(ChatSidebar(chats: [], search: "", showsArchive: false).rows == [
             .section("Recent"), .section("Archive")
         ])
+        #expect(ChatSidebar(chats: chats, search: "zzz", showsArchive: true).rows == [.noChats])
     }
 
     @Test func turnsDropToolRowsAndJoinTurnsOfOneRole() {

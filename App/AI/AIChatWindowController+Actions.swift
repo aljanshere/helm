@@ -100,8 +100,32 @@ extension AIChatWindowController {
         case .openAISettings: NSApp.sendAction(#selector(AppDelegate.openSettings(_:)), to: nil, from: self)
         case .stopReply: stopReply()
         case .archive: if let chat { toggleArchive(chat) }
-        case .delete: if let chat { delete(chat) }
+        case .delete: if let chat { confirmDelete(chat) }
         }
+    }
+
+    private func confirmDelete(_ chat: ChatID) {
+        guard let window, let thread = repository[chat] else { return }
+        let focus = window.firstResponder
+        confirmAlert.onCancel = { [unowned self] in
+            dismissAlert(focus: focus)
+            log.notice("alert.cancelled")
+        }
+        confirmAlert.onConfirm = { [unowned self] in
+            dismissAlert(focus: focus)
+            delete(chat)
+        }
+        confirmAlert.show(
+            title: "Delete Chat", message: "Are you sure you want to delete “\(thread.title)”?",
+            confirmTitle: "Delete", over: window
+        )
+        log.notice("alert.shown title=Delete Chat")
+    }
+
+    private func dismissAlert(focus: NSResponder?) {
+        confirmAlert.dismiss()
+        window?.makeKeyAndOrderFront(nil)
+        window?.makeFirstResponder(focus)
     }
 
     private func toggleArchive(_ chat: ChatID) {
@@ -116,23 +140,65 @@ extension AIChatWindowController {
         select(selected == chat ? repository.chats.first { !$0.isArchived }?.id : selected)
     }
 
+    /// Showing the pane focuses its first field, and hiding it focuses the input bar.
     @objc func toggleChatSettings(_ sender: Any?) {
         guard let item = split.splitViewItems.last else { return }
-        item.animator().isCollapsed.toggle()
-        log.notice("ai.settings.shown=\(!item.isCollapsed)")
+        guard item.isCollapsed else {
+            item.animator().isCollapsed = true
+            window?.makeFirstResponder(input)
+            log.notice("ai.settings.shown=false")
+            return
+        }
+        showChatSettings()
+        window?.makeFirstResponder(chatSettings.firstField)
+        log.notice("ai.settings.shown=true")
+    }
+
+    /// The window grows, within its screen, so the chat keeps `chatMinWidth` beside the pane.
+    private func showChatSettings() {
+        guard let window, let item = split.splitViewItems.last, item.isCollapsed else { return }
+        let others = split.splitViewItems.dropLast().filter { !$0.isCollapsed && $0.viewController !== chatPane }
+        let needed = others.reduce(Self.chatMinWidth + item.minimumThickness) {
+            $0 + $1.viewController.view.frame.width
+        }
+        let missing = needed - window.contentLayoutRect.width
+        if missing > 0, let screen = window.screen?.visibleFrame {
+            var frame = window.frame
+            frame.size.width = min(frame.width + missing, screen.width)
+            frame.origin.x = max(screen.minX, min(frame.minX, screen.maxX - frame.width))
+            window.setFrame(frame, display: true)
+        }
+        item.isCollapsed = false
+    }
+
+    func saveLayout() {
+        let items = split.splitViewItems
+        guard let sidebar = items.first, let inspector = items.last else { return }
+        let layout = AIChatLayout(showsSidebar: !sidebar.isCollapsed, showsChatSettings: !inspector.isCollapsed)
+        guard layout != settings.value(.aiChatLayout) else { return }
+        do {
+            try settings.set(layout, for: .aiChatLayout)
+        } catch {
+            log.error("ai.layout.save failed: \(error, privacy: .public)")
+        }
     }
 
     func showModelPicker() {
-        if split.splitViewItems.last?.isCollapsed == true { split.splitViewItems.last?.isCollapsed = false }
+        showChatSettings()
         let picker = ModelPickerController(providers: providers, current: currentChoice) { [unowned self] choice in
             pick(choice)
         }
         modelPicker.contentViewController = picker
         modelPicker.behavior = .transient
         modelPicker.animates = false
-        chatSettings.view.layoutSubtreeIfNeeded()
+        split.view.layoutSubtreeIfNeeded()
         let button = chatSettings.modelButton
-        modelPicker.show(relativeTo: button.bounds, of: button, preferredEdge: .maxY)
+        // The popover centers on its anchor, so the anchor moves left until the popover's right edge fits the window.
+        let half = picker.view.fittingSize.width / 2 + 8
+        let windowMaxX = button.convert(NSPoint(x: split.view.bounds.maxX, y: 0), from: split.view).x
+        let anchorX = min(button.bounds.midX, windowMaxX - half)
+        let anchor = NSRect(x: anchorX - 1, y: button.bounds.minY, width: 2, height: button.bounds.height)
+        modelPicker.show(relativeTo: anchor, of: button, preferredEdge: .maxY)
         log.notice("ai.model_picker.shown models=\(AIModelChoice.all(self.providers).count)")
     }
 

@@ -127,3 +127,26 @@ extension SettingKey where Value == AIModelChoice? {
         )
     }
 }
+
+/// Which side panes of the AI Chat window show. A new data folder shows the sidebar and hides Chat Settings.
+public struct AIChatLayout: Codable, Equatable, Sendable {
+    public var showsSidebar: Bool
+    public var showsChatSettings: Bool
+
+    public init(showsSidebar: Bool = true, showsChatSettings: Bool = false) {
+        self.showsSidebar = showsSidebar
+        self.showsChatSettings = showsChatSettings
+    }
+}
+
+extension SettingKey where Value == AIChatLayout {
+    public static var aiChatLayout: Self {
+        Self(
+            name: "ai_chat_layout",
+            defaultValue: AIChatLayout(),
+            parse: { try? JSONDecoder().decode(AIChatLayout.self, from: Data($0.utf8)) },
+            // Encoding two booleans cannot fail, and JSON is UTF-8.
+            format: { (try? JSONEncoder().encode($0)).flatMap { String(bytes: $0, encoding: .utf8) } ?? "{}" }
+        )
+    }
+}

@@ -22,13 +22,20 @@ extension AIChatWindowController: NSToolbarDelegate {
         let sidebarItem = NSSplitViewItem(sidebarWithViewController: sidebar)
         sidebarItem.minimumThickness = 220
         sidebarItem.maximumThickness = 320
+        let chatItem = NSSplitViewItem(viewController: chatPane)
+        chatItem.minimumThickness = Self.chatMinWidth
         let inspector = NSSplitViewItem(inspectorWithViewController: chatSettings)
         inspector.minimumThickness = 280
         inspector.maximumThickness = 340
-        inspector.isCollapsed = true
-        split.splitViewItems = [sidebarItem, NSSplitViewItem(viewController: chatPane), inspector]
-        split.splitView.autosaveName = "helm.ai.split"
+        let layout = settings.value(.aiChatLayout)
+        sidebarItem.isCollapsed = !layout.showsSidebar
+        inspector.isCollapsed = !layout.showsChatSettings
+        split.splitViewItems = [sidebarItem, chatItem, inspector]
         window?.contentViewController = split
+        layoutObservers = [sidebarItem, inspector].map { item in
+            item.observe(\.isCollapsed) { [unowned self] _, _ in saveLayout() }
+        }
+        window?.autorecalculatesKeyViewLoop = true
 
         let toolbar = NSToolbar(identifier: "helm.ai")
         toolbar.delegate = self
