@@ -57,7 +57,7 @@ All input goes through `helmctl` and lands in the VM. `--bundle-id <id>` works o
 | `helmctl dclick <x> <y>` | Double clicks there, with the same window rule. |
 | `helmctl move <x> <y>` | Moves the pointer to global top-left coordinates in mouse-moved steps, so hover fires. |
 | `helmctl scroll <lines>` | Posts one-line wheel steps at the pointer; a positive count shows later rows. |
-| `helmctl drag <x1> <y1> <x2> <y2>` | Presses on a Helm window, moves in steps, and releases, such as a drag to reorder in Settings. |
+| `helmctl drag <x1> <y1> <x2> <y2> [--gap-ms <n>]` | Presses on a Helm window, moves in steps, holds `n` ms, and releases, such as a drag to reorder in Settings or a panel drag a shot catches mid-way. |
 | `helmctl watch panel --key <combo>` | Posts the key, then samples the panel's x every 5 ms, so a shake shows as `min_x` and `max_x` around `start_x`. |
 | `helmctl warp <screen>` | Moves the pointer to the center of a screen. The VM has one, `0`. |
 | `helmctl activate <bundle id>` | Brings an app to the front and times when the panel hides. |

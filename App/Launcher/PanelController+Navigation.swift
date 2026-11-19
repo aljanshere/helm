@@ -43,6 +43,11 @@ extension PanelController {
         if let window = WindowManagementCommands.command(for: command) {
             return runWindowCommand(window, id: command, byHotkey: byHotkey)
         }
+        if command == PanelPositionCommand.reset {
+            log.notice("command.open command=\(command.raw, privacy: .public) hotkey=\(byHotkey)")
+            resetPanelPosition()
+            return false
+        }
         if command == SwitchWindowsCommand.id {
             log.notice("command.open command=\(command.raw, privacy: .public) hotkey=\(byHotkey)")
             return openSwitchWindows(byHotkey: byHotkey)
