@@ -156,12 +156,15 @@ enum WindowControl {
 
     private static func run(_ steps: [() -> AXError], name: String, on window: ListedWindow) {
         let number = window.record.windowNumber
+        var failed = false
         for step in steps {
             let error = step()
             guard error != .success else { continue }
             log.error("window.\(name, privacy: .public) failed error=\(error.rawValue) window=\(number)")
             if error == .cannotComplete { return }
+            failed = true
         }
+        guard !failed else { return }
         log.notice("window.\(name, privacy: .public) window=\(number)")
     }
 }
