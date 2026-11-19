@@ -24,8 +24,8 @@ A quicklink link can hold `{argument}` fields and dynamic placeholders. When the
 Preconditions:
 
 - The baseline in [index.md](./index.md) holds.
-- The target files exist in the guest: `scripts/verify/vmssh -- "echo a > /tmp/helm-verify/alpha.txt; echo b > '/tmp/helm-verify/a b.txt'; echo c > /tmp/helm-verify/beta.txt; echo g > /tmp/helm-verify/gamma.txt"`.
-- A link has `{`, `"`, and `=`, which `helmctl type` cannot send. Paste it with `helmctl pb set '<link>'` and `helmctl key cmd+v` in the Link field, or seed it: quit Helm, then pipe SQL into `scripts/verify/vmssh -- "sqlite3 /tmp/helm-verify/<sha>/<lane>/helm.sqlite"` that inserts into `quicklinks` (id, name, link, open_with, created_at, updated_at) and `item_preferences` (item_id `quicklink:<id>`, alias, fallback_order), and relaunch.
+- The target files exist in the guest: `scripts/verify/vmssh -- "mkdir -p /Users/admin/helm-verify/lanes/<lane> && cd /Users/admin/helm-verify/lanes/<lane> && echo a > alpha.txt && echo b > 'a b.txt' && echo c > beta.txt && echo g > gamma.txt"`.
+- A link has `{`, `"`, and `=`, which `helmctl type` cannot send. Paste it with `helmctl pb set '<link>'` and `helmctl key cmd+v` in the Link field, or seed it: quit Helm, then pipe SQL into `scripts/verify/vmssh -- "sqlite3 /Users/admin/helm-verify/lanes/<lane>/data/helm.sqlite"` that inserts into `quicklinks` (id, name, link, open_with, created_at, updated_at) and `item_preferences` (item_id `quicklink:<id>`, alias, fallback_order), and relaunch.
 
 - **Alias plus space.** `helmctl hotkey --type on --gap-ms 20`, then `helmctl key space`, then `helmctl type alpha`. `ax panel` shows `helm.search` as `on` and `helm.argument.0` as `alpha`. `helmctl key return` opens the link; `helmctl ax app com.apple.TextEdit` lists `alpha.txt`.
 - **Tab.** With the fields showing, `helmctl key tab` and `helmctl key shift+tab`, then type a letter; `ax panel` shows which `helm.argument.<n>` got it. Focus puts the caret at the end of the field, so the letter adds to what was there.

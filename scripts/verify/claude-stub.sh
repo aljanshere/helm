@@ -1,11 +1,10 @@
 #!/bin/bash
 # Stands in for `claude -p --output-format stream-json --verbose --include-partial-messages` in verify runs, so no
 # lane spends Claude quota. Point Helm at it with HELM_CLAUDE_BIN. Each call appends its arguments, its working folder,
-# and the session it resumed to /tmp/helm-verify/claude-stub.log. A call without --resume starts a new session id.
-# CLAUDE_STUB_EXIT=<n> makes it print an error to stderr and exit n instead.
+# and the session it resumed to claude-stub.log in the guest root, one folder above this script's bin. A call without
+# --resume starts a new session id. CLAUDE_STUB_EXIT=<n> makes it print an error to stderr and exit n instead.
 set -euo pipefail
-log=/tmp/helm-verify/claude-stub.log
-mkdir -p "$(dirname "$log")"
+log=$(cd "$(dirname "$0")/.." && pwd)/claude-stub.log
 session=""
 previous=""
 for arg in "$@"; do

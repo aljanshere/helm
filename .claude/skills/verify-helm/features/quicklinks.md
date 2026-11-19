@@ -22,7 +22,7 @@ Create Quicklink and Search Quicklinks push a screen over root search. The heade
 Preconditions:
 
 - The baseline in [index.md](./index.md) holds.
-- The file link target exists in the guest. A VM restart clears `/tmp`, so create it again with `scripts/verify/vmssh -- "echo target > /tmp/helm-verify/target.txt"`.
+- The file link target exists in the guest: `scripts/verify/vmssh -- "mkdir -p /Users/admin/helm-verify/lanes/<lane> && echo target > /Users/admin/helm-verify/lanes/<lane>/target.txt"`.
 
 - **Create.** Run `helmctl hotkey`, `helmctl type "create quicklink"`, and `helmctl key return`. Type the name, `helmctl key tab`, type the link, `helmctl key tab`, `helmctl key space`, type `TextEdit`, and `helmctl key return`. `ax panel` shows `helm.form.name`, `helm.form.link`, and `helm.form.openWith` with those values. Run `helmctl key cmd+return` to save.
 - **Required errors.** Run `helmctl key cmd+return` on the empty form. `ax panel` shows `helm.form.name.error` and `helm.form.link.error`.

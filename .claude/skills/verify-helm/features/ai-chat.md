@@ -26,7 +26,7 @@ Preconditions:
 
 - The baseline in [index.md](./index.md) holds, except for the launch line below.
 - Start the stubs with `scripts/verify/ai-stub.sh start --key sk-stub-h20` (add `--chunks 10 --delay-ms 100` or `--fail 2` for those lanes; `start` replaces a running stub). It also copies `claude-stub.sh` into the VM.
-- Launch with `helmctl launch <app> --data <dir> --env HELM_AI_BASE_URL=http://127.0.0.1:8765 --env HELM_CLAUDE_BIN=/tmp/helm-verify/bin/claude-stub.sh`.
+- Launch with `helmctl launch <app> --data <dir> --env HELM_AI_BASE_URL=http://127.0.0.1:8765 --env HELM_CLAUDE_BIN=/Users/admin/helm-verify/bin/claude-stub.sh`.
 - A fresh data folder has only the Claude Code provider, so replies come from `claude-stub.sh`. To use the HTTP stub, add a provider in Settings, or write it before the launch with `scripts/verify/vmssh -- "sqlite3 <dir>/helm.sqlite \"INSERT OR REPLACE INTO settings VALUES ('ai_providers','[{\\\"id\\\":\\\"stub\\\",\\\"kind\\\":\\\"openAICompatible\\\",\\\"name\\\":\\\"Stub\\\",\\\"baseURL\\\":\\\"http://127.0.0.1:8765\\\",\\\"models\\\":[\\\"stub\\\"]}]'), ('ai_default_model','stub/stub')\""` after one launch created the database.
 
 - **Quick AI.** Run `helmctl hotkey`, `helmctl type hello`, and `helmctl key tab`. The window is a layer 0 Helm window, so drive it with `--into com.aljan.helm.verify`: `helmctl ax app com.aljan.helm.verify` shows `helm.ai.transcript`, `helm.ai.input`, `helm.ai.chats`, and `helm.ai.model`. `helmctl shot <png> --into com.aljan.helm.verify` captures it.
@@ -36,7 +36,7 @@ Preconditions:
 - **Persist.** `helmctl quit`, then launch again with the same `--data` and the same `--env` pair, and open "ai chat".
 - **Retry.** `ai-stub.sh start --fail 2` and an HTTP provider. The log shows `ai.toast style=warning` and then `ai.toast style=failure text=<provider> Error 500`. `ai-stub.sh log` shows two `status=500` requests.
 - **Key.** In Settings, AI tab, Add Provider, Anthropic, type the key into `helm.ai.provider.key.<id>`, and press Save Key. `scripts/verify/vmssh -- "security find-generic-password -s com.aljan.helm.verify -a ai"` finds the item. The stub logs `key_ok=true`. Search Helm's log for the key afterwards: it must not match.
-- **Claude Code.** Send two messages in one chat. `scripts/verify/vmssh -- "cat /tmp/helm-verify/claude-stub.log"` shows `resumed=none` for the first call and the first call's session id for the second.
+- **Claude Code.** Send two messages in one chat. `scripts/verify/vmssh -- "cat /Users/admin/helm-verify/claude-stub.log"` shows `resumed=none` for the first call and the first call's session id for the second.
 - **Policy.** `helmctl snap` reports the activation policy, and the log has `activation_policy=regular` on open and `accessory` after `helmctl key cmd+w --into com.aljan.helm.verify`.
 - **Perf.** `helmctl perf ai --n 20` types `hello`, presses Tab, waits for the window, and closes it each time. It prints Tab to window on screen, `ai_window_ms`, and `ai_first_token_ms`.
 
