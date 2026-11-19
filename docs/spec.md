@@ -690,6 +690,7 @@ H12 ships these choices, each [U], not measured live in the target app:
 - **Clipboard History screen.** A list with a detail pane. The detail pane shows the content and the metadata: application, kind, characters and words for text, size for images, times copied, last copied, and first copied. ⌘P opens a filter for All Types, Text, Images, Files, Links, and Colors. Pinned entries show first.
 - **Actions.** ↵ **Paste** (moves the entry to the top), ⌘↵ **Copy to Clipboard**, ⌥↵ **Paste as Plain Text**, ⌘. **Pin**, ⌃X **Delete**, ⌃⇧X **Delete All** (with confirmation).
 - **Retention.** 1 day, 7 days, 1 month, 3 months (default), 1 year, or unlimited. Pinned entries never expire. Helm deletes expired entries at launch and every 24 hours.
+- **Deleted means gone.** Delete, Delete All, and retention leave no copied text in the data folder. Every Helm connection runs with `PRAGMA secure_delete = ON`, so SQLite zeroes freed pages and cells. `clipboard_fts` has the FTS5 `secure-delete` option, so a delete removes its terms from the index instead of adding a tombstone. After each clipboard delete, a `wal_checkpoint(TRUNCATE)` moves the zeroed pages into `helm.sqlite` and empties the WAL.
 - **Search.** FTS5 over the entry text.
 - **Pasteboard privacy.** macOS 26 added `NSPasteboard.accessBehavior` and can alert when an app reads the pasteboard without a paste action. The terminal reads `alwaysAllow` on 27.2.1 [V]. Helm reads `alwaysAllow` too, and macOS shows no alert on its background reads (H18, `helm-vm` on 27.2, 2026-11-18) [V]. The Clipboard settings page shows the current access behavior, and how to allow Helm in System Settings when it is not allowed.
 - **Helm's own writes.** A paste's write carries `org.nspasteboard.TransientType`, and the restore that follows is skipped by its `changeCount`, so neither enters the history. A copy that lands less than 500 ms before a Helm paste is overwritten before the watcher reads it, so it is not stored, though the restore puts it back on the pasteboard.
@@ -794,6 +795,7 @@ CREATE TABLE clipboard_representations (
 ) STRICT, WITHOUT ROWID;
 
 CREATE VIRTUAL TABLE clipboard_fts USING fts5(text, content='clipboard_entries', content_rowid='rowid');
+INSERT INTO clipboard_fts(clipboard_fts, rank) VALUES ('secure-delete', 1);
 -- Insert and delete triggers keep clipboard_fts in step; an entry's text never changes.
 -- title holds the first line, the file name, or "Image", so the list never reads text.
 
