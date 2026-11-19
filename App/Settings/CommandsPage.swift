@@ -29,7 +29,7 @@ struct CommandsPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             TextField("Search Commands", text: $filter)
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(FieldBoxStyle(isSearch: true))
                 .accessibilityIdentifier("helm.commands.search")
             Table(rows) {
                 TableColumn("Name") { row in

@@ -15,7 +15,9 @@ final class ChatPaneController: NSViewController {
     private let emptyMark = SymbolImageView()
     private let placeholder = PlaceholderLabel("Ask anything…")
     private let inputScroll = NSScrollView()
-    private lazy var inputHeight = inputScroll.heightAnchor.constraint(equalToConstant: Self.inputMinHeight - 2)
+    private lazy var inputHeight = inputScroll.heightAnchor.constraint(
+        equalToConstant: Self.inputMinHeight - 2 * Tokens.focusRingWidth
+    )
 
     var showsEmptyState = true {
         didSet { emptyMark.isHidden = !showsEmptyState }
@@ -50,15 +52,9 @@ final class ChatPaneController: NSViewController {
         view = content
     }
 
+    /// The bar keeps its pill shape but draws as a `FieldBox`, so it shares the fields' fill, edge, and focus ring.
     private func makeInputBar() -> NSView {
-        let bar = NSView()
-        bar.wantsLayer = true
-        bar.layer?.cornerRadius = Self.inputMinHeight / 2
-        bar.layer?.cornerCurve = .continuous
-        bar.layer?.borderWidth = 1
-        bar.layer?.borderColor = Tokens.separator.cgColor
-        bar.layer?.backgroundColor = Tokens.selection5.cgColor
-        bar.setAccessibilityIdentifier("helm.ai.inputBar")
+        let row = NSView()
 
         let plus = NSButton(
             image: NSImage(systemSymbolName: "plus", accessibilityDescription: "Actions") ?? NSImage(),
@@ -71,21 +67,24 @@ final class ChatPaneController: NSViewController {
         configureInput()
         for subview in [plus, inputScroll, placeholder] as [NSView] {
             subview.translatesAutoresizingMaskIntoConstraints = false
-            bar.addSubview(subview)
+            row.addSubview(subview)
         }
+        // FieldBox insets the row by `fieldPadding` at the sides and the ring width at the top and bottom.
         NSLayoutConstraint.activate([
-            plus.leadingAnchor.constraint(equalTo: bar.leadingAnchor, constant: 12),
-            plus.bottomAnchor.constraint(equalTo: bar.bottomAnchor, constant: -9),
+            plus.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: 12 - Tokens.fieldPadding),
+            plus.bottomAnchor.constraint(equalTo: row.bottomAnchor, constant: -9 + Tokens.focusRingWidth),
             plus.widthAnchor.constraint(equalToConstant: 18),
             plus.heightAnchor.constraint(equalToConstant: 18),
             inputScroll.leadingAnchor.constraint(equalTo: plus.trailingAnchor, constant: 8),
-            inputScroll.trailingAnchor.constraint(equalTo: bar.trailingAnchor, constant: -16),
-            inputScroll.topAnchor.constraint(equalTo: bar.topAnchor, constant: 1),
-            inputScroll.bottomAnchor.constraint(equalTo: bar.bottomAnchor, constant: -1),
+            inputScroll.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -16 + Tokens.fieldPadding),
+            inputScroll.topAnchor.constraint(equalTo: row.topAnchor),
+            inputScroll.bottomAnchor.constraint(equalTo: row.bottomAnchor),
             inputHeight,
             placeholder.leadingAnchor.constraint(equalTo: inputScroll.leadingAnchor),
             placeholder.centerYAnchor.constraint(equalTo: plus.centerYAnchor)
         ])
+        let bar = FieldBox(row, height: nil, radius: Self.inputMinHeight / 2)
+        bar.setAccessibilityIdentifier("helm.ai.inputBar")
         return bar
     }
 
@@ -123,7 +122,7 @@ final class ChatPaneController: NSViewController {
         guard let layout = input.layoutManager, let container = input.textContainer else { return }
         layout.ensureLayout(for: container)
         let textHeight = layout.usedRect(for: container).height + input.textContainerInset.height * 2
-        let height = min(max(textHeight, Self.inputMinHeight), Self.inputMaxHeight) - 2
+        let height = min(max(textHeight, Self.inputMinHeight), Self.inputMaxHeight) - 2 * Tokens.focusRingWidth
         if inputHeight.constant != height { inputHeight.constant = height }
     }
 

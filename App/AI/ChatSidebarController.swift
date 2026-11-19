@@ -18,8 +18,10 @@ final class ChatSidebarController: NSViewController, NSTableViewDataSource, NSTa
         let content = NSView()
         search.placeholderString = "Search chats"
         search.delegate = self
-        search.controlSize = .large
+        search.isBezeled = false
+        search.drawsBackground = false
         search.setAccessibilityIdentifier("helm.ai.search")
+        let searchBox = FieldBox(search, radius: Tokens.fieldHeight / 2)
         table.addTableColumn(NSTableColumn(identifier: .init("chat")))
         table.headerView = nil
         table.style = .sourceList
@@ -37,15 +39,15 @@ final class ChatSidebarController: NSViewController, NSTableViewDataSource, NSTa
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
-        for subview in [search, scroll] as [NSView] {
+        for subview in [searchBox, scroll] as [NSView] {
             subview.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(subview)
         }
         NSLayoutConstraint.activate([
-            search.topAnchor.constraint(equalTo: content.safeAreaLayoutGuide.topAnchor, constant: 8),
-            search.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 10),
-            search.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -10),
-            scroll.topAnchor.constraint(equalTo: search.bottomAnchor, constant: 8),
+            searchBox.topAnchor.constraint(equalTo: content.safeAreaLayoutGuide.topAnchor, constant: 8),
+            searchBox.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 10),
+            searchBox.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -10),
+            scroll.topAnchor.constraint(equalTo: searchBox.bottomAnchor, constant: 8),
             scroll.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             scroll.trailingAnchor.constraint(equalTo: content.trailingAnchor),
             scroll.bottomAnchor.constraint(equalTo: content.bottomAnchor)

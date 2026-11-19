@@ -9,10 +9,11 @@ final class FieldBox: NSView {
     }
 
     /// With a height, `content` is one line centered in the box; without one, it fills the box, as a text area does.
-    init(_ content: NSView, height: CGFloat? = Tokens.fieldHeight) {
+    /// Search fields and the AI Chat input bar pass a radius of half their height, so they draw as pills.
+    init(_ content: NSView, height: CGFloat? = Tokens.fieldHeight, radius: CGFloat = Tokens.fieldRadius) {
         super.init(frame: .zero)
         wantsLayer = true
-        layer?.cornerRadius = Tokens.fieldRadius
+        layer?.cornerRadius = radius
         layer?.cornerCurve = .continuous
         translatesAutoresizingMaskIntoConstraints = false
         content.translatesAutoresizingMaskIntoConstraints = false

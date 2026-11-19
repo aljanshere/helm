@@ -19,13 +19,13 @@ struct AIPage: View {
             ForEach($providers) { $provider in
                 Section(provider.name) {
                     if provider.kind != .claudeCode {
-                        TextField("Name", text: $provider.name)
-                            .accessibilityIdentifier("helm.ai.provider.name.\(provider.id)")
-                        TextField("Base URL", text: $provider.baseURL)
-                            .accessibilityIdentifier("helm.ai.provider.baseURL.\(provider.id)")
+                        field("Name", text: $provider.name, id: "helm.ai.provider.name.\(provider.id)")
+                        field("Base URL", text: $provider.baseURL, id: "helm.ai.provider.baseURL.\(provider.id)")
                     }
-                    TextField("Models", text: models($provider), prompt: Text("Comma-separated"))
-                        .accessibilityIdentifier("helm.ai.provider.models.\(provider.id)")
+                    field(
+                        "Models", text: models($provider), prompt: Text("Comma-separated"),
+                        id: "helm.ai.provider.models.\(provider.id)"
+                    )
                     if provider.kind != .claudeCode {
                         keyRow(provider.id)
                         Button("Remove Provider", role: .destructive) { remove(provider.id) }
@@ -42,12 +42,23 @@ struct AIPage: View {
             }
         }
         .formStyle(.grouped)
+        .textFieldStyle(FieldBoxStyle())
         .onAppear { savedKeys = Set(providers.map(\.id).filter(hasKey)) }
         .onChange(of: providers) { _, providers in save(providers) }
     }
 
+    /// A grouped Form draws a titled text field in its own row style, so the field hides its title and the row's
+    /// label shows it, which lets `FieldBoxStyle` draw the field.
+    private func field(_ title: String, text: Binding<String>, prompt: Text? = nil, id: String) -> some View {
+        FieldRow(title: title) {
+            TextField(title, text: text, prompt: prompt)
+                .labelsHidden()
+                .accessibilityIdentifier(id)
+        }
+    }
+
     private func keyRow(_ id: String) -> some View {
-        LabeledContent("API Key") {
+        FieldRow(title: "API Key") {
             HStack {
                 SecureField("API Key", text: typedKey(id), prompt: Text(savedKeys.contains(id) ? "Saved" : "Not Set"))
                     .labelsHidden()
