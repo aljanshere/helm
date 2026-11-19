@@ -25,9 +25,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         window.titleVisibility = .hidden
         window.toolbarStyle = .unified
         window.isReleasedWhenClosed = false
-        window.minSize = NSSize(width: 860, height: 480)
         let content = NSHostingController(rootView: SettingsView(navigation: navigation, page: page))
-        content.sizingOptions = []
+        // The hosting controller writes the window's minimum on every layout, zero unless it owns `.minSize`, so
+        // the minimum comes from the view's frame and not from `NSWindow.minSize`.
+        content.sizingOptions = [.minSize]
         content.sceneBridgingOptions = [.toolbars]
         window.contentViewController = content
         window.setContentSize(NSSize(width: 1010, height: 640))
@@ -85,6 +86,7 @@ private struct SettingsView: View {
                     }
                 }
         }
+        .frame(minWidth: 860, minHeight: 480)
     }
 
     private func rows(_ pages: [SettingsPage]) -> some View {
