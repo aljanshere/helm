@@ -89,7 +89,6 @@ struct OnboardingView: View {
                         return hotkeyRefusal == nil
                     } onRefuse: { hotkeyRefusal = $0 }
                     .frame(width: 220, height: 32)
-                    .focusable()
                     HotkeyRefusalText(text: hotkeyRefusal, id: "helm.onboarding.hotkey.message")
                 }
             }

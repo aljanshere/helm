@@ -32,6 +32,8 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
         window.isReleasedWhenClosed = false
         window.backgroundColor = .clear
         window.isOpaque = false
+        // A step swaps its controls, and without a new key view loop Tab from the window then reaches nothing.
+        window.autorecalculatesKeyViewLoop = true
         super.init(window: window)
         view = OnboardingView(hotkey: hotkey, notesHotkey: notesHotkey, setHotkey: setHotkey) { [weak self] in
             self?.skipped = $0
