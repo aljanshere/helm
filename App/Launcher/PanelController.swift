@@ -29,6 +29,8 @@ final class PanelController: NSObject, NSWindowDelegate {
     let frecencyStore: FrecencyRepository
     let preferences: PreferencesRepository
     let quicklinks: QuicklinksRepository
+    let snippets: SnippetsRepository
+    var onSnippetsChange: () -> Void = {}
     let hotkeys: HotkeyCenter
     var onNotesCommand: (NotesCommand) -> Void = { _ in }
     private let settings: SettingsStore
@@ -49,11 +51,13 @@ final class PanelController: NSObject, NSWindowDelegate {
 
     init(
         frecencyStore: FrecencyRepository, frecency: [ItemID: FrecencyRecord], preferences: PreferencesRepository,
-        quicklinks: QuicklinksRepository, hotkeys: HotkeyCenter, settings: SettingsStore, policy: ActivationPolicy
+        quicklinks: QuicklinksRepository, snippets: SnippetsRepository, hotkeys: HotkeyCenter, settings: SettingsStore,
+        policy: ActivationPolicy
     ) {
         self.frecencyStore = frecencyStore
         self.preferences = preferences
         self.quicklinks = quicklinks
+        self.snippets = snippets
         self.hotkeys = hotkeys
         self.frecency = frecency
         self.settings = settings
@@ -346,6 +350,7 @@ extension PanelController {
 
     private func run(_ action: Action, on item: RootItem) {
         log.notice("action.run id=\(action.id, privacy: .public) item=\(item.id.raw, privacy: .public)")
+        if case .snippet(let id) = item.kind { return runSnippetAction(action, on: id) }
         guard case .file(let file) = item.kind else { return runItemAction(action, on: item) }
         runFileAction(action, on: file)
     }

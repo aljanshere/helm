@@ -24,6 +24,8 @@ public enum ItemKind: Sendable {
     case color(ColorValue)
     /// A Search Files row. Files never enter root search.
     case file(FileResult)
+    /// A Search Snippets row, by snippet id. Snippets never enter root search.
+    case snippet(String)
 
     public var typeLabel: String {
         switch self {
@@ -32,7 +34,7 @@ public enum ItemKind: Sendable {
         case .quicklink: "Quicklink"
         case .calculator: "Calculator"
         case .color: "Color"
-        case .file: ""
+        case .file, .snippet: ""
         }
     }
 
@@ -41,7 +43,7 @@ public enum ItemKind: Sendable {
         case .application: 5
         case .command: 4
         case .quicklink: 3
-        case .calculator, .color, .file: 0
+        case .calculator, .color, .file, .snippet: 0
         }
     }
 }
@@ -90,6 +92,14 @@ public struct RootItem: Sendable {
             id: quicklink.itemID, title: quicklink.name, subtitle: subtitle, keywords: [], icon: icon,
             kind: .quicklink(quicklink.id), bundleID: nil,
             arguments: LinkTemplate(lenient: quicklink.link).arguments
+        )
+    }
+
+    /// The keyword, when the snippet has one, is the subtitle, so search finds a snippet by it too.
+    public init(snippet: Snippet) {
+        self.init(
+            id: ItemID("snippet:\(snippet.id)"), title: snippet.name, subtitle: snippet.keyword, keywords: [],
+            icon: .symbol("text.quote"), kind: .snippet(snippet.id), bundleID: nil
         )
     }
 

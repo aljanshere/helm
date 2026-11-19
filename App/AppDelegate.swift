@@ -21,7 +21,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var currency: CurrencyRatesRepository?
     private var currencyRefresh: Task<Void, Never>?
     private var currencyTimer: Timer?
-    private let hyperKey = HyperKeyController(thread: EventTapThread())
+    private let eventTaps = EventTapThread()
+    private lazy var hyperKey = HyperKeyController(thread: eventTaps)
+    private var keywordMonitor: KeywordMonitor?
 
     static func main() {
         let app = NSApplication.shared
@@ -40,6 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let settings: SettingsStore
         let preferences: PreferencesRepository
         let quicklinks: QuicklinksRepository
+        let snippets: SnippetsRepository
         do {
             let dataDirectory = try DataDirectory.resolve(environment: environment, bundleIdentifier: bundleIdentifier)
             let database = try HelmDatabase.open(in: dataDirectory)
@@ -48,6 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settings = try SettingsStore(database)
             preferences = try PreferencesRepository(database)
             quicklinks = try QuicklinksRepository(database)
+            snippets = try SnippetsRepository(database)
             currency = try CurrencyRatesRepository(database)
             notes = try NotesController(dataDirectory: dataDirectory)
             chats = try ChatRepository(database)
@@ -66,7 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let hotkeyRegistered = startHotkey(center, settings: settings, environment: environment)
         panelController = PanelController(
             frecencyStore: frecencyStore, frecency: frecency, preferences: preferences, quicklinks: quicklinks,
-            hotkeys: center, settings: settings, policy: policy
+            snippets: snippets, hotkeys: center, settings: settings, policy: policy
         )
         keychain = KeychainStore(service: bundleIdentifier)
         WindowManagementCommands.forgetWindowsOfQuitApps()
@@ -75,25 +79,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panelController?.onNotesCommand = { [unowned self] in notes?.run($0) }
         // A crash leaves the mapping set, so every launch puts it back in line with the setting.
         hyperKey.apply(enabled: settings.value(.hyperKeyEnabled), includeShift: settings.value(.hyperKeyIncludeShift))
+        startKeywordMonitor(snippets, settings: settings)
         // With no working hotkey, the menu bar item is the way into Settings to pick another one.
         statusItem.isShown = !hotkeyRegistered || settings.value(.showMenuBarIcon)
         appearanceObservation = Tokens.logAppearanceChanges(to: appLog)
-        perfLog.notice("""
-            launcher.ready launcher_ready_ms=\(Self.millisecondsSinceProcessStart()) \
-            hotkey=\(self.hotkeyCenter?.current?.description ?? "none", privacy: .public)
-            """)
+        logLauncherReady()
         warmEmoji()
-    }
-
-    /// Loads the emoji index and draws one emoji, so the first grid open does not wait for either the JSON or the
-    /// emoji font's fallback lookup.
-    private func warmEmoji() {
-        Task.detached(priority: .utility) { _ = EmojiCommands.index }
-        let image = NSImage(size: NSSize(width: 40, height: 40), flipped: false) { rect in
-            NSAttributedString(string: "😀", attributes: [.font: NSFont.systemFont(ofSize: 32)]).draw(in: rect)
-            return true
-        }
-        _ = image.cgImage(forProposedRect: nil, context: nil, hints: nil)
     }
 
     private func makeHotkeyCenter() -> HotkeyCenter {
@@ -253,7 +244,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             preferences: panelController.itemPreferences
         )
         return SettingsWindowController(
-            general: general, commands: commands, hyperKey: makeHyperKeyPage(settings), aiPage: aiPage
+            general: general, commands: commands, hyperKey: makeHyperKeyPage(settings),
+            snippets: makeSnippetsPage(settings), aiPage: aiPage
         ) { [unowned self] in
             settingsWindow = nil
             policy.update { $0.close("settings") }
@@ -295,6 +287,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 extension AppDelegate {
+    private func logLauncherReady() {
+        perfLog.notice("""
+            launcher.ready launcher_ready_ms=\(Self.millisecondsSinceProcessStart()) \
+            hotkey=\(self.hotkeyCenter?.current?.description ?? "none", privacy: .public)
+            """)
+    }
+
+    /// Loads the emoji index and draws one emoji, so the first grid open does not wait for either the JSON or the
+    /// emoji font's fallback lookup.
+    private func warmEmoji() {
+        Task.detached(priority: .utility) { _ = EmojiCommands.index }
+        let image = NSImage(size: NSSize(width: 40, height: 40), flipped: false) { rect in
+            NSAttributedString(string: "😀", attributes: [.font: NSFont.systemFont(ofSize: 32)]).draw(in: rect)
+            return true
+        }
+        _ = image.cgImage(forProposedRect: nil, context: nil, hints: nil)
+    }
+
     private static func millisecondsSinceProcessStart() -> Int {
         var info = kinfo_proc()
         var size = MemoryLayout<kinfo_proc>.stride
@@ -323,6 +333,24 @@ extension AppDelegate {
             },
             isEnabled: settings.value(.hyperKeyEnabled),
             includeShift: settings.value(.hyperKeyIncludeShift)
+        )
+    }
+
+    private func startKeywordMonitor(_ snippets: SnippetsRepository, settings: SettingsStore) {
+        let monitor = KeywordMonitor(thread: eventTaps, snippets: snippets)
+        monitor.apply(enabled: settings.value(.snippetExpansionEnabled))
+        panelController?.onSnippetsChange = { monitor.keywordsChanged() }
+        keywordMonitor = monitor
+    }
+
+    /// The switch keeps what the user picked, so expansion starts once the permissions arrive.
+    private func makeSnippetsPage(_ settings: SettingsStore) -> SnippetsPage {
+        SnippetsPage(
+            setEnabled: { [unowned self] isOn in
+                save(isOn, for: .snippetExpansionEnabled)
+                return keywordMonitor?.apply(enabled: isOn) ?? false
+            },
+            isEnabled: settings.value(.snippetExpansionEnabled)
         )
     }
 

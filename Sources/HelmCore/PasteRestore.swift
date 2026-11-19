@@ -19,7 +19,13 @@ public struct PasteRestore<Contents> {
 
     /// The contents to save before a paste writes, given the pasteboard's `changeCount` and what it holds now.
     public func contentsToSave(changeCount: Int, current: () -> Contents) -> Contents {
-        guard let pending, pending.written == changeCount else { return current() }
+        pendingContents(changeCount: changeCount) ?? current()
+    }
+
+    /// What the user had on the pasteboard before a paste whose own write is still there, or nil when the pasteboard
+    /// holds what the user put there.
+    public func pendingContents(changeCount: Int) -> Contents? {
+        guard let pending, pending.written == changeCount else { return nil }
         return pending.contents
     }
 

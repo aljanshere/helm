@@ -27,7 +27,7 @@ extension PanelController {
             guard let quicklink = quicklinks[quicklink] else { return }
             // shortcut: a hotkey opens a quicklink with its argument defaults; prompting for them waits for a request.
             openQuicklink(quicklink, arguments: [], recordsVisit: false)
-        case .file, .calculator, .color:
+        case .file, .calculator, .color, .snippet:
             break
         }
     }

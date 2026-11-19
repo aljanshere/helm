@@ -39,10 +39,15 @@ public struct PlaceholderResolver: Sendable {
     }
 
     private func value(of placeholder: Placeholder, in template: LinkTemplate, arguments: [String]) -> String {
+        guard case .argument(let index) = placeholder else { return value(of: placeholder) }
+        let typed = arguments.indices.contains(index) ? arguments[index] : ""
+        return typed.isEmpty ? template.arguments[index].defaultValue ?? "" : typed
+    }
+
+    /// The value of a placeholder that needs no link, as snippets use them. An argument has no value outside a link.
+    func value(of placeholder: Placeholder) -> String {
         switch placeholder {
-        case .argument(let index):
-            let typed = arguments.indices.contains(index) ? arguments[index] : ""
-            return typed.isEmpty ? template.arguments[index].defaultValue ?? "" : typed
+        case .argument: return ""
         case .clipboard: return clipboard ?? ""
         case .date: return format(date: .medium, time: .none)
         case .time: return format(date: .none, time: .short)

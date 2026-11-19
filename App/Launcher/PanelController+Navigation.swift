@@ -41,7 +41,8 @@ extension PanelController {
             openEmojiGrid(byHotkey: byHotkey)
             return true
         }
-        guard let screen = quicklinkScreen(for: command) ?? fileScreen(for: command) else {
+        guard let screen = quicklinkScreen(for: command) ?? fileScreen(for: command) ?? snippetScreen(for: command)
+        else {
             log.error("command.open unknown command=\(command.raw, privacy: .public)")
             return false
         }
