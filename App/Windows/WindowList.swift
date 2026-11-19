@@ -26,8 +26,6 @@ enum WindowList {
     /// `publish` gets the whole list once all apps answered, or earlier at the deadline and again per late answer.
     @MainActor static func load(publish: ([ListedWindow]) -> Void) async {
         let start = ProcessInfo.processInfo.systemUptime
-        // The system-wide element sets the timeout for every element; the default is 6 s.
-        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 1)
         let own = getpid()
         let order = frontToBack()
         let apps = NSWorkspace.shared.runningApplications
@@ -81,15 +79,14 @@ enum WindowList {
     /// not on layer 0. One round trip per window reads its title and minimized state.
     private static func windows(of pid: pid_t, appName: String, appURL: URL?, isHidden: Bool) -> [ListedWindow] {
         var value: CFTypeRef?
-        let error = AXUIElementCopyAttributeValue(
-            AXUIElementCreateApplication(pid), kAXWindowsAttribute as CFString, &value
-        )
+        let error = AXUIElementCopyAttributeValue(app(pid), kAXWindowsAttribute as CFString, &value)
         guard error == .success, let elements = value as? [AXUIElement] else {
             if error == .cannotComplete { log.error("window.list app did not answer pid=\(pid)") }
             return []
         }
         let attributes = [kAXTitleAttribute, kAXMinimizedAttribute] as CFArray
         return elements.compactMap { element in
+            AXUIElementSetMessagingTimeout(element, messagingTimeout)
             var number: CGWindowID = 0
             var values: CFArray?
             guard axWindowNumber(element, &number) == .success,
@@ -103,6 +100,16 @@ enum WindowList {
             return ListedWindow(record: record, element: element, appURL: appURL)
         }
     }
+
+    /// Accessibility waits 6 s for an app by default. The timeout is set per element, so other Accessibility calls
+    /// in Helm keep theirs.
+    static let messagingTimeout: Float = 1
+
+    static func app(_ pid: pid_t) -> AXUIElement {
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, messagingTimeout)
+        return app
+    }
 }
 
 /// A step that fails moves on to the next, but a step the app did not answer stops the rest, so a hung app costs one
@@ -112,7 +119,7 @@ enum WindowControl {
 
     /// Shows its hidden app, unminimizes the window, brings its app to the front, raises it, and makes it main.
     static func raise(_ window: ListedWindow) {
-        let app = AXUIElementCreateApplication(window.record.pid)
+        let app = WindowList.app(window.record.pid)
         var steps: [() -> AXError] = []
         if window.record.isAppHidden {
             steps.append { AXUIElementSetAttributeValue(app, kAXHiddenAttribute as CFString, kCFBooleanFalse) }
@@ -143,6 +150,7 @@ enum WindowControl {
             return
         }
         let close = unsafeDowncast(button, to: AXUIElement.self)
+        AXUIElementSetMessagingTimeout(close, WindowList.messagingTimeout)
         run([{ AXUIElementPerformAction(close, kAXPressAction as CFString) }], name: "close", on: window)
     }
 
