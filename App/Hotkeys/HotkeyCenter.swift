@@ -27,6 +27,16 @@ final class HotkeyCenter {
     private var items: [ItemID: KeyCombo] = [:]
     private(set) var current: KeyCombo?
     private(set) var isPaused = false
+    /// Called after the set of registered combos changes.
+    var onChange: (() -> Void)?
+
+    /// The combos macOS hands to Helm right now. Their key-downs never reach the focused app.
+    var registered: Set<KeyCombo> {
+        var combos = Set(itemTargets.values.compactMap { items[$0] })
+        if launcherRef != nil, let current { combos.insert(current) }
+        if popToRootRef != nil { combos.insert(ShortcutTable.keys(for: .popToRoot)) }
+        return combos
+    }
 
     init(onPress: @escaping (Target) -> Void) throws {
         self.onPress = onPress
@@ -59,6 +69,7 @@ final class HotkeyCenter {
     /// macOS opens its Games overlay on ⌘Esc before the panel sees the key, so Helm holds ⌘Esc as a hotkey only
     /// while the panel shows.
     func holdPopToRoot(_ holds: Bool) {
+        defer { onChange?() }
         if let popToRootRef {
             UnregisterEventHotKey(popToRootRef)
             self.popToRootRef = nil
@@ -75,6 +86,7 @@ final class HotkeyCenter {
         // Carbon refuses a second registration of the same keys.
         guard combo != current else { return }
         let registered = try combo.map { try Self.register($0, id: Self.launcherID) }
+        defer { onChange?() }
         if let launcherRef { UnregisterEventHotKey(launcherRef) }
         launcherRef = registered
         current = combo
@@ -85,6 +97,7 @@ final class HotkeyCenter {
     }
 
     func registerItems(_ hotkeys: [ItemID: KeyCombo]) {
+        defer { onChange?() }
         unregisterItems()
         items = hotkeys
         if !isPaused { registerItemRefs() }
@@ -92,6 +105,7 @@ final class HotkeyCenter {
 
     func setPaused(_ paused: Bool) {
         guard paused != isPaused else { return }
+        defer { onChange?() }
         isPaused = paused
         if paused {
             if let launcherRef { UnregisterEventHotKey(launcherRef) }

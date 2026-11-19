@@ -343,7 +343,7 @@ extension AppDelegate {
     }
 
     private func startKeywordMonitor(_ snippets: SnippetsRepository, settings: SettingsStore) {
-        let monitor = KeywordMonitor(thread: eventTaps, snippets: snippets)
+        let monitor = KeywordMonitor(thread: eventTaps, snippets: snippets, hotkeys: hotkeyCenter)
         monitor.apply(enabled: settings.value(.snippetExpansionEnabled))
         panelController?.onSnippetsChange = { monitor.keywordsChanged() }
         keywordMonitor = monitor
