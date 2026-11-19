@@ -16,7 +16,7 @@ struct ClipboardDetailContent: @unchecked Sendable {
 
     nonisolated static func load(_ entry: ClipboardEntry, from repository: ClipboardRepository) throws -> Self? {
         guard let detail = try repository.detail(of: entry.id) else { return nil }
-        guard let file = detail.imageFile, let source = CGImageSourceCreateWithURL(file as CFURL, nil) else {
+        guard let file = detail.shownImage, let source = CGImageSourceCreateWithURL(file as CFURL, nil) else {
             return Self(entry: entry, detail: detail, thumbnail: nil, pixelSize: nil, fileBytes: nil)
         }
         let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
@@ -26,7 +26,8 @@ struct ClipboardDetailContent: @unchecked Sendable {
             kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: thumbnailSize,
             kCGImageSourceCreateThumbnailWithTransform: true
         ] as CFDictionary)
-        let bytes = (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize
+        // A file that does not decode is not an image, so it gets no image size.
+        let bytes = thumbnail == nil ? nil : (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize
         return Self(
             entry: entry, detail: detail, thumbnail: thumbnail,
             pixelSize: width.flatMap { width in height.map { CGSize(width: width, height: $0) } }, fileBytes: bytes
@@ -106,6 +107,10 @@ struct ClipboardDetailView: View {
         if let characters = content.detail.characterCount, entry.kind != .file {
             rows.append(("Characters", characters.formatted()))
             rows.append(("Words", (content.detail.wordCount ?? 0).formatted()))
+        }
+        // The picture takes the place of the path, so the path moves here.
+        if entry.kind == .file, content.thumbnail != nil, let paths = content.detail.preview {
+            rows.append(("Path", paths))
         }
         if let size = content.pixelSize { rows.append(("Dimensions", "\(Int(size.width))×\(Int(size.height))")) }
         if let bytes = content.fileBytes {

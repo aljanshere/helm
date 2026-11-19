@@ -32,6 +32,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     var onSnippetsChange: () -> Void = {}
     let hotkeys: HotkeyCenter
     var onNotesCommand: (NotesCommand) -> Void = { _ in }
+    var onOpenSettings: (SettingsPage?) -> Void = { _ in }
     let settings: SettingsStore
     private let policy: ActivationPolicy
     var frecency: [ItemID: FrecencyRecord]

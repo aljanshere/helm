@@ -84,13 +84,43 @@ struct HotkeyRecorderModelTests {
         "shift+a", "cmd+q", "cmd+w", "cmd+h", "cmd+m", "cmd+tab", "cmd+space", "cmd+c", "cmd+v", "cmd+x", "cmd+a",
         "cmd+z", "cmd+k", "cmd+,", "shift+cmd+k", "ctrl+p"
     ])
-    func aRefusedComboSavesNothing(_ text: String) throws {
+    func aRefusedComboIsNeverSaved(_ text: String) throws {
         var model = HotkeyRecorderModel(saved: f19)
-        _ = model.receive(try key("ctrl+opt+cmd+f18"), at: now)
-        let refused = model.receive(try key(text), at: now + 0.1)
+        let refused = model.receive(try key(text), at: now)
+        #expect(model.refused == KeyCombo(text), "the recorder can say why it stopped")
         let late = model.receive(.tick, at: now + 5)
         #expect(!refused)
         #expect(!late)
+        #expect(model.saved == f19)
+        #expect(model.refused == nil)
+    }
+
+    /// ⌘W right after the keys used to drop them, so Settings closed with the old hotkey still in place.
+    @Test(arguments: ["cmd+w", "cmd+q", "shift+a"])
+    func aRefusedComboSavesThePendingKeys(_ text: String) throws {
+        var model = HotkeyRecorderModel(saved: f19)
+        _ = model.receive(try key("ctrl+opt+cmd+f18"), at: now)
+        let saved = model.receive(try key(text), at: now + 0.1)
+        #expect(saved)
+        #expect(model.saved == f18)
+        #expect(model.candidate == nil)
+        #expect(model.refused == nil, "the pending keys saved, so nothing was refused")
+    }
+
+    @Test func endingBeforeTheDelaySavesThePendingKeys() throws {
+        var model = HotkeyRecorderModel(saved: f19)
+        _ = model.receive(try key("ctrl+opt+cmd+f18"), at: now)
+        let saved = model.receive(.end, at: now + 0.2)
+        #expect(saved)
+        #expect(model.saved == f18)
+        let late = model.receive(.tick, at: now + 5)
+        #expect(!late)
+    }
+
+    @Test func endingWithNothingPendingSavesNothing() {
+        var model = HotkeyRecorderModel(saved: f19)
+        let ended = model.receive(.end, at: now)
+        #expect(!ended)
         #expect(model.saved == f19)
     }
 

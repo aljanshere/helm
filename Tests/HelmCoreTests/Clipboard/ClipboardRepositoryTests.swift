@@ -86,6 +86,23 @@ struct ClipboardRepositoryTests {
         #expect(left == 0)
     }
 
+    @Test func aCopiedImageFileShowsAsItsPicture() throws {
+        func shown(_ representation: ClipboardRepresentation) throws -> URL? {
+            let copy = ClipboardCopy(representations: [representation], sourceBundleID: nil)
+            let entry = try repository.save(ClipboardClassifier.classify(copy).get())
+            return try repository.detail(of: entry.id)?.shownImage
+        }
+        func file(_ path: String) -> ClipboardRepresentation {
+            let url = URL(fileURLWithPath: path).absoluteString
+            return ClipboardRepresentation(uti: ClipboardType.fileURL, data: Data(url.utf8))
+        }
+        #expect(try shown(file("/tmp/Shot 4.10.27.png")) == URL(fileURLWithPath: "/tmp/Shot 4.10.27.png"))
+        #expect(try shown(file("/tmp/notes.txt")) == nil)
+        #expect(try shown(ClipboardRepresentation(uti: ClipboardType.plainText, data: Data("/tmp/a.png".utf8))) == nil)
+        let png = try #require(try shown(ClipboardRepresentation(uti: ClipboardType.png, data: Data([0x89, 0x50]))))
+        #expect(png.path.hasPrefix(images.path))
+    }
+
     @Test func deletedTextLeavesTheSearchIndex() throws {
         let alpha = try save("alpha", at: 1)
         try repository.delete(alpha.id)

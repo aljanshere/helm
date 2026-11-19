@@ -27,6 +27,7 @@ final class HotkeyCenter {
     private var items: [ItemID: KeyCombo] = [:]
     private(set) var current: KeyCombo?
     private(set) var isPaused = false
+    private var systemHotkeysOff: UnsafeMutableRawPointer?
     /// Called after the set of registered combos changes.
     var onChange: (() -> Void)?
 
@@ -103,6 +104,8 @@ final class HotkeyCenter {
         if !isPaused { registerItemRefs() }
     }
 
+    /// A recorder pauses every hotkey, macOS's own included: Spotlight would take ⌘Space before the recorder saw
+    /// it, so the recorder could not say the keys are taken.
     func setPaused(_ paused: Bool) {
         guard paused != isPaused else { return }
         defer { onChange?() }
@@ -111,8 +114,11 @@ final class HotkeyCenter {
             if let launcherRef { UnregisterEventHotKey(launcherRef) }
             launcherRef = nil
             unregisterItems()
+            systemHotkeysOff = PushSymbolicHotKeyMode(OptionBits(kHIHotKeyModeAllDisabled))
             return
         }
+        if let systemHotkeysOff { PopSymbolicHotKeyMode(systemHotkeysOff) }
+        systemHotkeysOff = nil
         do {
             launcherRef = try current.map { try Self.register($0, id: Self.launcherID) }
         } catch {
