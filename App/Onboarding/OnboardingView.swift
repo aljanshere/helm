@@ -230,7 +230,10 @@ private struct PermissionRows: View {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(permission.title).foregroundStyle(Color(nsColor: Tokens.textPrimary))
+                        // The button is wider than "Granted", so a use can wrap only before the grant; the
+                        // reserved line keeps the card one height in both states.
                         Text(Self.uses[permission] ?? "").foregroundStyle(Color(nsColor: Tokens.textSecondary))
+                            .lineLimit(2, reservesSpace: true)
                     }
                     .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
