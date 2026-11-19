@@ -8,7 +8,9 @@
 #   key <combo> [--into <bundle id>] press keys such as esc or opt+e; into Helm's panel unless --into names the frontmost app
 #   type <text> [--into <bundle id>] [--gap-ms <n>]  type text n ms apart, with the same target rule as key
 #   click <x> <y>                    click at global coordinates (origin top left) on a Helm, TextEdit, or swatch window only
-#   warp <screen>                    move the pointer to the center of screen <screen> (0 is the primary screen)
+#   move <x> <y>                     move the pointer to global coordinates (origin top left) in mouse-moved steps, so hover fires
+#   scroll <lines>                   post one-line wheel steps at the pointer; positive shows later rows
+#   warp <screen>                  move the pointer to the center of screen <screen> (0 is the primary screen)
 #   activate <bundle id>             bring an app to the front and time how long the panel takes to hide
 #   ax panel | ax app <bundle id>    the Accessibility tree of Helm's windows, menu bar item, and open menus, or of an app, as JSON
 #   press <ax id or title>           AX-press a Helm element, such as helm.statusItem or a Settings switch

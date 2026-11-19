@@ -158,6 +158,38 @@ func drag(_ options: Options) {
     emit(["dragged_window": json(hit), "from": [from.x, from.y], "to": [target.x, target.y]])
 }
 
+/// Moves the pointer to the point in small mouse-moved steps, so hover tracking sees each step as a user's move would.
+func move(_ options: Options) {
+    let numbers = options.words.dropFirst().compactMap(Double.init)
+    guard options.words.count == 3, numbers.count == 2 else { fail("usage: helmctl move <x> <y>") }
+    let target = CGPoint(x: numbers[0], y: numbers[1])
+    let start = CGEvent(source: nil)?.location ?? target
+    let steps = 10
+    for step in 1...steps {
+        let fraction = Double(step) / Double(steps)
+        CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: CGPoint(
+            x: start.x + (target.x - start.x) * fraction, y: start.y + (target.y - start.y) * fraction
+        ), mouseButton: .left)?.post(tap: .cghidEventTap)
+        Thread.sleep(forTimeInterval: 0.01)
+    }
+    Thread.sleep(forTimeInterval: 0.1)
+    emit(["mouse": mouseJSON()])
+}
+
+/// Posts <lines> one-line wheel steps at the pointer; a positive count shows later rows, as a swipe up does.
+func scroll(_ options: Options) {
+    guard options.words.count == 2, let lines = Int32(options.words[1]), lines != 0 else {
+        fail("usage: helmctl scroll <lines>")
+    }
+    for _ in 0..<abs(lines) {
+        CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: lines > 0 ? -1 : 1, wheel2: 0,
+                wheel3: 0)?.post(tap: .cghidEventTap)
+        Thread.sleep(forTimeInterval: 0.02)
+    }
+    Thread.sleep(forTimeInterval: 0.3)
+    emit(["scrolled_lines": lines, "mouse": mouseJSON()])
+}
+
 func warp(_ options: Options) {
     let screens = NSScreen.screens
     guard options.words.count == 2, let index = Int(options.words[1]), screens.indices.contains(index) else {
