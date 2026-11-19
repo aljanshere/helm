@@ -84,7 +84,7 @@ final class RecorderField: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    override var intrinsicContentSize: NSSize { NSSize(width: 140, height: 28) }
+    override var intrinsicContentSize: NSSize { NSSize(width: 140, height: Tokens.fieldHeight) }
 
     override var acceptsFirstResponder: Bool { true }
     override var wantsUpdateLayer: Bool { true }
