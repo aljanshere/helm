@@ -633,8 +633,8 @@ H12 ships these choices, each [U], not measured live in the target app:
 
 ### Window switcher
 
-- **Switch Windows** lists windows on the current Space in front-to-back order from `CGWindowListCopyWindowInfo` (layer 0), then minimized windows. Each row is the window title with the app icon and the app name as subtitle.
-- ↵ **Switch to Window** raises the window with `AXRaise`, sets it as the main window, and activates its app.
+- **Switch Windows** lists windows on the current Space in front-to-back order from `CGWindowListCopyWindowInfo` (layer 0), then the windows that are off screen on purpose: minimized windows and the windows of apps hidden with ⌘H. Each row is the window title with the app icon and the app name as subtitle.
+- ↵ **Switch to Window** shows the window's app if it is hidden, unminimizes the window, raises it with `AXRaise`, sets it as the main window, and activates its app. The keyboard goes to that window, even when Helm's notes window is on screen.
 - Other actions: **Minimize Window**, **Close Window**, **Quit Application**.
 - Windows on other Spaces are not listed in v1.
 - Permission: Accessibility.

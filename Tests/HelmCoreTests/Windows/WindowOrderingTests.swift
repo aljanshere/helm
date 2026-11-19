@@ -2,8 +2,21 @@ import Testing
 import HelmCore
 
 struct WindowOrderingTests {
-    private func window(_ number: UInt32, pid: Int32 = 10, minimized: Bool = false) -> WindowRecord {
-        WindowRecord(pid: pid, windowNumber: number, title: "w\(number)", appName: "App", isMinimized: minimized)
+    private func window(
+        _ number: UInt32, pid: Int32 = 10, minimized: Bool = false, hidden: Bool = false
+    ) -> WindowRecord {
+        WindowRecord(
+            pid: pid, windowNumber: number, title: "w\(number)", appName: "App", isMinimized: minimized,
+            isAppHidden: hidden
+        )
+    }
+
+    @Test func hiddenAppsWindowsComeLastWithMinimizedOnes() {
+        let ordered = WindowOrdering.ordered(
+            [window(1, pid: 11, hidden: true), window(2), window(3, minimized: true), window(4, pid: 11, hidden: true)],
+            frontToBack: [2], excluding: 99
+        )
+        #expect(ordered.map(\.windowNumber) == [2, 1, 3, 4])
     }
 
     @Test func visibleWindowsFollowTheScreenOrderFrontFirst() {

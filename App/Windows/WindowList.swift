@@ -32,7 +32,7 @@ enum WindowList {
         let order = frontToBack()
         let apps = NSWorkspace.shared.runningApplications
             .filter { $0.activationPolicy == .regular && $0.processIdentifier != own }
-            .map { (pid: $0.processIdentifier, name: $0.localizedName ?? "", url: $0.bundleURL) }
+            .map { (pid: $0.processIdentifier, name: $0.localizedName ?? "", url: $0.bundleURL, isHidden: $0.isHidden) }
         var found: [ListedWindow] = []
         func ordered() -> [ListedWindow] {
             let byNumber = Dictionary(found.map { ($0.record.windowNumber, $0) }) { first, _ in first }
@@ -41,7 +41,7 @@ enum WindowList {
         }
         await withTaskGroup(of: [ListedWindow]?.self) { group in
             for app in apps {
-                group.addTask { windows(of: app.pid, appName: app.name, appURL: app.url) }
+                group.addTask { windows(of: app.pid, appName: app.name, appURL: app.url, isHidden: app.isHidden) }
             }
             group.addTask {
                 try? await Task.sleep(for: firstListDeadline)
@@ -79,7 +79,7 @@ enum WindowList {
 
     /// No subrole filter: a minimized TextEdit window reports `AXDialog`. Floating panels stay out because they are
     /// not on layer 0. One round trip per window reads its title and minimized state.
-    private static func windows(of pid: pid_t, appName: String, appURL: URL?) -> [ListedWindow] {
+    private static func windows(of pid: pid_t, appName: String, appURL: URL?, isHidden: Bool) -> [ListedWindow] {
         var value: CFTypeRef?
         let error = AXUIElementCopyAttributeValue(
             AXUIElementCreateApplication(pid), kAXWindowsAttribute as CFString, &value
@@ -98,7 +98,7 @@ enum WindowList {
             let title = values[0] as? String ?? ""
             let record = WindowRecord(
                 pid: pid, windowNumber: number, title: title.isEmpty ? appName : title, appName: appName,
-                isMinimized: values[1] as? Bool ?? false
+                isMinimized: values[1] as? Bool ?? false, isAppHidden: isHidden
             )
             return ListedWindow(record: record, element: element, appURL: appURL)
         }
@@ -110,10 +110,13 @@ enum WindowList {
 enum WindowControl {
     private static let log = Logger(subsystem: "com.aljan.helm", category: "windows")
 
-    /// Unminimizes the window, brings its app to the front, raises it, and makes it main.
+    /// Shows its hidden app, unminimizes the window, brings its app to the front, raises it, and makes it main.
     static func raise(_ window: ListedWindow) {
         let app = AXUIElementCreateApplication(window.record.pid)
         var steps: [() -> AXError] = []
+        if window.record.isAppHidden {
+            steps.append { AXUIElementSetAttributeValue(app, kAXHiddenAttribute as CFString, kCFBooleanFalse) }
+        }
         if window.record.isMinimized {
             steps.append {
                 AXUIElementSetAttributeValue(window.element, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
