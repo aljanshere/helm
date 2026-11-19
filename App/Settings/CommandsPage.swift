@@ -16,7 +16,6 @@ struct CommandsPage: View {
     let orderFallbacks: ([ItemID]) -> [ItemID: ItemPreferences]
     @State var preferences: [ItemID: ItemPreferences]
     @State private var filter = ""
-    @FocusState private var filterFocused: Bool
 
     private var rows: [Row] {
         let text = filter.trimmingCharacters(in: .whitespaces)
@@ -31,7 +30,6 @@ struct CommandsPage: View {
         VStack(alignment: .leading, spacing: 12) {
             TextField("Search Commands", text: $filter)
                 .textFieldStyle(.roundedBorder)
-                .focused($filterFocused)
                 .accessibilityIdentifier("helm.commands.search")
             Table(rows) {
                 TableColumn("Name") { row in
@@ -92,8 +90,6 @@ struct CommandsPage: View {
             .accessibilityIdentifier("helm.commands.fallbacks")
         }
         .padding(20)
-        // The window sets focus after the page appears, so the search field asks on the next turn.
-        .onAppear { DispatchQueue.main.async { filterFocused = true } }
     }
 
     private func isEnabled(_ item: ItemID) -> Bool {
