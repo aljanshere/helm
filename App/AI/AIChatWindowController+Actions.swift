@@ -60,7 +60,6 @@ extension AIChatWindowController {
         guard let window, !actionPanel.isVisible else { return }
         actionPanel.contentViewController = actionList
         actionList.onRun = { [unowned self] action in
-            closeActionPanel()
             if let command = AIChatAction(rawValue: action.id) { run(command, on: selected) }
         }
         actionList.onClose = { [unowned self] in closeActionPanel() }
@@ -94,6 +93,9 @@ extension AIChatWindowController {
 
     func run(_ command: AIChatAction, on chat: ChatID?) {
         log.notice("ai.action id=\(command.rawValue, privacy: .public)")
+        // A command run from the list, by row or by its shortcut, closes it first, so the list never stays up behind
+        // the alert or a pane it opens.
+        closeActionPanel()
         switch command {
         case .changeModel: showModelPicker()
         case .chatSettings: toggleChatSettings(nil)
@@ -124,8 +126,11 @@ extension AIChatWindowController {
 
     private func dismissAlert(focus: NSResponder?) {
         confirmAlert.dismiss()
-        window?.makeKeyAndOrderFront(nil)
-        window?.makeFirstResponder(focus)
+        guard let window else { return }
+        window.makeKeyAndOrderFront(nil)
+        // The model picker's search field closes with its popover as the alert shows, so its focus goes to the input.
+        let restored = (focus as? NSView)?.window === window && window.makeFirstResponder(focus)
+        if !restored { window.makeFirstResponder(input) }
     }
 
     private func toggleArchive(_ chat: ChatID) {
@@ -137,6 +142,7 @@ extension AIChatWindowController {
     private func delete(_ chat: ChatID) {
         if active?.chat == chat { stopReply() }
         change("Delete Chat") { try $0.delete(chat) }
+        if selected == chat { chatPane.setInput("") }
         select(selected == chat ? repository.chats.first { !$0.isArchived }?.id : selected)
     }
 
