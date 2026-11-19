@@ -19,6 +19,14 @@ final class ClipboardHistory {
         watcher = ClipboardWatcher(repository: repository) { Set(settings.value(.clipboardIgnoredApps)) }
         watcher.start()
         log.notice("clipboard.access_behavior=\(NSPasteboard.general.accessBehavior.rawValue)")
+        Task.detached(priority: .utility) { [repository, log] in
+            do {
+                let count = try repository.removeLeftovers()
+                log.notice("clipboard.leftovers removed_images=\(count)")
+            } catch {
+                log.error("clipboard.leftovers failed: \(error, privacy: .public)")
+            }
+        }
         purge()
         let timer = Timer(timeInterval: ClipboardRetention.purgeInterval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.purge() }
@@ -36,6 +44,25 @@ final class ClipboardHistory {
                 log.notice("clipboard.purged count=\(count) retention_days=\(days)")
             } catch {
                 log.error("clipboard.purge failed: \(error, privacy: .public)")
+            }
+        }
+    }
+
+    /// Quit waits up to `timeout` for queued writes, so it never stops a delete between its rows and its image files.
+    func finishWrites(timeout: TimeInterval) async {
+        let repository = repository
+        let log = log
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global().async {
+                let done = DispatchSemaphore(value: 0)
+                DispatchQueue.global().async {
+                    try? repository.waitForWrites()
+                    done.signal()
+                }
+                if done.wait(timeout: .now() + timeout) == .timedOut {
+                    log.error("clipboard.quit writes still running after \(timeout)s")
+                }
+                continuation.resume()
             }
         }
     }

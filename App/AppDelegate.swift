@@ -10,7 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let policy = ActivationPolicy()
     private let statusItem = StatusItemController()
     private var panelController: PanelController?
-    private var notes: NotesController?
+    private(set) var notes: NotesController?
     private var hotkeyCenter: HotkeyCenter?
     private var settings: SettingsStore?
     private var settingsWindow: SettingsWindowController?
@@ -24,7 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let eventTaps = EventTapThread()
     private lazy var hyperKey = HyperKeyController(thread: eventTaps)
     private var keywordMonitor: KeywordMonitor?
-    private var clipboardHistory: ClipboardHistory?
+    private(set) var clipboardHistory: ClipboardHistory?
 
     static func main() {
         let app = NSApplication.shared
@@ -182,10 +182,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc func toggleNotes(_ sender: Any?) {
         notes?.run(.toggle)
-    }
-
-    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        notes?.terminate(sender) ?? .terminateNow
     }
 
     @objc func openSettings(_ sender: Any?) {

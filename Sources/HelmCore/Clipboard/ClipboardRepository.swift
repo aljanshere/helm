@@ -224,29 +224,65 @@ public final class ClipboardRepository: Sendable {
         try delete(where: "pinned_position IS NULL AND last_copied_at < ?", arguments: [cutoff])
     }
 
-    /// Representations go with their entry by cascade; image files go once the rows are gone.
+    /// Representations go with their entry by cascade; image files go once the rows are gone. The whole delete holds
+    /// the writer, so `waitForWrites` never returns between the rows and the files.
     private func delete(where condition: String, arguments: StatementArguments) throws -> Int {
-        let (count, files) = try writer.write { db in
-            let files = try String.fetchAll(
-                db,
-                sql: """
-                    SELECT file_name FROM clipboard_representations WHERE file_name IS NOT NULL
-                    AND entry_id IN (SELECT id FROM clipboard_entries WHERE \(condition))
-                    """,
-                arguments: arguments
-            )
-            try db.execute(sql: "DELETE FROM clipboard_entries WHERE \(condition)", arguments: arguments)
-            return (db.changesCount, files)
+        try writer.writeWithoutTransaction { db in
+            var count = 0
+            var files: [String] = []
+            try db.inTransaction {
+                files = try String.fetchAll(
+                    db,
+                    sql: """
+                        SELECT file_name FROM clipboard_representations WHERE file_name IS NOT NULL
+                        AND entry_id IN (SELECT id FROM clipboard_entries WHERE \(condition))
+                        """,
+                    arguments: arguments
+                )
+                try db.execute(sql: "DELETE FROM clipboard_entries WHERE \(condition)", arguments: arguments)
+                count = db.changesCount
+                return .commit
+            }
+            for file in files { try? FileManager.default.removeItem(at: imagesDirectory.appending(path: file)) }
+            Self.checkpoint(db)
+            return count
         }
-        for file in files { try? FileManager.default.removeItem(at: imagesDirectory.appending(path: file)) }
-        // secure_delete zeroes the freed pages; TRUNCATE also drops the WAL frames that still hold the text.
-        // The entries are gone either way, so a reader that outlasts the busy timeout is logged, not reported
-        // as a failed delete; the next delete's checkpoint erases the frames.
+    }
+
+    /// A kill between a delete's commit and its file removal leaves an image no entry names, and a reader that
+    /// outlasted the busy timeout leaves deleted text in the WAL. Launch removes both. Returns the images removed.
+    @discardableResult
+    public func removeLeftovers() throws -> Int {
+        try writer.writeWithoutTransaction { db in
+            let named = Set(try String.fetchAll(
+                db, sql: "SELECT file_name FROM clipboard_representations WHERE file_name IS NOT NULL"
+            ))
+            let files: [String]
+            do {
+                files = try FileManager.default.contentsOfDirectory(atPath: imagesDirectory.path)
+            } catch CocoaError.fileReadNoSuchFile {
+                files = []
+            }
+            let orphans = files.filter { !named.contains($0) }
+            for file in orphans { try FileManager.default.removeItem(at: imagesDirectory.appending(path: file)) }
+            Self.checkpoint(db)
+            return orphans.count
+        }
+    }
+
+    /// Returns once every write queued before it is done.
+    public func waitForWrites() throws {
+        try writer.writeWithoutTransaction { _ in }
+    }
+
+    /// secure_delete zeroes the freed pages; TRUNCATE also drops the WAL frames that still hold the text.
+    /// The entries are gone either way, so a reader that outlasts the busy timeout is logged, not reported
+    /// as a failed delete; the next delete's checkpoint, or the next launch, erases the frames.
+    private static func checkpoint(_ db: Database) {
         do {
-            _ = try writer.writeWithoutTransaction { try $0.checkpoint(.truncate) }
+            _ = try db.checkpoint(.truncate)
         } catch {
-            Self.log.error("clipboard.checkpoint failed: \(error, privacy: .public)")
+            log.error("clipboard.checkpoint failed: \(error, privacy: .public)")
         }
-        return count
     }
 }

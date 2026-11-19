@@ -138,6 +138,50 @@ struct ClipboardRepositoryTests {
         #expect(!FileManager.default.fileExists(atPath: file.path))
     }
 
+    @Test func leftoversRemoveImagesNoEntryNamesAndKeepTheRest() throws {
+        let images = try ["kept", "orphan"].map { name in
+            let png = ClipboardCopy(
+                representations: [ClipboardRepresentation(uti: ClipboardType.png, data: Data(name.utf8))],
+                sourceBundleID: nil
+            )
+            let entry = try repository.save(ClipboardClassifier.classify(png).get())
+            return (id: entry.id, file: try #require(try repository.detail(of: entry.id)?.imageFile))
+        }
+        // A quit or crash after the delete commits and before its file removal.
+        try database.write { db in
+            try db.execute(sql: "DELETE FROM clipboard_entries WHERE id = ?", arguments: [images[1].id])
+        }
+        #expect(try repository.removeLeftovers() == 1)
+        #expect(FileManager.default.fileExists(atPath: images[0].file.path))
+        #expect(!FileManager.default.fileExists(atPath: images[1].file.path))
+        #expect(try repository.removeLeftovers() == 0)
+    }
+
+    @Test func leftoversWithNoImagesFolderRemoveNothing() throws {
+        #expect(try repository.removeLeftovers() == 0)
+    }
+
+    @Test func leftoversEraseDeletedTextABusyReaderKeptInTheWAL() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "helm-clipboard-wal-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let pool = try HelmDatabase.open(in: folder)
+        let onDisk = ClipboardRepository(pool, imagesDirectory: folder.appending(path: "clipboard"))
+        _ = try onDisk.save(candidate("zebracornbusy"))
+        let wal = folder.appending(path: "helm.sqlite-wal")
+        let reader = try DatabaseQueue(path: folder.appending(path: "helm.sqlite").path)
+        try reader.inDatabase { db in
+            try db.inTransaction(.deferred) {
+                _ = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM clipboard_entries")
+                try onDisk.deleteAllUnpinned()
+                return .commit
+            }
+        }
+        #expect(try Data(contentsOf: wal).range(of: Data("zebracorn".utf8)) != nil)
+        try onDisk.removeLeftovers()
+        #expect(try Data(contentsOf: wal).isEmpty)
+    }
+
     @Test func touchMovesAnEntryToTheTop() throws {
         let alpha = try save("alpha", at: 1)
         _ = try save("beta", at: 2)
