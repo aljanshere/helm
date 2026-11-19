@@ -2,10 +2,10 @@ import AppKit
 import HelmCore
 import os
 
-/// The AI Chat window: the chat list, the model and folder pickers, the transcript, and the input. One reply streams
-/// at a time; it keeps streaming into its chat while another chat shows, and closing the window stops it.
-final class AIChatWindowController: NSWindowController, NSWindowDelegate, NSTableViewDataSource, NSTableViewDelegate,
-    NSTextViewDelegate {
+/// The AI Chat window: a sidebar of chats, the chat with its input bar, and the Chat Settings inspector. Every picker
+/// and the actions list open inside it. One reply streams at a time; it keeps streaming into its chat while another
+/// chat shows, and closing the window stops it.
+final class AIChatWindowController: NSWindowController, NSWindowDelegate {
     struct Environment {
         /// `HELM_AI_BASE_URL`, which points every HTTP provider at the verify stub.
         let baseURLOverride: URL?
@@ -34,8 +34,9 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate, NSTabl
         var nextDraw = DispatchTime.now()
     }
 
-    static let listWidth: CGFloat = 232
     static let retryDelay = Duration.seconds(1)
+    /// The chat keeps this width while the side panes show; opening Chat Settings widens the window for it.
+    static let chatMinWidth: CGFloat = 440
 
     let repository: ChatRepository
     let settings: SettingsStore
@@ -45,17 +46,21 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate, NSTabl
     let log = Logger(subsystem: "com.aljan.helm", category: "ai")
     let perfLog = Logger(subsystem: "com.aljan.helm", category: "perf")
 
-    let chatList = NSTableView()
-    let transcript = ChatTranscriptView()
-    let input = NSTextView()
-    let modelPicker = NSPopUpButton()
-    let folderButton = NSButton()
-    let toast = ToastPill()
+    let sidebar = ChatSidebarController()
+    let chatPane = ChatPaneController()
+    let chatSettings = ChatSettingsPane()
+    let split = NSSplitViewController()
+    let actionPanel = ActionPanelWindow()
+    let actionList = ActionPanelViewController()
+    let modelPicker = NSPopover()
+    let confirmAlert = ConfirmAlert()
+    var transcript: ChatTranscriptView { chatPane.transcript }
+    var input: NSTextView { chatPane.input }
 
     private(set) var selected: ChatID?
     private(set) var messages: [ChatMessage] = []
     var active: ActiveReply?
-    private var choices: [AIModelChoice] = []
+    var layoutObservers: [NSKeyValueObservation] = []
 
     init(
         repository: ChatRepository, settings: SettingsStore, keychain: KeychainStore, environment: Environment,
@@ -67,16 +72,21 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate, NSTabl
         self.environment = environment
         self.onClose = onClose
         // [U] The AI Chat window size is not measured live.
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 860, height: 600),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false
+        let window = AIChatWindow(
+            contentRect: .zero,
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+            // Deferred, so the window server builds the window once, as it shows, not again on each resize before.
+            backing: .buffered, defer: true
         )
-        window.title = "AI Chat"
+        window.title = ChatThread.untitled
         window.isReleasedWhenClosed = false
-        window.minSize = NSSize(width: 600, height: 400)
+        window.minSize = NSSize(width: 640, height: 420)
         super.init(window: window)
         window.delegate = self
-        window.contentView = makeContent()
+        window.onKeys = { [unowned self] keys in runShortcut(keys) }
+        makeContent()
+        // A content view controller sizes the window to its fitting size, which is the minimum.
+        window.setContentSize(NSSize(width: max(860, split.view.fittingSize.width), height: 600))
         window.center()
     }
 
@@ -93,8 +103,10 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate, NSTabl
         if let query {
             newChat(nil)
             send(query)
+        } else if selected == nil, let recent = repository.chats.first(where: { !$0.isArchived }) {
+            select(recent.id)
         } else if selected == nil {
-            select(repository.chats.first?.id)
+            newChat(nil)
         }
         guard let window else { return }
         showWindow(nil)
@@ -113,32 +125,38 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate, NSTabl
         log.notice("ai_chat.shown chats=\(self.repository.chats.count)")
     }
 
-    /// The shown chat is reused while it is still empty, so ⌘N and Quick AI never pile up empty chats.
+    /// The shown chat is reused while it is still empty and not archived, so ⌘N and Quick AI never pile up empty
+    /// chats and never write into the archive. The new chat starts with an empty input bar; a failed create keeps the
+    /// draft.
     @objc func newChat(_ sender: Any?) {
-        if let selected, messages.isEmpty, active?.chat != selected { return }
+        defer { window?.makeFirstResponder(input) }
+        if let selected, messages.isEmpty, active?.chat != selected, repository[selected]?.isArchived == false {
+            chatPane.setInput("")
+            return
+        }
         do {
             select(try repository.createChat(folder: "~").id)
+            chatPane.setInput("")
         } catch {
             log.error("ai.chat.create failed: \(error, privacy: .public)")
             showToast("Failed to Create Chat", style: .failure)
         }
-        window?.makeFirstResponder(input)
     }
 
     func select(_ chat: ChatID?) {
         selected = chat
         reloadMessages()
-        chatList.reloadData()
-        if let chat, let row = repository.chats.firstIndex(where: { $0.id == chat }) {
-            chatList.selectRowIndexes([row], byExtendingSelection: false)
-        }
-        updateFolderButton()
+        sidebar.show(repository.chats, selected: chat)
+        let thread = chat.flatMap { repository[$0] }
+        window?.title = thread?.title ?? ChatThread.untitled
+        chatSettings.show(thread, models: modelTitle, isClaudeCode: isClaudeCode)
     }
 
     func reloadMessages() {
         guard let selected else {
             messages = []
             transcript.show([], draft: "")
+            chatPane.showsEmptyState = true
             return
         }
         do {
@@ -147,7 +165,9 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate, NSTabl
             log.error("ai.messages.read failed: \(error, privacy: .public)")
             messages = []
         }
-        transcript.show(messages, draft: active?.chat == selected ? active?.reply.draft ?? "" : "")
+        let draft = active?.chat == selected ? active?.reply.draft ?? "" : ""
+        transcript.show(messages, draft: draft)
+        chatPane.showsEmptyState = messages.isEmpty && draft.isEmpty
     }
 
     var providers: [AIProviderConfig] { settings.value(.aiProviders) }
@@ -156,76 +176,81 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate, NSTabl
         AIModelChoice.current(saved: settings.value(.aiDefaultModel), in: providers)
     }
 
-    func reloadModels() {
-        let providers = providers
-        choices = AIModelChoice.all(providers)
-        modelPicker.removeAllItems()
-        for choice in choices {
-            let provider = providers.first { $0.id == choice.providerID }
-            let isDefault = provider?.kind == .claudeCode && choice.model == AIProviderConfig.claudeCodeDefaultModel
-            let name = provider?.name ?? choice.providerID
-            modelPicker.addItem(withTitle: isDefault ? name : "\(name) · \(choice.model)")
-        }
-        if let current = currentChoice, let index = choices.firstIndex(of: current) {
-            modelPicker.selectItem(at: index)
-        }
-        updateFolderButton()
+    var isClaudeCode: Bool {
+        providers.first { $0.id == currentChoice?.providerID }?.kind == .claudeCode
     }
 
-    @objc func modelPicked() {
-        guard choices.indices.contains(modelPicker.indexOfSelectedItem) else { return }
-        let choice = choices[modelPicker.indexOfSelectedItem]
+    var modelTitle: String {
+        currentChoice.map { ModelPickerController.title(of: $0, in: providers) } ?? "No Model"
+    }
+
+    /// Settings saved new providers, or the window opened.
+    func reloadModels() {
+        chatSettings.show(selected.flatMap { repository[$0] }, models: modelTitle, isClaudeCode: isClaudeCode)
+    }
+
+    func pick(_ choice: AIModelChoice) {
+        modelPicker.close()
         do {
             try settings.set(choice, for: .aiDefaultModel)
         } catch {
             log.error("ai.model.save failed: \(error, privacy: .public)")
+            showToast("Failed to Save Model", style: .failure)
         }
-        updateFolderButton()
-    }
-
-    private func updateFolderButton() {
-        let isClaudeCode = providers.first { $0.id == currentChoice?.providerID }?.kind == .claudeCode
-        folderButton.isHidden = !isClaudeCode
-        let folder = selected.flatMap { repository[$0]?.folder } ?? "~"
-        folderButton.title = folder == "~" ? "~" : (folder as NSString).lastPathComponent
-        folderButton.toolTip = folder
-    }
-
-    @objc func pickFolder() {
-        guard let window else { return }
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.prompt = "Use Folder"
-        panel.beginSheetModal(for: window) { [weak self] response in
-            MainActor.assumeIsolated {
-                guard response == .OK, let url = panel.url else { return }
-                self?.setFolder(url.path)
-            }
-        }
-    }
-
-    private func setFolder(_ path: String) {
-        do {
-            let chat = try selected ?? repository.createChat(folder: path).id
-            try repository.setFolder(path, for: chat)
-            select(chat)
-        } catch {
-            log.error("ai.folder.save failed: \(error, privacy: .public)")
-            showToast("Failed to Save Folder", style: .failure)
-        }
+        log.notice("ai.model.picked provider=\(choice.providerID, privacy: .public)")
+        reloadModels()
     }
 
     func showToast(_ text: String, style: ToastPill.Style) {
-        toast.show(text, style: style)
+        chatPane.toast.show(text, style: style)
         log.notice("ai.toast style=\(String(describing: style), privacy: .public) text=\(text, privacy: .public)")
     }
 
     func windowWillClose(_ notification: Notification) {
+        closeActionPanel()
+        confirmAlert.dismiss()
+        modelPicker.close()
         stopReply()
-        toast.dismiss()
-        window?.contentView = nil
+        chatPane.toast.dismiss()
+        window?.contentViewController = nil
         onClose()
         log.notice("ai_chat.closed")
+    }
+}
+
+/// Hands key equivalents to the window controller before the text view or the main menu reads them.
+final class AIChatWindow: NSWindow {
+    var onKeys: (KeyCombo) -> Bool = { _ in false }
+    /// The fields Tab and ⇧Tab cycle through; a field that is hidden or not in the window, as in a pane never shown,
+    /// is skipped. AppKit's own key view loop also stops at toolbar buttons and the transcript, and does not leave the
+    /// input bar.
+    var focusOrder: [NSView] = []
+
+    override func selectNextKeyView(_ sender: Any?) {
+        if !moveFocus(from: focusedField, by: 1) { super.selectNextKeyView(sender) }
+    }
+
+    override func selectPreviousKeyView(_ sender: Any?) {
+        if !moveFocus(from: focusedField, by: -1) { super.selectPreviousKeyView(sender) }
+    }
+
+    /// A text field being edited is first responder through its field editor.
+    private var focusedField: NSView? {
+        let editor = firstResponder as? NSTextView
+        return editor?.isFieldEditor == true ? editor?.delegate as? NSView : firstResponder as? NSView
+    }
+
+    /// False when `current` is no field of `focusOrder`, such as a toolbar button.
+    private func moveFocus(from current: NSView?, by offset: Int) -> Bool {
+        let fields = focusOrder.filter { $0.window === self && !$0.isHiddenOrHasHiddenAncestor }
+        guard let index = fields.firstIndex(where: { $0 === current }) else { return false }
+        makeFirstResponder(fields[(index + offset + fields.count) % fields.count])
+        return true
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let composing = (firstResponder as? NSTextView)?.hasMarkedText() == true
+        guard !composing, onKeys(KeyCombo(event: event)) else { return super.performKeyEquivalent(with: event) }
+        return true
     }
 }

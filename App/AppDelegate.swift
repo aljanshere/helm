@@ -191,11 +191,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         notes?.run(.toggle)
     }
 
-    /// A `SettingsPage` sender, from root search, opens that page; otherwise Settings shows the page it showed last.
+    /// A `SettingsPage` sender, from root search, opens that page, and AI Chat's Open AI Settings action opens the
+    /// AI page; otherwise Settings shows the page it showed last.
     @objc func openSettings(_ sender: Any?) {
         guard let controller = settingsWindow ?? makeSettingsWindow() else { return }
         settingsWindow = controller
         if let page = sender as? SettingsPage { controller.show(page) }
+        if sender is AIChatWindowController { controller.show(.aiChat) }
         policy.update { $0.open("settings") }
         panelController?.closeForHelmWindow()
         controller.showWindow(nil)
@@ -362,7 +364,6 @@ extension AppDelegate {
 
     @objc func openAIChat(_ sender: Any?) {
         guard let chats, let settings, let keychain else { return }
-        let request = sender as? AIChatRequest
         let controller = aiChatWindow ?? AIChatWindowController(
             repository: chats, settings: settings, keychain: keychain,
             environment: .init(ProcessInfo.processInfo.environment)
@@ -372,7 +373,7 @@ extension AppDelegate {
         }
         aiChatWindow = controller
         policy.update { $0.open("aiChat") }
-        controller.show(sending: request?.query, keyDown: request?.keyDown)
+        controller.show(sending: (sender as? AIChatRequest)?.query, keyDown: (sender as? AIChatRequest)?.keyDown)
     }
 
     private func makeAIPage() -> AIPage? {

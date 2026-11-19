@@ -1,6 +1,6 @@
 # AI Chat, Quick AI, and Ask AI
 
-AI Chat is a titled window with a 232-wide chat list, a transcript, and an input at the bottom. ↵ sends, ⇧↵ adds a line, and ⌘N starts a chat. In root search, Tab with a query opens AI Chat and sends the query, and the header shows "Quick AI ⇥" while Tab would do that. Ask AI is a fallback row that does the same. Replies stream in. Claude Code chats resume their CLI session and show tool calls as collapsed rows. Lanes never reach a paid provider: they use `scripts/verify/ai-stub.swift` and `scripts/verify/claude-stub.sh`.
+AI Chat is one window, and every picker and list opens inside it: a sidebar (Search chats, Recent, Archive), the chat with an "Ask anything…" input bar and + at its left, a Chat Settings inspector (model, Claude Code working folder, Additional Instructions), a model picker popover, and the ⌘K action list. ↵ sends, ⇧↵ adds a line, and ⌘N starts a chat. In root search, Tab with a query opens AI Chat and sends the query, and the header shows "Quick AI ⇥" while Tab would do that. Ask AI is a fallback row that does the same. Replies stream in. Claude Code chats resume their CLI session and show tool calls as collapsed rows. Lanes never reach a paid provider: they use `scripts/verify/ai-stub.swift` and `scripts/verify/claude-stub.sh`.
 
 ## Sub-features
 
@@ -12,13 +12,19 @@ AI Chat is a titled window with a 232-wide chat list, a transcript, and an input
 - `keychain` keeps API keys only in the Keychain item with service `com.aljan.helm.verify` and account `ai`.
 - `claude-code` resumes the CLI session on the second message and shows `▸ Bash` collapsed.
 - `policy` makes Helm `regular` while AI Chat is open and `accessory` after it closes.
+- `model-picker` (⇧⌘M) filters models as you type and picks one with ↵, saved as `ai_default_model`.
+- `instructions` saves Additional Instructions per chat and sends them as the system prompt.
+- `folder` refuses a path that is no folder with "No Such Folder" and saves a real one.
+- `actions` (⌘K) lists Change Model…, Chat Settings…, Open AI Settings, Archive Chat, Delete Chat.
+- `archive` moves a chat under Archive; `search` filters the sidebar by title.
 
 ## How to get to it (user POV)
 
 - Type a query in root search and press Tab, or pick Ask AI under `Use "<query>" with…`.
 - Type "ai chat" and press Return to open the window with no message.
 - Settings, AI tab: Add Provider adds Anthropic or an OpenAI-compatible provider. Save Key stores its key.
-- The model picker is at the top right of the window. The folder button beside it shows for Claude Code.
+- The sliders button at the top right opens Chat Settings. Its Model button opens the model picker; Working Folder shows for Claude Code.
+- The ⌘ button at the top right, the + in the input bar, and ⌘K open the action list.
 
 ## Driving it with helmctl
 
@@ -38,11 +44,14 @@ Preconditions:
 - **Key.** In Settings, AI tab, Add Provider, Anthropic, type the key into `helm.ai.provider.key.<id>`, and press Save Key. `scripts/verify/vmssh -- "security find-generic-password -s com.aljan.helm.verify -a ai"` finds the item. The stub logs `key_ok=true`. Search Helm's log for the key afterwards: it must not match.
 - **Claude Code.** Send two messages in one chat. `scripts/verify/vmssh -- "cat /Users/admin/helm-verify/claude-stub.log"` shows `resumed=none` for the first call and the first call's session id for the second.
 - **Policy.** `helmctl snap` reports the activation policy, and the log has `activation_policy=regular` on open and `accessory` after `helmctl key cmd+w --into com.aljan.helm.verify`.
+- **Model picker.** `helmctl key shift+cmd+m --into ...`, `helmctl type large --into ...`, `helmctl key return --into ...`. `helmctl shot --into` captures only the window, so capture the popover with `scripts/verify/vm shot <png>`. Read the pick with `sqlite3 <dir>/helm.sqlite "SELECT value FROM settings WHERE key='ai_default_model'"`.
+- **Instructions and folder.** Find `helm.ai.instructions` and `helm.ai.folder` frames in `ax app`, `helmctl click` into them, and type. A Claude Code call then logs `--append-system-prompt <text>` and `cwd=<folder>` in `claude-stub.log`; `ai_chats` holds `instructions` and `folder`. `helm.ai.folder.error` reads "No Such Folder" for a bad path.
+- **Actions.** `helmctl key cmd+k --into ...` shows `helm.actionPanel.row` rows in `ax app` (their `description` is the title). Type to filter and Return to run.
 - **Perf.** `helmctl perf ai --n 20` types `hello`, presses Tab, waits for the window, and closes it each time. It prints Tab to window on screen, `ai_window_ms`, and `ai_first_token_ms`.
 
 ## Gotchas
 
-- The window title is "AI Chat". `helmctl key` and `type` refuse to post into it without `--into com.aljan.helm.verify`, because the launcher panel is hidden then.
+- The window title is the chat's title ("New Chat" for an empty one). `helmctl key` and `type` refuse to post into it without `--into com.aljan.helm.verify`, because the launcher panel is hidden then.
 - The Keychain item trusts the app at the path that wrote it. A build at another `/tmp/helm-verify/<sha>` path that reads it raises a SecurityAgent password prompt that helmctl cannot click. Before a new build reads the key, run `scripts/verify/vmssh -- "security delete-generic-password -s com.aljan.helm.verify -a ai"` and save the key again from Settings. If the prompt is already up, quit Helm and run `scripts/verify/vmssh -- "sudo -n pkill -9 -x SecurityAgent"`.
 - Use `helmctl press <ax id or title>` for the Settings AI page and the model picker menu items. A `click` can land on a system alert window and be refused.
 - `screencapture -v` over SSH waits on a system alert that asks to let `sshd-session` record the screen, so it records nothing.

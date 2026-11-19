@@ -1,7 +1,7 @@
 import Foundation
 
 public enum ChatRole: String, Encodable, Sendable {
-    case user, assistant
+    case user, assistant, system
 }
 
 public struct ChatTurn: Equatable, Encodable, Sendable {
@@ -28,7 +28,7 @@ public enum ChatInvocation: Sendable {
 public protocol ChatProvider: Sendable {
     var name: String { get }
     /// `sessionID` is the id a previous reply reported through `ChatEvent.session`, if any.
-    func invocation(history: [ChatTurn], sessionID: String?) -> ChatInvocation
+    func invocation(history: [ChatTurn], sessionID: String?, instructions: String) -> ChatInvocation
     func makeParser() -> any StreamParser
 }
 
@@ -36,10 +36,12 @@ private struct StreamingBody: Encodable {
     let model: String
     let maxTokens: Int?
     let stream = true
+    /// Anthropic takes the system prompt here; OpenAI-compatible servers take it as the first message.
+    var system: String?
     let messages: [ChatTurn]
 
     enum CodingKeys: String, CodingKey {
-        case model, stream, messages
+        case model, stream, system, messages
         case maxTokens = "max_tokens"
     }
 }
@@ -73,8 +75,10 @@ public struct AnthropicProvider: ChatProvider, CustomStringConvertible, CustomRe
     public var description: String { "\(name)(model: \(model), baseURL: \(baseURL))" }
     public var customMirror: Mirror { Mirror(self, children: ["name": name, "model": model, "baseURL": baseURL]) }
 
-    public func invocation(history: [ChatTurn], sessionID: String?) -> ChatInvocation {
-        let body = StreamingBody(model: model, maxTokens: 8192, messages: history)
+    public func invocation(history: [ChatTurn], sessionID: String?, instructions: String) -> ChatInvocation {
+        let body = StreamingBody(
+            model: model, maxTokens: 8192, system: instructions.isEmpty ? nil : instructions, messages: history
+        )
         var request = postRequest(baseURL.appending(path: "v1/messages"), body: body)
         request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
         request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
@@ -102,8 +106,9 @@ public struct OpenAICompatibleProvider: ChatProvider, CustomStringConvertible, C
     public var description: String { "\(name)(model: \(model), baseURL: \(baseURL))" }
     public var customMirror: Mirror { Mirror(self, children: ["name": name, "model": model, "baseURL": baseURL]) }
 
-    public func invocation(history: [ChatTurn], sessionID: String?) -> ChatInvocation {
-        let body = StreamingBody(model: model, maxTokens: nil, messages: history)
+    public func invocation(history: [ChatTurn], sessionID: String?, instructions: String) -> ChatInvocation {
+        let system = instructions.isEmpty ? [] : [ChatTurn(role: .system, text: instructions)]
+        let body = StreamingBody(model: model, maxTokens: nil, messages: system + history)
         var request = postRequest(baseURL.appending(path: "chat/completions"), body: body)
         if let apiKey { request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "authorization") }
         return .http(request)
@@ -126,11 +131,12 @@ public struct ClaudeCodeProvider: ChatProvider {
         self.model = model
     }
 
-    public func invocation(history: [ChatTurn], sessionID: String?) -> ChatInvocation {
+    public func invocation(history: [ChatTurn], sessionID: String?, instructions: String) -> ChatInvocation {
         // stream-json in print mode requires --verbose; partial messages give token-level text deltas.
         var arguments = ["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages"]
         if let model { arguments += ["--model", model] }
         if let sessionID { arguments += ["--resume", sessionID] }
+        if !instructions.isEmpty { arguments += ["--append-system-prompt", instructions] }
         // The prompt goes through stdin so a message starting with "-" is never read as a flag.
         let prompt = history.last { $0.role == .user }?.text ?? ""
         return .process(
