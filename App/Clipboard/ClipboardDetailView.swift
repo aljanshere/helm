@@ -26,7 +26,8 @@ struct ClipboardDetailContent: @unchecked Sendable {
             kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: thumbnailSize,
             kCGImageSourceCreateThumbnailWithTransform: true
         ] as CFDictionary)
-        let bytes = (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize
+        // A file that does not decode is not an image, so it gets no image size.
+        let bytes = thumbnail == nil ? nil : (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize
         return Self(
             entry: entry, detail: detail, thumbnail: thumbnail,
             pixelSize: width.flatMap { width in height.map { CGSize(width: width, height: $0) } }, fileBytes: bytes
