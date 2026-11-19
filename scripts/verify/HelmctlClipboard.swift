@@ -54,6 +54,8 @@ func seedClipboard(_ options: Options) {
         fail("\(path) is missing: launch Helm with --data \(directory) once first")
     }
     defer { sqlite3_close(database) }
+    // As in Helm: an FTS5 merge these inserts start must zero the pages it frees.
+    sqlite3_exec(database, "PRAGMA secure_delete = ON", nil, nil, nil)
     let insert = """
         INSERT INTO clipboard_entries (id, kind, title, text, content_hash, first_copied_at, last_copied_at)
         VALUES (?1, 'text', ?2, ?2, ?1, strftime('%Y-%m-%d %H:%M:%f', 'now', '-2 days'),
