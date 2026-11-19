@@ -115,6 +115,29 @@ struct ClipboardRepositoryTests {
         }
     }
 
+    @Test func aReaderHoldingTheDatabaseDoesNotFailDeleteAll() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "helm-clipboard-busy-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let pool = try HelmDatabase.open(in: folder)
+        let onDisk = ClipboardRepository(pool, imagesDirectory: folder.appending(path: "clipboard"))
+        let png = ClipboardCopy(
+            representations: [ClipboardRepresentation(uti: ClipboardType.png, data: Data([0x89, 0x50]))],
+            sourceBundleID: nil
+        )
+        let image = try onDisk.save(ClipboardClassifier.classify(png).get())
+        let file = try #require(try onDisk.detail(of: image.id)?.imageFile)
+        let reader = try DatabaseQueue(path: folder.appending(path: "helm.sqlite").path)
+        try reader.inDatabase { db in
+            try db.inTransaction(.deferred) {
+                _ = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM clipboard_entries")
+                #expect(try onDisk.deleteAllUnpinned() == 1)
+                return .commit
+            }
+        }
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+    }
+
     @Test func touchMovesAnEntryToTheTop() throws {
         let alpha = try save("alpha", at: 1)
         _ = try save("beta", at: 2)

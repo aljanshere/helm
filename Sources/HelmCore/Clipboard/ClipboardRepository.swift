@@ -1,10 +1,12 @@
 import Foundation
 import GRDB
+import os
 
 /// The `clipboard_entries` and `clipboard_representations` tables, with images as PNG files in `imagesDirectory`.
 /// It holds no state, so the watcher writes from a background task while the screen reads on the main thread.
 public final class ClipboardRepository: Sendable {
     public static let previewLength = 5000
+    private static let log = Logger(subsystem: "com.aljan.helm", category: "clipboard")
     private let writer: any DatabaseWriter
     public let imagesDirectory: URL
 
@@ -236,9 +238,15 @@ public final class ClipboardRepository: Sendable {
             try db.execute(sql: "DELETE FROM clipboard_entries WHERE \(condition)", arguments: arguments)
             return (db.changesCount, files)
         }
-        // secure_delete zeroes the freed pages; TRUNCATE also drops the WAL frames that still hold the text.
-        _ = try writer.writeWithoutTransaction { try $0.checkpoint(.truncate) }
         for file in files { try? FileManager.default.removeItem(at: imagesDirectory.appending(path: file)) }
+        // secure_delete zeroes the freed pages; TRUNCATE also drops the WAL frames that still hold the text.
+        // The entries are gone either way, so a reader that outlasts the busy timeout is logged, not reported
+        // as a failed delete; the next delete's checkpoint erases the frames.
+        do {
+            _ = try writer.writeWithoutTransaction { try $0.checkpoint(.truncate) }
+        } catch {
+            Self.log.error("clipboard.checkpoint failed: \(error, privacy: .public)")
+        }
         return count
     }
 }
