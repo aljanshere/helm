@@ -141,10 +141,14 @@ final class RecorderField: NSView {
         }
     }
 
+    /// Counts recording fields, so one field stopping does not turn hotkeys back on while another still records.
+    private static var recordingCount = 0
+
     private func setRecording(_ recording: Bool) {
         guard recording != isRecording else { return }
         isRecording = recording
-        Self.onRecordingChange(recording)
+        Self.recordingCount += recording ? 1 : -1
+        if Self.recordingCount == (recording ? 1 : 0) { Self.onRecordingChange(recording) }
     }
 
     /// Takes a hotkey saved from outside the field, such as by a reset button, unless keys are pending.

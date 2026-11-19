@@ -29,6 +29,10 @@ final class InlineHotkeyRecorder: NSView {
         recorder.setAccessibilityIdentifier("helm.actionPanel.hotkey")
         recorder.setAccessibilityLabel("Hotkey")
         recorder.onEnd = {}
+        recorder.onRefuse = { [unowned self] combo in
+            let refusal = HotkeyRefusal(recorderRefused: combo, systemShortcuts: SystemShortcuts.enabled())
+            _ = show(.refused(refusal.message), for: combo)
+        }
         recorder.onEscape = { [unowned self] in onBack() }
         recorder.onKey = { [unowned self] in
             pending = nil

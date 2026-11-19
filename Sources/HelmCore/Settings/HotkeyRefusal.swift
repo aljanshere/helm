@@ -1,3 +1,5 @@
+import Carbon.HIToolbox
+
 /// Why a recorded hotkey was not saved. Settings shows `message` under the recorder, which keeps the old keys.
 public enum HotkeyRefusal: Equatable, Sendable {
     /// The Helm hotkey or a Helm command holds the keys.
@@ -45,8 +47,18 @@ extension KeyCombo {
             + (key.count == 1 ? key.uppercased() : key.prefix(1).uppercased() + key.dropFirst())
     }
 
-    /// Reads a key from Carbon's code and modifier mask, as `CopySymbolicHotKeys` reports them.
-    public init(keyCode: UInt16, carbonModifiers: UInt32) {
+    /// Keys macOS always reports with the fn bit, because on a laptop keyboard they are reached through fn.
+    private static let fnKeyCodes = functionKeyCodes.union([
+        kVK_LeftArrow, kVK_RightArrow, kVK_UpArrow, kVK_DownArrow,
+        kVK_Home, kVK_End, kVK_PageUp, kVK_PageDown, kVK_ForwardDelete
+    ].map(UInt16.init))
+
+    /// Reads a key from Carbon's code and modifier mask, as `CopySymbolicHotKeys` reports them. A Globe (fn) shortcut
+    /// such as fn+⌃F is nil, because Helm's hotkeys carry no fn and the same keys without fn stay free.
+    public init?(keyCode: UInt16, carbonModifiers: UInt32) {
+        guard carbonModifiers & UInt32(kEventKeyModifierFnMask) == 0 || Self.fnKeyCodes.contains(keyCode) else {
+            return nil
+        }
         let modifiers = Modifiers.names.filter { carbonModifiers & UInt32($0.carbon) != 0 }
             .reduce(into: Modifiers()) { $0.insert($1.modifier) }
         self.init(keyCode: keyCode, modifiers: modifiers)
