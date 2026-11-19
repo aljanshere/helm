@@ -5,6 +5,8 @@ final class InlineHotkeyRecorder: NSView {
     enum Outcome {
         case saved
         case failed
+        /// macOS keeps the keys, so there is nothing to overwrite.
+        case refused(String)
         case taken(owner: String, canOverwrite: Bool)
     }
 
@@ -77,6 +79,11 @@ final class InlineHotkeyRecorder: NSView {
             return true
         case .failed:
             showMessage("Failed to Save", isError: true)
+            return false
+        case .refused(let message):
+            guard let combo else { return true }
+            recorder.showConflict(combo)
+            showMessage(message, isError: true)
             return false
         case .taken(let owner, let canOverwrite):
             guard let combo else { return true }

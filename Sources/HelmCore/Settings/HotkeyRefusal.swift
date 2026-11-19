@@ -1,0 +1,49 @@
+/// Why a recorded hotkey was not saved. Settings shows `message` under the recorder, which keeps the old keys.
+public enum HotkeyRefusal: Equatable, Sendable {
+    /// The Helm hotkey or a Helm command holds the keys.
+    case usedBy(String)
+    /// An enabled macOS shortcut, such as Spotlight's ⌘Space, takes the keys before any app sees them.
+    case system(KeyCombo)
+    /// `RegisterEventHotKey` refused the keys.
+    case unregisterable(KeyCombo)
+
+    private static let spotlight: Set<KeyCombo?> = [KeyCombo("cmd+space"), KeyCombo("opt+cmd+space")]
+
+    /// A Helm owner wins over macOS, because the user can free a Helm hotkey here and a macOS one only in System
+    /// Settings.
+    public init?(_ combo: KeyCombo, helmOwner: String?, systemShortcuts: Set<KeyCombo>) {
+        if let helmOwner {
+            self = .usedBy(helmOwner)
+        } else if systemShortcuts.contains(combo) {
+            self = .system(combo)
+        } else {
+            return nil
+        }
+    }
+
+    public var message: String {
+        switch self {
+        case .usedBy(let owner): "Used by \(owner)"
+        case .system(let combo):
+            "\(combo.symbols) is used by \(Self.spotlight.contains(combo) ? "Spotlight" : "macOS")"
+        case .unregisterable(let combo): "\(combo.symbols) cannot be a hotkey"
+        }
+    }
+}
+
+extension KeyCombo {
+    /// The keys as macOS menus write them, such as `⌥⌘Space`.
+    public var symbols: String {
+        let glyphs: [(Modifiers, String)] = [(.ctrl, "⌃"), (.opt, "⌥"), (.shift, "⇧"), (.cmd, "⌘")]
+        let key = Self.keyNames[keyCode] ?? "key\(keyCode)"
+        return glyphs.filter { modifiers.contains($0.0) }.map(\.1).joined()
+            + (key.count == 1 ? key.uppercased() : key.prefix(1).uppercased() + key.dropFirst())
+    }
+
+    /// Reads a key from Carbon's code and modifier mask, as `CopySymbolicHotKeys` reports them.
+    public init(keyCode: UInt16, carbonModifiers: UInt32) {
+        let modifiers = Modifiers.names.filter { carbonModifiers & UInt32($0.carbon) != 0 }
+            .reduce(into: Modifiers()) { $0.insert($1.modifier) }
+        self.init(keyCode: keyCode, modifiers: modifiers)
+    }
+}

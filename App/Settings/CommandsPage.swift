@@ -53,17 +53,13 @@ struct CommandsPage: View {
                 }
                 .width(100)
                 TableColumn("Hotkey") { row in
-                    HotkeyRecorderView(
-                        saved: preferences[row.item.id]?.hotkey,
-                        accessibilityIdentifier: "helm.commands.hotkey.\(row.id)"
-                    ) { combo in
+                    HotkeyCell(saved: preferences[row.item.id]?.hotkey, id: row.id) { combo in
                         let refusal = setHotkey(combo, row.item.id)
                         if refusal == nil {
                             preferences[row.item.id, default: ItemPreferences(item: row.item.id)].hotkey = combo
                         }
                         return refusal
                     }
-                    .frame(width: 140, height: 24)
                 }
                 .width(150)
                 TableColumn("Enabled") { row in
@@ -126,6 +122,25 @@ struct CommandsPage: View {
     }
 }
 
+private struct HotkeyCell: View {
+    let saved: KeyCombo?
+    let id: String
+    /// Returns why the keys were refused, or nil once they are saved.
+    let save: (KeyCombo?) -> String?
+    @State private var refusal: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HotkeyRecorderView(saved: saved, accessibilityIdentifier: "helm.commands.hotkey.\(id)") { combo in
+                refusal = save(combo)
+                return refusal == nil
+            }
+            .frame(width: 140, height: 24)
+            HotkeyRefusalText(text: refusal, id: "helm.commands.hotkey.\(id).message")
+        }
+    }
+}
+
 private struct AliasCell: View {
     let id: String
     let save: (String) -> String?
@@ -156,8 +171,11 @@ extension CommandsPage {
             setEnabled: { panelController.setEnabled($0, for: $1) },
             setAlias: panelController.setAlias,
             setHotkey: { combo, item in
-                if let combo, let owner = panelController.hotkeyOwner(of: combo, excluding: item) {
-                    return "Used by \(owner.name)"
+                if let combo, let refusal = HotkeyRefusal(
+                    combo, helmOwner: panelController.hotkeyOwner(of: combo, excluding: item)?.name,
+                    systemShortcuts: SystemShortcuts.enabled()
+                ) {
+                    return refusal.message
                 }
                 return panelController.setHotkey(combo, for: item) ? nil : "Failed to Save"
             },

@@ -231,17 +231,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Returns why the hotkey was refused, or nil once it is registered and saved.
     private func save(hotkey combo: KeyCombo?) -> String? {
-        if let combo, let owner = panelController?.itemTitle(holding: combo) {
-            appLog.notice("""
-                hotkey.conflict keys=\(combo.description, privacy: .public) owner=\(owner, privacy: .public)
-                """)
-            return "Used by \(owner)"
+        if let combo, let refusal = HotkeyRefusal(
+            combo, helmOwner: panelController?.itemTitle(holding: combo), systemShortcuts: SystemShortcuts.enabled()
+        ) {
+            appLog.notice("hotkey.refused \(combo.description, privacy: .public): \(refusal.message, privacy: .public)")
+            return refusal.message
         }
         do {
             try hotkeyCenter?.register(combo)
         } catch {
             appLog.error("hotkey \(combo?.description ?? "none", privacy: .public) failed to register: \(error)")
-            return "Failed to Register"
+            return combo.map { HotkeyRefusal.unregisterable($0).message }
         }
         save(combo, for: .launcherHotkey)
         appLog.notice("hotkey.registered \(combo?.description ?? "none", privacy: .public)")

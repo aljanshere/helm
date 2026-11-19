@@ -5,23 +5,32 @@ import SwiftUI
 struct HotkeyRecorderView: NSViewRepresentable {
     let saved: KeyCombo?
     var accessibilityIdentifier = "helm.settings.hotkey"
-    /// Returns why the keys were refused, such as "Used by Safari", or nil once they are saved.
-    let onSave: (KeyCombo?) -> String?
+    /// Returns false when the keys were refused, so the field goes back to the saved keys.
+    let onSave: (KeyCombo?) -> Bool
 
     func makeNSView(context: Context) -> RecorderField {
-        var refuse: (KeyCombo, String) -> Void = { _, _ in }
-        let field = RecorderField(saved: saved) { combo in
-            guard let reason = onSave(combo) else { return true }
-            if let combo { refuse(combo, reason) }
-            return false
-        }
-        refuse = { [unowned field] combo, reason in field.showConflict(combo, reason: reason) }
+        let field = RecorderField(saved: saved, onSave: onSave)
         field.setAccessibilityIdentifier(accessibilityIdentifier)
         return field
     }
 
     func updateNSView(_ field: RecorderField, context: Context) {
         field.show(saved: saved)
+    }
+}
+
+/// Why the keys just recorded were refused, on a line under the recorder, which keeps showing the saved keys.
+struct HotkeyRefusalText: View {
+    let text: String?
+    let id: String
+
+    var body: some View {
+        if let text {
+            Text(text)
+                .font(.caption)
+                .foregroundStyle(.red)
+                .accessibilityIdentifier(id)
+        }
     }
 }
 
@@ -37,11 +46,9 @@ final class RecorderField: NSView {
     private let placeholder = NSTextField(
         labelWithAttributedString: NSAttributedString(string: "Record Hotkey", attributes: Tokens.secondaryText)
     )
-    private let refusal = NSTextField(labelWithString: "")
     private var model: HotkeyRecorderModel
     private var saveTimer: Timer?
     private var conflict: KeyCombo?
-    private var reason: String?
     private var isRecording = false
     private var keyObservers: [NSObjectProtocol] = []
 
@@ -57,8 +64,7 @@ final class RecorderField: NSView {
         setAccessibilityLabel("Helm Hotkey")
         setAccessibilityIdentifier("helm.settings.hotkey")
         caps.spacing = 4
-        refusal.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        for view in [caps, placeholder, refusal] {
+        for view in [caps, placeholder] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
             NSLayoutConstraint.activate([
@@ -140,14 +146,12 @@ final class RecorderField: NSView {
         guard saved != model.saved, model.candidate == nil else { return }
         model = HotkeyRecorderModel(saved: saved)
         conflict = nil
-        reason = nil
         render()
     }
 
-    /// Shows the refused keys in red, and `reason` in their place when the field has no message line of its own.
-    func showConflict(_ combo: KeyCombo, reason: String? = nil) {
+    /// Shows the refused keys in red.
+    func showConflict(_ combo: KeyCombo) {
         conflict = combo
-        self.reason = reason
         render()
     }
 
@@ -174,7 +178,6 @@ final class RecorderField: NSView {
     private func receive(_ event: HotkeyRecorderModel.Event) {
         if case .key = event {
             conflict = nil
-            reason = nil
             onKey()
         }
         let previous = model.saved
@@ -209,15 +212,11 @@ final class RecorderField: NSView {
         let shown = conflict.map { ($0.modifiers, Optional($0.keyCode)) } ?? model.shown
         var views = Keycap.caps(for: KeyCombo(keyCode: shown.1 ?? 0, modifiers: shown.0))
         if shown.1 == nil { views.removeLast() }
-        if reason != nil { views = [] }
         caps.setViews(views, in: .center)
-        refusal.attributedStringValue = NSAttributedString(string: reason ?? "", attributes: Tokens.errorText)
-        refusal.isHidden = reason == nil
-        placeholder.isHidden = !views.isEmpty || reason != nil
-        toolTip = reason
+        placeholder.isHidden = !views.isEmpty
         needsDisplay = true
         setAccessibilityValue(
-            reason ?? conflict?.description ?? model.candidate?.description ?? model.saved?.description ?? ""
+            conflict?.description ?? model.candidate?.description ?? model.saved?.description ?? ""
         )
     }
 }
