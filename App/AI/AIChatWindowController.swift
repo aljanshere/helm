@@ -126,14 +126,17 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
     }
 
     /// The shown chat is reused while it is still empty and not archived, so ⌘N and Quick AI never pile up empty
-    /// chats and never write into the archive.
+    /// chats and never write into the archive. The new chat starts with an empty input bar; a failed create keeps the
+    /// draft.
     @objc func newChat(_ sender: Any?) {
         defer { window?.makeFirstResponder(input) }
         if let selected, messages.isEmpty, active?.chat != selected, repository[selected]?.isArchived == false {
+            chatPane.setInput("")
             return
         }
         do {
             select(try repository.createChat(folder: "~").id)
+            chatPane.setInput("")
         } catch {
             log.error("ai.chat.create failed: \(error, privacy: .public)")
             showToast("Failed to Create Chat", style: .failure)
