@@ -9,6 +9,9 @@ public struct DeadKeys: Sendable {
     private let keyboardType: UInt32
     private var state: UInt32 = 0
     private var isComposing = false
+    /// Helm's registered hotkeys. macOS hands their key-down to Helm instead of the text field, so it changes
+    /// nothing there: no letter, no accent.
+    public var hotkeys: Set<KeyCombo> = []
 
     /// Nil for an input source with no Unicode key layout. Call it on the main thread, as Text Input Sources asks.
     public init?(_ source: TISInputSource) {
@@ -19,19 +22,29 @@ public struct DeadKeys: Sendable {
 
     /// Reads a key-down. `characters` is the event's own text, used unless a dead key is pending, so an event posted
     /// with a Unicode string reads as that string.
+    ///
+    /// shortcut: only Helm's own hotkeys are skipped. Another app's ⌥-only hotkey on a dead key still starts an accent
+    /// here that the text field never got, because macOS has no API that lists other apps' hotkeys. ⌘ and ⌃ combos
+    /// already end the accent. Upgrade if a ⌥ hotkey from another app is common in practice.
     public mutating func event(
         keyCode: Int, modifiers: Modifiers, capsLock: Bool, characters: String
     ) -> KeywordEvent? {
+        guard hotkeys.isEmpty || !hotkeys.contains(KeyCombo(keyCode: UInt16(keyCode), modifiers: modifiers)) else {
+            return nil
+        }
         let composing = isComposing
-        let translated = translate(keyCode: keyCode, modifiers: modifiers, capsLock: capsLock)
-        // A dead key puts nothing in the text yet. `state` alone does not tell, because it stays set after "é".
-        isComposing = translated.isEmpty && state != 0
+        var next = state
+        let translated = translate(keyCode: keyCode, modifiers: modifiers, capsLock: capsLock, state: &next)
+        state = next
+        // A dead key puts nothing in the text yet. `state` alone does not tell, because it stays set after "é". A
+        // dead key pressed while one is pending types the first accent and waits again: ⌥E ⌥E E is "´é".
+        isComposing = state != 0 && (translated.isEmpty || composing && isDeadKey(keyCode, modifiers, capsLock))
         if composing, keyCode == kVK_Delete, modifiers.isEmpty {
             // ⌫ removes the pending accent, not a letter before it.
             reset()
             return nil
         }
-        let shown = isComposing ? "" : composing ? translated : characters
+        let shown = composing ? translated : isComposing ? "" : characters
         let event = KeywordEvent(keyCode: keyCode, modifiers: modifiers, characters: shown)
         if case .typed = event {} else if event != nil { reset() }
         return event
@@ -43,7 +56,13 @@ public struct DeadKeys: Sendable {
         isComposing = false
     }
 
-    private mutating func translate(keyCode: Int, modifiers: Modifiers, capsLock: Bool) -> String {
+    private func isDeadKey(_ keyCode: Int, _ modifiers: Modifiers, _ capsLock: Bool) -> Bool {
+        var fresh: UInt32 = 0
+        let text = translate(keyCode: keyCode, modifiers: modifiers, capsLock: capsLock, state: &fresh)
+        return text.isEmpty && fresh != 0
+    }
+
+    private func translate(keyCode: Int, modifiers: Modifiers, capsLock: Bool, state: inout UInt32) -> String {
         // The tap calls this on every key, so plain bit math keeps it free of allocations.
         var carbon = capsLock ? alphaLock : 0
         if modifiers.contains(.cmd) { carbon |= cmdKey }

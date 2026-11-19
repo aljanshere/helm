@@ -10,6 +10,8 @@ private final class Shared: Sendable {
         var buffer = KeywordBuffer(keywords: [])
         /// The current keyboard layout's dead keys, nil for a layout without Unicode key data.
         var deadKeys: DeadKeys?
+        /// Kept here as well, so a new layout's dead keys get them.
+        var hotkeys: Set<KeyCombo> = []
         /// Helm's own fields never expand, so the snippet form can hold a keyword.
         var helmHasKey = false
 
@@ -27,8 +29,18 @@ private final class Shared: Sendable {
 
     /// Text Input Sources wants the main thread, where the input-source notification arrives.
     func layoutChanged() {
-        let deadKeys = TISCopyCurrentKeyboardLayoutInputSource().flatMap { DeadKeys($0.takeRetainedValue()) }
-        state.withLock { $0.deadKeys = deadKeys }
+        var deadKeys = TISCopyCurrentKeyboardLayoutInputSource().flatMap { DeadKeys($0.takeRetainedValue()) }
+        state.withLock { state in
+            deadKeys?.hotkeys = state.hotkeys
+            state.deadKeys = deadKeys
+        }
+    }
+
+    func hotkeysChanged(_ hotkeys: Set<KeyCombo>) {
+        state.withLock { state in
+            state.hotkeys = hotkeys
+            state.deadKeys?.hotkeys = hotkeys
+        }
     }
 }
 
@@ -44,11 +56,16 @@ final class KeywordMonitor {
     private let shared = Shared()
     private var tap: EventTapThread.Tap?
 
-    init(thread: EventTapThread, snippets: SnippetsRepository) {
+    init(thread: EventTapThread, snippets: SnippetsRepository, hotkeys: HotkeyCenter?) {
         self.thread = thread
         self.snippets = snippets
         keywordsChanged()
         shared.layoutChanged()
+        // The tap reads the combos under its own lock, so a hotkey's key-down needs no hop to the main thread.
+        if let hotkeys {
+            hotkeys.onChange = { [shared, unowned hotkeys] in shared.hotkeysChanged(hotkeys.registered) }
+            shared.hotkeysChanged(hotkeys.registered)
+        }
         observe(NSWorkspace.shared.notificationCenter, NSWorkspace.didActivateApplicationNotification) { shared in
             _ = shared.handle(.appSwitch)
         }

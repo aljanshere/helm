@@ -24,8 +24,9 @@ struct DeadKeysTests {
     private static func opt(_ keyCode: Int) -> Key { Key(keyCode: keyCode, modifiers: .opt) }
 
     /// Feeds the keys through the dead keys of `layout` into a buffer and returns its text.
-    private func buffer(_ layout: String, _ keys: [Key]) throws -> String {
+    private func buffer(_ layout: String, _ keys: [Key], hotkeys: Set<KeyCombo> = []) throws -> String {
         var deadKeys = try #require(Self.layout(layout))
+        deadKeys.hotkeys = hotkeys
         var buffer = KeywordBuffer(keywords: [])
         for key in keys {
             let event = deadKeys.event(
@@ -75,6 +76,23 @@ struct DeadKeysTests {
     @Test func aMovingKeyEndsThePendingAccent() throws {
         let keys = [Self.opt(kVK_ANSI_E), Key(keyCode: kVK_LeftArrow), Self.letter(kVK_ANSI_E, "e")]
         #expect(try buffer("com.apple.keylayout.US", keys) == "e")
+    }
+
+    @Test func aHotkeysKeyNeitherTypesNorStartsAnAccent() throws {
+        let keys = Self.caf + [Self.opt(kVK_ANSI_E), Self.letter(kVK_ANSI_E, "e")]
+        let hotkeys: Set = [KeyCombo(keyCode: UInt16(kVK_ANSI_E), modifiers: .opt)]
+        #expect(try buffer("com.apple.keylayout.US", keys, hotkeys: hotkeys) == ";cafe")
+    }
+
+    @Test func aHotkeysKeyLeavesAPendingAccentPending() throws {
+        let keys = Self.caf + [Self.opt(kVK_ANSI_E), Self.opt(kVK_ANSI_U), Self.letter(kVK_ANSI_E, "e")]
+        let hotkeys: Set = [KeyCombo(keyCode: UInt16(kVK_ANSI_U), modifiers: .opt)]
+        #expect(try buffer("com.apple.keylayout.US", keys, hotkeys: hotkeys) == ";café")
+    }
+
+    @Test func aDeadKeyAfterADeadKeyTypesTheFirstAccentAndWaits() throws {
+        let keys = [Self.opt(kVK_ANSI_E), Self.opt(kVK_ANSI_E), Self.letter(kVK_ANSI_E, "e")]
+        #expect(try buffer("com.apple.keylayout.US", keys) == "´é")
     }
 
     @Test(arguments: ["com.apple.keylayout.USExtended", "com.apple.keylayout.USInternational-PC"])
