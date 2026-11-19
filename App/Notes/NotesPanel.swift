@@ -34,7 +34,8 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
         self.store = store
         self.settings = settings
         super.init(
-            contentRect: NSRect(x: 0, y: 0, width: 680, height: 442),
+            // The size the window had when last hidden, or a portrait page at first use.
+            contentRect: NSRect(origin: .zero, size: settings.windowSize ?? NSSize(width: 460, height: 580)),
             styleMask: [.titled, .closable, .resizable, .fullSizeContentView, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -124,6 +125,7 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
         Task { _ = await store.flushForCriticalTransition() }
         orderOut(nil)
         settings.windowOrigin = NSPoint(x: frame.minX, y: frame.maxY)
+        settings.windowSize = frame.size
         log.notice("notes.hidden")
     }
 

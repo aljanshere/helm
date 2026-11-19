@@ -4,9 +4,9 @@ import AppKit
 /// height change turns auto-size off.
 @MainActor
 public enum WindowAutoSize {
-    /// ui.ts `AUTO_SIZE_KEY`; on unless turned off.
+    /// ui.ts `AUTO_SIZE_KEY`; off unless turned on, so the window keeps the size the user gave it.
     public static var isEnabled: Bool {
-        get { UserDefaults.standard.object(forKey: "notes-window-auto-size-enabled") as? Bool ?? true }
+        get { UserDefaults.standard.bool(forKey: "notes-window-auto-size-enabled") }
         set { UserDefaults.standard.set(newValue, forKey: "notes-window-auto-size-enabled") }
     }
 

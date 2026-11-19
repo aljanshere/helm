@@ -9,7 +9,7 @@ public enum EscapeBehavior: String, Sendable {
     case losesFocus, closesWindow
 }
 
-/// Zoom, Esc behavior and the window position, over the `settings` table.
+/// Zoom, Esc behavior and the window position and size, over the `settings` table.
 /// A failed write is logged; the in-memory value stays.
 @MainActor @Observable
 public final class Settings {
@@ -32,6 +32,15 @@ public final class Settings {
         }
     }
 
+    /// The notes window's frame size (`window.width`/`window.height`); nil until the window was first hidden.
+    public var windowSize: CGSize? {
+        didSet {
+            guard let windowSize else { return }
+            save("window.width", String(Double(windowSize.width)))
+            save("window.height", String(Double(windowSize.height)))
+        }
+    }
+
     public init(repository: NotesRepository) throws {
         self.repository = repository
         zoom = Zoom.clamp(try repository.settingsGet(key: "zoom").flatMap(Double.init))
@@ -39,6 +48,9 @@ public final class Settings {
         let left = try repository.settingsGet(key: "window.x").flatMap(Double.init)
         let top = try repository.settingsGet(key: "window.y").flatMap(Double.init)
         windowOrigin = if let left, let top { CGPoint(x: left, y: top) } else { nil }
+        let width = try repository.settingsGet(key: "window.width").flatMap(Double.init)
+        let height = try repository.settingsGet(key: "window.height").flatMap(Double.init)
+        windowSize = if let width, let height { CGSize(width: width, height: height) } else { nil }
     }
 
     /// Moves a window position stored in `UserDefaults` by earlier builds into the table, once.
