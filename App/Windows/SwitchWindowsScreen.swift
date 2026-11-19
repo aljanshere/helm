@@ -85,15 +85,16 @@ extension PanelController {
         return screen
     }
 
-    /// Switch to Window keeps the keyboard on the chosen window, so the launcher does not hand it back on hide. The
-    /// Accessibility calls run off the main thread, so a hung app never blocks the launcher.
+    /// Switch to Window hands the keyboard to the chosen window's app on hide, not back to the previous app, and a
+    /// floating Helm window such as notes gives it up. The Accessibility calls run off the main thread, so a hung app
+    /// never blocks the launcher.
     func runWindowAction(_ action: Action, on item: RootItem) {
         guard let screen = navigation.top?.content as? SwitchWindowsScreen, let window = screen.window(for: item.id)
         else { return }
         closeActionPanel()
         switch WindowAction(rawValue: action.id) {
         case .switchTo:
-            send(.windowChosen(at: Date()))
+            send(.windowChosen(pid: window.record.pid, at: Date()))
             Task.detached { WindowControl.raise(window) }
         case .minimize:
             send(.commandRan(closesWindow: true, at: Date()))
