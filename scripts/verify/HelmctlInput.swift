@@ -102,10 +102,11 @@ func type(_ options: Options) {
 }
 
 /// The hit test reads app layers up to the panel's, because system overlays above it (Notification Center's) let
-/// clicks through.
+/// clicks through. `dclick` posts a double click: a second press with click state 2, 80 ms after the first.
 func click(_ options: Options) {
+    let presses: Int64 = options.words.first == "dclick" ? 2 : 1
     guard options.words.count == 3, let left = Double(options.words[1]), let top = Double(options.words[2]) else {
-        fail("usage: helmctl click <x> <y>")
+        fail("usage: helmctl click|dclick <x> <y>")
     }
     let point = CGPoint(x: left, y: top)
     guard let hit = windowRecords(.optionOnScreenOnly).first(where: {
@@ -118,11 +119,14 @@ func click(_ options: Options) {
              "or a swatch")
     }
     let before = panelOnScreen(pid)
-    for type in [CGEventType.leftMouseDown, .leftMouseUp] {
-        let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)
-        // A text field or a dropdown ignores a press whose click count is 0.
-        event?.setIntegerValueField(.mouseEventClickState, value: 1)
-        event?.post(tap: .cghidEventTap)
+    for state in 1...presses {
+        if state > 1 { Thread.sleep(forTimeInterval: 0.08) }
+        for type in [CGEventType.leftMouseDown, .leftMouseUp] {
+            let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)
+            // A text field or a dropdown ignores a press whose click count is 0.
+            event?.setIntegerValueField(.mouseEventClickState, value: state)
+            event?.post(tap: .cghidEventTap)
+        }
     }
     let changedMS = waitForPanelChange(pid, from: before, timeout: 1)
     emit(["clicked_window": json(hit), "panel_visible": panelOnScreen(pid), "changed_ms": changedMS ?? NSNull(),

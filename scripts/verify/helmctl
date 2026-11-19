@@ -8,6 +8,7 @@
 #   key <combo> [--into <bundle id>] press keys such as esc or opt+e; into Helm's panel unless --into names the frontmost app
 #   type <text> [--into <bundle id>] [--gap-ms <n>]  type text n ms apart, with the same target rule as key
 #   click <x> <y>                    click at global coordinates (origin top left) on a Helm, TextEdit, or swatch window only
+#   dclick <x> <y>                   double click there (click state 1, then 2 after 80 ms), with the same window rule as click
 #   move <x> <y>                     move the pointer to global coordinates (origin top left) in mouse-moved steps, so hover fires
 #   scroll <lines>                   post one-line wheel steps at the pointer; positive shows later rows
 #   warp <screen>                  move the pointer to the center of screen <screen> (0 is the primary screen)

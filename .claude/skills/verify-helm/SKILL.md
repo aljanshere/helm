@@ -54,6 +54,7 @@ All input goes through `helmctl` and lands in the VM. `--bundle-id <id>` works o
 | `helmctl type <text> [--into <bundle id>] [--gap-ms <n>]` | Types into Helm's panel, or into the named frontmost app. Refuses unless that target is frontmost with a window on screen. |
 | `helmctl key <combo> [--into <bundle id>]` | Posts keys such as `esc`, `return`, `down`, `cmd+k`, `cmd+,`, `opt+e`. Same target rule as `type`. |
 | `helmctl click <x> <y>` | Clicks at global top-left coordinates, only on a Helm or TextEdit window. |
+| `helmctl dclick <x> <y>` | Double clicks there, with the same window rule. |
 | `helmctl move <x> <y>` | Moves the pointer to global top-left coordinates in mouse-moved steps, so hover fires. |
 | `helmctl scroll <lines>` | Posts one-line wheel steps at the pointer; a positive count shows later rows. |
 | `helmctl drag <x1> <y1> <x2> <y2>` | Presses on a Helm window, moves in steps, and releases, such as a drag to reorder in Settings. |
