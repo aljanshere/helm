@@ -56,7 +56,13 @@ struct CommandsPage: View {
                     HotkeyRecorderView(
                         saved: preferences[row.item.id]?.hotkey,
                         accessibilityIdentifier: "helm.commands.hotkey.\(row.id)"
-                    ) { combo in setHotkey(combo, row.item.id) }
+                    ) { combo in
+                        let refusal = setHotkey(combo, row.item.id)
+                        if refusal == nil {
+                            preferences[row.item.id, default: ItemPreferences(item: row.item.id)].hotkey = combo
+                        }
+                        return refusal
+                    }
                     .frame(width: 140, height: 24)
                 }
                 .width(150)
@@ -90,8 +96,7 @@ struct CommandsPage: View {
             .accessibilityIdentifier("helm.commands.fallbacks")
         }
         .padding(20)
-        .frame(width: 860, height: 640)
-        // The tab view sets focus after its page appears, so the search field asks on the next turn.
+        // The window sets focus after the page appears, so the search field asks on the next turn.
         .onAppear { DispatchQueue.main.async { filterFocused = true } }
     }
 
@@ -141,5 +146,24 @@ private struct AliasCell: View {
             .onSubmit { error = save(text) }
             .onChange(of: text) { error = nil }
             .accessibilityIdentifier("helm.commands.alias.\(id)")
+    }
+}
+
+extension CommandsPage {
+    init(_ panelController: PanelController) {
+        self.init(
+            items: panelController.rootItems,
+            setEnabled: { panelController.setEnabled($0, for: $1) },
+            setAlias: panelController.setAlias,
+            setHotkey: { combo, item in
+                if let combo, let owner = panelController.hotkeyOwner(of: combo, excluding: item) {
+                    return "Used by \(owner.name)"
+                }
+                return panelController.setHotkey(combo, for: item) ? nil : "Failed to Save"
+            },
+            setFallback: panelController.setFallback,
+            orderFallbacks: panelController.orderFallbacks,
+            preferences: panelController.itemPreferences
+        )
     }
 }

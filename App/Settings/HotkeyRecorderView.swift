@@ -20,7 +20,9 @@ struct HotkeyRecorderView: NSViewRepresentable {
         return field
     }
 
-    func updateNSView(_ field: RecorderField, context: Context) {}
+    func updateNSView(_ field: RecorderField, context: Context) {
+        field.show(saved: saved)
+    }
 }
 
 final class RecorderField: NSView {
@@ -131,6 +133,15 @@ final class RecorderField: NSView {
         guard recording != isRecording else { return }
         isRecording = recording
         Self.onRecordingChange(recording)
+    }
+
+    /// Takes a hotkey saved from outside the field, such as by a reset button, unless keys are pending.
+    func show(saved: KeyCombo?) {
+        guard saved != model.saved, model.candidate == nil else { return }
+        model = HotkeyRecorderModel(saved: saved)
+        conflict = nil
+        reason = nil
+        render()
     }
 
     /// Shows the refused keys in red, and `reason` in their place when the field has no message line of its own.

@@ -27,6 +27,10 @@ extension PanelController {
             runNotesCommand(notesCommand)
             return false
         }
+        if command == SettingsPage.openID || SettingsPage(command) != nil {
+            onOpenSettings(SettingsPage(command))
+            return false
+        }
         if openAICommand(command, query: query) { return false }
         if command == ColorCommands.pick {
             log.notice("command.open command=\(command.raw, privacy: .public) hotkey=\(byHotkey)")
