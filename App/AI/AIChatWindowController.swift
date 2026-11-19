@@ -217,6 +217,31 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
 /// Hands key equivalents to the window controller before the text view or the main menu reads them.
 final class AIChatWindow: NSWindow {
     var onKeys: (KeyCombo) -> Bool = { _ in false }
+    /// The fields Tab and ⇧Tab cycle through; a field in a collapsed pane is hidden and skipped. AppKit's own key
+    /// view loop also stops at toolbar buttons and the transcript, and does not leave the input bar.
+    var focusOrder: [NSView] = []
+
+    override func selectNextKeyView(_ sender: Any?) {
+        if !moveFocus(from: focusedField, by: 1) { super.selectNextKeyView(sender) }
+    }
+
+    override func selectPreviousKeyView(_ sender: Any?) {
+        if !moveFocus(from: focusedField, by: -1) { super.selectPreviousKeyView(sender) }
+    }
+
+    /// A text field being edited is first responder through its field editor.
+    private var focusedField: NSView? {
+        let editor = firstResponder as? NSTextView
+        return editor?.isFieldEditor == true ? editor?.delegate as? NSView : firstResponder as? NSView
+    }
+
+    /// False when `current` is no field of `focusOrder`, such as a toolbar button.
+    private func moveFocus(from current: NSView?, by offset: Int) -> Bool {
+        let fields = focusOrder.filter { !$0.isHiddenOrHasHiddenAncestor }
+        guard let index = fields.firstIndex(where: { $0 === current }) else { return false }
+        makeFirstResponder(fields[(index + offset + fields.count) % fields.count])
+        return true
+    }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let composing = (firstResponder as? NSTextView)?.hasMarkedText() == true

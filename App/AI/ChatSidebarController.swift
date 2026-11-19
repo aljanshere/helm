@@ -53,6 +53,8 @@ final class ChatSidebarController: NSViewController, NSTableViewDataSource, NSTa
         view = content
     }
 
+    var keyViews: [NSView] { [search, table] }
+
     func show(_ chats: [ChatThread], selected: ChatID?) {
         self.chats = chats
         self.selected = selected
@@ -73,6 +75,10 @@ final class ChatSidebarController: NSViewController, NSTableViewDataSource, NSTa
 
     func controlTextDidChange(_ notification: Notification) {
         reload()
+    }
+
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+        textView.window?.moveFocus(for: selector) ?? false
     }
 
     func numberOfRows(in tableView: NSTableView) -> Int {

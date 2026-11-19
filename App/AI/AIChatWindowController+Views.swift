@@ -35,7 +35,7 @@ extension AIChatWindowController: NSToolbarDelegate {
         layoutObservers = [sidebarItem, inspector].map { item in
             item.observe(\.isCollapsed) { [unowned self] _, _ in saveLayout() }
         }
-        window?.autorecalculatesKeyViewLoop = true
+        (window as? AIChatWindow)?.focusOrder = sidebar.keyViews + [input] + chatSettings.keyViews
 
         let toolbar = NSToolbar(identifier: "helm.ai")
         toolbar.delegate = self

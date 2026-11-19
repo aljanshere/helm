@@ -150,8 +150,13 @@ final class ChatSettingsPane: NSViewController, NSTextFieldDelegate, NSTextViewD
 
     /// The field ⇧⌘, focuses: Working Folder while it shows, else Additional Instructions.
     var firstField: NSView { folderField.isHidden ? instructions : folderField }
+    var keyViews: [NSView] { [folderField, instructions] }
 
     func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+        textView.window?.moveFocus(for: selector) ?? false
+    }
+
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         textView.window?.moveFocus(for: selector) ?? false
     }
 
