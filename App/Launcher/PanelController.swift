@@ -208,7 +208,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         IconCache.shared.removeAll()
         apps = records.map(RootItem.init(app:))
         rebuildItems()
-        if navigation.top == nil { showResults(keeping: results.selectedItem?.id) }
+        if navigation.top == nil { showResults(keeping: results.pickedItem) }
     }
 
     func rebuildItems() {

@@ -92,7 +92,7 @@ extension PanelController {
         popped.content.view.removeFromSuperview()
         header.field.stringValue = text
         if let list = navigation.top?.content as? ListScreenController {
-            list.filter(text, keeping: list.results.selectedItem?.id)
+            list.filter(text, keeping: list.results.pickedItem)
         }
         showTop()
         log.notice("screen.popped depth=\(self.navigation.screens.count)")
