@@ -7,7 +7,8 @@ import ImageIO
 enum ContentIcon {
     private static let size = NSSize(width: Tokens.rowIconSize, height: Tokens.rowIconSize)
     private static let radius: CGFloat = 6
-    private nonisolated static let pixels = 44
+    /// The square's 44 pixels on the short side of a picture up to 3 times as wide as tall, which fills it.
+    private nonisolated static let pixels = 132
     private static let thumbnails = NSCache<NSURL, NSImage>()
 
     static func color(_ value: ColorValue) -> NSColor {
@@ -20,13 +21,24 @@ enum ContentIcon {
     static func swatch(_ text: String) -> NSImage {
         let fill = ColorValue(text).map(color) ?? .clear
         return NSImage(size: size, flipped: false) { rect in
-            let path = NSBezierPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), xRadius: radius, yRadius: radius)
             fill.setFill()
-            path.fill()
-            Tokens.border.setStroke()
-            path.stroke()
+            NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
             return true
         }
+    }
+
+    /// A letter in the serif face, as a glyph: the Text Only option's "T".
+    static func letter(_ text: String) -> NSImage {
+        let base = NSFont.systemFont(ofSize: 15, weight: .semibold)
+        let font = base.fontDescriptor.withDesign(.serif).flatMap { NSFont(descriptor: $0, size: 15) } ?? base
+        let string = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: NSColor.black])
+        let bounds = string.boundingRect(with: .zero, options: [.usesLineFragmentOrigin, .usesFontLeading])
+        let image = NSImage(size: NSSize(width: ceil(bounds.width), height: ceil(bounds.height)), flipped: false) { _ in
+            string.draw(at: .zero)
+            return true
+        }
+        image.isTemplate = true
+        return image
     }
 
     /// Decodes off the main thread; a thumbnail not cached yet comes later through `loaded`.
@@ -47,17 +59,17 @@ enum ContentIcon {
         return nil
     }
 
-    /// Fitted into the icon square with rounded corners, as a file's icon would be.
+    /// Filling the icon square, cropped to its middle, with the tile's rounded corners.
     private static func rounded(_ cgImage: CGImage) -> NSImage {
         NSImage(size: size, flipped: false) { rect in
             let width = CGFloat(cgImage.width)
             let height = CGFloat(cgImage.height)
-            let scale = min(rect.width / width, rect.height / height)
+            let scale = max(rect.width / width, rect.height / height)
             let drawn = NSRect(
                 x: rect.midX - width * scale / 2, y: rect.midY - height * scale / 2,
                 width: width * scale, height: height * scale
             )
-            NSBezierPath(roundedRect: drawn, xRadius: 4, yRadius: 4).addClip()
+            NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).addClip()
             NSGraphicsContext.current?.cgContext.draw(cgImage, in: drawn)
             return true
         }

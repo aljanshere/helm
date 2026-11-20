@@ -21,6 +21,8 @@ public struct CommandID: Hashable, Sendable {
 /// The feature a built-in command belongs to. Its tile color comes from the group, through one table in the app.
 public enum TileGroup: Hashable, Sendable {
     case helm, system, aiChat, clipboard, files, snippets, notes, emoji, quicklinks, windows, menuBar, color
+    /// A gray tile under a glyph in the text color, for a row that shows content, such as a clipboard entry.
+    case content
 }
 
 public enum IconRef: Hashable, Sendable {
