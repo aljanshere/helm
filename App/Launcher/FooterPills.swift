@@ -291,7 +291,7 @@ private final class FooterTooltip {
         content.spacing = Keycap.gap
         content.setCustomSpacing(8, after: label)
         // 30 high with the 18-point keycaps centered.
-        content.edgeInsets = NSEdgeInsets(top: 6, left: 10, bottom: 6, right: 6)
+        content.edgeInsets = NSEdgeInsets(top: 6, left: 10, bottom: 6, right: 5)
         size = content.fittingSize
         window = NSPanel(
             contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel],
@@ -332,13 +332,10 @@ private final class FooterTooltip {
         ), display: true)
         window.alphaValue = 0
         parent.addChildWindow(window, ordered: .above)
-        // Started on the next turn, once the window is on screen; started at once, the first half of the fade ran
-        // while the window was not yet drawn (measured 50 to 67 ms of visible fade).
-        DispatchQueue.main.async { [window] in
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = Self.fadeIn
-                window.animator().alphaValue = 1
-            }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = Self.fadeIn
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            window.animator().alphaValue = 1
         }
     }
 }
