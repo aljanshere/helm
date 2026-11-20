@@ -52,7 +52,7 @@ public enum SettingsPage: String, CaseIterable, Sendable {
     /// The settings on the page, so the sidebar search finds the page by any of them.
     public var keywords: [String] {
         switch self {
-        case .general: ["hotkey", "launch at login", "menu bar icon", "pop to root"]
+        case .general: ["hotkey", "launch at login", "menu bar icon", "pop to root", "window mode", "compact"]
         case .commands: ["alias", "hotkey", "enabled", "fallback"]
         case .hyperKey: ["caps lock", "include shift"]
         case .permissions: ["accessibility"]

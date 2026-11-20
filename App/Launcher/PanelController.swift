@@ -46,6 +46,8 @@ final class PanelController: NSObject, NSWindowDelegate {
     var navigation = NavigationStack<any PushedScreen>()
     private var runningBundleIDs: Set<String> = []
     private var state = PanelState.initial
+    /// ↑ or ↓ showed root search's list in the compact panel, until the query changes or the panel shows again.
+    var listRevealed = false
     private var popToRootTimer: Timer?
     private var actionPanelItem: RootItem?
     private(set) var pasteTarget: PasteService.Target? { didSet { updateFooter() } }
@@ -185,7 +187,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         // key and hide. Over Helm's own active Settings window the panel keeps the regular policy.
         let overOtherApp = !NSApp.isActive
         policy.update { $0.panelShows = overOtherApp }
-        panel.setFrame(openingFrame(on: screen), display: false)
+        panel.setFrame(sizedOpeningFrame(on: screen), display: false)
         panel.ignoresMouseEvents = false
         panel.alphaValue = 1
         panel.makeKeyAndOrderFront(nil)
@@ -278,7 +280,7 @@ extension PanelController {
         sections(for: activeList?.selectedItem).flatMap(\.actions)
     }
 
-    private func run(_ keys: KeyCombo, on item: RootItem?) -> Bool {
+    func run(_ keys: KeyCombo, on item: RootItem?) -> Bool {
         guard let item, let action = sections(for: item).flatMap(\.actions).first(where: { $0.shortcut == keys })
         else { return false }
         run(action, on: item)
@@ -298,8 +300,8 @@ extension PanelController {
     }
 
     func handle(_ shortcut: Shortcut) -> Bool {
-        if handleOnGrid(shortcut) || handleOnScreen(shortcut) || moveArgumentFocus(shortcut)
-            || shortcut == .nextField && quickAI() { return true }
+        if handleInCompactPanel(shortcut) || handleOnGrid(shortcut) || handleOnScreen(shortcut)
+            || moveArgumentFocus(shortcut) || shortcut == .nextField && quickAI() { return true }
         switch shortcut {
         case .previousRow: activeList?.moveSelection(by: -1)
         case .nextRow: activeList?.moveSelection(by: 1)
@@ -349,11 +351,6 @@ extension PanelController {
         actionPanel.orderOut(nil)
         // Dropping the editor stops its recorder's pending save, so hidden keys never save later.
         actionList.closeEditor()
-    }
-
-    func dismissAlert() {
-        confirmAlert.dismiss()
-        panel.makeKey()
     }
 
     private func run(_ action: Action, on item: RootItem) {

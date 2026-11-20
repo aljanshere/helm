@@ -23,6 +23,10 @@ extension SettingKey where Value == Bool {
         Self(name: "show_menu_bar_icon", defaultValue: true, parse: { Bool($0) }, format: { String($0) })
     }
 
+    public static var showFavoritesInCompactMode: Self {
+        Self(name: "show_favorites_in_compact_mode", defaultValue: true, parse: { Bool($0) }, format: { String($0) })
+    }
+
     /// True only in a data folder `HelmDatabase.open` created, until the onboarding is finished or skipped.
     public static var showOnboarding: Self {
         Self(name: "show_onboarding", defaultValue: false, parse: { Bool($0) }, format: { String($0) })
@@ -42,6 +46,12 @@ extension SettingKey where Value == [String: CGPoint] {
                 return (try? encoder.encode(value)).flatMap { String(bytes: $0, encoding: .utf8) } ?? "{}"
             }
         )
+    }
+}
+
+extension SettingKey where Value == WindowMode {
+    public static var windowMode: Self {
+        Self(name: "window_mode", defaultValue: .default, parse: { WindowMode(rawValue: $0) }, format: \.rawValue)
     }
 }
 

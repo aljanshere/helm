@@ -39,7 +39,7 @@ Each row lists the plan PR that builds it.
 
 - Third-party extensions and an extension store. The runtime choice (JavaScriptCore or a Node host) waits until after v1.
 - Script commands, calendar, focus sessions, dictation, Apple Shortcuts, cloud sync, accounts, and telemetry.
-- Custom themes, Theme Studio, Interface Size, and compact window mode.
+- Custom themes, Theme Studio, and Interface Size.
 - The "screen with active window" and "primary screen" presentation modes. Helm always opens on the screen under the mouse.
 - Search history on ↑ at the list edge, number hints beside the rows, and auto-switching the input source.
 - File results inside root search. Files live in the Search Files command.
@@ -413,6 +413,19 @@ The panel is built once at launch and kept ordered out at alpha 0, so showing it
 - The root command **Reset Panel Position** (`helm.reset-panel-position`) deletes every saved place and, when the panel shows, animates it back to the default place and shows the toast "Panel Position Reset".
 - The pure math (`PanelFrame.frame(for:visible:saved:)`, `offset(of:on:)`, `clamped(_:to:)`, `dragged(_:screen:visible:)`) lives in `HelmCore`.
 
+### Compact window mode
+
+With **Window Mode** set to Compact, the panel is the search bar alone while root search is empty: 750 by 64, with the same corners, material, edge, and shadow as the full panel, and no hairline under the search bar. `PanelSize` in `HelmCore` is the one place that decides the height, from the window mode, the query, whether a screen is pushed, and whether ↑ or ↓ revealed the list: compact only when the mode is Compact, the query is empty, no screen is pushed, and the list is not revealed; the full 475 otherwise.
+
+- The panel opens at the place the full panel would open (the default place or the remembered one), cut to 64 high, so its top-left corner is the full panel's.
+- The first typed character grows it to 475 in one step, with no animation, keeping the top-left corner, so it grows downward. If growing would cross the bottom of the screen's `visibleFrame`, it moves up to stay inside. Clearing the query (Backspace, or Esc with text) shrinks it back in one step.
+- ↑ or ↓ in the empty compact panel reveals the list with the first row selected, and the search bar shows the Quick AI hint. A query ends the reveal, and every show starts compact again.
+- ⌘K in the empty compact panel does nothing. ↵ and ⌘1 to ⌘9 act on root search's rows as in the full panel, so they run the favorites in order. While the panel is compact the selection is the top row, so ↵ runs the first favorite and ↓ reveals the list with that row selected, whatever was selected before the panel hid. The selected row shows no argument fields while compact; they show once the panel grows, as in the full panel. Running a favorite quicklink whose required argument is empty (↵, its number key, or a click on its icon) grows the panel, selects its row, and puts the caret in its first argument field, so ↵ after typing the value opens it; a favorite with no required argument runs at once.
+- A pushed screen shows the full panel. Coming back to root brings back the query the screen covered, so the panel stays full until that query is cleared.
+- Esc in an empty compact panel hides it, as in root search. Showing it again opens it compact.
+- The content view keeps the full panel's height, pinned to the top, so the resize is a frame change and no layout work; the list, footer, and toasts sit below the window's bottom edge while compact.
+- With **Show Favorites in Compact Mode** on and at least one favorite, the right of the compact search bar shows the favorites as 26 by 26 icons in favorite order, in place of the Quick AI hint: 4 apart, 18 from the right edge, vertically centered, with no hover look. An app icon's margin leaves about 21 points of artwork every 30 points, ending about 20 points from the edge [V, helm-vm2]. At most five show; past five, the fifth place is an `ellipsis` whose tooltip lists the other favorites' titles, each with its number key up to ⌘9. Each icon's tooltip is its title and its number key, such as "TextEdit ⌘1", and a click runs the favorite's primary action, as ↵ on its row. The icons are rebuilt only when the favorites change, not on show.
+
 ### Hide triggers
 
 | Trigger | Result |
@@ -539,7 +552,7 @@ With a typed query, the sections are the inline results (**Calculator**, then **
 
 - **Settings window.** An `NSWindowController` owns a normal resizable `NSWindow` (titled, closable, miniaturizable, full-size content, title hidden), 1010×640 points at first and at least 860×532 (860×480 below the toolbar), centered on open. Its content is a SwiftUI `NavigationSplitView` in an `NSHostingController`. The sidebar is 232 points wide, with a **Search settings...** field on top that filters pages by title or by a setting on the page and shows **No Results** when none match, then Helm's own pages (General, Commands, Hyper Key, Permissions), then one page per feature that has settings (AI, Clipboard History, Snippets). Each row shows its page's tile (see Typography and icons): gray for Helm's own pages, the feature's color for a feature page. Root search's **Settings** command shows the General tile, and each page command shows its page's tile. The right side shows the page as a grouped `Form`, with back and forward buttons in the toolbar that step through the pages visited. Each visit builds the page from the saved settings. The window is wider than the sidebar plus a form needs, because the Commands table needs about 730 points beside the sidebar.
 - **Root search.** **Settings** (subtitle Helm) opens the window at the page it showed last, as ⌘, does. One command per page, **General Settings**, **AI Settings**, and so on, opens the window at that page. The page commands end in "Settings", so a query such as "ai" or "clipboard history" keeps the feature's own command on top as an exact title match.
-- **General page.** Launcher hotkey recorder with a reset button that puts back ⌥Space, **Launch at Login**, **Show Menu Bar Icon**, and the pop-to-root timeout. A new launcher hotkey registers at once and is saved in the `settings` table, so it holds after a relaunch.
+- **General page.** Launcher hotkey recorder with a reset button that puts back ⌥Space, **Launch at Login**, **Show Menu Bar Icon**, the pop-to-root timeout, **Window Mode** (Default or Compact, key `window_mode`), and **Show Favorites in Compact Mode** (on by default, key `show_favorites_in_compact_mode`, enabled only in Compact). See Compact window mode. A new launcher hotkey registers at once and is saved in the `settings` table, so it holds after a relaunch.
 - **Permissions page.** One row per permission with its live status and a **Grant** button that opens the matching System Settings pane.
 - **Menu bar item.** An `NSStatusItem` with **Open Helm**, **Toggle Notes**, **Settings…**, and **Quit Helm**.
 - **⌘Q.** ⌘Q never quits Helm. In the launcher it hides the panel as ⌘W does. In Notes, AI Chat, or Settings it closes or hides that window, as ⌘W does. **Quit Helm** in the About menu and the menu bar item has no keys, and choosing it quits as before: the Hyper mapping is removed, a running reply stops, and notes are saved.

@@ -36,6 +36,9 @@ final class LauncherPanel: NSPanel {
         alphaValue = 0
         ignoresMouseEvents = true
         contentView = PanelSurface(cornerRadius: Tokens.windowRadius, content: surface)
+        // The content keeps the full panel's height pinned to the top, so the compact panel shows its search bar
+        // and resizing never lays the content out again.
+        surface.autoresizingMask = [.width, .minYMargin]
         watchCommandKey()
     }
 

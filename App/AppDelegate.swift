@@ -9,7 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let appLog = Logger(subsystem: "com.aljan.helm", category: "app")
     private let perfLog = Logger(subsystem: "com.aljan.helm", category: "perf")
     let policy = ActivationPolicy()
-    private let statusItem = StatusItemController()
+    let statusItem = StatusItemController()
     private(set) var panelController: PanelController?
     private(set) var notes: NotesController?
     private(set) var hotkeyCenter: HotkeyCenter?
@@ -308,20 +308,6 @@ extension AppDelegate {
         } catch {
             exitWithFault("font registration failed: \(error.localizedDescription)")
         }
-    }
-
-    private func makeGeneralPage(_ settings: SettingsStore) -> GeneralPage {
-        GeneralPage(
-            setHotkey: { [unowned self] combo in save(hotkey: combo) },
-            setShowMenuBarIcon: { [unowned self] isOn in
-                save(isOn, for: .showMenuBarIcon)
-                statusItem.isShown = isOn
-            },
-            setPopToRootTimeout: { [unowned self] seconds in save(seconds, for: .popToRootTimeout) },
-            hotkey: hotkeyCenter?.current,
-            showMenuBarIcon: settings.value(.showMenuBarIcon),
-            popToRootTimeout: settings.value(.popToRootTimeout)
-        )
     }
 
     private func makeHyperKeyPage(_ settings: SettingsStore) -> HyperKeyPage {
