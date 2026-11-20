@@ -118,7 +118,7 @@ private final class PillButton: NSControl {
         ])
         // The panel never activates Helm, so the area has to track while another app is active.
         addTrackingArea(NSTrackingArea(
-            rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self
+            rect: .zero, options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect], owner: self
         ))
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
@@ -131,7 +131,8 @@ private final class PillButton: NSControl {
         layer?.backgroundColor = isPressed ? Tokens.selection10.cgColor : isHovered ? Tokens.selection5.cgColor : nil
     }
 
-    override func mouseEntered(with event: NSEvent) {
+    /// Only a real move hovers: a panel that opens under a resting pointer sends an enter event, which must not.
+    override func mouseMoved(with event: NSEvent) {
         isHovered = true
     }
 
@@ -268,36 +269,34 @@ final class AboutPill: NSView {
     }
 }
 
-/// A label with keycaps above a footer button, in a window of its own so it can reach past the panel's edge. It shows
-/// 266 ms after the pointer rests on the button and fades in over 117 ms, as measured on the reference.
+/// A label with keycaps above a footer button, in a child window of the launcher so it can reach past the panel's edge.
+/// It shows 266 ms after the pointer rests on the button and fades in over 117 ms, as measured on the reference.
 @MainActor
 private final class FooterTooltip {
     private static let delay: TimeInterval = 0.266
     private static let fadeIn: TimeInterval = 0.117
     private static let gap: CGFloat = 2
-    private static let height: CGFloat = 30
 
     private let window: NSPanel
     private let size: NSSize
     private var pending: DispatchWorkItem?
 
     init(title: String, keys: KeyCombo) {
-        let label = NSTextField(
-            labelWithAttributedString: NSAttributedString(string: title, attributes: Tokens.actionText)
-        )
+        var text = Tokens.actionText
+        text[.font] = Tokens.inter(size: 11, weight: 400)
+        let label = NSTextField(labelWithAttributedString: NSAttributedString(string: title, attributes: text))
         let caps = Keycap.caps(for: keys)
         caps.forEach { $0.isFilled = true }
         let content = NSStackView(views: [label] + caps)
         content.spacing = Keycap.gap
-        content.setCustomSpacing(7, after: label)
-        content.edgeInsets = NSEdgeInsets(top: 0, left: 10, bottom: 0, right: 5)
-        size = NSSize(width: content.fittingSize.width, height: Self.height)
+        content.setCustomSpacing(8, after: label)
+        // 30 high with the 18-point keycaps centered.
+        content.edgeInsets = NSEdgeInsets(top: 6, left: 10, bottom: 6, right: 6)
+        size = content.fittingSize
         window = NSPanel(
             contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered, defer: true
         )
-        // Above the launcher's level, as a tooltip, so nothing that looks for the launcher window takes it instead.
-        window.level = .popUpMenu
         window.isOpaque = false
         window.backgroundColor = .clear
         window.hasShadow = true
@@ -333,9 +332,13 @@ private final class FooterTooltip {
         ), display: true)
         window.alphaValue = 0
         parent.addChildWindow(window, ordered: .above)
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = Self.fadeIn
-            window.animator().alphaValue = 1
+        // Started on the next turn, once the window is on screen; started at once, the first half of the fade ran
+        // while the window was not yet drawn (measured 50 to 67 ms of visible fade).
+        DispatchQueue.main.async { [window] in
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = Self.fadeIn
+                window.animator().alphaValue = 1
+            }
         }
     }
 }
@@ -356,7 +359,6 @@ final class Keycap: NSView {
         super.init(frame: .zero)
         wantsLayer = true
         layer?.cornerRadius = 4
-        layer?.borderWidth = 1
         let label = NSTextField(
             labelWithAttributedString: NSAttributedString(string: key, attributes: Tokens.keycapText)
         )
@@ -386,7 +388,8 @@ final class Keycap: NSView {
     override var wantsUpdateLayer: Bool { true }
 
     override func updateLayer() {
-        layer?.borderColor = isFilled ? nil : Tokens.border.cgColor
+        layer?.borderWidth = isFilled ? 0 : 1
+        layer?.borderColor = Tokens.border.cgColor
         layer?.backgroundColor = isFilled ? Tokens.selection10.cgColor : nil
     }
 }
