@@ -14,6 +14,20 @@ extension PanelController {
         return handle(.primaryAction)
     }
 
+    /// ⌘1 to ⌘9 run a result; ⌘ held alone shows their numbers on the list or grid on top.
+    func handleNumberKeys() {
+        panel.onNumber = { [unowned self] number in openResult(number: number) }
+        // Every list and grid in the stack follows the hold, so one pushed or popped mid-hold never keeps its numbers.
+        panel.onNumberHints = { [unowned self] shown in
+            results.showsNumbers = shown && navigation.top == nil
+            for (index, screen) in navigation.screens.enumerated() {
+                let onTop = shown && index == navigation.screens.count - 1
+                (screen.content as? ListScreenController)?.results.showsNumbers = onTop
+                (screen.content as? GridScreenController)?.showsNumbers = onTop
+            }
+        }
+    }
+
     var rootSearchTerm: String {
         navigation.top == nil ? header.field.stringValue : ""
     }

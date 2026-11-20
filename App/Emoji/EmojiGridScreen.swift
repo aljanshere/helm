@@ -35,7 +35,10 @@ extension GridSection {
 extension PanelController {
     func openEmojiGrid(byHotkey: Bool) {
         let start = ProcessInfo.processInfo.systemUptime
-        let screen = GridScreenController(command: EmojiCommands.search, primaryTitle: "Paste") { [unowned self] in
+        let actions: [(title: String, shortcut: Shortcut)] = [
+            ("Paste", .primaryAction), ("Copy", .secondaryAction), ("Paste and Keep Window Open", .tertiaryAction)
+        ]
+        let screen = GridScreenController(command: EmojiCommands.search, actions: actions) { [unowned self] in
             EmojiCommands.index.sections(for: $0, frecency: Array(frecency.values)).map(GridSection.init)
         }
         screen.onAction = { [unowned self] cell, shortcut in runEmojiAction(shortcut, on: cell.value) }

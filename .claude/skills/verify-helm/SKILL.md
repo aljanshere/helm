@@ -53,6 +53,7 @@ All input goes through `helmctl` and lands in the VM. `--bundle-id <id>` works o
 | `helmctl hotkey [--type <text>] [--gap-ms <n>]` | Posts ctrl+opt+cmd+f19 to toggle the launcher, then optionally types `<text>` after `n` ms. Prints `visible_before`, `visible`, `changed_ms`. |
 | `helmctl type <text> [--into <bundle id>] [--gap-ms <n>]` | Types into Helm's panel, or into the named frontmost app. Refuses unless that target is frontmost with a window on screen. |
 | `helmctl key <combo> [--into <bundle id>]` | Posts keys such as `esc`, `return`, `down`, `cmd+k`, `cmd+,`, `opt+e`. Same target rule as `type`. |
+| `helmctl key cmd:down` / `key cmd:up` | Holds a lone modifier (`cmd`, `shift`, `opt`, `ctrl`) across later calls, such as a `shot` while ⌘ is held, then releases it. The release posts even with no panel, so always end with it. `key 'cmd:down cmd+k' --gap-ms <n>` posts several steps `n` ms apart in one call, because each helmctl call takes seconds. |
 | `helmctl click <x> <y>` | Clicks at global top-left coordinates, only on a Helm or TextEdit window. |
 | `helmctl dclick <x> <y>` | Double clicks there, with the same window rule. |
 | `helmctl move <x> <y>` | Moves the pointer to global top-left coordinates in mouse-moved steps, so hover fires. |

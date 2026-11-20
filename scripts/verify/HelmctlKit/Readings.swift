@@ -87,3 +87,26 @@ public func percentile(_ fraction: Double, of samples: [Double]) -> Double? {
     let rank = Int((fraction * Double(sorted.count)).rounded(.up))
     return sorted[min(max(rank, 1), sorted.count) - 1]
 }
+
+/// A lone modifier press or release, such as `cmd:down` or `cmd:up`, posted as one flags-changed event so later
+/// helmctl calls run while the modifier is held.
+public struct ModifierStep: Sendable, Equatable {
+    public let keyCode: UInt16
+    /// The flags the event carries: the modifier's own while it goes down, none once it goes up.
+    public let flags: CGEventFlags
+
+    public init?(_ text: String) {
+        let keys: [String: (UInt16, CGEventFlags)] = [
+            "cmd": (0x37, .maskCommand), "shift": (0x38, .maskShift), "opt": (0x3A, .maskAlternate),
+            "ctrl": (0x3B, .maskControl)
+        ]
+        let parts = text.split(separator: ":", omittingEmptySubsequences: false).map(String.init)
+        guard parts.count == 2, let (keyCode, flag) = keys[parts[0]], ["down", "up"].contains(parts[1]) else {
+            return nil
+        }
+        self.keyCode = keyCode
+        flags = parts[1] == "down" ? flag : []
+    }
+
+    public var isDown: Bool { !flags.isEmpty }
+}

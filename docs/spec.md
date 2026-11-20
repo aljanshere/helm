@@ -338,7 +338,7 @@ The footer is two floating glass pills, not a bar. The footer area is 44 high, a
 | Pill | Height 36, padding 4, fully rounded, minimum width 36; an empty pill is hidden |
 | Left pill at root | Icon button that opens the About menu (⇧⌘K) with **Settings…** (⌘,) and **Quit Helm**, which has no keys |
 | Left pill on a pushed screen | The screen's icon and navigation title |
-| Right pill | The primary action's title and an ↵ keycap, then **Actions** and a ⌘K keycap |
+| Right pill | The primary action's title and an ↵ keycap, then **Actions** and a ⌘K keycap. A click on either half runs its keys: the primary action, or ⌘K. The open action list covers the pill, and a click outside the list closes it. The later clicks of a double click run nothing. Each half is an accessibility button named by its title |
 | Action button | Height 28, minimum width 28, padding 6, gap 4, title Inter 12, icon 18 by 18, hover `fg5` |
 | Toast | Replaces the left pill with the same pill shape; styles pending (spinner), success (green glow), and failure (red glow) |
 | Toast timing | Success and failure are gone 3 s after they show, the last 200 ms a fade; pending stays until replaced |
@@ -454,7 +454,7 @@ When the panel hides, Helm schedules a pop to root. The delay starts as the time
 | ⇧⌘↵ | Third action, such as Paste and Keep Window Open |
 | ⌥↵ | Paste as plain text |
 | ↑, ↓, ⌃P, ⌃N | Previous or next row. When a scroll moved the selected row out of view, the key selects the hovered row, else the first fully visible row (↓) or the last (↑) |
-| ⌘1 to ⌘9 | Select that result, counted from the top of the list or grid, and run its primary action |
+| ⌘1 to ⌘9 | Select that result, counted from the top of the list or grid, and run its primary action. See Number hints |
 | Click | Select the row or cell and run its primary action; a double click runs it once. While ⌘K shows, a click on the launcher only closes ⌘K |
 | ←, → | Previous or next cell in a grid; elsewhere the field moves its cursor |
 | ⌘↑, ⌘↓ | Previous or next section |
@@ -479,6 +479,10 @@ When the panel hides, Helm schedules a pop to root. The delay starts as the time
 | ⇧Tab | The previous argument field |
 
 `LauncherPanel.performKeyEquivalent` and the search field's `control(_:textView:doCommandBy:)` read one shortcut table. Neither handles a key while the field editor `hasMarkedText()`, so Return, arrows, and Esc reach the input method during composition.
+
+### Number hints
+
+Holding ⌘ alone for 0.25 s shows which number opens which result. Each of the first nine results of the list or grid, counted from the top as ⌘1 to ⌘9 count them, shows a keycap with its number while it shows whole above the footer pills. Section headers get no number. A list row's keycap stands at the row's right end, where the type label ends, and the label fades out before it; a short or empty label leaves room for it, so the row's hotkey and menu shortcut keycaps move left. A grid cell's keycap stands in its top right corner. The numbers follow the rows when the list scrolls, so a numbered row scrolled out of view or under the footer hides its keycap, and ⌘ with that number still runs it. Any key, another modifier, ⌘'s release, or the launcher losing key hides them, so a chord such as ⌘K or ⌘↵ pressed within 0.25 s never shows them. The keycaps fade and scale in and out over 0.12 s, and appear at once under Reduce Motion.
 
 ## Root search
 
@@ -705,7 +709,7 @@ H12 ships these choices, each [U], not measured live:
 
 - **Search Emoji & Symbols** is a grid of 8 columns with sections by category and a **Frequently Used** section first, ordered by frecency. A pick updates it at once, while the grid shows, and the selected cell stays.
 - Search matches the emoji name and its CLDR keywords. Emoji I used come first, by frecency. The rest rank by match: exact name, then a name match on one of the 100 most used emoji, then name prefix, exact keyword, name words, and keyword words; inside a match the more used emoji comes first.
-- Actions: ↵ **Paste** into the previous app, ⌘↵ **Copy**, ⇧⌘↵ **Paste and Keep Window Open**.
+- Actions: ↵ **Paste** into the previous app, ⌘↵ **Copy**, ⇧⌘↵ **Paste and Keep Window Open**. ⌘K lists the three for the selected cell, under its name, in the launcher's action list.
 - Data: `Resources/emoji.json`, generated from Unicode `emoji-test.txt` and CLDR English annotations, with each emoji's `rank` from Unicode's emoji frequency list (2019), by `scripts/gen-emoji.swift` and committed. Symbols (arrows, math, currency, and the ⌘⌥⇧⌃ keys) come from a short committed list.
 - The grid is an `NSCollectionView`. Helm draws one emoji at launch to load the emoji font, so the first grid open does not wait for font fallback.
 - No skin tone picker in v1.

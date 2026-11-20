@@ -1,8 +1,9 @@
 import AppKit
 
 /// A result row's rounded fill: `selection10` when selected, `selection5` while `ResultsTableView` hovers it.
-class ListRowView: NSTableRowView {
+class ListRowView: NSTableRowView, NumberHinting {
     private let fill = CALayer()
+    let numberHint = NumberHint()
 
     /// Set only by `ResultsTableView`, which keeps one hovered row for the whole list.
     var isHovered = false {
@@ -18,6 +19,7 @@ class ListRowView: NSTableRowView {
         fill.cornerRadius = Tokens.rowRadius
         fill.cornerCurve = .continuous
         layer?.addSublayer(fill)
+        addNumberHint()
     }
 
     @available(*, unavailable)

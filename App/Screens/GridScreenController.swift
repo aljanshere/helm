@@ -22,7 +22,9 @@ final class GridScreenController: NSViewController, PushedScreen, NSCollectionVi
 
     let navigationTitle: String
     let icon: HelmCore.IconRef
-    let primaryTitle: String
+    /// The ⌘K list for a cell, in order; the first is ↵.
+    let actions: [(title: String, shortcut: Shortcut)]
+    var primaryTitle: String? { actions.first?.title }
     /// Runs the action key on the selected cell; returns whether the key belonged to an action.
     var onAction: (GridCell, Shortcut) -> Bool = { _, _ in false }
     private let sectionsForQuery: (String) -> [GridSection]
@@ -33,10 +35,13 @@ final class GridScreenController: NSViewController, PushedScreen, NSCollectionVi
     private var query = ""
     private var position: GridPosition?
 
-    init(command: Command, primaryTitle: String, sections: @escaping (String) -> [GridSection]) {
+    init(
+        command: Command, actions: [(title: String, shortcut: Shortcut)],
+        sections: @escaping (String) -> [GridSection]
+    ) {
         navigationTitle = command.title
         icon = command.icon
-        self.primaryTitle = primaryTitle
+        self.actions = actions
         sectionsForQuery = sections
         super.init(nibName: nil, bundle: nil)
     }
@@ -63,6 +68,11 @@ final class GridScreenController: NSViewController, PushedScreen, NSCollectionVi
         scroll.scrollerStyle = .overlay
         scroll.automaticallyAdjustsContentInsets = false
         scroll.contentInsets = NSEdgeInsets(top: 0, left: 0, bottom: Tokens.footerHeight + Tokens.listPadding, right: 0)
+        scroll.contentView.postsBoundsChangedNotifications = true
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(contentScrolled), name: NSView.boundsDidChangeNotification,
+            object: scroll.contentView
+        )
         let container = NSView()
         for subview in [emptyState, scroll] as [NSView] {
             subview.translatesAutoresizingMaskIntoConstraints = false
@@ -142,9 +152,20 @@ final class GridScreenController: NSViewController, PushedScreen, NSCollectionVi
             return true
         }
         guard let position, [.primaryAction, .secondaryAction, .tertiaryAction].contains(shortcut) else { return false }
-        guard let event = NSApp.currentEvent, gate.admits(pressedAt: event.timestamp, isRepeat: event.isARepeat)
-        else { return true }
+        // A click on the footer pill also lands here, and `isARepeat` throws for a mouse event.
+        if let event = NSApp.currentEvent, event.type == .keyDown,
+           !gate.admits(pressedAt: event.timestamp, isRepeat: event.isARepeat) { return true }
         return onAction(cell(at: position), shortcut)
+    }
+
+    var selectedCell: GridCell? { position.map(cell(at:)) }
+
+    /// One section titled with the cell's name, as a list row's ⌘K is titled with the row.
+    func actionSections(for cell: GridCell) -> [ActionSection] {
+        let list = actions.map { action in
+            Action(id: "\(action.shortcut)", title: action.title, shortcut: ShortcutTable.keys(for: action.shortcut))
+        }
+        return [ActionSection(title: cell.name, actions: list)]
     }
 
     private func cell(at position: GridPosition) -> GridCell {
@@ -169,14 +190,46 @@ final class GridScreenController: NSViewController, PushedScreen, NSCollectionVi
             .map { GridPosition(section: $0.section, item: $0.item) }
     }
 
+    /// The cells ⌘1 to ⌘9 run: the first nine, counted from the top of the grid in reading order.
+    private var numberedCells: [GridPosition] {
+        Array(sections.enumerated().lazy.flatMap { section, cells in
+            cells.cells.indices.lazy.map { GridPosition(section: section, item: $0) }
+        }.prefix(9))
+    }
+
     /// ⌘1 to ⌘9: selects the cell with that number, counted from the top. Returns false when there is none.
     func select(number: Int) -> Bool {
-        let positions = sections.enumerated().flatMap { section, cells in
-            cells.cells.indices.map { GridPosition(section: section, item: $0) }
-        }
-        guard positions.indices.contains(number - 1) else { return false }
-        select(positions[number - 1])
+        let numbered = numberedCells
+        guard numbered.indices.contains(number - 1) else { return false }
+        select(numbered[number - 1])
         return true
+    }
+
+    /// While ⌘ is held alone, each numbered cell that shows fully above the footer carries its number.
+    var showsNumbers = false {
+        didSet {
+            guard showsNumbers != oldValue else { return }
+            updateNumbers()
+        }
+    }
+
+    private func updateNumbers() {
+        for path in collection.indexPathsForVisibleItems() {
+            (collection.item(at: path) as? GridItem)?.numberHint.show(number(at: path))
+        }
+    }
+
+    /// A cell in the gap above the footer pills still shows whole, so only the pills' strip hides a number.
+    private func number(at path: IndexPath) -> Int? {
+        var shown = shownRect
+        shown.size.height += Tokens.listPadding
+        guard showsNumbers, let frame = collection.layoutAttributesForItem(at: path)?.frame,
+              ListSelection.showsFully(frame, in: shown) else { return nil }
+        return numberedCells.firstIndex(of: GridPosition(section: path.section, item: path.item)).map { $0 + 1 }
+    }
+
+    @objc private func contentScrolled() {
+        if showsNumbers { updateNumbers() }
     }
 
     /// A click selects the cell and runs ↵ on it.
@@ -212,6 +265,8 @@ final class GridScreenController: NSViewController, PushedScreen, NSCollectionVi
         -> NSCollectionViewItem {
         let item = collectionView.makeItem(withIdentifier: GridItem.identifier, for: indexPath)
         (item as? GridItem)?.configure(sections[indexPath.section].cells[indexPath.item])
+        // A reused cell may still carry the number of the cell it showed before.
+        (item as? GridItem)?.numberHint.show(number(at: indexPath), animated: false)
         return item
     }
 
@@ -235,6 +290,28 @@ extension PanelController {
         (navigation.top?.content as? GridScreenController)?.handle(shortcut, gate: AlertKeyGate(shownAt: panel.shownAt))
             ?? false
     }
+
+    /// ⌘K on a grid lists the selected cell's actions; nil off a grid or with no cell selected.
+    var gridActionSections: [ActionSection]? {
+        guard let grid = navigation.top?.content as? GridScreenController, let cell = grid.selectedCell
+        else { return nil }
+        return grid.actionSections(for: cell)
+    }
+
+    func runOnGrid(_ action: Action) -> Bool {
+        runOnGrid(action.shortcut)
+    }
+
+    /// Runs a ⌘K action on the selected cell, which ⌘K cannot change, and closes ⌘K first, as a paste hides the panel.
+    /// Returns false when `keys` are no action of the grid on top.
+    func runOnGrid(_ keys: KeyCombo?) -> Bool {
+        guard let grid = navigation.top?.content as? GridScreenController, let cell = grid.selectedCell,
+              let shortcut = keys.flatMap(ShortcutTable.shortcut(for:)),
+              grid.actions.contains(where: { $0.shortcut == shortcut })
+        else { return false }
+        closeActionPanel()
+        return grid.onAction(cell, shortcut)
+    }
 }
 
 /// Clicks leave the search field focused.
@@ -257,6 +334,7 @@ private final class GridItem: NSCollectionViewItem {
     static let identifier = NSUserInterfaceItemIdentifier("helm.grid.cell")
 
     private let label = NSTextField(labelWithString: "")
+    let numberHint = NumberHint()
 
     override func loadView() {
         let cellView = GridCellView()
@@ -265,9 +343,12 @@ private final class GridItem: NSCollectionViewItem {
         label.alignment = .center
         label.translatesAutoresizingMaskIntoConstraints = false
         cellView.addSubview(label)
+        cellView.addSubview(numberHint)
         NSLayoutConstraint.activate([
             label.centerXAnchor.constraint(equalTo: cellView.centerXAnchor),
-            label.centerYAnchor.constraint(equalTo: cellView.centerYAnchor)
+            label.centerYAnchor.constraint(equalTo: cellView.centerYAnchor),
+            numberHint.topAnchor.constraint(equalTo: cellView.topAnchor, constant: 4),
+            numberHint.trailingAnchor.constraint(equalTo: cellView.trailingAnchor, constant: -4)
         ])
         view = cellView
     }
@@ -295,30 +376,5 @@ private final class GridCellView: NSView {
         Tokens.selection10.setFill()
         NSBezierPath(roundedRect: bounds.insetBy(dx: 2, dy: 2), xRadius: Tokens.rowRadius, yRadius: Tokens.rowRadius)
             .fill()
-    }
-}
-
-private final class GridHeader: NSView, NSCollectionViewElement {
-    static let identifier = NSUserInterfaceItemIdentifier("helm.grid.header")
-
-    private let title = NSTextField(labelWithString: "")
-
-    override init(frame: NSRect) {
-        super.init(frame: frame)
-        title.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(title)
-        NSLayoutConstraint.activate([
-            title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Tokens.rowPadding),
-            title.centerYAnchor.constraint(
-                equalTo: topAnchor, constant: Tokens.sectionGapAbove + Tokens.sectionTitleHeight / 2
-            )
-        ])
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
-
-    func configure(_ text: String) {
-        title.attributedStringValue = NSAttributedString(string: text, attributes: Tokens.sectionText)
     }
 }

@@ -75,7 +75,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         actionPanel.delegate = self
         actionPanel.onKeys = { [unowned self] keys in handleActionPanelKeys(keys) }
         confirmAlert.delegate = self
-        actionList.onRun = { [unowned self] action in if let actionPanelItem { run(action, on: actionPanelItem) } }
+        actionList.onRun = { [unowned self] in if !runOnGrid($0), let item = actionPanelItem { run($0, on: item) } }
         actionList.onClose = { [unowned self] in closeActionPanel() }
         header.onEscape = { [unowned self] in escape(searchHasText: !header.field.stringValue.isEmpty) }
         header.onBack = { [unowned self] in popScreen() }
@@ -84,7 +84,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         header.onShortcut = { [unowned self] shortcut in handle(shortcut) }
         results.onSelectionChange = { [unowned self] in selectionChanged() }
         results.onClick = { [unowned self] in _ = handle(.primaryAction) }
-        panel.onNumber = { [unowned self] number in openResult(number: number) }
+        handleNumberKeys()
         let workspace = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
             workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -326,13 +326,13 @@ extension PanelController {
             return true
         default: break
         }
-        return run(keys, on: actionPanelItem)
+        return runOnGrid(keys) || run(keys, on: actionPanelItem)
     }
 
     /// ⌘K keeps the item it opened on, because an app rescan while it shows resets the launcher's selection.
     private func openActionPanel() {
         actionPanelItem = activeList?.selectedItem
-        let sections = sections(for: actionPanelItem)
+        let sections = gridActionSections ?? sections(for: actionPanelItem)
         guard !sections.isEmpty else { return }
         let height = actionList.show(sections)
         actionPanel.setFrame(ActionPanelWindow.frame(in: panel.frame, height: height), display: false)
