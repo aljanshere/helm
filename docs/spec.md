@@ -353,7 +353,10 @@ The footer is two floating glass pills, not a bar. The footer area is 44 high, a
 | Radius | 18 |
 | Anchor | Its bottom-right corner sits 8 points inside the launcher panel's bottom-right corner [V live] |
 | Search field | Height 40, padding 16, placeholder "Search for actions…"; "Search…" inside a submenu [V]; it sits at the bottom of the panel, under a 1-point hairline; the field is 350x40 and its bottom edge is the visible panel's bottom edge [V, measured live 2026-11-18] |
-| Row height | 36, title on the left, shortcut keycaps on the right |
+| Row height | 36, a 16-point symbol on the left (`ActionIcons`, by action id, in the title color or red for a destructive action), the title 24 points from the row's left edge, shortcut keycaps on the right; while any shown row has a symbol, every title keeps that column |
+| Section title | 24 high (6 above the 11-point title, 6 below), so the first row starts 32 points below the panel's top |
+| Rows | Rows span the panel less 8 points each side; the scroller is always the overlay kind, so it never takes a column from the rows |
+| Surface | The popover tint of `PanelSurface`, a lighter fill than the launcher's, with the 1-point edge |
 | Destructive actions | Red title, confirmation alert before running |
 | Filtering | Fuzzy; while filtering, sections flatten into one list without titles |
 | Close | Esc clears its search first, then pops a submenu, then closes; a click outside, a resize, or deactivation closes it |
