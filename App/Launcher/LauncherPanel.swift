@@ -36,6 +36,7 @@ final class LauncherPanel: NSPanel {
         alphaValue = 0
         ignoresMouseEvents = true
         contentView = PanelSurface(cornerRadius: Tokens.windowRadius, content: surface)
+        watchCommandKey()
     }
 
     /// The caret is the text color, not the system accent color.
@@ -66,12 +67,22 @@ final class LauncherPanel: NSPanel {
         if event.type == .keyDown {
             let editor = firstResponder as? NSTextView
             markedRangeAtKeyDown = editor?.hasMarkedText() == true ? editor?.markedRange() : nil
-            holdCommand(alone: false)
-        }
-        if event.type == .flagsChanged {
-            holdCommand(alone: event.modifierFlags.intersection([.shift, .control, .option, .command]) == .command)
         }
         super.sendEvent(event)
+    }
+
+    /// Watches keys before AppKit routes them, because a ⌘ chord a key equivalent or the menu takes never reaches
+    /// `sendEvent`.
+    private func watchCommandKey() {
+        NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [weak self] event in
+            let flags = event.modifierFlags.intersection([.shift, .control, .option, .command])
+            let alone = event.type == .flagsChanged && flags == .command
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.holdCommand(alone: alone && self.isKeyWindow)
+            }
+            return event
+        }
     }
 
     /// ⌘ held alone for 0.25 s shows the ⌘1 to ⌘9 numbers. A chord such as ⌘K or ⌘↵ presses its key well inside
