@@ -219,15 +219,7 @@ extension AIChatWindowController {
         modelPicker.animates = false
         split.view.layoutSubtreeIfNeeded()
         let button = chatSettings.modelButton
-        // The popover centers on its anchor, so the anchor moves left until the popover's right edge fits the window.
-        // NSPopover shows nothing for an anchor outside its view, so the anchor lives in the window's content view.
-        let content = split.view
-        let frame = button.convert(button.bounds, to: content)
-        // The popover's window adds about 13 pt of shadow on each side of its content.
-        let half = picker.view.fittingSize.width / 2 + 20
-        let anchorX = min(frame.midX, content.bounds.maxX - half)
-        let anchor = NSRect(x: anchorX - 1, y: frame.minY, width: 2, height: frame.height)
-        modelPicker.show(relativeTo: anchor, of: content, preferredEdge: content.isFlipped ? .maxY : .minY)
+        modelPicker.show(relativeTo: button.bounds, of: button, preferredEdge: button.isFlipped ? .maxY : .minY)
         log.notice("ai.model_picker.shown models=\(AIModelChoice.all(self.providers).count)")
     }
 
