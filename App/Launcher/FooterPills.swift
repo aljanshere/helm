@@ -327,7 +327,7 @@ private final class FooterTooltip {
     private func present(over buttonRect: NSRect, in parent: NSWindow) {
         let anchor = parent.convertToScreen(buttonRect)
         window.setFrame(NSRect(
-            x: (anchor.midX - size.width / 2).rounded(), y: anchor.maxY + Tokens.pillPadding + Self.gap,
+            x: (anchor.midX - size.width / 2).rounded(.down), y: anchor.maxY + Tokens.pillPadding + Self.gap,
             width: size.width, height: size.height
         ), display: true)
         window.alphaValue = 0
@@ -352,13 +352,13 @@ final class Keycap: NSView {
         keys.description.split(separator: "+").map { Keycap(glyphs[String($0)] ?? $0.uppercased()) }
     }
 
+    private let label: NSTextField
+
     init(_ key: String) {
+        label = NSTextField(labelWithAttributedString: NSAttributedString(string: key, attributes: Tokens.keycapText))
         super.init(frame: .zero)
         wantsLayer = true
         layer?.cornerRadius = 4
-        let label = NSTextField(
-            labelWithAttributedString: NSAttributedString(string: key, attributes: Tokens.keycapText)
-        )
         label.translatesAutoresizingMaskIntoConstraints = false
         label.setContentCompressionResistancePriority(.required, for: .horizontal)
         addSubview(label)
@@ -377,9 +377,14 @@ final class Keycap: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    /// A tooltip's keycaps are filled and have no border.
+    /// A tooltip's keycaps are filled, have no border, and draw their glyph in the primary text color.
     var isFilled = false {
-        didSet { needsDisplay = true }
+        didSet {
+            var text = Tokens.keycapText
+            text[.foregroundColor] = isFilled ? Tokens.textPrimary : Tokens.textSecondary
+            label.attributedStringValue = NSAttributedString(string: label.stringValue, attributes: text)
+            needsDisplay = true
+        }
     }
 
     override var wantsUpdateLayer: Bool { true }
