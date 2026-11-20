@@ -27,6 +27,13 @@ final class ActionPanelWindow: NSPanel {
         title = "Actions"
     }
 
+    /// The caret is the text color, not the system accent color.
+    override func fieldEditor(_ createFlag: Bool, for object: Any?) -> NSText? {
+        let editor = super.fieldEditor(createFlag, for: object)
+        (editor as? NSTextView)?.insertionPointColor = Tokens.textPrimary
+        return editor
+    }
+
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 

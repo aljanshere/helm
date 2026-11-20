@@ -8,13 +8,14 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
     private static let rowHeight: CGFloat = 36
     private static let rowRadius: CGFloat = 8
     private static let separatorHeight: CGFloat = 17
+    private static let sectionHeight: CGFloat = 24
 
     var onRun: (Action) -> Void = { _ in }
     var onClose: () -> Void = {}
 
     private let field = InputField()
     private let list = NSStackView()
-    private let scroll = NSScrollView()
+    private let scroll = OverlayScrollView()
     private let hairline = NSBox()
     private var stack: [[ActionSection]] = []
     private var rows: [ActionRowView] = []
@@ -70,7 +71,7 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
             field.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -Self.fieldPadding),
             field.centerYAnchor.constraint(equalTo: surface.bottomAnchor, constant: -Self.fieldHeight / 2)
         ])
-        view = PanelSurface(cornerRadius: ActionPanelWindow.cornerRadius, content: surface)
+        view = PanelSurface(cornerRadius: ActionPanelWindow.cornerRadius, content: surface, popover: true)
     }
 
     private func configureField() {
@@ -181,16 +182,18 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
         list.arrangedSubviews.forEach { $0.removeFromSuperview() }
         rows = []
         var height = Tokens.listPadding * 2
+        // One row's icon indents every title, so the titles stay in one column.
+        let hasIcons = visible.contains { $0.actions.contains { ActionIcons.symbol(for: $0.id) != nil } }
         for (index, section) in visible.enumerated() {
             if let title = section.title {
-                add(SectionTitle(title), height: Tokens.sectionHeaderHeight)
-                height += Tokens.sectionHeaderHeight
+                add(SectionTitle(title), height: Self.sectionHeight)
+                height += Self.sectionHeight
             } else if index > 0 {
                 add(Separator(), height: Self.separatorHeight)
                 height += Self.separatorHeight
             }
             for action in section.actions {
-                let row = ActionRowView(action)
+                let row = ActionRowView(action, hasIconColumn: hasIcons)
                 let rowIndex = rows.count
                 row.onClick = { [unowned self] in
                     select(rowIndex)
@@ -226,11 +229,23 @@ private final class FlippedView: NSView {
     override var isFlipped: Bool { true }
 }
 
+/// AppKit switches a scroll view to legacy scrollers while a mouse is attached, and a legacy scroller takes a column
+/// from the rows. The rows keep the panel's full width.
+private final class OverlayScrollView: NSScrollView {
+    override var scrollerStyle: NSScroller.Style {
+        get { .overlay }
+        set { _ = newValue }
+    }
+}
+
 private final class ActionRowView: NSView {
+    private static let iconSize: CGFloat = 16
+    private static let iconGap: CGFloat = 8
+
     let action: Action
     var onClick: () -> Void = {}
 
-    init(_ action: Action) {
+    init(_ action: Action, hasIconColumn: Bool) {
         self.action = action
         super.init(frame: .zero)
         wantsLayer = true
@@ -248,8 +263,23 @@ private final class ActionRowView: NSView {
             subview.translatesAutoresizingMaskIntoConstraints = false
             addSubview(subview)
         }
+        let titleInset = Tokens.rowPadding + (hasIconColumn ? Self.iconSize + Self.iconGap : 0)
+        if let symbol = ActionIcons.symbol(for: action.id),
+           let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) {
+            let icon = NSImageView(image: image)
+            icon.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
+            icon.contentTintColor = action.style == .destructive ? Tokens.red : Tokens.textPrimary
+            icon.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(icon)
+            NSLayoutConstraint.activate([
+                icon.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Tokens.rowPadding),
+                icon.centerYAnchor.constraint(equalTo: centerYAnchor),
+                icon.widthAnchor.constraint(equalToConstant: Self.iconSize),
+                icon.heightAnchor.constraint(equalToConstant: Self.iconSize)
+            ])
+        }
         NSLayoutConstraint.activate([
-            title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Tokens.rowPadding),
+            title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: titleInset),
             title.centerYAnchor.constraint(equalTo: centerYAnchor),
             keys.leadingAnchor.constraint(greaterThanOrEqualTo: title.trailingAnchor, constant: Tokens.rowIconGap),
             keys.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Tokens.rowPadding),
@@ -293,7 +323,7 @@ private final class SectionTitle: NSView {
         addSubview(label)
         NSLayoutConstraint.activate([
             label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Tokens.rowPadding),
-            label.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Tokens.sectionGapBelow)
+            label.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -6)
         ])
     }
 
