@@ -17,8 +17,14 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
     private let list = NSStackView()
     private let scroll = OverlayScrollView()
     private let hairline = NSBox()
-    /// Each level of sections, with the id of the row that opened it.
-    private var stack: [(sections: [ActionSection], openedBy: String?)] = []
+    /// One level of sections, with the search text and the submenu row it had when a submenu opened from it.
+    private struct Level {
+        let sections: [ActionSection]
+        var query = ""
+        var openedRow: String?
+    }
+
+    private var stack: [Level] = []
     private var rows: [ActionRowView] = []
     private var selection = 0
     private var editor: NSView?
@@ -106,7 +112,7 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
 
     func show(_ sections: [ActionSection]) -> CGFloat {
         closeEditor()
-        stack = [(sections, nil)]
+        stack = [Level(sections: sections)]
         setPlaceholder("Search for actions…")
         field.stringValue = ""
         view.window?.makeFirstResponder(field)
@@ -160,10 +166,11 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
                 field.stringValue = ""
                 refilter()
             } else if stack.count > 1 {
-                let opener = stack.removeLast().openedBy
+                stack.removeLast()
                 setPlaceholder(stack.count > 1 ? "Search…" : "Search for actions…")
+                field.stringValue = stack[stack.count - 1].query
                 refilter()
-                if let row = rows.firstIndex(where: { $0.action.id == opener }) { select(row) }
+                if let row = rows.firstIndex(where: { $0.action.id == stack.last?.openedRow }) { select(row) }
             } else {
                 onClose()
             }
@@ -183,7 +190,9 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
             onRun(action)
             return
         }
-        stack.append((sections, action.id))
+        stack[stack.count - 1].query = field.stringValue
+        stack[stack.count - 1].openedRow = action.id
+        stack.append(Level(sections: sections))
         field.stringValue = ""
         setPlaceholder("Search…")
         refilter()
