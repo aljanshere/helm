@@ -11,8 +11,8 @@ public extension KeymapContext {
     }
 }
 
-/// The action panel's view stack (ActionPanel.tsx + commands.ts): `root`, `browse`, `recently-deleted`, or an
-/// `actionMenu` submenu id.
+/// The action panel's view stack (ActionPanel.tsx + commands.ts): `root`, `browse`, `recently-deleted`, `settings`, or
+/// an `actionMenu` submenu id.
 @MainActor @Observable
 public final class ActionPanelModel {
     public private(set) var stack: [String] = []
@@ -83,12 +83,17 @@ public struct ActionPanelView: View {
 
     let model: ActionPanelModel
     let store: NoteStore
+    let settings: NotesCore.Settings
     /// The content's natural height; the window caps it at `maxHeight`.
     let onHeightChange: (CGFloat) -> Void
 
-    public init(model: ActionPanelModel, store: NoteStore, onHeightChange: @escaping (CGFloat) -> Void) {
+    public init(
+        model: ActionPanelModel, store: NoteStore, settings: NotesCore.Settings,
+        onHeightChange: @escaping (CGFloat) -> Void
+    ) {
         self.model = model
         self.store = store
+        self.settings = settings
         self.onHeightChange = onHeightChange
     }
 
@@ -123,6 +128,8 @@ public struct ActionPanelView: View {
             BrowseView(store: store, model: model, onHeightChange: onHeightChange)
         case "recently-deleted":
             RecentlyDeletedView(store: store, model: model, onHeightChange: onHeightChange)
+        case "settings":
+            SettingsView(settings: settings, onClose: model.onClose, onHeightChange: onHeightChange)
         default:
             let menu = actionMenu(top, context)
             let actions = menu.sections.flatMap(\.actions)

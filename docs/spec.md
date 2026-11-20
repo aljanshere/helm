@@ -294,6 +294,8 @@ The app is `LSUIElement`, so it starts with the `.accessory` activation policy. 
 
 Every Helm panel (launcher, ⌘K, confirm alert, Notes and its ⌘K) sits on one `PanelSurface`: `NSVisualEffectView` with `material = .popover`, `blendingMode = .behindWindow`, and `state = .active`, under a tint of black at 35% in dark mode and white at 60% in light mode, with the 26-point continuous corner (18 for ⌘K). The window frame draws the 1-point edge, and the system draws the shadow.
 
+The Notes actions panel floats over the notes window, which has the same surface, so on that surface alone it would melt into the window. Its `PanelSurface` is the popover kind: a tint of white at 6% in dark mode and 85% in light mode, so it reads lighter than the window, a 1-point inner edge of white at 14% (black at 12% in light mode), and a rounded `maskImage`, so the window server shapes the system shadow to the corners instead of the rectangle.
+
 The target backdrop reads 8 darker than `.headerView` over black, 5 darker over grey, and 1 lighter over white [V for Notes], and about 10 darker over a dark desktop [V, the launcher on Aljan's Mac, 2026-11-19]. Measured side by side in helm-vm in dark mode, the surface lands within 3 of that target over black, grey, white, and a dark desktop, where `.headerView` was 9 off. Light mode has no target sample, so its tint keeps the light look within 9 of `.headerView` [V helm-vm, 2026-11-19]. Footer pills use `NSGlassEffectView`. When the panel is not key, the pills drop their glass and the pill content drops to 40% opacity.
 
 ### Layout
@@ -631,6 +633,8 @@ Layout, top to bottom:
 - **Unfocused**, the window keeps only the title, the text, and the count. The traffic lights, the top pill, the format bar, and its toggle hide, and the title drops to 60% opacity. The format bar comes back with the focus when it was on.
 
 The actions panel and Browse Notes open as a child window 320 points × zoom wide, centered on the notes window, with the top edge 88 points below the window's top, under the title row. The panel stays 8 points above the window's bottom, and its list scrolls when the window is shorter. It never gets shorter than its search field and five rows (240 points × zoom): in a window too short for that, it hangs below the window, and in a narrower window it overhangs the sides. It always stays 8 points inside the screen's visible frame: near the screen's bottom it moves up over the window's title row, so the search field and every row stay on screen. While the panel has the keyboard, the notes window still draws as key, so its traffic lights stay colored. The actions panel's search field reads "Search for actions…". Browse Notes has a "Search for notes…" field, and the selected row shows pin and delete buttons.
+
+Notes Settings ("Open Notes Settings" in ⌘K, or ⌘,) opens as a view of the same panel, with the same width, placement, and screen clamp, never as a sheet. It shows a "Settings" title with a close button (×) at its top right, then the Escape Key Loses Focus toggle and the Zoom level. The close button, Esc, and a click outside close it, and the note takes the keyboard back.
 
 ### Calculator
 
