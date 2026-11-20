@@ -17,7 +17,7 @@ extension PanelController {
             emptyState.bottomAnchor.constraint(equalTo: surface.bottomAnchor),
             results.topAnchor.constraint(equalTo: header.bottomAnchor),
             results.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: Tokens.listPadding),
-            results.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -Tokens.listPadding),
+            results.trailingAnchor.constraint(equalTo: surface.trailingAnchor),
             results.bottomAnchor.constraint(equalTo: surface.bottomAnchor),
             footer.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -Tokens.footerInset),
             footer.bottomAnchor.constraint(equalTo: surface.bottomAnchor, constant: -Tokens.footerInset),

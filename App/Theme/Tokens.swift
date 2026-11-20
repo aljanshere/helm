@@ -36,9 +36,11 @@ enum Tokens {
 
     static let listPadding: CGFloat = 8
     static let rowHeight: CGFloat = 38
-    static let rowRadius: CGFloat = 12
+    static let rowRadius: CGFloat = 10
     static let rowPadding: CGFloat = 8
     static let rowIconSize: CGFloat = 22
+    /// An app icon's artwork fills about 80 % of its image, so 27 shows it at the 22 of a command tile.
+    static let fileIconSize: CGFloat = 27
     static let rowIconGap: CGFloat = 12
     static let sectionGapAbove: CGFloat = 12
     static let sectionTitleHeight: CGFloat = 12
