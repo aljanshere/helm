@@ -320,7 +320,7 @@ The target backdrop reads 8 darker than `.headerView` over black, 5 darker over 
 | Alias badge | Height 18, minimum width 18, padding 6, radius 6, `surfaceToken` fill, Inter 13 `textSecondary`; a space shows as "␣" |
 | Hotkey keycaps | Shown on the selected row only; height 18, minimum width 18, font 10, padding 0 by 4, gap 2, 1-point inset border in `borderToken` |
 | Type label | Right side, padding-left 16, Inter 13 `textSecondary`: "Application", "Command", or "Quicklink" |
-| Hover | `selection5` fill on the one row under the pointer; it follows the pointer through a scroll, and fades back over 70 ms when the pointer leaves. An arrow key, new rows, or the panel hiding clear it |
+| Hover | `selection5` fill on the one row under the pointer, never on a row behind a footer pill; it follows the pointer through a scroll, and fades back over 70 ms when the pointer leaves. An arrow key, new rows, or the panel hiding clear it |
 | Selection | `selection10` fill |
 | Disabled row | 30% opacity |
 | Section header | 12 high, 12 above (none above the first one, so the list starts 8 below the search bar), 8 below, Inter 11 `textSecondary` |
