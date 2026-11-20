@@ -40,7 +40,9 @@ private struct FieldBoxFrame<Field: View>: View {
             if isSearch {
                 Image(systemName: "magnifyingglass").foregroundStyle(Color(nsColor: Tokens.textSecondary))
             }
+            // In a sidebar the field draws its own rounded bezel inside the box unless it is told to be plain.
             field
+                .textFieldStyle(.plain)
                 .focused($isFocused)
                 .focusEffectDisabled()
         }
