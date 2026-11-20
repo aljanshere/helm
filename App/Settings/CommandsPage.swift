@@ -34,7 +34,7 @@ struct CommandsPage: View {
             Table(rows) {
                 TableColumn("Name") { row in
                     HStack(spacing: 8) {
-                        Image(nsImage: icon(for: row.item))
+                        Image(nsImage: row.item.icon.image)
                             .resizable()
                             .frame(width: 18, height: 18)
                         Text(row.item.title)
@@ -107,14 +107,6 @@ struct CommandsPage: View {
         Binding(get: { preferences[item]?.fallbackOrder != nil }, set: { isOn in
             preferences = setFallback(isOn, item)
         })
-    }
-
-    private func icon(for item: RootItem) -> NSImage {
-        switch item.icon {
-        case .file(let url): NSWorkspace.shared.icon(forFile: url.path)
-        case .symbol(let name): NSImage(systemSymbolName: name, accessibilityDescription: nil) ?? NSImage()
-        case .tile(let symbol, let color): TileIcon.image(symbol: symbol, color: color)
-        }
     }
 }
 

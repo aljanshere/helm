@@ -16,11 +16,17 @@ enum TileIcon {
         let glyph = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
             .withSymbolConfiguration(configuration)
         let fill = switch color {
+        case .gray: Tokens.tileGray
         case .red: Tokens.red
+        case .pink: Tokens.tilePink
+        case .blue: Tokens.tileBlue
+        case .orange: Tokens.tileOrange
         }
         let image = NSImage(size: size, flipped: false) { rect in
-            fill.setFill()
-            NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
+            let bottom = fill.usingColorSpace(.sRGB) ?? fill
+            let top = bottom.blended(withFraction: 0.15, of: .white) ?? bottom
+            NSGradient(starting: top, ending: bottom)?
+                .draw(in: NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius), angle: -90)
             if let glyph {
                 let origin = NSPoint(x: rect.midX - glyph.size.width / 2, y: rect.midY - glyph.size.height / 2)
                 glyph.draw(in: NSRect(origin: origin, size: glyph.size))
@@ -29,5 +35,16 @@ enum TileIcon {
         }
         cache[key] = image
         return image
+    }
+}
+
+extension HelmCore.IconRef {
+    /// The icon drawn at once, for SwiftUI views; root search rows load file icons off the main thread instead.
+    @MainActor var image: NSImage {
+        switch self {
+        case .file(let url): NSWorkspace.shared.icon(forFile: url.path)
+        case .symbol(let name): NSImage(systemSymbolName: name, accessibilityDescription: nil) ?? NSImage()
+        case .tile(let symbol, let color): TileIcon.image(symbol: symbol, color: color)
+        }
     }
 }

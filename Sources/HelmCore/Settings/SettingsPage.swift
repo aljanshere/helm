@@ -8,10 +8,10 @@ public enum SettingsPage: String, CaseIterable, Sendable {
     /// The page titles end in "Settings", so a query such as "ai" or "clipboard" keeps the feature's own command
     /// on top as an exact title match.
     public static let table = [
-        Command(id: openID, title: "Settings", subtitle: "Helm", icon: .symbol("gearshape"), keywords: ["preferences"])
+        Command(id: openID, title: "Settings", subtitle: "Helm", icon: general.icon, keywords: ["preferences"])
     ] + allCases.map { page in
         Command(
-            id: page.id, title: "\(page.title) Settings", subtitle: "Helm", icon: .symbol(page.symbol),
+            id: page.id, title: "\(page.title) Settings", subtitle: "Helm", icon: page.icon,
             keywords: page.keywords
         )
     }
@@ -35,15 +35,17 @@ public enum SettingsPage: String, CaseIterable, Sendable {
         }
     }
 
-    public var symbol: String {
+    /// The page's tile, shared by its sidebar row and its root search command. Helm's own pages are gray, and each
+    /// feature page has its feature's color.
+    public var icon: IconRef {
         switch self {
-        case .general: "gearshape"
-        case .commands: "command"
-        case .hyperKey: "capslock"
-        case .permissions: "lock.shield"
-        case .aiChat: "sparkles"
-        case .clipboard: "doc.on.clipboard"
-        case .snippets: "text.quote"
+        case .general: .tile(symbol: "gearshape.fill", color: .gray)
+        case .commands: .tile(symbol: "command", color: .gray)
+        case .hyperKey: .tile(symbol: "capslock.fill", color: .gray)
+        case .permissions: .tile(symbol: "lock.shield.fill", color: .gray)
+        case .aiChat: .tile(symbol: "sparkles", color: .pink)
+        case .clipboard: .tile(symbol: "doc.on.clipboard.fill", color: .blue)
+        case .snippets: .tile(symbol: "text.quote", color: .orange)
         }
     }
 

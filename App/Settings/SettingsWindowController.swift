@@ -104,11 +104,7 @@ private struct SettingsView: View {
             Label {
                 Text(page.title)
             } icon: {
-                Image(systemName: page.symbol)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.white)
-                    .frame(width: 22, height: 22)
-                    .background(Color(white: 0.32), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                Image(nsImage: page.icon.image)
             }
             .frame(minHeight: 32)
             .accessibilityIdentifier("helm.settings.page.\(page.rawValue)")
