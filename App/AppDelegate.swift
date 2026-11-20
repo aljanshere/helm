@@ -9,7 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let appLog = Logger(subsystem: "com.aljan.helm", category: "app")
     private let perfLog = Logger(subsystem: "com.aljan.helm", category: "perf")
     let policy = ActivationPolicy()
-    private let statusItem = StatusItemController()
+    let statusItem = StatusItemController()
     private(set) var panelController: PanelController?
     private(set) var notes: NotesController?
     private(set) var hotkeyCenter: HotkeyCenter?
@@ -79,6 +79,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.settings = settings
         panelController?.onNotesCommand = { [unowned self] in notes?.run($0) }
         panelController?.onOpenSettings = { [unowned self] in openSettings($0) }
+        panelController?.aiChat = { [unowned self] in aiChat() }
         // A crash leaves the mapping set, so every launch puts it back in line with the setting.
         hyperKey.apply(enabled: settings.value(.hyperKeyEnabled), includeShift: settings.value(.hyperKeyIncludeShift))
         startKeywordMonitor(snippets, settings: settings)
@@ -309,20 +310,6 @@ extension AppDelegate {
         }
     }
 
-    private func makeGeneralPage(_ settings: SettingsStore) -> GeneralPage {
-        GeneralPage(
-            setHotkey: { [unowned self] combo in save(hotkey: combo) },
-            setShowMenuBarIcon: { [unowned self] isOn in
-                save(isOn, for: .showMenuBarIcon)
-                statusItem.isShown = isOn
-            },
-            setPopToRootTimeout: { [unowned self] seconds in save(seconds, for: .popToRootTimeout) },
-            hotkey: hotkeyCenter?.current,
-            showMenuBarIcon: settings.value(.showMenuBarIcon),
-            popToRootTimeout: settings.value(.popToRootTimeout)
-        )
-    }
-
     private func makeHyperKeyPage(_ settings: SettingsStore) -> HyperKeyPage {
         HyperKeyPage(
             setEnabled: { [unowned self] isOn, includeShift in
@@ -355,7 +342,15 @@ extension AppDelegate {
     }
 
     @objc func openAIChat(_ sender: Any?) {
-        guard let chats, let settings, let keychain else { return }
+        guard let controller = aiChat() else { return }
+        policy.update { $0.open("aiChat") }
+        let request = sender as? AIChatRequest
+        controller.show(sending: request?.query, chat: request?.chat, keyDown: request?.keyDown)
+    }
+
+    /// The one chat controller, shared with Quick AI, so a chat and its streaming reply move to the window intact.
+    func aiChat() -> AIChatWindowController? {
+        guard let chats, let settings, let keychain else { return nil }
         let controller = aiChatWindow ?? AIChatWindowController(
             repository: chats, settings: settings, keychain: keychain,
             environment: .init(ProcessInfo.processInfo.environment)
@@ -364,8 +359,7 @@ extension AppDelegate {
             policy.update { $0.close("aiChat") }
         }
         aiChatWindow = controller
-        policy.update { $0.open("aiChat") }
-        controller.show(sending: (sender as? AIChatRequest)?.query, keyDown: (sender as? AIChatRequest)?.keyDown)
+        return controller
     }
 
     private func makeAIPage() -> AIPage? {
