@@ -1,4 +1,5 @@
 import AppKit
+import HelmCore
 
 extension PanelController {
     func makeSurface() {
@@ -27,5 +28,10 @@ extension PanelController {
             screenPill.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: Tokens.footerInset),
             screenPill.bottomAnchor.constraint(equalTo: surface.bottomAnchor, constant: -Tokens.footerInset)
         ])
+        // A form's pill shows ⌘↵, so a click runs what the pill's keys run.
+        footer.onPrimary = { [unowned self] in
+            if let shortcut = ShortcutTable.shortcut(for: footer.primaryKeys) { _ = handle(shortcut) }
+        }
+        footer.onActions = { [unowned self] in _ = handle(.toggleActionPanel) }
     }
 }

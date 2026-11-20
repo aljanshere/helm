@@ -16,6 +16,8 @@ final class FooterPills: NSView {
         primaryCaps.spacing = Tokens.buttonTitlePadding
         let primaryButton = Self.button([title, primaryCaps])
         let actionsButton = Self.button([actions] + Keycap.caps(for: ShortcutTable.keys(for: .toggleActionPanel)))
+        primaryButton.onClick = { [unowned self] in onPrimary() }
+        actionsButton.onClick = { [unowned self] in onActions() }
         let content = NSStackView(views: [primaryButton, actionsButton])
         content.spacing = 0
         content.edgeInsets = NSEdgeInsets(
@@ -40,6 +42,9 @@ final class FooterPills: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
+    var onPrimary: () -> Void = {}
+    var onActions: () -> Void = {}
+
     var primaryTitle: String? {
         didSet {
             // Most keystrokes keep an app selected, and resetting the same title relayouts the glass for nothing.
@@ -57,14 +62,57 @@ final class FooterPills: NSView {
         }
     }
 
-    private static func button(_ views: [NSView]) -> NSStackView {
-        let button = NSStackView(views: views)
-        button.spacing = Tokens.buttonTitlePadding
-        button.setCustomSpacing(Tokens.buttonTitlePadding * 2, after: views[0])
-        button.edgeInsets = NSEdgeInsets(
+    private static func button(_ views: [NSView]) -> PillButton {
+        let stack = NSStackView(views: views)
+        stack.spacing = Tokens.buttonTitlePadding
+        stack.setCustomSpacing(Tokens.buttonTitlePadding * 2, after: views[0])
+        stack.edgeInsets = NSEdgeInsets(
             top: 0, left: Tokens.buttonPadding + Tokens.buttonTitlePadding, bottom: 0, right: Tokens.buttonPadding
         )
-        return button
+        return PillButton(content: stack)
+    }
+}
+
+/// Half of the footer pill. Being an `NSControl` keeps a press on it from moving the panel.
+private final class PillButton: NSControl {
+    var onClick: () -> Void = {}
+    private var isPressed = false
+
+    init(content: NSView) {
+        super.init(frame: .zero)
+        content.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(content)
+        NSLayoutConstraint.activate([
+            content.topAnchor.constraint(equalTo: topAnchor),
+            content.bottomAnchor.constraint(equalTo: bottomAnchor),
+            content.leadingAnchor.constraint(equalTo: leadingAnchor),
+            content.trailingAnchor.constraint(equalTo: trailingAnchor)
+        ])
+        setAccessibilityElement(false)
+    }
+
+    /// A control with no cell lists no children, which would hide labels such as `helm.footer.actions`.
+    override func accessibilityChildren() -> [Any]? {
+        NSAccessibility.unignoredChildren(from: subviews)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    /// The whole pill takes the press, not the label under the pointer.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        frame.contains(point) ? self : nil
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        isPressed = true
+    }
+
+    /// Runs on release inside, as a button does.
+    override func mouseUp(with event: NSEvent) {
+        defer { isPressed = false }
+        guard isPressed, bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
+        onClick()
     }
 }
 
