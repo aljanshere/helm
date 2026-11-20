@@ -193,12 +193,13 @@ extension PanelController {
         screenPill.isHidden = !toast.isHidden || !isPushed
     }
 
-    /// A fallback row gets the query as its argument, so it shows no argument fields.
+    /// A fallback row gets the query as its argument, and the compact panel shows no rows, so neither shows argument
+    /// fields.
     func selectionChanged() {
         let item = activeList?.selectedItem
         quickLook.close(unlessPreviewing: item)
         let isFallback = navigation.top == nil && item.map { fallbackIDs.contains($0.id) } == true
-        header.showArguments(isFallback ? [] : item?.arguments ?? [], for: item)
+        header.showArguments(isFallback || isCompact ? [] : item?.arguments ?? [], for: item)
         updateFooter()
     }
 

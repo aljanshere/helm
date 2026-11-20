@@ -12,8 +12,9 @@ extension PanelController {
     /// The opening frame at `PanelSize`'s height, with the full panel's top-left corner.
     func sizedOpeningFrame(on screen: NSScreen) -> CGRect {
         listRevealed = false
-        showFavorites(in: panelSize)
-        return PanelFrame.resized(openingFrame(on: screen), to: panelSize, visible: screen.visibleFrame)
+        let size = panelSize
+        apply(size)
+        return PanelFrame.resized(openingFrame(on: screen), to: size, visible: screen.visibleFrame)
     }
 
     /// Grows or shrinks the shown panel to `PanelSize`, keeping its top-left corner. A query ends a revealed list,
@@ -21,12 +22,16 @@ extension PanelController {
     func updatePanelSize() {
         if !header.field.stringValue.isEmpty { listRevealed = false }
         let size = panelSize
-        showFavorites(in: size)
+        apply(size)
         guard panel.isVisible, panel.frame.height != size.height, let visible = panel.screen?.visibleFrame else {
             return
         }
         panel.setFrame(PanelFrame.resized(panel.frame, to: size, visible: visible), display: true)
+        // The selected row's argument fields show only in the full panel.
+        selectionChanged()
     }
+
+    var isCompact: Bool { panelSize == .compact }
 
     /// The compact panel shows no rows: ↑ or ↓ reveals the list with its first row selected, and ⌘K does nothing.
     func handleInCompactPanel(_ shortcut: Shortcut) -> Bool {
@@ -39,6 +44,14 @@ extension PanelController {
         default: return false
         }
         return true
+    }
+
+    /// The compact panel shows no rows, so ↵ and a reveal start from the top row and no argument fields show.
+    private func apply(_ size: PanelSize) {
+        showFavorites(in: size)
+        guard size == .compact else { return }
+        results.selectTopRow()
+        selectionChanged()
     }
 
     private func showFavorites(in size: PanelSize) {

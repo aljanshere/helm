@@ -300,6 +300,12 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
 }
 
 extension ResultsTableView {
+    /// Selects the top row, which the selection then follows as the rows change.
+    func selectTopRow() {
+        select(rows.firstIndex { $0.item != nil })
+        selection.userMoved(to: nil)
+    }
+
     /// The rows ⌘1 to ⌘9 run: the first nine results, counted from the top of the list, headers skipped.
     private var numberedRows: [Int] {
         Array(rows.indices.lazy.filter { self.rows[$0].item != nil }.prefix(9))

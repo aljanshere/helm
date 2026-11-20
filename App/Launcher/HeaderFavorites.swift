@@ -41,7 +41,8 @@ final class HeaderFavorites: NSStackView {
             button.tag = index
             addArrangedSubview(button)
         }
-        let rest = items.dropFirst(shown.count).map(\.title)
+        // ⌘1 to ⌘9 reach the first nine rows, which are the favorites.
+        let rest = items.enumerated().dropFirst(shown.count).map { $1.title + ($0 < 9 ? " ⌘\($0 + 1)" : "") }
         if !rest.isEmpty {
             let ellipsis = NSImage(systemSymbolName: "ellipsis", accessibilityDescription: nil)
             let more = Self.button(image: ellipsis, tooltip: rest.joined(separator: "\n"))
