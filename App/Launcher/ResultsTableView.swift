@@ -234,6 +234,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
 
     func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
         switch rows[row].item?.kind {
+        case nil where row == 0: Tokens.sectionHeaderHeight - Tokens.sectionGapAbove
         case nil: Tokens.sectionHeaderHeight
         case .calculator: CalculatorRowView.height
         case .color: ColorRowView.height
