@@ -14,11 +14,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var notes: NotesController?
     private(set) var hotkeyCenter: HotkeyCenter?
     private var settings: SettingsStore?
-    private var settingsWindow: SettingsWindowController?
+    var settingsWindow: SettingsWindowController?
     var onboardingWindow: OnboardingWindowController?
+    var appBeforeWindow: NSRunningApplication?
     private var chats: ChatRepository?
     private var keychain: KeychainStore?
-    private var aiChatWindow: AIChatWindowController?
+    var aiChatWindow: AIChatWindowController?
     private var appearanceObservation: NSKeyValueObservation?
     private var currency: CurrencyRatesRepository?
     private var currencyRefresh: Task<Void, Never>?
@@ -219,7 +220,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         } onClose: { [unowned self] in
             settingsWindow = nil
-            policy.update { $0.close("settings") }
+            windowClosed("settings")
             appLog.notice("settings.closed")
         }
     }
@@ -343,6 +344,7 @@ extension AppDelegate {
 
     @objc func openAIChat(_ sender: Any?) {
         guard let controller = aiChat() else { return }
+        rememberAppBeforeWindow()
         policy.update { $0.open("aiChat") }
         let request = sender as? AIChatRequest
         controller.show(sending: request?.query, chat: request?.chat, keyDown: request?.keyDown)
@@ -356,7 +358,7 @@ extension AppDelegate {
             environment: .init(ProcessInfo.processInfo.environment)
         ) { [unowned self] in
             aiChatWindow = nil
-            policy.update { $0.close("aiChat") }
+            windowClosed("aiChat")
         }
         aiChatWindow = controller
         return controller
