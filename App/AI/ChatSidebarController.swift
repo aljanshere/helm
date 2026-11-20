@@ -21,7 +21,16 @@ final class ChatSidebarController: NSViewController, NSTableViewDataSource, NSTa
         search.isBezeled = false
         search.drawsBackground = false
         search.setAccessibilityIdentifier("helm.ai.search")
-        let searchBox = FieldBox(search, radius: Tokens.fieldHeight / 2)
+        // Without a bezel the cell edits its text over its own magnifier, so the magnifier is a view beside it.
+        (search.cell as? NSSearchFieldCell)?.searchButtonCell = nil
+        search.focusRingType = .none
+        let magnifier = SymbolImageView()
+        magnifier.image = NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: nil)
+        magnifier.contentTintColor = Tokens.textSecondary
+        let row = NSStackView(views: [magnifier, search])
+        row.spacing = 6
+        row.edgeInsets = NSEdgeInsets(top: 0, left: 2, bottom: 0, right: 2)
+        let searchBox = FieldBox(row, radius: Tokens.fieldHeight / 2)
         table.addTableColumn(NSTableColumn(identifier: .init("chat")))
         table.headerView = nil
         table.style = .sourceList
