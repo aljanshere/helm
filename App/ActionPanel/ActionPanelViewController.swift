@@ -20,6 +20,12 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
     private var stack: [[ActionSection]] = []
     private var rows: [ActionRowView] = []
     private var selection = 0
+    /// The one row under the pointer, as in the root list: rows never track the pointer themselves.
+    private var hoveredRow: Int? {
+        didSet {
+            for (index, row) in rows.enumerated() { row.isHovered = index == hoveredRow }
+        }
+    }
     private var editor: NSView?
 
     override func loadView() {
@@ -44,6 +50,7 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
         scroll.scrollerStyle = .overlay
         scroll.autohidesScrollers = true
         scroll.automaticallyAdjustsContentInsets = false
+        trackPointer()
 
         hairline.boxType = .custom
         hairline.borderWidth = 0
@@ -72,6 +79,19 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
             field.centerYAnchor.constraint(equalTo: surface.bottomAnchor, constant: -Self.fieldHeight / 2)
         ])
         view = PanelSurface(cornerRadius: ActionPanelWindow.cornerRadius, content: surface, popover: true)
+    }
+
+    private func trackPointer() {
+        // The list stops at its ends instead of bouncing past them.
+        scroll.verticalScrollElasticity = .none
+        scroll.addTrackingArea(NSTrackingArea(
+            rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self
+        ))
+        scroll.contentView.postsBoundsChangedNotifications = true
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(contentScrolled), name: NSView.boundsDidChangeNotification,
+            object: scroll.contentView
+        )
     }
 
     private func configureField() {
@@ -159,8 +179,8 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
             return true
         }
         switch SearchHeader.shortcut(in: textView, for: selector) {
-        case .previousRow: select(selection - 1)
-        case .nextRow: select(selection + 1)
+        case .previousRow: moveSelection(by: -1)
+        case .nextRow: moveSelection(by: 1)
         case .primaryAction: if rows.indices.contains(selection) { run(rows[selection].action) }
         default: return false
         }
@@ -180,6 +200,7 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
 
     private func render(_ visible: [ActionSection]) -> CGFloat {
         list.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        hoveredRow = nil
         rows = []
         var height = Tokens.listPadding * 2
         // One row's icon indents every title, so the titles stay in one column.
@@ -218,6 +239,45 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
         ])
     }
 
+    /// An arrow press while the selection is scrolled out of view starts from the hovered or a visible row, as in the
+    /// root list, instead of scrolling back to the selection first.
+    private func moveSelection(by offset: Int) {
+        guard rows.indices.contains(selection) else { return }
+        let hovered = hoveredRow
+        // The key takes over from the pointer, so the hover goes before the selection scrolls under a still pointer.
+        hoveredRow = nil
+        let shown = scroll.documentVisibleRect
+        let frame = { (row: Int) in self.rows[row].convert(self.rows[row].bounds, to: self.scroll.documentView) }
+        let start = ListSelection.arrowStart(
+            selectionShows: shown.intersects(frame(selection)),
+            visible: rows.indices.filter { ListSelection.showsFully(frame($0), in: shown) }, hovered: hovered,
+            down: offset > 0
+        )
+        select(start ?? selection + offset)
+    }
+
+    override func mouseMoved(with event: NSEvent) { updateHover() }
+
+    override func mouseEntered(with event: NSEvent) { updateHover() }
+
+    override func mouseExited(with event: NSEvent) { hoveredRow = nil }
+
+    /// Wheel and momentum scrolls move the rows under a still pointer, so the hover follows them.
+    @objc private func contentScrolled() {
+        if hoveredRow != nil || NSApp.currentEvent?.type == .scrollWheel { updateHover() }
+    }
+
+    private func updateHover() {
+        guard let window = view.window, let document = scroll.documentView else { return }
+        let location = window.mouseLocationOutsideOfEventStream
+        guard let hit = window.contentView?.hitTest(location), hit.isDescendant(of: list) else {
+            hoveredRow = nil
+            return
+        }
+        let point = document.convert(location, from: nil)
+        hoveredRow = rows.firstIndex { $0.convert($0.bounds, to: document).contains(point) }
+    }
+
     private func select(_ index: Int) {
         guard !rows.isEmpty else { return }
         selection = min(max(index, 0), rows.count - 1)
@@ -237,120 +297,6 @@ private final class OverlayScrollView: NSScrollView {
     override var scrollerStyle: NSScroller.Style {
         get { .overlay }
         set { _ = newValue }
-    }
-}
-
-private final class ActionRowView: NSView {
-    private static let iconSize: CGFloat = 16
-    private static let iconGap: CGFloat = 8
-
-    let action: Action
-    var onClick: () -> Void = {}
-    private var symbolLayer: CALayer?
-
-    init(_ action: Action, hasIconColumn: Bool) {
-        self.action = action
-        super.init(frame: .zero)
-        wantsLayer = true
-        layer?.cornerRadius = 8
-        layer?.cornerCurve = .continuous
-        let title = NSTextField(
-            labelWithAttributedString: NSAttributedString(
-                string: action.title, attributes: action.style == .destructive ? Tokens.errorText : Tokens.bodyText
-            )
-        )
-        title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        let keys = NSStackView(views: action.shortcut.map(Keycap.caps(for:)) ?? [])
-        keys.spacing = 2
-        for subview in [title, keys] {
-            subview.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(subview)
-        }
-        let titleInset = Tokens.rowPadding + (hasIconColumn ? Self.iconSize + Self.iconGap : 0)
-        switch action.icon {
-        case .some(.symbol(let name)): addSymbol(name)
-        case .some(let icon): addIcon(icon)
-        case nil: if let name = ActionIcons.symbol(for: action.id) { addSymbol(name) }
-        }
-        NSLayoutConstraint.activate([
-            title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: titleInset),
-            title.centerYAnchor.constraint(equalTo: centerYAnchor),
-            keys.leadingAnchor.constraint(greaterThanOrEqualTo: title.trailingAnchor, constant: Tokens.rowIconGap),
-            keys.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Tokens.rowPadding),
-            keys.centerYAnchor.constraint(equalTo: centerYAnchor)
-        ])
-        setAccessibilityElement(true)
-        setAccessibilityRole(.row)
-        setAccessibilityLabel(action.title)
-        setAccessibilityIdentifier("helm.actionPanel.row")
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
-
-    /// The action's own icon, such as the app a paste goes to.
-    private func addIcon(_ icon: HelmCore.IconRef) {
-        let view = NSImageView(image: Self.image(for: icon))
-        view.imageScaling = .scaleProportionallyUpOrDown
-        // The row's label already names the app.
-        view.cell?.setAccessibilityElement(false)
-        view.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(view)
-        NSLayoutConstraint.activate([
-            view.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Tokens.rowPadding),
-            view.centerYAnchor.constraint(equalTo: centerYAnchor),
-            view.widthAnchor.constraint(equalToConstant: Self.iconSize),
-            view.heightAnchor.constraint(equalToConstant: Self.iconSize)
-        ])
-    }
-
-    /// A symbol in the title's color, drawn as a masked layer: an image view per row made each ⌘K open about 4 ms
-    /// slower (PR #32).
-    private func addSymbol(_ name: String) {
-        guard let image = ActionIcons.bitmap(for: name) else { return }
-        let mask = CALayer()
-        mask.contents = image
-        mask.contentsGravity = .center
-        mask.contentsScale = ActionIcons.bitmapScale
-        let icon = CALayer()
-        icon.mask = mask
-        layer?.addSublayer(icon)
-        symbolLayer = icon
-    }
-
-    override func layout() {
-        super.layout()
-        let box = CGRect(
-            x: Tokens.rowPadding, y: (bounds.height - Self.iconSize) / 2, width: Self.iconSize, height: Self.iconSize
-        )
-        symbolLayer?.frame = box
-        symbolLayer?.mask?.frame = CGRect(origin: .zero, size: box.size)
-    }
-
-    private static func image(for icon: HelmCore.IconRef) -> NSImage {
-        switch icon {
-        case .file(let url): NSWorkspace.shared.icon(forFile: url.path)
-        case .symbol(let name): NSImage(systemSymbolName: name, accessibilityDescription: nil) ?? NSImage()
-        case .tile(let symbol, let group): TileIcon.image(symbol: symbol, group: group)
-        }
-    }
-
-    var isSelected = false {
-        didSet {
-            setAccessibilitySelected(isSelected)
-            needsDisplay = true
-        }
-    }
-
-    override var wantsUpdateLayer: Bool { true }
-
-    override func updateLayer() {
-        layer?.backgroundColor = isSelected ? Tokens.selection10.cgColor : nil
-        symbolLayer?.backgroundColor = (action.style == .destructive ? Tokens.red : Tokens.textPrimary).cgColor
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        onClick()
     }
 }
 
