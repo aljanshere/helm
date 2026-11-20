@@ -104,8 +104,10 @@ extension PanelController {
         header.field.stringValue = ""
         screen.view.translatesAutoresizingMaskIntoConstraints = false
         surface.addSubview(screen.view, positioned: .below, relativeTo: footer)
+        // Quick AI draws its own header and input bar, so it takes the whole panel.
+        let top = screen is QuickAIScreen ? surface.topAnchor : header.bottomAnchor
         NSLayoutConstraint.activate([
-            screen.view.topAnchor.constraint(equalTo: header.bottomAnchor),
+            screen.view.topAnchor.constraint(equalTo: top),
             screen.view.leadingAnchor.constraint(equalTo: surface.leadingAnchor),
             screen.view.trailingAnchor.constraint(equalTo: surface.trailingAnchor),
             screen.view.bottomAnchor.constraint(equalTo: surface.bottomAnchor)
@@ -168,12 +170,15 @@ extension PanelController {
             placeholder: top == nil ? SearchHeader.rootPlaceholder : "Search…"
         )
         if let top { screenPill.show(top) }
+        header.isHidden = top is QuickAIScreen
+        footer.isHidden = top is QuickAIScreen
         updateLeftPill()
         selectionChanged()
         focusTop()
     }
 
     func focusTop() {
+        if let chat = quickAIScreen { return chat.focus() }
         guard let form = navigation.top?.content as? FormScreenController else {
             header.field.selectText(nil)
             return
@@ -184,7 +189,7 @@ extension PanelController {
     func updateLeftPill() {
         let isPushed = navigation.top != nil
         aboutPill.isHidden = !toast.isHidden || isPushed
-        screenPill.isHidden = !toast.isHidden || !isPushed
+        screenPill.isHidden = !toast.isHidden || !isPushed || quickAIScreen != nil
     }
 
     /// A fallback row gets the query as its argument, so it shows no argument fields.
