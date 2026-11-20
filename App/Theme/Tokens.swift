@@ -7,7 +7,6 @@ enum Tokens {
     static let textTertiary = foreground(0.4)
     static let textPlaceholder = foreground(0.4)
     static let separator = foreground(0.1)
-    static let runningDot = foreground(0.4)
     static let border = foreground(0.2)
     static let surface = foreground(0.1)
     static let selection5 = foreground(0.05)

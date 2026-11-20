@@ -312,7 +312,7 @@ The target backdrop reads 8 darker than `.headerView` over black, 5 darker over 
 | Row radius | 12 |
 | Row inner padding | 8 horizontal |
 | Row icon | 22 by 22, gap 12 to the title |
-| Running app dot | 3 by 3, 5 below the icon, `fg40` |
+| Running app | The type label reads "Running" instead of "Application", in `textSecondary`; no dot |
 | Title | Inter 13 weight 400, `textPrimary`, letter spacing +0.1, single line with tail truncation |
 | Subtitle | Inter 13 weight 400, `textSecondary` |
 | Alias badge | Height 18, minimum width 18, padding 6, radius 6, `surfaceToken` fill, Inter 13 `textSecondary`; a space shows as "␣" |
@@ -553,7 +553,7 @@ With a typed query, the sections are the inline results (**Calculator**, then **
 
 ### Applications
 
-- Row: app icon, display name, running dot, type label "Application".
+- Row: app icon, display name, type label "Application", or "Running" while the app runs.
 - ↵ **Open Application** with `NSWorkspace.shared.openApplication(at:configuration:)`, then hide.
 - ⌘↵ **Show in Finder**.
 - Other actions: **Copy Path** (⇧⌘C, then a HUD "Copied Path"), **Quit Application** and **Force Quit Application** (only while running), **Add to Favorites**, **Configure Command**, **Reset Ranking**.
