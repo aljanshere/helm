@@ -40,12 +40,12 @@ struct HotkeyRefusalTests {
             == "⌃⌥⌘F19 cannot be a hotkey")
     }
 
-    /// The recorder never takes ⌘Space, and when Spotlight holds it the message names Spotlight, not only "cannot".
+    /// When a macOS shortcut holds keys the recorder never takes, the message names macOS, not only "cannot".
     @Test func keysTheRecorderRefusesNameTheirOwner() throws {
-        let space = try #require(commandSpace)
-        #expect(HotkeyRefusal(recorderRefused: space, systemShortcuts: system).message
-            == "⌘Space is used by Spotlight")
-        #expect(HotkeyRefusal(recorderRefused: space, systemShortcuts: []).message == "⌘Space cannot be a hotkey")
+        let switcher = try #require(KeyCombo("cmd+tab"))
+        #expect(HotkeyRefusal(recorderRefused: switcher, systemShortcuts: [switcher]).message
+            == "⌘Tab is used by macOS")
+        #expect(HotkeyRefusal(recorderRefused: switcher, systemShortcuts: []).message == "⌘Tab cannot be a hotkey")
         let quit = try #require(KeyCombo("cmd+q"))
         #expect(HotkeyRefusal(recorderRefused: quit, systemShortcuts: system).message == "⌘Q cannot be a hotkey")
     }
