@@ -3,7 +3,7 @@ import AppKit
 @MainActor
 final class IconCache {
     static let shared = IconCache()
-    private nonisolated static let pixels = 44
+    private nonisolated static let pixels = Int(Tokens.fileIconSize * 2)
 
     private let cache = NSCache<NSString, NSImage>()
 

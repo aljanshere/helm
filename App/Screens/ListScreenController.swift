@@ -52,7 +52,7 @@ class ListScreenController: NSViewController, PushedScreen {
             results.topAnchor.constraint(equalTo: container.topAnchor),
             results.bottomAnchor.constraint(equalTo: container.bottomAnchor),
             results.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: Tokens.listPadding),
-            results.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -Tokens.listPadding)
+            results.trailingAnchor.constraint(equalTo: container.trailingAnchor)
         ])
         view = container
     }
