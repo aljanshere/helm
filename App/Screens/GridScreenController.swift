@@ -203,9 +203,12 @@ final class GridScreenController: NSViewController, PushedScreen, NSCollectionVi
         }
     }
 
+    /// A cell in the gap above the footer pills still shows whole, so only the pills' strip hides a number.
     private func number(at path: IndexPath) -> Int? {
+        var shown = shownRect
+        shown.size.height += Tokens.listPadding
         guard showsNumbers, let frame = collection.layoutAttributesForItem(at: path)?.frame,
-              ListSelection.showsFully(frame, in: shownRect) else { return nil }
+              ListSelection.showsFully(frame, in: shown) else { return nil }
         return numberedCells.firstIndex(of: GridPosition(section: path.section, item: path.item)).map { $0 + 1 }
     }
 

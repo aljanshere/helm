@@ -320,8 +320,11 @@ extension ResultsTableView {
         }
     }
 
+    /// A row in the gap above the footer pills still shows whole, so only the pills' strip hides a number.
     private func number(ofRow row: Int, in numbered: [Int]) -> Int? {
-        guard showsNumbers, ListSelection.showsFully(table.rect(ofRow: row), in: shownRect) else { return nil }
+        var shown = shownRect
+        shown.size.height += Tokens.listPadding
+        guard showsNumbers, ListSelection.showsFully(table.rect(ofRow: row), in: shown) else { return nil }
         return numbered.firstIndex(of: row).map { $0 + 1 }
     }
 }
