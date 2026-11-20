@@ -14,10 +14,15 @@ extension ResultsTableView {
         wantsLayer = true
         layer?.mask = ListFade()
     }
+
+    func fitFade() {
+        (layer?.mask as? ListFade)?.fit(bounds, scrolled: contentView.bounds.minY + contentInsets.top)
+    }
 }
 
 /// The list's mask: rows fade out as they scroll under the footer pills or up under the search header, so a row
-/// there reads as covered.
+/// there reads as covered. At rest at the top nothing is covered, so the top fade grows in with the first points of
+/// scroll and the first section title stays whole.
 final class ListFade: CAGradientLayer {
     /// Opacity by distance in points above the list's bottom edge.
     private static let bottomStops: [(height: CGFloat, alpha: CGFloat)] = [
@@ -33,7 +38,6 @@ final class ListFade: CAGradientLayer {
         // The scroll view's layer is flipped, so unit y 1 is the list's bottom edge.
         startPoint = CGPoint(x: 0.5, y: 1)
         endPoint = CGPoint(x: 0.5, y: 0)
-        colors = (Self.bottomStops + Self.topStops).map { NSColor.black.withAlphaComponent($0.alpha).cgColor }
     }
 
     override init(layer: Any) { super.init(layer: layer) }
@@ -41,13 +45,17 @@ final class ListFade: CAGradientLayer {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    func fit(_ bounds: CGRect) {
+    /// `scrolled` is how far the rows have moved up from their rest position, in points.
+    func fit(_ bounds: CGRect, scrolled: CGFloat) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         frame = bounds
         let height = max(bounds.height, 1)
         locations = Self.bottomStops.map { NSNumber(value: Double($0.height / height)) }
             + Self.topStops.map { NSNumber(value: Double(1 - $0.height / height)) }
+        let topStrength = min(max(scrolled, 0) / Self.topStops[0].height, 1)
+        colors = Self.bottomStops.map { NSColor.black.withAlphaComponent($0.alpha).cgColor }
+            + Self.topStops.map { NSColor.black.withAlphaComponent(1 - (1 - $0.alpha) * topStrength).cgColor }
         CATransaction.commit()
     }
 }
