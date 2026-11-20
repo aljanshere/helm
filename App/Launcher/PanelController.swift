@@ -33,6 +33,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     let hotkeys: HotkeyCenter
     var onNotesCommand: (NotesCommand) -> Void = { _ in }
     var onOpenSettings: (SettingsPage?) -> Void = { _ in }
+    var aiChat: () -> AIChatWindowController? = { nil }
     let settings: SettingsStore
     private let policy: ActivationPolicy
     var frecency: [ItemID: FrecencyRecord]
@@ -71,13 +72,13 @@ final class PanelController: NSObject, NSWindowDelegate {
         toast.onHiddenChange = { [unowned self] _ in updateLeftPill() }
         surface.layoutSubtreeIfNeeded()
         panel.delegate = self
-        panel.onShortcut = { [unowned self] shortcut in handle(shortcut) }
+        panel.onShortcut = { [unowned self] shortcut in handleOnQuickAI(shortcut) ?? handle(shortcut) }
         panel.onDrag = { [unowned self] in dragPanel() }
         actionPanel.contentViewController = actionList
         actionPanel.delegate = self
         actionPanel.onKeys = { [unowned self] keys in handleActionPanelKeys(keys) }
         confirmAlert.delegate = self
-        actionList.onRun = { [unowned self] in if !runOnGrid($0), let item = actionPanelItem { run($0, on: item) } }
+        actionList.onRun = { [unowned self] in if !runOnScreen($0), let item = actionPanelItem { run($0, on: item) } }
         actionList.onClose = { [unowned self] in closeActionPanel() }
         header.onEscape = { [unowned self] in escape(searchHasText: !header.field.stringValue.isEmpty) }
         header.onBack = { [unowned self] in popScreen() }
@@ -327,13 +328,13 @@ extension PanelController {
             return true
         default: break
         }
-        return runOnGrid(keys) || run(keys, on: actionPanelItem)
+        return runOnGrid(keys) || runOnQuickAI(keys) || run(keys, on: actionPanelItem)
     }
 
     /// ⌘K keeps the item it opened on, because an app rescan while it shows resets the launcher's selection.
-    private func openActionPanel() {
+    func openActionPanel(_ given: [ActionSection]? = nil) {
         actionPanelItem = activeList?.selectedItem
-        let sections = gridActionSections ?? sections(for: actionPanelItem)
+        let sections = given ?? gridActionSections ?? quickAIActionSections ?? sections(for: actionPanelItem)
         guard !sections.isEmpty else { return }
         let height = actionList.show(sections)
         actionPanel.setFrame(ActionPanelWindow.frame(in: panel.frame, height: height), display: false)

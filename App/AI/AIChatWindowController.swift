@@ -47,7 +47,10 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
     let perfLog = Logger(subsystem: "com.aljan.helm", category: "perf")
 
     let sidebar = ChatSidebarController()
-    let chatPane = ChatPaneController()
+    let windowPane = ChatPaneController()
+    /// Where the shown chat draws: the window's pane, or Quick AI's while the launcher shows it. The surface that shows
+    /// last takes it, and a streaming reply follows it there.
+    private(set) var chatPane: ChatPaneController
     let chatSettings = ChatSettingsPane()
     let split = NSSplitViewController()
     let actionPanel = ActionPanelWindow()
@@ -72,6 +75,7 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
         self.keychain = keychain
         self.environment = environment
         self.onClose = onClose
+        chatPane = windowPane
         // [U] The AI Chat window size is not measured live.
         let window = AIChatWindow(
             contentRect: .zero,
@@ -99,12 +103,16 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
         log.notice("ai_chat.freed")
     }
 
-    /// `keyDown` is the uptime of the key that opened the window, for `ai_window_ms`.
-    func show(sending query: String?, keyDown: TimeInterval?) {
+    /// `keyDown` is the uptime of the key that opened the window, for `ai_window_ms`. `chat` is the chat Quick AI
+    /// moves here.
+    func show(sending query: String?, chat: ChatID? = nil, keyDown: TimeInterval?) {
+        attach(windowPane)
         reloadModels()
         if let query {
             newChat(nil)
             send(query)
+        } else if let chat, repository[chat] != nil {
+            select(chat)
         } else if selected == nil, let recent = repository.chats.first(where: { !$0.isArchived }) {
             select(recent.id)
         } else if selected == nil {
@@ -127,11 +135,45 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
         log.notice("ai_chat.shown chats=\(self.repository.chats.count)")
     }
 
+    /// Quick AI in the launcher: a query starts a new chat with it, and no query keeps the shown chat, or starts one.
+    func showQuickAI(in pane: ChatPaneController, sending query: String?) {
+        attach(pane)
+        reloadModels()
+        if let query {
+            newChat(nil)
+            send(query)
+        } else if selected.flatMap({ repository[$0] }).map({ $0.isArchived }) ?? true {
+            newChat(nil)
+        }
+        log.notice("ai.quick_ai.shown query=\(query != nil)")
+    }
+
+    /// Hands the shown chat, and a reply streaming into it, to `pane`.
+    func attach(_ pane: ChatPaneController) {
+        guard chatPane !== pane else { return }
+        chatPane.toast.dismiss()
+        chatPane = pane
+        pane.input.delegate = self
+        select(selected)
+    }
+
+    /// `pane` left the screen: the window's pane takes the chat back, so a reply keeps streaming and the window is
+    /// current whenever it can be seen.
+    func detach(_ pane: ChatPaneController) {
+        guard chatPane === pane else { return }
+        attach(windowPane)
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) {
+        guard notification.object as? NSWindow === window, chatPane !== windowPane else { return }
+        attach(windowPane)
+    }
+
     /// The shown chat is reused while it is still empty and not archived, so ⌘N and Quick AI never pile up empty
     /// chats and never write into the archive. The new chat starts with an empty input bar; a failed create keeps the
     /// draft.
     @objc func newChat(_ sender: Any?) {
-        defer { window?.makeFirstResponder(input) }
+        defer { input.window?.makeFirstResponder(input) }
         if let selected, messages.isEmpty, active?.chat != selected, repository[selected]?.isArchived == false {
             chatPane.setInput("")
             return
@@ -152,6 +194,7 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
         let thread = chat.flatMap { repository[$0] }
         window?.title = thread?.title ?? ChatThread.untitled
         chatSettings.show(thread, models: modelTitle, isClaudeCode: isClaudeCode)
+        chatPane.onChatShown(thread?.title ?? ChatThread.untitled, modelTitle)
     }
 
     func reloadMessages() {
@@ -188,7 +231,9 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
 
     /// Settings saved new providers, or the window opened.
     func reloadModels() {
-        chatSettings.show(selected.flatMap { repository[$0] }, models: modelTitle, isClaudeCode: isClaudeCode)
+        let thread = selected.flatMap { repository[$0] }
+        chatSettings.show(thread, models: modelTitle, isClaudeCode: isClaudeCode)
+        chatPane.onChatShown(thread?.title ?? ChatThread.untitled, modelTitle)
     }
 
     func pick(_ choice: AIModelChoice) {
