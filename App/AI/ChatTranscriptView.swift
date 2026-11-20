@@ -2,14 +2,17 @@ import AppKit
 import HelmCore
 
 /// The messages of one chat in one read-only text view. The reply that is streaming is drawn after the saved
-/// messages, and each delta redraws only its last block. A tool row shows collapsed and opens on click.
+/// messages, and each delta redraws only its last block. While the model thinks, a grey "Thinking…" row grows in
+/// its place. Tool and thinking rows show collapsed and open on click.
 final class ChatTranscriptView: NSScrollView, NSTextViewDelegate {
     private static let toolScheme = "helm-tool"
 
     private let textView = NSTextView()
     private var messages: [ChatMessage] = []
     private var draft = ""
-    private var expandedTools: Set<String> = []
+    /// The live thinking row's text, or nil when none shows.
+    private var thinking: String?
+    private var expandedRows: Set<String> = []
     /// Where the streaming reply starts in the text storage.
     private var savedLength = 0
     /// The streaming reply's open block: where it starts in `draft` (UTF-8) and in the text storage. Blocks before it
@@ -41,20 +44,27 @@ final class ChatTranscriptView: NSScrollView, NSTextViewDelegate {
 
     var text: String { textView.string }
 
-    func show(_ messages: [ChatMessage], draft: String) {
+    func show(_ messages: [ChatMessage], draft: String, thinking: String?) {
         self.messages = messages
         let storage = NSMutableAttributedString()
         for message in messages { storage.append(render(message)) }
         savedLength = storage.length
         textView.textStorage?.setAttributedString(storage)
         self.draft = ""
-        showDraft(draft)
+        self.thinking = nil
+        showDraft(draft, thinking: thinking)
     }
 
-    /// `draft` extends the draft shown last, or is empty after the reply was saved.
-    func showDraft(_ draft: String) {
+    /// `draft` extends the draft shown last, or is empty after the reply was saved. `thinking`, the live thinking
+    /// row, is nil or comes with an empty draft (see `ChatReply`).
+    func showDraft(_ draft: String, thinking: String?) {
         guard let storage = textView.textStorage else { return }
+        if let thinking {
+            showThinking(thinking, in: storage)
+            return
+        }
         if self.draft.isEmpty {
+            self.thinking = nil
             openDraftOffset = 0
             closedBlocks = 0
             let label = NSAttributedString(string: draft.isEmpty ? "" : "AI\n", attributes: Self.label)
@@ -75,6 +85,22 @@ final class ChatTranscriptView: NSScrollView, NSTextViewDelegate {
         textView.scrollToEndOfDocument(nil)
     }
 
+    /// The thinking only grows, so each delta appends its new text before the row's trailing blank line.
+    private func showThinking(_ thinking: String, in storage: NSTextStorage) {
+        if let shown = self.thinking {
+            let added = String(thinking[thinking.utf8.index(thinking.startIndex, offsetBy: shown.utf8.count)...])
+            storage.insert(NSAttributedString(string: added, attributes: Self.thought), at: storage.length - 2)
+        } else {
+            let row = NSMutableAttributedString(string: "Thinking…\n", attributes: Self.label)
+            row.append(NSAttributedString(string: thinking, attributes: Self.thought))
+            row.append(NSAttributedString(string: "\n\n", attributes: Self.body))
+            storage.replaceCharacters(in: NSRange(savedLength..<storage.length), with: row)
+        }
+        self.thinking = thinking
+        draft = ""
+        textView.scrollToEndOfDocument(nil)
+    }
+
     /// A block after the first starts on a new line, as in `markdown(_:)`.
     private func renderNext(_ block: ChatMarkdown.Block, counts: Bool = true) -> NSAttributedString {
         let result = NSMutableAttributedString(string: closedBlocks > 0 ? "\n" : "", attributes: Self.body)
@@ -87,7 +113,8 @@ final class ChatTranscriptView: NSScrollView, NSTextViewDelegate {
         switch message.role {
         case .user: render(role: .user, body: NSAttributedString(string: message.text, attributes: Self.body))
         case .assistant: render(role: .assistant, body: Self.markdown(message.text))
-        case .tool: renderTool(message)
+        case .tool: renderDisclosure(message, title: { $0 }, body: Self.code)
+        case .thinking: renderDisclosure(message, title: { "Thought for \($0)s" }, body: Self.thought)
         }
     }
 
@@ -98,15 +125,19 @@ final class ChatTranscriptView: NSScrollView, NSTextViewDelegate {
         return block
     }
 
-    private func renderTool(_ message: ChatMessage) -> NSAttributedString {
-        let parts = message.text.split(separator: "\n", maxSplits: 1).map(String.init)
-        let name = parts.first ?? "Tool"
-        let isOpen = expandedTools.contains(message.id)
+    /// A tool or thinking row: its text's first line names it through `title`, and the rest shows when it is open.
+    private func renderDisclosure(
+        _ message: ChatMessage, title: (String) -> String, body: [NSAttributedString.Key: Any]
+    ) -> NSAttributedString {
+        let parts = message.text.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
+            .map(String.init)
+        let name = title(parts.first ?? "")
+        let isOpen = expandedRows.contains(message.id)
         var attributes = Self.label
         attributes[.link] = URL(string: "\(Self.toolScheme):\(message.id)")
         let row = NSMutableAttributedString(string: "\(isOpen ? "▾" : "▸") \(name)\n", attributes: attributes)
-        if isOpen, parts.count > 1 {
-            row.append(NSAttributedString(string: parts[1] + "\n", attributes: Self.code))
+        if isOpen, parts.count > 1, !parts[1].isEmpty {
+            row.append(NSAttributedString(string: parts[1] + "\n", attributes: body))
         }
         row.append(NSAttributedString(string: "\n", attributes: Self.body))
         return row
@@ -115,8 +146,8 @@ final class ChatTranscriptView: NSScrollView, NSTextViewDelegate {
     func textView(_ textView: NSTextView, clickedOnLink link: Any, at charIndex: Int) -> Bool {
         guard let url = link as? URL, url.scheme == Self.toolScheme else { return false }
         let id = String(url.absoluteString.dropFirst(Self.toolScheme.count + 1))
-        if expandedTools.remove(id) == nil { expandedTools.insert(id) }
-        show(messages, draft: draft)
+        if expandedRows.remove(id) == nil { expandedRows.insert(id) }
+        show(messages, draft: draft, thinking: thinking)
         return true
     }
 
@@ -125,6 +156,9 @@ final class ChatTranscriptView: NSScrollView, NSTextViewDelegate {
     ]
     private static let label: [NSAttributedString.Key: Any] = [
         .font: Tokens.inter(size: 12, weight: 600), .foregroundColor: Tokens.textSecondary
+    ]
+    private static let thought: [NSAttributedString.Key: Any] = [
+        .font: Tokens.inter(size: 13, weight: 400), .foregroundColor: Tokens.textSecondary
     ]
     private static let code: [NSAttributedString.Key: Any] = [
         .font: Tokens.mono(size: 12.5), .foregroundColor: Tokens.textPrimary, .backgroundColor: Tokens.surface

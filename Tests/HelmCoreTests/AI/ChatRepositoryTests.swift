@@ -136,6 +136,24 @@ struct ChatRepositoryTests {
         #expect(upgraded[chat.id]?.isArchived == false)
     }
 
+    @Test func upgradingToAIV4KeepsMessagesAndSavesThinkingRows() throws {
+        let old = try DatabaseQueue()
+        var migrator = DatabaseMigrator()
+        for migration in Migrations.all.prefix(while: { $0.id != "ai_v4" }) {
+            migrator.registerMigration(migration.id, migrate: migration.migrate)
+        }
+        try migrator.migrate(old)
+        let before = try ChatRepository(old)
+        let chat = try before.createChat(folder: "~", at: start)
+        try before.append(.user, "hi", to: chat.id, at: start)
+        try Migrations.migrator.migrate(old)
+        let upgraded = try ChatRepository(old)
+        try upgraded.append(.thinking, "2\nHmm", to: chat.id, at: start)
+        #expect(try upgraded.messages(in: chat.id).map(\.role) == [.user, .thinking])
+        try upgraded.delete(chat.id)
+        #expect(try old.read { db in try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM ai_messages") } == 0)
+    }
+
     @Test func sidebarListsRecentThenArchiveAndSearchesBoth() throws {
         let repository = try ChatRepository(database)
         let kept = try repository.createChat(folder: "~", at: start)

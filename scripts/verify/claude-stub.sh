@@ -3,6 +3,8 @@
 # lane spends Claude quota. Point Helm at it with HELM_CLAUDE_BIN. Each call appends its arguments, its working folder,
 # and the session it resumed to claude-stub.log in the guest root, one folder above this script's bin. A call without
 # --resume starts a new session id. CLAUDE_STUB_EXIT=<n> makes it print an error to stderr and exit n instead.
+# CLAUDE_STUB_DELTAS=<n> sends a long turn instead: n thinking deltas, n text deltas, a tool call, a subagent line,
+# then n more text deltas, CLAUDE_STUB_DELAY_MS (default 50) apart.
 set -euo pipefail
 log=$(cd "$(dirname "$0")/.." && pwd)/claude-stub.log
 session=""
@@ -19,11 +21,32 @@ if [ -n "${CLAUDE_STUB_EXIT:-}" ]; then
   echo "Error: claude stub failed on purpose" >&2
   exit "$CLAUDE_STUB_EXIT"
 fi
-line() { printf '%s\n' "$1"; sleep 0.05; }
-delta() {
-  line "{\"type\":\"stream_event\",\"event\":{\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"$1\"}},\"session_id\":\"$session\",\"parent_tool_use_id\":null}"
+pause=$(printf '0.%03d' "${CLAUDE_STUB_DELAY_MS:-50}")
+line() { printf '%s\n' "$1"; sleep "$pause"; }
+event() {
+  line "{\"type\":\"stream_event\",\"event\":$1,\"session_id\":\"$session\",\"parent_tool_use_id\":${2:-null}}"
 }
+delta() { event "{\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"$1\"}}"; }
 line "{\"type\":\"system\",\"subtype\":\"init\",\"cwd\":\"$PWD\",\"session_id\":\"$session\",\"tools\":[\"Bash\"]}"
+if [ -n "${CLAUDE_STUB_DELTAS:-}" ]; then
+  n=$CLAUDE_STUB_DELTAS
+  event '{"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant","content":[]}}'
+  event '{"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":"","signature":""}}'
+  for i in $(seq "$n"); do
+    event "{\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"thinking_delta\",\"thinking\":\"thought $i \"}}"
+  done
+  event '{"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"c2ln"}}'
+  event '{"type":"content_block_stop","index":0}'
+  event '{"type":"content_block_start","index":1,"content_block":{"type":"text","text":""}}'
+  for i in $(seq "$n"); do delta "word$i "; done
+  event '{"type":"content_block_stop","index":1}'
+  line "{\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_live\",\"name\":\"Bash\",\"input\":{\"command\":\"ls\"}}]},\"session_id\":\"$session\",\"parent_tool_use_id\":null}"
+  event '{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"SUBAGENT "}}' '"toolu_live"'
+  line "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_live\",\"content\":\"notes.txt\"}]},\"session_id\":\"$session\",\"parent_tool_use_id\":null}"
+  for i in $(seq "$n"); do delta "after$i "; done
+  line "{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"result\":\"done\",\"session_id\":\"$session\"}"
+  exit 0
+fi
 delta "Looking at the folder. "
 line "{\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_stub\",\"name\":\"Bash\",\"input\":{\"command\":\"ls\"}}]},\"session_id\":\"$session\",\"parent_tool_use_id\":null}"
 line "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_stub\",\"content\":\"notes.txt\"}]},\"session_id\":\"$session\",\"parent_tool_use_id\":null}"

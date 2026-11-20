@@ -157,7 +157,7 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
     func reloadMessages() {
         guard let selected else {
             messages = []
-            transcript.show([], draft: "")
+            transcript.show([], draft: "", thinking: nil)
             chatPane.showsEmptyState = true
             return
         }
@@ -167,9 +167,9 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
             log.error("ai.messages.read failed: \(error, privacy: .public)")
             messages = []
         }
-        let draft = active?.chat == selected ? active?.reply.draft ?? "" : ""
-        transcript.show(messages, draft: draft)
-        chatPane.showsEmptyState = messages.isEmpty && draft.isEmpty
+        let reply = active?.chat == selected ? active?.reply : nil
+        transcript.show(messages, draft: reply?.draft ?? "", thinking: reply?.shownThinking)
+        chatPane.showsEmptyState = messages.isEmpty && reply == nil
     }
 
     var providers: [AIProviderConfig] { settings.value(.aiProviders) }

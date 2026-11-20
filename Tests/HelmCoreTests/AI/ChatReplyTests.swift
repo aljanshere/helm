@@ -9,7 +9,7 @@ struct ChatReplyTests {
         let steps = [
             ChatEvent.session(id: "s1"), .textDelta("Baxıram "), .toolUse(name: "Bash", input: "{}"),
             .textDelta("🙂 "), .textDelta("bir fayl."), .finished, .textDelta("late")
-        ].flatMap { reply.apply($0) }
+        ].flatMap { reply.apply($0, at: 0) }
         #expect(steps == [
             .session("s1"), .save(.assistant, "Baxıram "), .save(.tool, "Bash\n{}"), .save(.assistant, "🙂 bir fayl."),
             .finished
@@ -21,17 +21,57 @@ struct ChatReplyTests {
     @Test func aFailureKeepsThePartialText() {
         var reply = ChatReply()
         #expect(!reply.hasStarted)
-        #expect(reply.apply(.textDelta("Half")) == [])
+        #expect(reply.apply(.textDelta("Half"), at: 0) == [])
         #expect(reply.hasStarted)
         #expect(reply.draft == "Half")
-        #expect(reply.apply(.failed("Overloaded")) == [.save(.assistant, "Half"), .failed("Overloaded")])
+        #expect(reply.apply(.failed("Overloaded"), at: 0) == [.save(.assistant, "Half"), .failed("Overloaded")])
+    }
+
+    @Test func thinkingShowsAtOnceAndIsSavedWithItsSecondsWhenTextOrAToolArrives() {
+        var reply = ChatReply()
+        #expect(reply.shownThinking == "")
+        #expect(reply.apply(.session(id: "s1"), at: 1) == [.session("s1")])
+        #expect(reply.shownThinking == "")
+        #expect(reply.apply(.thinkingDelta(""), at: 10) == [])
+        #expect(reply.apply(.thinkingDelta("Hmm "), at: 11) == [])
+        #expect(reply.apply(.thinkingDelta("ok"), at: 12) == [])
+        #expect(reply.shownThinking == "Hmm ok")
+        #expect(reply.apply(.toolUse(name: "Bash", input: "{}"), at: 13.6) == [
+            .save(.thinking, "4\nHmm ok"), .save(.tool, "Bash\n{}")
+        ])
+        #expect(reply.shownThinking == nil)
+        #expect(reply.apply(.textDelta("Done"), at: 14) == [])
+        #expect(reply.apply(.thinkingDelta(""), at: 15) == [.save(.assistant, "Done")])
+        #expect(reply.draft.isEmpty)
+        #expect(reply.shownThinking == "")
+        #expect(reply.apply(.textDelta("A"), at: 15.1) == [.save(.thinking, "1\n")])
+        #expect(reply.apply(.finished, at: 16) == [.save(.assistant, "A"), .finished])
+        #expect(reply.shownThinking == nil)
+    }
+
+    @Test func aReplyWithNoContentStopsShowingTheEmptyThinkingRowWhenItEnds() {
+        var reply = ChatReply()
+        #expect(reply.apply(.failed("Overloaded"), at: 0) == [.failed("Overloaded")])
+        #expect(reply.shownThinking == nil)
+    }
+
+    @Test func thinkingRowsAreNeverSentToTheProvider() {
+        let chat = ChatID("c")
+        let messages = [
+            ChatMessage(id: "1", chat: chat, role: .user, text: "hi", createdAt: Date()),
+            ChatMessage(id: "2", chat: chat, role: .thinking, text: "3\nHmm", createdAt: Date()),
+            ChatMessage(id: "3", chat: chat, role: .assistant, text: "Hello", createdAt: Date())
+        ]
+        #expect(ChatMessage.turns(messages) == [
+            ChatTurn(role: .user, text: "hi"), ChatTurn(role: .assistant, text: "Hello")
+        ])
     }
 
     @Test func aParsedFixtureSavesEachPartOfTheReplyOnce() throws {
         var parser = ClaudeCodeStreamParser()
         var reply = ChatReply()
         let events = parser.parse(aiFixture("claude-code-tool-use.jsonl")) + parser.finish()
-        let saved = events.flatMap { reply.apply($0) }.compactMap { step -> String? in
+        let saved = events.flatMap { reply.apply($0, at: 0) }.compactMap { step -> String? in
             if case .save(_, let text) = step { text } else { nil }
         }
         #expect(saved == ["Baxıram ", "Bash\n{\"command\":\"ls\",\"description\":\"List files\"}", "🙂 bir fayl var."])

@@ -2,6 +2,8 @@ import Foundation
 
 public enum ChatEvent: Equatable, Sendable {
     case session(id: String)
+    /// A thinking block started (empty text) or grew. A model that omits its thinking sends only the empty start.
+    case thinkingDelta(String)
     case textDelta(String)
     case toolUse(name: String, input: String)
     case finished
@@ -65,16 +67,31 @@ private struct ErrorBody: Decodable {
 private struct AnthropicDelta: Decodable {
     let type: String?
     let text: String?
+    let thinking: String?
+}
+
+private struct AnthropicBlock: Decodable {
+    let type: String
 }
 
 private struct AnthropicEvent: Decodable {
     let type: String
     let delta: AnthropicDelta?
+    let contentBlock: AnthropicBlock?
     let error: ErrorBody?
+
+    enum CodingKeys: String, CodingKey {
+        case type, delta, error
+        case contentBlock = "content_block"
+    }
 
     /// Maps one raw Messages API event. `includeStop` is false for Claude Code, whose turn ends at `result`.
     func events(includeStop: Bool) -> [ChatEvent] {
         switch type {
+        case "content_block_start" where contentBlock?.type == "thinking":
+            return [.thinkingDelta("")]
+        case "content_block_delta" where delta?.type == "thinking_delta":
+            return [.thinkingDelta(delta?.thinking ?? "")]
         case "content_block_delta" where delta?.type == "text_delta":
             return [.textDelta(delta?.text ?? "")]
         case "message_stop" where includeStop:

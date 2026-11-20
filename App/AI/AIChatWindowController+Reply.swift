@@ -67,6 +67,7 @@ extension AIChatWindowController: NSTextViewDelegate {
             history: ChatMessage.turns(messages), sessionID: chat.sessionID, instructions: chat.instructions
         )
         active = ActiveReply(chat: chatID, provider: provider.name, folder: chat.folder)
+        if selected == chatID { transcript.showDraft("", thinking: ChatReply().shownThinking) }
         log.notice("ai.reply.started provider=\(provider.name, privacy: .public) resumes=\(chat.sessionID != nil)")
         let task = Task { [weak self] in
             guard let self else { return }
@@ -101,6 +102,7 @@ extension AIChatWindowController: NSTextViewDelegate {
                 }
                 showToast("\(provider.name) \(what)", style: .failure)
                 active = nil
+                reloadMessages()
                 return
             } catch {
                 return
@@ -111,14 +113,16 @@ extension AIChatWindowController: NSTextViewDelegate {
     private func apply(_ batch: ProviderClient.Batch) {
         guard var current = active else { return }
         var saved = false
-        for step in batch.events.flatMap({ current.reply.apply($0) }) where perform(step, in: current) {
+        let now = ProcessInfo.processInfo.systemUptime
+        for step in batch.events.flatMap({ current.reply.apply($0, at: now) }) where perform(step, in: current) {
             saved = true
         }
         active = current.reply.isDone ? nil : current
         guard selected == current.chat else { return }
-        if saved {
+        // A reply that ends without saving anything still redraws, so its empty thinking row goes away.
+        if saved || current.reply.isDone {
             select(current.chat)
-            drew(current, arrived: batch.arrived, hasText: true)
+            drew(current, arrived: batch.arrived, hasText: saved)
         } else if !current.drawQueued {
             active?.drawQueued = true
             DispatchQueue.main.asyncAfter(deadline: current.nextDraw) { [weak self] in
@@ -134,7 +138,7 @@ extension AIChatWindowController: NSTextViewDelegate {
         let start = DispatchTime.now()
         active?.drawQueued = false
         guard selected == current.chat else { return }
-        transcript.showDraft(current.reply.draft)
+        transcript.showDraft(current.reply.draft, thinking: current.reply.shownThinking)
         chatPane.showsEmptyState = false
         drew(current, arrived: arrived, hasText: !current.reply.draft.isEmpty)
         let end = DispatchTime.now()
@@ -181,13 +185,15 @@ extension AIChatWindowController: NSTextViewDelegate {
         guard var current = active else { return }
         active = nil
         current.task?.cancel()
-        for case let .save(role, text) in current.reply.apply(.failed("Stopped")) {
+        let now = ProcessInfo.processInfo.systemUptime
+        for case let .save(role, text) in current.reply.apply(.failed("Stopped"), at: now) {
             do {
                 try repository.append(role, text, to: current.chat)
             } catch {
                 log.error("ai.message.save failed: \(error, privacy: .public)")
             }
         }
+        if selected == current.chat { reloadMessages() }
         log.notice("ai.reply.stopped chat=\(current.chat.raw, privacy: .public)")
     }
 }
