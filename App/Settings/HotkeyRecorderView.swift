@@ -6,13 +6,14 @@ struct HotkeyRecorderView: NSViewRepresentable {
     let saved: KeyCombo?
     var accessibilityIdentifier = "helm.settings.hotkey"
     var focusesOnAppear = false
+    var height = Tokens.fieldHeight
     /// Returns false when the keys were refused, so the field goes back to the saved keys.
     let onSave: (KeyCombo?) -> Bool
     /// Gets why the recorder stopped on keys it never takes, such as Spotlight's ⌘Space.
     let onRefuse: (String) -> Void
 
     func makeNSView(context: Context) -> RecorderField {
-        let field = RecorderField(saved: saved, onSave: onSave)
+        let field = RecorderField(saved: saved, height: height, onSave: onSave)
         field.onRefuse = { combo in
             onRefuse(HotkeyRefusal(recorderRefused: combo, systemShortcuts: SystemShortcuts.enabled()).message)
         }
@@ -51,6 +52,7 @@ final class RecorderField: NSView {
     var onRefuse: (KeyCombo) -> Void = { _ in }
 
     private let onSave: (KeyCombo?) -> Bool
+    private let height: CGFloat
     private let caps = NSStackView()
     private let placeholder = NSTextField(
         labelWithAttributedString: NSAttributedString(string: "Record Hotkey", attributes: Tokens.secondaryText)
@@ -61,8 +63,9 @@ final class RecorderField: NSView {
     private var isRecording = false
     private var keyObservers: [NSObjectProtocol] = []
 
-    init(saved: KeyCombo?, onSave: @escaping (KeyCombo?) -> Bool) {
+    init(saved: KeyCombo?, height: CGFloat = Tokens.fieldHeight, onSave: @escaping (KeyCombo?) -> Bool) {
         model = HotkeyRecorderModel(saved: saved)
+        self.height = height
         self.onSave = onSave
         super.init(frame: .zero)
         wantsLayer = true
@@ -87,7 +90,7 @@ final class RecorderField: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    override var intrinsicContentSize: NSSize { NSSize(width: 140, height: Tokens.fieldHeight) }
+    override var intrinsicContentSize: NSSize { NSSize(width: 140, height: height) }
 
     override var acceptsFirstResponder: Bool { true }
     override var wantsUpdateLayer: Bool { true }

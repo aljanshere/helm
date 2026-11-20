@@ -42,6 +42,8 @@ enum Tokens {
     static let buttonTitlePadding: CGFloat = 4
 
     static let fieldHeight: CGFloat = 34
+    /// A field inside a table row, such as the Commands page hotkey cell.
+    static let compactFieldHeight: CGFloat = 28
     static let fieldRadius: CGFloat = 8
     static let fieldPadding: CGFloat = 8
     static let focusRingWidth: CGFloat = 2
