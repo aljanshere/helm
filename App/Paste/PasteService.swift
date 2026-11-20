@@ -34,6 +34,22 @@ enum PasteService {
         }
     }
 
+    /// What the paste actions name: the app, or a Helm window such as Notes with Helm's icon. An AI Chat window is
+    /// titled with its chat, so it is named by its kind.
+    static func destination(of target: Target?) -> PasteDestination? {
+        switch target {
+        case .window(let window):
+            let name = window.windowController is AIChatWindowController ? "AI Chat"
+                : window.title.isEmpty ? "Helm" : window.title
+            return PasteDestination(name: name, icon: .file(Bundle.main.bundleURL))
+        case .app(let app):
+            return app.localizedName.flatMap { name in
+                app.bundleURL.map { PasteDestination(name: name, icon: .file($0)) }
+            }
+        case nil: return nil
+        }
+    }
+
     /// The text the user last put on the pasteboard, even while a paste's own write still sits there, so a snippet
     /// expanded right after another fills `{clipboard}` with the user's copy.
     static func clipboardText() -> String? {
