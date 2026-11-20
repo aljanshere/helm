@@ -47,7 +47,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     private var state = PanelState.initial
     private var popToRootTimer: Timer?
     private var actionPanelItem: RootItem?
-    private(set) var pasteTarget: PasteService.Target?
+    private(set) var pasteTarget: PasteService.Target? { didSet { updateFooter() } }
     let clipboard: ClipboardRepository?
 
     init(
@@ -269,9 +269,8 @@ extension PanelController {
         } else {
             false
         }
-        return ItemAction.sections(
-            for: item, isRunning: isRunning, isFavorite: preferences[item.id].favoriteOrder != nil
-        )
+        let isFavorite = preferences[item.id].favoriteOrder != nil
+        return ItemAction.sections(for: item, isRunning: isRunning, isFavorite: isFavorite, pastingTo: pasteDestination)
     }
 
     var selectedActions: [Action] {

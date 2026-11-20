@@ -183,7 +183,9 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
         rows = []
         var height = Tokens.listPadding * 2
         // One row's icon indents every title, so the titles stay in one column.
-        let hasIcons = visible.contains { $0.actions.contains { ActionIcons.symbol(for: $0.id) != nil } }
+        let hasIcons = visible.contains { section in
+            section.actions.contains { $0.icon != nil || ActionIcons.symbol(for: $0.id) != nil }
+        }
         for (index, section) in visible.enumerated() {
             if let title = section.title {
                 add(SectionTitle(title), height: Self.sectionHeight)
@@ -264,11 +266,9 @@ private final class ActionRowView: NSView {
             addSubview(subview)
         }
         let titleInset = Tokens.rowPadding + (hasIconColumn ? Self.iconSize + Self.iconGap : 0)
-        if let symbol = ActionIcons.symbol(for: action.id),
-           let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) {
-            let icon = NSImageView(image: image)
-            icon.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
-            icon.contentTintColor = action.style == .destructive ? Tokens.red : Tokens.textPrimary
+        if let icon = Self.iconView(for: action) {
+            // The row's label already names the action or the app.
+            icon.cell?.setAccessibilityElement(false)
             icon.translatesAutoresizingMaskIntoConstraints = false
             addSubview(icon)
             NSLayoutConstraint.activate([
@@ -293,6 +293,29 @@ private final class ActionRowView: NSView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    /// The action's own icon, such as the app a paste goes to, else its symbol in the title's color.
+    private static func iconView(for action: Action) -> NSImageView? {
+        if let icon = action.icon {
+            let view = NSImageView(image: image(for: icon))
+            view.imageScaling = .scaleProportionallyUpOrDown
+            return view
+        }
+        guard let symbol = ActionIcons.symbol(for: action.id),
+              let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) else { return nil }
+        let view = NSImageView(image: image)
+        view.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
+        view.contentTintColor = action.style == .destructive ? Tokens.red : Tokens.textPrimary
+        return view
+    }
+
+    private static func image(for icon: HelmCore.IconRef) -> NSImage {
+        switch icon {
+        case .file(let url): NSWorkspace.shared.icon(forFile: url.path)
+        case .symbol(let name): NSImage(systemSymbolName: name, accessibilityDescription: nil) ?? NSImage()
+        case .tile(let symbol, let group): TileIcon.image(symbol: symbol, group: group)
+        }
+    }
 
     var isSelected = false {
         didSet {

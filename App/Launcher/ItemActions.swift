@@ -48,7 +48,9 @@ enum ItemAction: String {
         [.showInFinder, .copyPath] + (isRunning ? [.quit, .forceQuit] : [])
     }
 
-    static func sections(for item: RootItem, isRunning: Bool, isFavorite: Bool) -> [ActionSection] {
+    static func sections(
+        for item: RootItem, isRunning: Bool, isFavorite: Bool, pastingTo destination: PasteDestination?
+    ) -> [ActionSection] {
         let main: [Action]
         switch item.kind {
         case .calculator:
@@ -63,11 +65,12 @@ enum ItemAction: String {
         case .file(let file):
             return [ActionSection(title: item.title, actions: FileActions.actions(for: file))]
         case .snippet:
-            return [ActionSection(title: item.title, actions: SnippetActions.actions)]
+            return [ActionSection(title: item.title, actions: SnippetActions.actions(pastingTo: destination))]
         case .menuItem:
             return [ActionSection(title: item.title, actions: [open.action(title: "Run Menu Item")])]
         case .clipboard(let entry):
-            return [ActionSection(title: item.title, actions: ClipboardAction.actions(for: entry))]
+            let actions = ClipboardAction.actions(for: entry, pastingTo: destination)
+            return [ActionSection(title: item.title, actions: actions)]
         case .window:
             return [ActionSection(title: item.title, actions: WindowActions.actions)]
         case .color:

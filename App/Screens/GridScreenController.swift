@@ -22,9 +22,10 @@ final class GridScreenController: NSViewController, PushedScreen, NSCollectionVi
 
     let navigationTitle: String
     let icon: HelmCore.IconRef
-    /// The ⌘K list for a cell, in order; the first is ↵.
-    let actions: [(title: String, shortcut: Shortcut)]
-    var primaryTitle: String? { actions.first?.title }
+    /// The ⌘K list for a cell, in order; the first is ↵. Read on every show, so a paste names the app that had the
+    /// keyboard then.
+    let actions: () -> [Action]
+    var primaryTitle: String? { actions().first?.title }
     /// Runs the action key on the selected cell; returns whether the key belonged to an action.
     var onAction: (GridCell, Shortcut) -> Bool = { _, _ in false }
     private let sectionsForQuery: (String) -> [GridSection]
@@ -36,7 +37,7 @@ final class GridScreenController: NSViewController, PushedScreen, NSCollectionVi
     private var position: GridPosition?
 
     init(
-        command: Command, actions: [(title: String, shortcut: Shortcut)],
+        command: Command, actions: @escaping () -> [Action],
         sections: @escaping (String) -> [GridSection]
     ) {
         navigationTitle = command.title
@@ -162,10 +163,7 @@ final class GridScreenController: NSViewController, PushedScreen, NSCollectionVi
 
     /// One section titled with the cell's name, as a list row's ⌘K is titled with the row.
     func actionSections(for cell: GridCell) -> [ActionSection] {
-        let list = actions.map { action in
-            Action(id: "\(action.shortcut)", title: action.title, shortcut: ShortcutTable.keys(for: action.shortcut))
-        }
-        return [ActionSection(title: cell.name, actions: list)]
+        [ActionSection(title: cell.name, actions: actions())]
     }
 
     private func cell(at position: GridPosition) -> GridCell {
@@ -307,7 +305,7 @@ extension PanelController {
     func runOnGrid(_ keys: KeyCombo?) -> Bool {
         guard let grid = navigation.top?.content as? GridScreenController, let cell = grid.selectedCell,
               let shortcut = keys.flatMap(ShortcutTable.shortcut(for:)),
-              grid.actions.contains(where: { $0.shortcut == shortcut })
+              grid.actions().contains(where: { $0.shortcut == keys })
         else { return false }
         closeActionPanel()
         return grid.onAction(cell, shortcut)

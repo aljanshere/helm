@@ -26,22 +26,27 @@ private enum SnippetAction: String {
 }
 
 enum SnippetActions {
-    static let actions = [
-        Action(id: SnippetAction.paste.rawValue, title: "Paste", shortcut: ShortcutTable.keys(for: .primaryAction)),
-        Action(
-            id: SnippetAction.copy.rawValue, title: "Copy to Clipboard",
-            shortcut: ShortcutTable.keys(for: .secondaryAction)
-        ),
-        Action(id: SnippetAction.edit.rawValue, title: "Edit Snippet", shortcut: ShortcutTable.keys(for: .edit)),
-        Action(
-            id: SnippetAction.duplicate.rawValue, title: "Duplicate Snippet",
-            shortcut: ShortcutTable.keys(for: .duplicate)
-        ),
-        Action(
-            id: SnippetAction.delete.rawValue, title: "Delete Snippet", shortcut: ShortcutTable.keys(for: .delete),
-            style: .destructive
-        )
-    ]
+    static func actions(pastingTo destination: PasteDestination?) -> [Action] {
+        [
+            Action(
+                id: SnippetAction.paste.rawValue, title: PasteDestination.pasteTitle(to: destination),
+                shortcut: ShortcutTable.keys(for: .primaryAction), icon: destination?.icon
+            ),
+            Action(
+                id: SnippetAction.copy.rawValue, title: "Copy to Clipboard",
+                shortcut: ShortcutTable.keys(for: .secondaryAction)
+            ),
+            Action(id: SnippetAction.edit.rawValue, title: "Edit Snippet", shortcut: ShortcutTable.keys(for: .edit)),
+            Action(
+                id: SnippetAction.duplicate.rawValue, title: "Duplicate Snippet",
+                shortcut: ShortcutTable.keys(for: .duplicate)
+            ),
+            Action(
+                id: SnippetAction.delete.rawValue, title: "Delete Snippet", shortcut: ShortcutTable.keys(for: .delete),
+                style: .destructive
+            )
+        ]
+    }
 }
 
 extension PanelController {
