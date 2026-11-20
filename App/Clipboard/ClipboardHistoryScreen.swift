@@ -48,14 +48,17 @@ final class ClipboardHistoryScreen: ListScreenController {
             results.topAnchor.constraint(equalTo: container.topAnchor),
             results.bottomAnchor.constraint(equalTo: container.bottomAnchor),
             results.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: Tokens.listPadding),
-            results.widthAnchor.constraint(equalTo: container.widthAnchor, multiplier: 0.4),
+            // The list's own right padding holds its scroller, so the list is that much wider than its rows.
+            results.widthAnchor.constraint(
+                equalTo: container.widthAnchor, multiplier: 0.4, constant: Tokens.listPadding
+            ),
             emptyState.topAnchor.constraint(equalTo: container.topAnchor),
             emptyState.bottomAnchor.constraint(equalTo: container.bottomAnchor),
             emptyState.leadingAnchor.constraint(equalTo: container.leadingAnchor),
             emptyState.trailingAnchor.constraint(equalTo: container.trailingAnchor),
             separator.topAnchor.constraint(equalTo: container.topAnchor),
             separator.bottomAnchor.constraint(equalTo: detail.bottomAnchor),
-            separator.leadingAnchor.constraint(equalTo: results.trailingAnchor, constant: Tokens.listPadding),
+            separator.leadingAnchor.constraint(equalTo: results.trailingAnchor),
             separator.widthAnchor.constraint(equalToConstant: 1),
             filterButton.topAnchor.constraint(equalTo: container.topAnchor, constant: 6),
             filterButton.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -Tokens.listPadding),

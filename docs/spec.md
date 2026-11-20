@@ -311,8 +311,9 @@ The target surface reads 76 over a white backdrop and 20 over a black one in dar
 | Loading bar | 1-point line at the header bottom, a moving gradient, 1.5 s per cycle |
 | List padding | 8 on every side |
 | Scroll padding | 64 at the start, 52 at the end, so rows never hide under the footer pills |
-| Scroller | Overlay only, shown while the list scrolls; it never takes a column, so rows span the list's full width even with a mouse attached |
+| Scroller | Overlay only, even when macOS shows scroll bars always, so it never takes a column and rows span the list's full width with a mouse attached. A knob and no track: 6 wide with round ends, 3 from the list's right edge in the list padding, white at 40% in dark mode and black at 40% in light mode (reads 118 over 27 and 146 over 244). It runs from 3 under the search header to 2 above the footer, shows while the list scrolls, and hides about 1.3 s after the last scroll step, as macOS hides overlay scrollers [V helm-vm2, 2026-11-20] |
 | Footer fade | The list fades out over its bottom 70 points, so a row under the footer reads as covered: opacity 100% at 70 above the bottom edge, 65% at 60, 43% at 50, 28% at 40, 15% at 25, and 5% at the edge. A gradient mask on the results scroll view |
+| Top fade | Rows fade out as they scroll up under the search header: opacity 100% at 24 below the list's top edge, 90% at 16, 82% at 8, 78% at 6, and 0% at the edge. The target fades over 0 to 88 below the panel top, 72% at the header's bottom edge, because its list runs on under the header; Helm's list stops at the header, so it matches the target below the header within 0.06 and fades out in its first 6 points instead of cutting a row off [V helm-vm2, 2026-11-20]. The same gradient mask |
 | Row height | 38; 124 for the Calculator and Color rows |
 | Row radius | 10 |
 | Row inner padding | 8 horizontal |

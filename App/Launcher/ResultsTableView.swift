@@ -64,27 +64,22 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
             self, selector: #selector(contentScrolled), name: NSView.boundsDidChangeNotification, object: contentView
         )
         drawsBackground = false
-        hasVerticalScroller = true
-        automaticallyAdjustsContentInsets = false
-        contentInsets = NSEdgeInsets(
-            top: Tokens.listPadding, left: 0, bottom: Tokens.footerHeight + Tokens.listPadding, right: 0
-        )
-        wantsLayer = true
-        layer?.mask = FooterFade()
+        setUpChrome()
     }
 
     override func layout() {
         super.layout()
-        (layer?.mask as? FooterFade)?.fit(bounds)
+        (layer?.mask as? ListFade)?.fit(bounds)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     /// The rows span the list's full width: with a mouse attached, macOS switches scroll views to legacy scrollers,
-    /// which would reserve a column on the right.
+    /// which would reserve a column on the right. `init` sets the style too, because a list built after that switch
+    /// starts out legacy, and its overlay scroller then never shows.
     override var scrollerStyle: NSScroller.Style {
-        get { .overlay }
+        get { super.scrollerStyle }
         // swiftlint:disable:next unused_setter_value
         set { super.scrollerStyle = .overlay }
     }
@@ -310,35 +305,6 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         guard !isReloading else { return }
         selection.userMoved(to: selectedItem?.id)
         onSelectionChange()
-    }
-}
-
-/// The list's mask: rows fade out as they scroll under the footer pills, so a row there reads as covered.
-private final class FooterFade: CAGradientLayer {
-    /// Opacity by distance in points above the list's bottom edge.
-    private static let stops: [(height: CGFloat, alpha: CGFloat)] = [
-        (0, 0.05), (25, 0.15), (40, 0.28), (50, 0.43), (60, 0.65), (70, 1)
-    ]
-
-    override init() {
-        super.init()
-        // The scroll view's layer is flipped, so unit y 1 is the list's bottom edge.
-        startPoint = CGPoint(x: 0.5, y: 1)
-        endPoint = CGPoint(x: 0.5, y: 0)
-        colors = Self.stops.map { NSColor.black.withAlphaComponent($0.alpha).cgColor }
-    }
-
-    override init(layer: Any) { super.init(layer: layer) }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
-
-    func fit(_ bounds: CGRect) {
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        frame = bounds
-        locations = Self.stops.map { NSNumber(value: Double($0.height / max(bounds.height, 1))) }
-        CATransaction.commit()
     }
 }
 
