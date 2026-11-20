@@ -191,7 +191,8 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     private func updateHover() {
         guard let window else { return }
         let location = window.mouseLocationOutsideOfEventStream
-        guard bounds.contains(convert(location, from: nil)) else {
+        // The footer pills float over the list, and the list still tracks the pointer under them.
+        guard let hit = window.contentView?.hitTest(location), hit.isDescendant(of: table) else {
             hoveredRow = nil
             return
         }
