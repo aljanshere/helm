@@ -124,13 +124,13 @@ struct ReadingsTests {
     }
 
     @Test func readsALoneModifierPressAndRelease() throws {
-        let down = try #require(ModifierStep("cmd:down"))
-        #expect(down.keyCode == 0x37)
-        #expect(down.flags == .maskCommand)
-        #expect(down.isDown)
-        let up = try #require(ModifierStep("cmd:up"))
-        #expect(up.keyCode == 0x37)
-        #expect(!up.isDown)
+        let press = try #require(ModifierStep("cmd:down"))
+        #expect(press.keyCode == 0x37)
+        #expect(press.flags == .maskCommand)
+        #expect(press.isDown)
+        let release = try #require(ModifierStep("cmd:up"))
+        #expect(release.keyCode == 0x37)
+        #expect(!release.isDown)
         #expect(ModifierStep("opt:down")?.flags == .maskAlternate)
     }
 
