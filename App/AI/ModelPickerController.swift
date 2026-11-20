@@ -65,11 +65,13 @@ final class ModelPickerController: NSViewController, NSTableViewDataSource, NSTa
             content.addSubview(subview)
         }
         NSLayoutConstraint.activate([
-            content.widthAnchor.constraint(equalToConstant: 520),
+            // At 520 pt AppKit pulled the popover inside the window, arrow and all, off the Model button; at 440 pt
+            // it stays centered on the button.
+            content.widthAnchor.constraint(equalToConstant: 440),
             content.heightAnchor.constraint(equalToConstant: 300),
             search.topAnchor.constraint(equalTo: content.topAnchor, constant: 10),
             search.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 10),
-            search.widthAnchor.constraint(equalToConstant: 300),
+            search.widthAnchor.constraint(equalToConstant: 250),
             scroll.topAnchor.constraint(equalTo: search.bottomAnchor, constant: 8),
             scroll.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             scroll.trailingAnchor.constraint(equalTo: search.trailingAnchor),
