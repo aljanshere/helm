@@ -29,7 +29,7 @@ struct CommandsPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             TextField("Search Commands", text: $filter)
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(FieldBoxStyle(isSearch: true))
                 .accessibilityIdentifier("helm.commands.search")
             Table(rows) {
                 TableColumn("Name") { row in
@@ -127,11 +127,15 @@ private struct HotkeyCell: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            HotkeyRecorderView(saved: saved, accessibilityIdentifier: "helm.commands.hotkey.\(id)") { combo in
+            HotkeyRecorderView(
+                saved: saved,
+                accessibilityIdentifier: "helm.commands.hotkey.\(id)",
+                height: Tokens.compactFieldHeight
+            ) { combo in
                 refusal = save(combo)
                 return refusal == nil
             } onRefuse: { refusal = $0 }
-            .frame(width: 140, height: 24)
+            .frame(width: 140, height: Tokens.compactFieldHeight)
             HotkeyRefusalText(text: refusal, id: "helm.commands.hotkey.\(id).message")
         }
     }

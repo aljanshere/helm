@@ -23,7 +23,7 @@ struct GeneralPage: View {
 
     var body: some View {
         Form {
-            LabeledContent("Helm Hotkey") {
+            FieldRow(title: "Helm Hotkey") {
                 VStack(alignment: .trailing, spacing: 4) {
                     HStack(spacing: 6) {
                         HotkeyRecorderView(saved: hotkey, onSave: save) { refusal = $0 }

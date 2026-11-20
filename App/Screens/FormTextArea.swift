@@ -23,7 +23,9 @@ final class FormTextArea: NSScrollView {
         textView.textContainer?.widthTracksTextView = true
         documentView = textView
         hasVerticalScroller = true
-        borderType = .bezelBorder
+        autohidesScrollers = true
+        drawsBackground = false
+        textView.drawsBackground = false
         heightAnchor.constraint(equalToConstant: Self.height).isActive = true
     }
 

@@ -4,7 +4,7 @@ import HelmCore
 import SwiftUI
 
 enum OnboardingStep: Int, CaseIterable {
-    case welcome, hotkey, permissions, clipboard, snippets, windows, aiChat, notes, done
+    case welcome, permissions, hotkey, clipboard, snippets, windows, aiChat, notes, done
 }
 
 /// One feature screen of the tour: what it does, and what to type in the launcher to try it.
@@ -88,7 +88,7 @@ struct OnboardingView: View {
                         hotkeyRefusal = setHotkey(combo)
                         return hotkeyRefusal == nil
                     } onRefuse: { hotkeyRefusal = $0 }
-                    .frame(width: 220, height: 32)
+                    .frame(width: 220, height: Tokens.fieldHeight)
                     HotkeyRefusalText(text: hotkeyRefusal, id: "helm.onboarding.hotkey.message")
                 }
             }

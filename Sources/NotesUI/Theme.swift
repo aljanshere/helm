@@ -12,8 +12,8 @@ public enum Theme {
     public static let h2Size: CGFloat = 18
     public static let h3Size: CGFloat = 16
     public static let codeSize: CGFloat = 12.5
-    // Editor padding: 4 vertical, 16 horizontal.
-    public static let editorInset = CGSize(width: 16, height: 4)
+    // Editor padding: 4 vertical, 19 horizontal, so text starts 24 points in from the window edge as in the target.
+    public static let editorInset = CGSize(width: 19, height: 4)
 
     // shortcut: system placeholder colors until a palette pass picks Helm's own.
     public static let foreground = Color.primary

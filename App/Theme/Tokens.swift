@@ -12,6 +12,7 @@ enum Tokens {
     static let surface = foreground(0.1)
     static let selection5 = foreground(0.05)
     static let selection10 = foreground(0.1)
+    static let focusRing = foreground(0.3)
     static let green = appearanceColor(dark: 0x59D499, light: 0x006B4F)
     static let red = appearanceColor(dark: 0xFF6363, light: 0xB12424)
     // [U] The warning yellow is not measured live.
@@ -39,6 +40,13 @@ enum Tokens {
     static let pillPadding: CGFloat = 4
     static let buttonPadding: CGFloat = 6
     static let buttonTitlePadding: CGFloat = 4
+
+    static let fieldHeight: CGFloat = 34
+    /// A field inside a table row, such as the Commands page hotkey cell.
+    static let compactFieldHeight: CGFloat = 28
+    static let fieldRadius: CGFloat = 8
+    static let fieldPadding: CGFloat = 8
+    static let focusRingWidth: CGFloat = 2
 
     @MainActor static let bodyText = textAttributes(size: 13, color: textPrimary)
     @MainActor static let secondaryText = textAttributes(size: 13, color: textSecondary)

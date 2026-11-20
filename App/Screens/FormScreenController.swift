@@ -41,7 +41,10 @@ final class FormScreenController: NSViewController, PushedScreen, NSTextFieldDel
             let control = makeControl(for: field)
             Self.keyView(of: control).setAccessibilityIdentifier("helm.form.\(field.id)")
             controls[field.id] = control
-            grid.addRow(with: [title, control])
+            let box = FieldBox(control, height: control is FormTextArea ? nil : Tokens.fieldHeight)
+            // A scroll view has no width of its own, so the grid would shrink a text area when a row below relayouts.
+            box.widthAnchor.constraint(equalToConstant: Self.controlWidth).isActive = true
+            grid.addRow(with: [title, box])
             let error = NSTextField(labelWithString: "")
             error.setAccessibilityIdentifier("helm.form.\(field.id).error")
             errorLabels[field.id] = error
@@ -71,8 +74,6 @@ final class FormScreenController: NSViewController, PushedScreen, NSTextFieldDel
         switch field.kind {
         case .textArea:
             let area = FormTextArea(text: field.value)
-            // A scroll view has no width of its own, so the grid would shrink it when a row below relayouts.
-            area.widthAnchor.constraint(equalToConstant: Self.controlWidth).isActive = true
             area.textView.delegate = self
             area.textView.identifier = NSUserInterfaceItemIdentifier(field.id)
             return area
@@ -80,13 +81,15 @@ final class FormScreenController: NSViewController, PushedScreen, NSTextFieldDel
             let text = InputField(string: field.value)
             text.font = Tokens.inter(size: 13, weight: 400)
             text.placeholderString = placeholder
-            text.bezelStyle = .roundedBezel
+            text.isBordered = false
+            text.drawsBackground = false
             text.usesSingleLineMode = true
             text.cell?.isScrollable = true
             text.delegate = self
             return text
         case .dropdown(let options):
             let popUp = FormPopUpButton()
+            popUp.isBordered = false
             popUp.font = Tokens.inter(size: 13, weight: 400)
             for option in options {
                 // `addItem(withTitle:)` drops an earlier item with the same title, and two apps can share a name.
