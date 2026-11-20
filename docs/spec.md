@@ -337,7 +337,7 @@ The footer is two floating glass pills, not a bar. The footer area is 44 high, a
 | Pill | Height 36, padding 4, fully rounded, minimum width 36; an empty pill is hidden |
 | Left pill at root | Icon button that opens the About menu (⇧⌘K) with **Settings…** (⌘,) and **Quit Helm**, which has no keys |
 | Left pill on a pushed screen | The screen's icon and navigation title |
-| Right pill | The primary action's title and an ↵ keycap, then **Actions** and a ⌘K keycap |
+| Right pill | The primary action's title and an ↵ keycap, then **Actions** and a ⌘K keycap. A click on either half runs its keys: the primary action, or ⌘K. The open action list covers the pill, and a click outside the list closes it. The later clicks of a double click run nothing. Each half is an accessibility button named by its title |
 | Action button | Height 28, minimum width 28, padding 6, gap 4, title Inter 12, icon 18 by 18, hover `fg5` |
 | Toast | Replaces the left pill with the same pill shape; styles pending (spinner), success (green glow), and failure (red glow) |
 | Toast timing | Success and failure are gone 3 s after they show, the last 200 ms a fade; pending stays until replaced |
@@ -704,7 +704,7 @@ H12 ships these choices, each [U], not measured live:
 
 - **Search Emoji & Symbols** is a grid of 8 columns with sections by category and a **Frequently Used** section first, ordered by frecency. A pick updates it at once, while the grid shows, and the selected cell stays.
 - Search matches the emoji name and its CLDR keywords. Emoji I used come first, by frecency. The rest rank by match: exact name, then a name match on one of the 100 most used emoji, then name prefix, exact keyword, name words, and keyword words; inside a match the more used emoji comes first.
-- Actions: ↵ **Paste** into the previous app, ⌘↵ **Copy**, ⇧⌘↵ **Paste and Keep Window Open**.
+- Actions: ↵ **Paste** into the previous app, ⌘↵ **Copy**, ⇧⌘↵ **Paste and Keep Window Open**. ⌘K lists the three for the selected cell, under its name, in the launcher's action list.
 - Data: `Resources/emoji.json`, generated from Unicode `emoji-test.txt` and CLDR English annotations, with each emoji's `rank` from Unicode's emoji frequency list (2019), by `scripts/gen-emoji.swift` and committed. Symbols (arrows, math, currency, and the ⌘⌥⇧⌃ keys) come from a short committed list.
 - The grid is an `NSCollectionView`. Helm draws one emoji at launch to load the emoji font, so the first grid open does not wait for font fallback.
 - No skin tone picker in v1.

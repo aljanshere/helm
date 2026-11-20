@@ -32,9 +32,10 @@ public struct PasteDestination: Equatable, Sendable {
         self.icon = icon
     }
 
-    /// "Paste to TextEdit", or plain "Paste" when nothing can take the paste.
-    public static func pasteTitle(to destination: PasteDestination?) -> String {
-        destination.map { "Paste to \($0.name)" } ?? "Paste"
+    /// "Paste to TextEdit", or plain "Paste" when nothing can take the paste. `suffix` follows the app, as in
+    /// "Paste to TextEdit as Plain Text".
+    public static func pasteTitle(to destination: PasteDestination?, suffix: String = "") -> String {
+        (destination.map { "Paste to \($0.name)" } ?? "Paste") + suffix
     }
 }
 

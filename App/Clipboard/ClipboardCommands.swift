@@ -23,7 +23,7 @@ enum ClipboardAction: String {
         switch self {
         case .paste: PasteDestination.pasteTitle(to: destination)
         case .copy: "Copy to Clipboard"
-        case .pastePlainText: "Paste as Plain Text"
+        case .pastePlainText: PasteDestination.pasteTitle(to: destination, suffix: " as Plain Text")
         case .pin: isPinned ? "Unpin Entry" : "Pin Entry"
         case .delete: "Delete Entry"
         case .deleteAll: "Delete All Entries"

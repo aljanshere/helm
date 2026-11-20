@@ -160,6 +160,7 @@ extension PanelController {
     /// A hidden panel walks when it shows, once the target is read again.
     private func makeMenuItemsScreen() -> MenuItemsScreen {
         let screen = MenuItemsScreen { [unowned self] in menuTarget }
+        screen.results.onSelectionChange = { [unowned self] in selectionChanged() }
         if panel.isVisible { screen.panelWillShow() }
         return screen
     }
