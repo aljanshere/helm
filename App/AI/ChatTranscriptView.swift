@@ -20,8 +20,11 @@ final class ChatTranscriptView: NSScrollView, NSTextViewDelegate {
     private var openDraftOffset = 0
     private var openLocation = 0
     private var closedBlocks = 0
+    /// Each run of tool calls shows as one row that names them and counts them, and a click lists them.
+    private let groupsTools: Bool
 
-    init() {
+    init(groupsTools: Bool = false) {
+        self.groupsTools = groupsTools
         super.init(frame: .zero)
         hasVerticalScroller = true
         autohidesScrollers = true
@@ -47,7 +50,9 @@ final class ChatTranscriptView: NSScrollView, NSTextViewDelegate {
     func show(_ messages: [ChatMessage], draft: String, thinking: String?) {
         self.messages = messages
         let storage = NSMutableAttributedString()
-        for message in messages { storage.append(render(message)) }
+        for run in runs(of: messages) {
+            storage.append(groupsTools && run[0].role == .tool ? renderToolGroup(run) : render(run[0]))
+        }
         savedLength = storage.length
         textView.textStorage?.setAttributedString(storage)
         self.draft = ""
@@ -141,6 +146,72 @@ final class ChatTranscriptView: NSScrollView, NSTextViewDelegate {
         }
         row.append(NSAttributedString(string: "\n", attributes: Self.body))
         return row
+    }
+
+    /// Consecutive tool calls form one run when tools group; every other message is a run of its own.
+    private func runs(of messages: [ChatMessage]) -> [[ChatMessage]] {
+        messages.reduce(into: []) { runs, message in
+            if groupsTools, message.role == .tool, runs.last?.last?.role == .tool {
+                runs[runs.count - 1].append(message)
+            } else {
+                runs.append([message])
+            }
+        }
+    }
+
+    /// The tools' names and a count badge on one line; open, the run's own tool rows follow it.
+    private func renderToolGroup(_ tools: [ChatMessage]) -> NSAttributedString {
+        // Apart from the first tool's own id, so opening the run leaves that tool's row closed.
+        let id = "run-\(tools[0].id)"
+        var attributes = Self.thought
+        attributes[.link] = URL(string: "\(Self.toolScheme):\(id)")
+        let row = NSMutableAttributedString()
+        let tint = NSImage.SymbolConfiguration(paletteColors: [Tokens.textSecondary])
+        if let icon = NSImage(systemSymbolName: "wrench.and.screwdriver", accessibilityDescription: "Tools")?
+            .withSymbolConfiguration(tint) {
+            row.append(Self.attachment(icon, attributes: attributes))
+            row.append(NSAttributedString(string: "  ", attributes: attributes))
+        }
+        var names: [String] = []
+        for tool in tools {
+            let name = tool.text.prefix { $0 != "\n" }
+            if !names.contains(String(name)) { names.append(String(name)) }
+        }
+        row.append(NSAttributedString(string: names.joined(separator: ", ") + "  ", attributes: attributes))
+        row.append(Self.attachment(Self.badge(tools.count), attributes: attributes))
+        row.append(NSAttributedString(string: "\n", attributes: Self.body))
+        if expandedRows.contains(id) {
+            for tool in tools { row.append(renderDisclosure(tool, title: { $0 }, body: Self.code)) }
+        } else {
+            row.append(NSAttributedString(string: "\n", attributes: Self.body))
+        }
+        return row
+    }
+
+    private static func attachment(_ image: NSImage, attributes: [NSAttributedString.Key: Any]) -> NSAttributedString {
+        let attachment = NSTextAttachment()
+        attachment.image = image
+        // Centers the image on the 13-point text's x-height.
+        attachment.bounds = NSRect(x: 0, y: -(image.size.height - 9) / 2, width: image.size.width,
+                                   height: image.size.height)
+        let text = NSMutableAttributedString(attachment: attachment)
+        text.addAttributes(attributes, range: NSRange(location: 0, length: text.length))
+        return text
+    }
+
+    /// A pill with the count, drawn once per redraw with the current appearance's colors.
+    private static func badge(_ count: Int) -> NSImage {
+        let text = NSAttributedString(string: "\(count)", attributes: [
+            .font: Tokens.inter(size: 11, weight: 500), .foregroundColor: Tokens.textSecondary
+        ])
+        let size = NSSize(width: max(18, ceil(text.size().width) + 10), height: 17)
+        return NSImage(size: size, flipped: false) { rect in
+            Tokens.selection10.setFill()
+            NSBezierPath(roundedRect: rect, xRadius: rect.height / 2, yRadius: rect.height / 2).fill()
+            let textSize = text.size()
+            text.draw(at: NSPoint(x: (rect.width - textSize.width) / 2, y: (rect.height - textSize.height) / 2))
+            return true
+        }
     }
 
     func textView(_ textView: NSTextView, clickedOnLink link: Any, at charIndex: Int) -> Bool {

@@ -79,6 +79,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.settings = settings
         panelController?.onNotesCommand = { [unowned self] in notes?.run($0) }
         panelController?.onOpenSettings = { [unowned self] in openSettings($0) }
+        panelController?.aiChat = { [unowned self] in aiChat() }
         // A crash leaves the mapping set, so every launch puts it back in line with the setting.
         hyperKey.apply(enabled: settings.value(.hyperKeyEnabled), includeShift: settings.value(.hyperKeyIncludeShift))
         startKeywordMonitor(snippets, settings: settings)
@@ -355,7 +356,15 @@ extension AppDelegate {
     }
 
     @objc func openAIChat(_ sender: Any?) {
-        guard let chats, let settings, let keychain else { return }
+        guard let controller = aiChat() else { return }
+        policy.update { $0.open("aiChat") }
+        let request = sender as? AIChatRequest
+        controller.show(sending: request?.query, chat: request?.chat, keyDown: request?.keyDown)
+    }
+
+    /// The one chat controller, shared with Quick AI, so a chat and its streaming reply move to the window intact.
+    func aiChat() -> AIChatWindowController? {
+        guard let chats, let settings, let keychain else { return nil }
         let controller = aiChatWindow ?? AIChatWindowController(
             repository: chats, settings: settings, keychain: keychain,
             environment: .init(ProcessInfo.processInfo.environment)
@@ -364,8 +373,7 @@ extension AppDelegate {
             policy.update { $0.close("aiChat") }
         }
         aiChatWindow = controller
-        policy.update { $0.open("aiChat") }
-        controller.show(sending: (sender as? AIChatRequest)?.query, keyDown: (sender as? AIChatRequest)?.keyDown)
+        return controller
     }
 
     private func makeAIPage() -> AIPage? {

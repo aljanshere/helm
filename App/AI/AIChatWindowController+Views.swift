@@ -12,17 +12,17 @@ extension AIChatWindowController: NSToolbarDelegate {
         sidebar.onSelect = { [unowned self] chat in select(chat) }
         sidebar.onAction = { [unowned self] action, chat in run(action, on: chat) }
         sidebar.actions = { [unowned self] chat in actionSections(for: chat) }
-        chatPane.onPlus = { [unowned self] in openActionPanel() }
+        windowPane.onPlus = { [unowned self] in openActionPanel() }
         chatSettings.onClose = { [unowned self] in toggleChatSettings(nil) }
         chatSettings.onModel = { [unowned self] in showModelPicker() }
         chatSettings.onFolder = { [unowned self] path in setFolder(path) }
         chatSettings.onInstructions = { [unowned self] text in setInstructions(text) }
-        input.delegate = self
+        windowPane.input.delegate = self
 
         let sidebarItem = NSSplitViewItem(sidebarWithViewController: sidebar)
         sidebarItem.minimumThickness = 220
         sidebarItem.maximumThickness = 320
-        let chatItem = NSSplitViewItem(viewController: chatPane)
+        let chatItem = NSSplitViewItem(viewController: windowPane)
         chatItem.minimumThickness = Self.chatMinWidth
         let inspector = NSSplitViewItem(inspectorWithViewController: chatSettings)
         inspector.minimumThickness = 280
@@ -35,7 +35,7 @@ extension AIChatWindowController: NSToolbarDelegate {
         layoutObservers = [sidebarItem, inspector].map { item in
             item.observe(\.isCollapsed) { [unowned self] _, _ in saveLayout() }
         }
-        (window as? AIChatWindow)?.focusOrder = sidebar.keyViews + [input] + chatSettings.keyViews
+        (window as? AIChatWindow)?.focusOrder = sidebar.keyViews + [windowPane.input] + chatSettings.keyViews
 
         let toolbar = NSToolbar(identifier: "helm.ai")
         toolbar.delegate = self
