@@ -19,6 +19,8 @@ final class ResultRowView: ListRowView {
     private lazy var subtitleLeading = subtitle.leadingAnchor.constraint(
         equalTo: title.trailingAnchor, constant: Tokens.rowIconGap
     )
+    /// `fileIconSize` for app and file icons, `rowIconSize` for tiles and symbols, centered on the same slot.
+    private lazy var iconSize = icon.widthAnchor.constraint(equalToConstant: Tokens.rowIconSize)
 
     override init() {
         super.init()
@@ -31,11 +33,13 @@ final class ResultRowView: ListRowView {
         }
         NSLayoutConstraint.activate([
             subtitleLeading,
-            icon.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Tokens.rowPadding),
+            iconSize,
+            icon.centerXAnchor.constraint(equalTo: leadingAnchor, constant: Tokens.rowPadding + Tokens.rowIconSize / 2),
             icon.centerYAnchor.constraint(equalTo: centerYAnchor),
-            icon.widthAnchor.constraint(equalToConstant: Tokens.rowIconSize),
-            icon.heightAnchor.constraint(equalToConstant: Tokens.rowIconSize),
-            title.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: Tokens.rowIconGap),
+            icon.heightAnchor.constraint(equalTo: icon.widthAnchor),
+            title.leadingAnchor.constraint(
+                equalTo: leadingAnchor, constant: Tokens.rowPadding + Tokens.rowIconSize + Tokens.rowIconGap
+            ),
             title.centerYAnchor.constraint(equalTo: centerYAnchor),
             subtitle.centerYAnchor.constraint(equalTo: centerYAnchor),
             typeLabel.leadingAnchor.constraint(greaterThanOrEqualTo: subtitle.trailingAnchor, constant: 16),
@@ -157,6 +161,7 @@ final class ResultRowView: ListRowView {
         subtitle.isHidden = item.subtitle == nil
         kindLabel = item.kind.typeLabel
         showTypeLabel()
+        iconSize.constant = if case .file = item.icon { Tokens.fileIconSize } else { Tokens.rowIconSize }
         switch item.icon {
         case .file(let url):
             iconURL = url
