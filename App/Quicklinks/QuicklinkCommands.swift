@@ -133,7 +133,7 @@ extension PanelController {
         switch action {
         case .open:
             guard let values = argumentValues(for: quicklink) else {
-                shake()
+                if !revealArguments(of: quicklink.itemID) { shake() }
                 return
             }
             openQuicklink(quicklink, arguments: values, recordsVisit: true)

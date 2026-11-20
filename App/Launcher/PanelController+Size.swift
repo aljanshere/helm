@@ -46,6 +46,16 @@ extension PanelController {
         return true
     }
 
+    /// Running an item whose argument fields the compact panel hides grows the panel, selects the item, and moves
+    /// the caret into its first argument field. Returns false when the panel is not compact.
+    func revealArguments(of item: ItemID) -> Bool {
+        guard isCompact, results.select(item) else { return false }
+        listRevealed = true
+        updatePanelSize()
+        _ = header.moveFocus(by: 1)
+        return true
+    }
+
     /// The compact panel shows no rows, so ↵ and a reveal start from the top row and no argument fields show.
     private func apply(_ size: PanelSize) {
         showFavorites(in: size)
