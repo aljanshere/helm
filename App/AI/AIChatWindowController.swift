@@ -48,8 +48,8 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
 
     let sidebar = ChatSidebarController()
     let windowPane = ChatPaneController()
-    /// Where the shown chat draws: the window's pane, or Quick AI's in the launcher. The surface that shows last takes
-    /// it, and a streaming reply follows it there.
+    /// Where the shown chat draws: the window's pane, or Quick AI's while the launcher shows it. The surface that shows
+    /// last takes it, and a streaming reply follows it there.
     private(set) var chatPane: ChatPaneController
     let chatSettings = ChatSettingsPane()
     let split = NSSplitViewController()
@@ -155,6 +155,13 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
         chatPane = pane
         pane.input.delegate = self
         select(selected)
+    }
+
+    /// `pane` left the screen: the window's pane takes the chat back, so a reply keeps streaming and the window is
+    /// current whenever it can be seen.
+    func detach(_ pane: ChatPaneController) {
+        guard chatPane === pane else { return }
+        attach(windowPane)
     }
 
     func windowDidBecomeKey(_ notification: Notification) {

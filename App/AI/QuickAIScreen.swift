@@ -92,6 +92,13 @@ final class QuickAIScreen: NSViewController, PushedScreen, PanelShowObserver {
         chat.attach(pane)
     }
 
+    /// AppKit calls this as the screen pops and as the launcher hides.
+    override func viewDidDisappear() {
+        super.viewDidDisappear()
+        chat.detach(pane)
+        chat.log.notice("ai.quick_ai.left")
+    }
+
     func focus() {
         view.window?.makeFirstResponder(pane.input)
     }
