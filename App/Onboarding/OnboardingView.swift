@@ -39,7 +39,7 @@ private struct TourPage {
         case .notes: TourPage(
             symbol: "doc.text", title: "Notes",
             text: "A small note window that stays on screen while you work in other apps.",
-            tryCommand: "Toggle Notes"
+            tryCommand: "Helm Notes"
         )
         case .welcome, .hotkey, .permissions, .done: nil
         }
