@@ -10,7 +10,7 @@ final class SearchSnippetsScreen: ListScreenController {
 
     init(snippet: @escaping (ItemID) -> Snippet?) {
         self.snippet = snippet
-        super.init(title: "Search Snippets", icon: .symbol("text.quote"), sectionTitle: "Snippets")
+        super.init(title: "Search Snippets", icon: SnippetCommands.icon, sectionTitle: "Snippets")
     }
 
     override func loadView() {

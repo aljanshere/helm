@@ -105,7 +105,7 @@ struct SystemCommandTests {
     @Test func commandsCarrySystemSubtitleRedTileAndKeywords() {
         let mute = SystemCommand.toggleMute.command
         #expect(mute.subtitle == "System")
-        #expect(mute.icon == .tile(symbol: "speaker.slash.fill", color: .red))
+        #expect(mute.icon == .tile(symbol: "speaker.slash.fill", group: .system))
         #expect(mute.keywords.contains("volume"))
         #expect(SystemCommand.restart.command.keywords == ["reboot"])
         #expect(SystemCommand.lockScreen.command.keywords.isEmpty)

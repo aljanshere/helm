@@ -39,13 +39,13 @@ public enum SettingsPage: String, CaseIterable, Sendable {
     /// feature page has its feature's color.
     public var icon: IconRef {
         switch self {
-        case .general: .tile(symbol: "gearshape", color: .gray)
-        case .commands: .tile(symbol: "command", color: .gray)
-        case .hyperKey: .tile(symbol: "keyboard.fill", color: .gray)
-        case .permissions: .tile(symbol: "hand.raised.fill", color: .gray)
-        case .aiChat: .tile(symbol: "sparkles", color: .pink)
-        case .clipboard: .tile(symbol: "doc.on.clipboard.fill", color: .blue)
-        case .snippets: .tile(symbol: "text.quote", color: .orange)
+        case .general: .tile(symbol: "gearshape", group: .helm)
+        case .commands: .tile(symbol: "command", group: .helm)
+        case .hyperKey: .tile(symbol: "keyboard.fill", group: .helm)
+        case .permissions: .tile(symbol: "hand.raised.fill", group: .helm)
+        case .aiChat: .tile(symbol: "sparkles", group: .aiChat)
+        case .clipboard: .tile(symbol: "doc.on.clipboard.fill", group: .clipboard)
+        case .snippets: .tile(symbol: "text.quote", group: .snippets)
         }
     }
 

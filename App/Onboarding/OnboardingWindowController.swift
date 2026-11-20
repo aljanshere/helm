@@ -5,7 +5,11 @@ import SwiftUI
 
 enum OnboardingCommand {
     static let show = CommandID("helm.show-onboarding")
-    static let table = [Command(id: show, title: "Show Onboarding", subtitle: "Helm", icon: .symbol("hand.wave"))]
+    static let table = [
+        Command(
+            id: show, title: "Show Onboarding", subtitle: "Helm", icon: .tile(symbol: "hand.wave.fill", group: .helm)
+        )
+    ]
 }
 
 /// The setup window: a titled window with the launcher's surface. Get Started finishes it; Skip, the close button,

@@ -18,16 +18,16 @@ public struct CommandID: Hashable, Sendable {
     }
 }
 
-/// A color token from the spec's color table.
-public enum TileColor: Hashable, Sendable {
-    case gray, red, pink, blue, orange
+/// The feature a built-in command belongs to. Its tile color comes from the group, through one table in the app.
+public enum TileGroup: Hashable, Sendable {
+    case helm, system, aiChat, clipboard, files, snippets, notes, emoji, quicklinks, windows, menuBar, color
 }
 
 public enum IconRef: Hashable, Sendable {
     case file(URL)
     case symbol(String)
-    /// A built-in command's white symbol on a tile filled with its color token.
-    case tile(symbol: String, color: TileColor)
+    /// A built-in command's white symbol on a tile filled with its group's color.
+    case tile(symbol: String, group: TileGroup)
 }
 
 /// A command that takes the query can be a fallback, which opens it with the root search text.

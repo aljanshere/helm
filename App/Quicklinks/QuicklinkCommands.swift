@@ -4,10 +4,14 @@ import HelmCore
 enum QuicklinkCommands {
     static let create = CommandID("helm.create-quicklink")
     static let search = CommandID("helm.search-quicklinks")
+    static let icon = IconRef.tile(symbol: "link", group: .quicklinks)
 
     static let table = [
-        Command(id: create, title: "Create Quicklink", subtitle: "Quicklinks", icon: .symbol("link.badge.plus")),
-        Command(id: search, title: "Search Quicklinks", subtitle: "Quicklinks", icon: .symbol("link"))
+        Command(
+            id: create, title: "Create Quicklink", subtitle: "Quicklinks",
+            icon: .tile(symbol: "link.badge.plus", group: .quicklinks)
+        ),
+        Command(id: search, title: "Search Quicklinks", subtitle: "Quicklinks", icon: icon)
     ]
 }
 
@@ -29,7 +33,9 @@ extension PanelController {
     }
 
     private func makeQuicklinkList() -> ListScreenController {
-        let list = ListScreenController(title: "Search Quicklinks", icon: .symbol("link"), sectionTitle: "Quicklinks")
+        let list = ListScreenController(
+            title: "Search Quicklinks", icon: QuicklinkCommands.icon, sectionTitle: "Quicklinks"
+        )
         list.results.onSelectionChange = { [unowned self] in selectionChanged() }
         list.setItems(quicklinkListItems)
         return list
@@ -45,7 +51,7 @@ extension PanelController {
                   value: quicklink?.openWith ?? "")
         ])
         let form = FormScreenController(
-            title: quicklink == nil ? "Create Quicklink" : "Edit Quicklink", icon: .symbol("link"),
+            title: quicklink == nil ? "Create Quicklink" : "Edit Quicklink", icon: QuicklinkCommands.icon,
             submitTitle: quicklink == nil ? "Create Quicklink" : "Save Quicklink", model: model
         )
         form.onSubmit = { [unowned self] model in save(model, editing: quicklink?.id) }

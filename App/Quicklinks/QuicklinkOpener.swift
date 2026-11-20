@@ -28,6 +28,6 @@ enum QuicklinkOpener {
     static func icon(for quicklink: Quicklink) -> HelmCore.IconRef {
         let app = quicklink.openWith.flatMap(NSWorkspace.shared.urlForApplication(withBundleIdentifier:))
         return app.map(HelmCore.IconRef.file)
-            ?? .symbol("link")
+            ?? QuicklinkCommands.icon
     }
 }

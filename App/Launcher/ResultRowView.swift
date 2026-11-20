@@ -139,9 +139,9 @@ final class ResultRowView: ListRowView {
         case .symbol(let name):
             iconURL = nil
             icon.image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
-        case .tile(let symbol, let color):
+        case .tile(let symbol, let group):
             iconURL = nil
-            icon.image = TileIcon.image(symbol: symbol, color: color)
+            icon.image = TileIcon.image(symbol: symbol, group: group)
         }
     }
 

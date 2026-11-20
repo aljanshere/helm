@@ -4,7 +4,7 @@ import os
 
 enum MenuSearchCommand {
     static let id = CommandID("helm.search-menu-items")
-    static let icon = HelmCore.IconRef.symbol("filemenu.and.selection")
+    static let icon = HelmCore.IconRef.tile(symbol: "filemenu.and.selection", group: .menuBar)
     static let table = [Command(id: id, title: "Search Menu Items", subtitle: "Menu Bar", icon: icon)]
 }
 
@@ -65,7 +65,7 @@ final class MenuItemsScreen: ListScreenController, PanelShowObserver {
         }
         guard let app else { return Self.log.error("menu.walk no target app") }
         let pid = app.processIdentifier
-        let icon = app.bundleURL.map(HelmCore.IconRef.file) ?? MenuSearchCommand.icon
+        let icon = app.bundleURL.map(HelmCore.IconRef.file) ?? .symbol("filemenu.and.selection")
         Self.log.notice("menu.walk start target=\(app.bundleIdentifier ?? "none", privacy: .public) pid=\(pid)")
         walkStart = showsEachMenu ? ProcessInfo.processInfo.systemUptime : nil
         walkTask = Task.detached(priority: .userInitiated) { [weak self] in

@@ -3,7 +3,7 @@ import HelmCore
 import os
 
 enum ClipboardCommands {
-    static let icon = IconRef.symbol("doc.on.clipboard")
+    static let icon = IconRef.tile(symbol: "doc.on.clipboard.fill", group: .clipboard)
     static let history = Command(
         id: CommandID("helm.clipboard-history"), title: "Clipboard History", subtitle: "Clipboard History", icon: icon
     )

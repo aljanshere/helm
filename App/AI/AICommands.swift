@@ -6,8 +6,14 @@ enum AICommands {
     static let askAI = CommandID("helm.ask-ai")
 
     static let table = [
-        Command(id: chat, title: "AI Chat", subtitle: "AI", icon: .symbol("bubble.left.and.text.bubble.right")),
-        Command(id: askAI, title: "Ask AI", subtitle: "AI", icon: .symbol("sparkles"), fallback: .takesQuery)
+        Command(
+            id: chat, title: "AI Chat", subtitle: "AI",
+            icon: .tile(symbol: "bubble.left.and.text.bubble.right.fill", group: .aiChat)
+        ),
+        Command(
+            id: askAI, title: "Ask AI", subtitle: "AI", icon: .tile(symbol: "sparkles", group: .aiChat),
+            fallback: .takesQuery
+        )
     ]
 }
 
@@ -26,10 +32,10 @@ extension PanelController {
         return true
     }
 
-    /// Tab in root search with a non-empty query.
+    /// Tab in root search opens AI Chat, sending the query when there is one.
     func quickAI() -> Bool {
-        guard let query = quickAIQuery else { return false }
-        openAIChat(sending: query)
+        guard navigation.top == nil else { return false }
+        openAIChat(sending: quickAIQuery)
         return true
     }
 
