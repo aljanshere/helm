@@ -304,7 +304,7 @@ private final class ActionRowView: NSView {
         guard let symbol = ActionIcons.symbol(for: action.id),
               let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) else { return nil }
         let view = NSImageView(image: image)
-        view.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
+        view.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 14, weight: .medium)
         view.contentTintColor = action.style == .destructive ? Tokens.red : Tokens.textPrimary
         return view
     }
