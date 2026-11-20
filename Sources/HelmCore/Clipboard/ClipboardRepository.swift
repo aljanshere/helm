@@ -50,6 +50,38 @@ public final class ClipboardRepository: Sendable {
             """)
     }
 
+    /// Email entries. SQLite cannot change a CHECK, so the table is copied into a new one with the same rowids, which
+    /// the search index points at. Runs once, as `clipboard_v2`.
+    static func allowEmails(_ db: Database) throws {
+        try db.execute(sql: """
+            CREATE TABLE clipboard_entries_v2 (
+                id TEXT NOT NULL PRIMARY KEY,
+                kind TEXT NOT NULL CHECK (kind IN ('text', 'link', 'email', 'color', 'image', 'file')),
+                title TEXT,
+                source_bundle_id TEXT,
+                content_hash TEXT NOT NULL UNIQUE,
+                first_copied_at TEXT NOT NULL,
+                last_copied_at TEXT NOT NULL,
+                copy_count INTEGER NOT NULL DEFAULT 1,
+                pinned_position REAL,
+                text TEXT
+            ) STRICT;
+            INSERT INTO clipboard_entries_v2 (rowid, id, kind, title, source_bundle_id, content_hash, first_copied_at,
+                last_copied_at, copy_count, pinned_position, text)
+            SELECT rowid, id, kind, title, source_bundle_id, content_hash, first_copied_at, last_copied_at, copy_count,
+                pinned_position, text FROM clipboard_entries;
+            DROP TABLE clipboard_entries;
+            ALTER TABLE clipboard_entries_v2 RENAME TO clipboard_entries;
+            CREATE INDEX clipboard_entries_last_copied_at ON clipboard_entries(last_copied_at);
+            CREATE TRIGGER clipboard_entries_insert AFTER INSERT ON clipboard_entries BEGIN
+                INSERT INTO clipboard_fts(rowid, text) VALUES (new.rowid, new.text);
+            END;
+            CREATE TRIGGER clipboard_entries_delete AFTER DELETE ON clipboard_entries BEGIN
+                INSERT INTO clipboard_fts(clipboard_fts, rowid, text) VALUES ('delete', old.rowid, old.text);
+            END;
+            """)
+    }
+
     /// A copy whose hash is stored already moves that entry to the top and counts the copy.
     @discardableResult
     public func save(_ candidate: ClipboardCandidate, at now: Date = Date()) throws -> ClipboardEntry {
@@ -98,18 +130,26 @@ public final class ClipboardRepository: Sendable {
         }
     }
 
+    /// A file entry's text is its paths, one per line and short, so the list reads it for the first file's icon.
     private static let columns = """
         SELECT id, kind, title, source_bundle_id, content_hash, first_copied_at, last_copied_at, copy_count,
-            pinned_position FROM clipboard_entries
+            pinned_position, CASE kind WHEN 'file' THEN substr(text, 1, 1024) END AS paths FROM clipboard_entries
         """
 
     private static func entry(_ row: Row) -> ClipboardEntry {
-        ClipboardEntry(
+        let paths: String? = row["paths"]
+        return ClipboardEntry(
             id: row["id"], kind: ClipboardKind(rawValue: row["kind"]) ?? .text, title: row["title"] ?? "",
             sourceBundleID: row["source_bundle_id"], contentHash: row["content_hash"],
             firstCopiedAt: row["first_copied_at"], lastCopiedAt: row["last_copied_at"], copyCount: row["copy_count"],
-            isPinned: row["pinned_position"] as Double? != nil
+            isPinned: row["pinned_position"] as Double? != nil,
+            filePath: paths?.split(separator: "\n").first.map(String.init)
         )
+    }
+
+    /// An image entry's PNG, named by its hash when it was saved.
+    public func imageFile(of entry: ClipboardEntry) -> URL? {
+        entry.kind == .image ? imagesDirectory.appending(path: "\(entry.contentHash).png") : nil
     }
 
     /// Pinned entries first, the latest pin on top, then the most recently copied. A query matches word prefixes

@@ -30,9 +30,9 @@ enum ClipboardAction: String {
         }
     }
 
-    /// Paste as Plain Text only for text, links, and colors.
+    /// Paste as Plain Text only for text, links, emails, and colors.
     static func actions(for entry: ClipboardEntry, pastingTo destination: PasteDestination?) -> [Action] {
-        let isText = [.text, .link, .color].contains(entry.kind)
+        let isText = [.text, .link, .email, .color].contains(entry.kind)
         let all: [ClipboardAction] = [.paste, .copy] + (isText ? [.pastePlainText] : []) + [.pin, .delete, .deleteAll]
         return all.map { action in
             Action(

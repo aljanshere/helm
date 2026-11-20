@@ -28,6 +28,10 @@ public enum IconRef: Hashable, Sendable {
     case symbol(String)
     /// A built-in command's white symbol on a tile filled with its group's color.
     case tile(symbol: String, group: TileGroup)
+    /// A rounded square filled with a color that `ColorValue` parses, such as a copied "#FF6363".
+    case swatch(String)
+    /// A picture file shown small, such as a copied image.
+    case thumbnail(URL)
 }
 
 /// A command that takes the query can be a fallback, which opens it with the root search text.

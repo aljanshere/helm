@@ -92,17 +92,19 @@ public struct RootItem: Sendable {
         )
     }
 
-    public init(clipboard entry: ClipboardEntry) {
-        let symbol = switch entry.kind {
-        case .text: "doc.text"
-        case .link: "link"
-        case .color: "paintpalette"
-        case .image: "photo"
-        case .file: "doc"
+    /// The icon shows the content: the color, the picture, the file's icon, or a glyph for text, links, and emails.
+    public init(clipboard entry: ClipboardEntry, imageFile: URL? = nil) {
+        let icon: IconRef = switch entry.kind {
+        case .text: .symbol("doc.text")
+        case .link: .symbol("link")
+        case .email: .symbol("at")
+        case .color: .swatch(entry.title)
+        case .image: imageFile.map(IconRef.thumbnail) ?? .symbol("photo")
+        case .file: entry.filePath.map { .file(URL(fileURLWithPath: $0)) } ?? .symbol("doc")
         }
         self.init(
             id: ItemID("clipboard:\(entry.id)"), title: entry.title, subtitle: nil, keywords: [],
-            icon: .symbol(entry.isPinned ? "pin" : symbol), kind: .clipboard(entry), bundleID: nil
+            icon: entry.isPinned ? .symbol("pin") : icon, kind: .clipboard(entry), bundleID: nil
         )
     }
 

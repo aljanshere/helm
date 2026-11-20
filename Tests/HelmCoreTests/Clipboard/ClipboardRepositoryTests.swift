@@ -206,4 +206,52 @@ struct ClipboardRepositoryTests {
         #expect(try repository.entries().map(\.title) == ["alpha", "beta"])
         #expect(try repository.entries().first?.copyCount == 1)
     }
+
+    @Test func entriesGroupByTheDayTheyWereLastCopied() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "UTC"))
+        let day: TimeInterval = 86400
+        _ = try save("two days ago", at: 1)
+        _ = try save("yesterday", at: day + 10)
+        _ = try save("yesterday late", at: day + 20)
+        _ = try save("today", at: 2 * day + 5)
+        let days = ClipboardDays.group(try repository.entries(), calendar: calendar)
+        #expect(days.map(\.day) == [2 * day, day, 0].map(Date.init(timeIntervalSince1970:)))
+        #expect(days.map { $0.entries.map(\.title) } == [["today"], ["yesterday late", "yesterday"], ["two days ago"]])
+    }
+
+    @Test func aFileEntryCarriesItsFirstPathAndAnImageItsFile() throws {
+        let file = try repository.save(ClipboardClassifier.classify(ClipboardCopy(
+            representations: [ClipboardRepresentation(
+                uti: ClipboardType.fileURL, data: Data("file:///tmp/a.txt\nfile:///tmp/b.txt".utf8)
+            )],
+            sourceBundleID: nil
+        )).get())
+        #expect(file.filePath == "/tmp/a.txt")
+        #expect(repository.imageFile(of: file) == nil)
+        let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13]) + Data("IHDR".utf8)
+            + Data([0, 0, 0, 64, 0, 0, 0, 32])
+        let image = try repository.save(ClipboardClassifier.classify(ClipboardCopy(
+            representations: [ClipboardRepresentation(uti: ClipboardType.png, data: png)], sourceBundleID: nil
+        )).get())
+        #expect(image.title == "Image (64x32)")
+        #expect(repository.imageFile(of: image) == images.appending(path: "\(image.contentHash).png"))
+        #expect(FileManager.default.fileExists(atPath: images.appending(path: "\(image.contentHash).png").path))
+    }
+
+    @Test func emailsMigrationKeepsEntriesSearchAndRepresentations() throws {
+        let old = try DatabaseQueue()
+        try Migrations.migrator.migrate(old, upTo: "ai_v4")
+        let before = ClipboardRepository(old, imagesDirectory: images)
+        let alpha = try before.save(candidate("alpha words"), at: Date(timeIntervalSince1970: 1))
+        try Migrations.migrator.migrate(old)
+        let after = ClipboardRepository(old, imagesDirectory: images)
+        #expect(try after.entries(matching: "alpha").map(\.id) == [alpha.id])
+        #expect(try after.representations(of: alpha.id).count == 1)
+        let email = try after.save(candidate("survey@example.com"), at: Date(timeIntervalSince1970: 2))
+        #expect(try after.entries(kind: .email).map(\.id) == [email.id])
+        try after.delete(alpha.id)
+        #expect(try after.entries(matching: "alpha").isEmpty)
+        #expect(try after.representations(of: alpha.id).isEmpty)
+    }
 }
