@@ -56,7 +56,7 @@ extension NotesTextView {
     }
 
     /// An empty last paragraph has no characters, so its block is in the typing attributes.
-    private func block(of paragraph: NSRange) -> BlockAttr {
+    func block(of paragraph: NSRange) -> BlockAttr {
         guard paragraph.length > 0, let textStorage else {
             return typingAttributes[.noteBlock] as? BlockAttr ?? .paragraph
         }
@@ -160,76 +160,13 @@ extension NotesTextView {
         setBlocks(changes)
     }
 
-    /// ⌃⌘↑: swaps the selected list items with the list item above; nothing at the top of the list.
-    func moveListItemUp() {
-        let string = self.string as NSString
-        let span = string.paragraphRange(for: selectedRange())
-        guard span.location > 0 else { return }
-        swapListParagraphs(string.paragraphRange(for: NSRange(location: span.location - 1, length: 0)), span)
-    }
-
-    /// ⌃⌘↓: swaps the selected list items with the list item below; nothing at the bottom of the list.
-    func moveListItemDown() {
-        let string = self.string as NSString
-        let span = string.paragraphRange(for: selectedRange())
-        guard NSMaxRange(span) < string.length else { return }
-        swapListParagraphs(span, string.paragraphRange(for: NSRange(location: NSMaxRange(span), length: 0)))
-    }
-
-    /// Swaps two adjacent runs of list items, as one edit, then re-clamps them and the rest of the list so each item is
-    /// at most one level below the one before (a list's first at level 0); the selection moves with its run.
-    /// ponytail: nested items don't travel with their parent (flat-list moves the subtree); add it if moving parents
-    /// past children turns up.
-    private func swapListParagraphs(_ upper: NSRange, _ lower: NSRange) {
-        guard lower.length > 0, let textStorage,
-              (paragraphs(in: upper) + paragraphs(in: lower)).allSatisfy({ $0.block.listFormat != nil })
-        else { return }
-        let string = self.string as NSString
-        var range = NSUnionRange(upper, lower)
-        while NSMaxRange(range) < string.length {
-            let next = string.paragraphRange(for: NSRange(location: NSMaxRange(range), length: 0))
-            guard block(of: next).listFormat != nil else { break }
-            range = NSUnionRange(range, next)
-        }
-        let selection = selectedRange()
-        let upperText = NSMutableAttributedString(attributedString: textStorage.attributedSubstring(from: upper))
-        let lowerText = NSMutableAttributedString(attributedString: textStorage.attributedSubstring(from: lower))
-        // The text's last paragraph has no newline: it takes the upper run's, which then ends the text.
-        if contentEnd(of: NSMaxRange(lower) - 1) == NSMaxRange(lower) {
-            let newline = NSRange(location: upperText.length - 1, length: 1)
-            lowerText.append(upperText.attributedSubstring(from: newline))
-            upperText.deleteCharacters(in: newline)
-        }
-        let shift = selection.location < lower.location ? lowerText.length : -upper.length
-        lowerText.append(upperText)
-        let rest = NSRange(location: NSMaxRange(lower), length: NSMaxRange(range) - NSMaxRange(lower))
-        lowerText.append(textStorage.attributedSubstring(from: rest))
-        var previous = upper.location > 0
-            ? block(of: string.paragraphRange(for: NSRange(location: upper.location - 1, length: 0))).listIndent : nil
-        (lowerText.string as NSString).enumerateSubstrings(
-            in: NSRange(location: 0, length: lowerText.length), options: [.byParagraphs, .substringNotRequired]
-        ) { _, _, paragraph, _ in
-            guard let block = lowerText
-                .attribute(.noteBlock, at: paragraph.location, effectiveRange: nil) as? BlockAttr,
-                  let indent = block.listIndent
-            else { return }
-            let clamped = min(indent, (previous ?? -1) + 1)
-            previous = clamped
-            lowerText.addAttribute(.noteBlock, value: block.indented(clamped), range: paragraph)
-        }
-        guard shouldChangeText(in: range, replacementString: lowerText.string) else { return }
-        textStorage.replaceCharacters(in: range, with: lowerText)
-        didChangeText()
-        setSelectedRange(NSRange(location: selection.location + shift, length: selection.length))
-    }
-
     /// The paragraphs the selection touches.
-    private func selectedParagraphs() -> [(range: NSRange, block: BlockAttr)] {
+    func selectedParagraphs() -> [(range: NSRange, block: BlockAttr)] {
         paragraphs(in: (string as NSString).paragraphRange(for: selectedRange()))
     }
 
     /// The paragraphs in `range`; an empty range is the caret's empty last paragraph.
-    private func paragraphs(in range: NSRange) -> [(range: NSRange, block: BlockAttr)] {
+    func paragraphs(in range: NSRange) -> [(range: NSRange, block: BlockAttr)] {
         guard range.length > 0 else { return [(range, block(of: range))] }
         var paragraphs: [(range: NSRange, block: BlockAttr)] = []
         (string as NSString).enumerateSubstrings(

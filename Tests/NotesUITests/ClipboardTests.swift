@@ -104,7 +104,7 @@ struct ClipboardTests {
 }
 
 /// NSTextView takes its undo manager from the window.
-private final class UndoWindow: NSWindow {
+final class UndoWindow: NSWindow {
     let undo: UndoManager
 
     init(_ undo: UndoManager) {

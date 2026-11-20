@@ -661,6 +661,10 @@ The actions panel and Browse Notes open as a child window 320 points × zoom wid
 
 Notes Settings ("Open Notes Settings" in ⌘K, or ⌘,) opens as a view of the same panel, with the same width, placement, and screen clamp, never as a sheet. It shows a "Settings" title with a close button (×) at its top right, then the Escape Key Loses Focus toggle and the Zoom level. The close button, Esc, and a click outside close it, and the note takes the keyboard back.
 
+A note's deeplink is `helm://notes/<note id>`. Helm registers the `helm` URL scheme, and opening a note's deeplink shows the notes window on that note. **Copy Deeplink** (⇧⌘D) copies it. **Create Quicklink**, after Copy Deeplink in ⌘K, opens the launcher on the Create Quicklink form with the note's title as the name and its deeplink as the link, so the saved quicklink, and a hotkey given to it, opens the note.
+
+**Move List Item Up** (⌃⌘↑) and **Move List Item Down** (⌃⌘↓) move the list item at the caret, or the selected items, together with the items nested under them, past the item at the same level before or after them and that item's nested items, as one undoable edit. An item that is the first or last at its level under its parent does not move. Ordered items renumber from their new places.
+
 ### Calculator
 
 - An inline **Calculator** row in root search, 124 high, with the expression on the left and the answer on the right.
