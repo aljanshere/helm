@@ -46,12 +46,17 @@ extension PanelController {
     }
 
     /// The table reports a selection change only for another item, so the same item moving between Results and the
-    /// fallback section reports its own, as that shows or hides its argument fields.
+    /// fallback section reports its own, as that shows or hides its argument fields. The panel then takes the size
+    /// the query asks for, and an empty query refreshes the compact search bar's favorites.
     func showRootSections(_ sections: [ResultSection], keeping kept: ItemID?) {
         let before = results.selectedItem.map { (id: $0.id, isFallback: fallbackIDs.contains($0.id)) }
         let fallbacks = sections.filter { if case .fallback = $0.kind { true } else { false } }
         fallbackIDs = Set(fallbacks.flatMap(\.rows).map(\.id))
         results.show(sections, keeping: kept)
+        if header.field.stringValue.isEmpty {
+            header.setFavorites(sections.first { $0.kind == .favorites }?.rows ?? [])
+        }
+        updatePanelSize()
         guard let before, results.selectedItem?.id == before.id,
               fallbackIDs.contains(before.id) != before.isFallback else { return }
         selectionChanged()

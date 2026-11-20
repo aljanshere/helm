@@ -154,6 +154,11 @@ extension PanelController {
         confirmAlert.onCancel()
     }
 
+    func dismissAlert() {
+        confirmAlert.dismiss()
+        panel.makeKey()
+    }
+
     func showTop() {
         let top = navigation.top?.content
         for screen in navigation.screens { screen.content.view.isHidden = screen.content !== top }
@@ -168,6 +173,7 @@ extension PanelController {
             placeholder: top == nil ? SearchHeader.rootPlaceholder : "Search…"
         )
         if let top { screenPill.show(top) }
+        updatePanelSize()
         updateLeftPill()
         selectionChanged()
         focusTop()
