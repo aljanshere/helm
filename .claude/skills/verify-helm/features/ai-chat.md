@@ -37,6 +37,7 @@ Preconditions:
 
 - **Quick AI.** Run `helmctl hotkey`, `helmctl type hello`, and `helmctl key tab`. The window is a layer 0 Helm window, so drive it with `--into com.aljan.helm.verify`: `helmctl ax app com.aljan.helm.verify` shows `helm.ai.transcript`, `helm.ai.input`, `helm.ai.chats`, and `helm.ai.model`. `helmctl shot <png> --into com.aljan.helm.verify` captures it.
 - **Streaming.** The log has one `ai.text_drawn length=<n>` line per drawn chunk, then `ai.reply.finished`. Read it with `echo "log show --last 2m --predicate 'subsystem == \"com.aljan.helm\" AND category == \"ai\"'" | scripts/verify/vmssh -- bash -s`.
+- **Thinking.** Add `--env CLAUDE_STUB_DELTAS=40 --env CLAUDE_STUB_DELAY_MS=100` to the launch: the stub then streams 40 thinking deltas, 40 text deltas, a Bash call, a subagent line, and 40 more text deltas. Sample `helm.ai.transcript` with `ax app` while it streams: "Thinking…" grows, then turns into "▸ Thought for Ns" when the text starts, and "SUBAGENT" never shows.
 - **Multiline.** `helmctl type "line one" --into com.aljan.helm.verify`, `helmctl key shift+return --into com.aljan.helm.verify`, `helmctl type "line two" --into ...`, `helmctl key return --into ...`. The log line `ai.sent ... lines=2` proves one message with two lines.
 - **New chat.** `helmctl key cmd+n --into com.aljan.helm.verify`, type, and Return. `ax app` shows two rows under `helm.ai.chats`.
 - **Persist.** `helmctl quit`, then launch again with the same `--data` and the same `--env` pair, and open "ai chat".

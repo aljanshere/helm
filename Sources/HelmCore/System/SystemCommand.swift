@@ -137,6 +137,8 @@ public enum SystemCommand: String, CaseIterable, Sendable {
     public var needsConfirmation: Bool { confirmationMessage != nil }
 
     public var command: Command {
-        Command(id: id, title: title, subtitle: "System", icon: .tile(symbol: symbol, color: .red), keywords: keywords)
+        Command(
+            id: id, title: title, subtitle: "System", icon: .tile(symbol: symbol, group: .system), keywords: keywords
+        )
     }
 }

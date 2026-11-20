@@ -58,6 +58,21 @@ struct StreamParserTests {
         ])
     }
 
+    @Test func anthropicExtendedThinkingStreamsAsThinkingDeltas() {
+        let stream = """
+            data: {"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}
+            data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"Hmm"}}
+            data: {"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"c2ln"}}
+            data: {"type":"content_block_start","index":1,"content_block":{"type":"text","text":""}}
+            data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"Hi"}}
+            data: {"type":"message_stop"}
+
+            """
+        expectSameEventsForEverySplit(AnthropicStreamParser(), Data(stream.utf8), [
+            .thinkingDelta(""), .thinkingDelta("Hmm"), .textDelta("Hi"), .finished
+        ])
+    }
+
     @Test func malformedDataLineFailsTheReply() {
         var anthropic = AnthropicStreamParser()
         var openAI = OpenAIStreamParser()

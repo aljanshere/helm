@@ -14,7 +14,8 @@ public final class StableGlass: NSGlassEffectView {
 
 /// The rounded behind-window surface under Helm's panels, with `content` filling it: the `.popover` material under a
 /// tint that darkens it in dark mode and lightens it in light mode (see docs/spec.md, Material). A `popover` surface
-/// floats over another Helm window: a lighter tint, a 1-point edge, and a mask the window's shadow follows.
+/// floats over another Helm window: a lighter tint and a 1-point edge. Every surface carries a rounded mask the
+/// window's shadow follows.
 public final class PanelSurface: NSVisualEffectView {
     public init(cornerRadius: CGFloat, content: NSView, popover: Bool = false) {
         super.init(frame: .zero)
@@ -26,7 +27,7 @@ public final class PanelSurface: NSVisualEffectView {
         layer?.cornerCurve = .continuous
         layer?.masksToBounds = true
         // The layer's rounding does not reach the window server, which shapes a borderless window's shadow from this.
-        if popover { maskImage = Self.mask(cornerRadius: cornerRadius) }
+        maskImage = Self.mask(cornerRadius: cornerRadius)
         for view in [PanelTint(cornerRadius: cornerRadius, popover: popover), content] {
             view.frame = bounds
             view.autoresizingMask = [.width, .height]

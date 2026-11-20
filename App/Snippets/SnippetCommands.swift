@@ -5,10 +5,13 @@ import HelmCore
 enum SnippetCommands {
     static let create = CommandID("helm.create-snippet")
     static let search = CommandID("helm.search-snippets")
-    static let icon = IconRef.symbol("text.quote")
+    static let icon = IconRef.tile(symbol: "text.quote", group: .snippets)
 
     static let table = [
-        Command(id: create, title: "Create Snippet", subtitle: "Snippets", icon: .symbol("text.badge.plus")),
+        Command(
+            id: create, title: "Create Snippet", subtitle: "Snippets",
+            icon: .tile(symbol: "text.badge.plus", group: .snippets)
+        ),
         Command(id: search, title: "Search Snippets", subtitle: "Snippets", icon: icon)
     ]
 

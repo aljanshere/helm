@@ -3,7 +3,7 @@ import HelmCore
 
 enum SwitchWindowsCommand {
     static let id = CommandID("helm.switch-windows")
-    static let icon = IconRef.symbol("macwindow.on.rectangle")
+    static let icon = IconRef.tile(symbol: "macwindow.on.rectangle", group: .windows)
     static let table = [Command(id: id, title: "Switch Windows", subtitle: "Window Management", icon: icon)]
 }
 

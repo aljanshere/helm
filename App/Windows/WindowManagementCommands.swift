@@ -30,7 +30,10 @@ enum WindowManagementCommands {
 
     static let table = commands.compactMap { id, command in
         entries[command].map { entry in
-            Command(id: id, title: entry.title, subtitle: "Window Management", icon: .symbol(entry.symbol))
+            Command(
+                id: id, title: entry.title, subtitle: "Window Management",
+                icon: .tile(symbol: entry.symbol, group: .windows)
+            )
         }
     }
 
