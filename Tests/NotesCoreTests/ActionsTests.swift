@@ -30,7 +30,7 @@ struct ActionsTests {
         ])
         #expect(ids(ctx()) == [
             ["new", "duplicate", "toggle-pin", "browse", "go-back", "go-forward"],
-            ["find", "copy-note-as", "copy-deeplink", "export"],
+            ["find", "copy-note-as", "copy-deeplink", "create-quicklink", "export"],
             ["move-list-item-up", "move-list-item-down", "format"],
             ["toggle-auto-sizing", "toggle-format-bar"],
             ["actual-size", "zoom-in", "zoom-out"],

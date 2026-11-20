@@ -47,7 +47,7 @@ struct ClipboardTests {
     }
 
     @Test func deeplink() {
-        #expect(Clipboard.deeplink("01ABC") == "helm://notes/01ABC")
+        #expect(NoteLink.url(for: "01ABC") == "helm://notes/01ABC")
     }
 
     @Test(arguments: [
@@ -104,7 +104,7 @@ struct ClipboardTests {
 }
 
 /// NSTextView takes its undo manager from the window.
-private final class UndoWindow: NSWindow {
+final class UndoWindow: NSWindow {
     let undo: UndoManager
 
     init(_ undo: UndoManager) {

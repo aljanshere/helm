@@ -43,8 +43,9 @@ extension AppDelegate {
     }
 
     /// Drops the closed window's policy token, if it had one, and hands the keyboard on when that window had it: to
-    /// the frontmost Helm window still open, else to the app the user came from. Dropping to `.accessory` makes macOS
-    /// deactivate Helm, so a Settings window left behind AI Chat would otherwise lose the keyboard to another app.
+    /// the frontmost Helm window still open, else to the app the user came from, or the next app if that one quit.
+    /// Dropping to `.accessory` makes macOS deactivate Helm, so a Settings window left behind AI Chat would otherwise
+    /// lose the keyboard to another app.
     func windowClosed(_ name: String) {
         let hadKeyboard = NSApp.isActive
         policy.update { $0.close(name) }
@@ -56,10 +57,26 @@ extension AppDelegate {
                 appLog.notice("focus.kept window=\(window.title, privacy: .public)")
                 return
             }
-            guard NSApp.keyWindow == nil, let app = appBeforeWindow else { return }
-            app.activate()
+            guard NSApp.keyWindow == nil else { return }
+            // The app the user came from may have quit while the window was open; Helm, with no window, must not keep
+            // the keyboard and the menu bar.
+            guard let app = [appBeforeWindow, nextAppInWindowOrder()].lazy.compactMap(\.self).first(where: {
+                $0.activate()
+            }) else { return }
             appLog.notice("focus.returned app=\(app.bundleIdentifier ?? "none", privacy: .public)")
         }
+    }
+
+    /// The app owning the frontmost normal window of another app, else Finder.
+    private func nextAppInWindowOrder() -> NSRunningApplication? {
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+            as? [[String: Any]] ?? []
+        let pid = windows.lazy
+            .filter { $0[kCGWindowLayer as String] as? Int == 0 }
+            .compactMap { $0[kCGWindowOwnerPID as String] as? pid_t }
+            .first { $0 != getpid() }
+        return pid.flatMap(NSRunningApplication.init(processIdentifier:))
+            ?? NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
     }
 
     /// The front one of Settings, onboarding, AI Chat, and the notes window, in on-screen order.

@@ -42,10 +42,6 @@ enum Clipboard {
             }
     )
 
-    static func deeplink(_ noteId: String) -> String {
-        "helm://notes/\(noteId)"
-    }
-
     static func exportFilename(_ markdown: String, _ format: ExportFormat) -> String {
         Format.untitled(markdown).replacing(/[\/:]/, with: "") + "." + format.fileExtension
     }
@@ -59,7 +55,7 @@ enum Clipboard {
 
     private static func copyDeeplink(_ context: KeymapContext) {
         guard let note = context.store.currentNote else { return }
-        write(deeplink(note.id), context, toast: "Copied Deeplink")
+        write(NoteLink.url(for: note.id), context, toast: "Copied Deeplink")
     }
 
     private static func copy(_ format: ExportFormat, _ context: KeymapContext) {

@@ -144,6 +144,7 @@ public func rootActions(_ ctx: ActionContext) -> [ActionSection] {
                 icon: "doc.on.clipboard", shortcuts: [.copyAs], view: "copy-note-as"
             ),
             Action(id: "copy-deeplink", title: "Copy Deeplink", icon: "doc.on.clipboard", shortcuts: [.copyDeeplink]),
+            Action(id: "create-quicklink", title: "Create Quicklink", icon: "link"),
             Action(id: "export", title: "Export…", icon: "square.and.arrow.up", shortcuts: [.export], view: "export")
         ]),
         ctx.isPreviewingDeletedNote ? nil : ActionSection(id: "editing", actions: [

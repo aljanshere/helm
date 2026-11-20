@@ -78,7 +78,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         WindowManagementCommands.forgetWindowsOfQuitApps()
         startCurrency()
         self.settings = settings
-        panelController?.onNotesCommand = { [unowned self] in notes?.run($0) }
+        connectNotes()
         panelController?.onOpenSettings = { [unowned self] in openSettings($0) }
         panelController?.aiChat = { [unowned self] in aiChat() }
         // A crash leaves the mapping set, so every launch puts it back in line with the setting.
@@ -190,10 +190,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc func openLauncher(_ sender: Any?) {
         panelController?.open()
-    }
-
-    @objc func toggleNotes(_ sender: Any?) {
-        notes?.run(.toggle)
     }
 
     /// A `SettingsPage` sender, from root search, opens that page, and AI Chat's Open AI Settings action opens the

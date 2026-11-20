@@ -41,12 +41,19 @@ extension PanelController {
         return list
     }
 
-    private func makeQuicklinkForm(editing quicklink: Quicklink?) -> FormScreenController {
+    /// Create Quicklink from another Helm window, such as the notes ⌘K: the launcher opens on the filled-in form.
+    func createQuicklink(name: String, link: String) {
+        push(makeQuicklinkForm(editing: nil, name: name, link: link), command: QuicklinkCommands.create, byHotkey: true)
+        open()
+    }
+
+    private func makeQuicklinkForm(editing quicklink: Quicklink?, name: String = "", link: String = "")
+        -> FormScreenController {
         let model = FormModel(fields: [
             .init(id: "name", title: "Name", kind: .text(placeholder: "Quicklink name"), isRequired: true,
-                  value: quicklink?.name ?? ""),
+                  value: quicklink?.name ?? name),
             .init(id: "link", title: "Link", kind: .text(placeholder: "https://google.com/search?q={argument}"),
-                  isRequired: true, value: quicklink?.link ?? ""),
+                  isRequired: true, value: quicklink?.link ?? link),
             .init(id: "openWith", title: "Open With", kind: .dropdown(openWithOptions(keeping: quicklink?.openWith)),
                   value: quicklink?.openWith ?? "")
         ])
