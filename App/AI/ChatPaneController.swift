@@ -102,52 +102,70 @@ final class ChatPaneController: NSViewController {
     }
 
     /// A round + (New Chat), the input pill, and a round ⌘ (actions), bottom-aligned so the pill grows upward.
+    /// All three are filled with no edge, and focus does not change them.
     private func makeLauncherBar() -> NSView {
         let row = NSView()
-        let plus = FieldBox(
-            button("plus", label: "New Chat", toolTip: "New Chat", id: "helm.ai.plus", action: #selector(plusPressed)),
-            height: Self.inputMinHeight, radius: Self.inputMinHeight / 2
+        // The point sizes draw both glyphs 15 points wide.
+        let plus = roundButton(
+            button("plus", label: "New Chat", toolTip: "New Chat", id: "helm.ai.plus", action: #selector(plusPressed),
+                   size: Self.inputMinHeight),
+            pointSize: 18
         )
-        let actions = FieldBox(
+        let actions = roundButton(
             button("command", label: "Actions", toolTip: "Actions (⌘K)", id: "helm.ai.actions",
-                   action: #selector(actionsPressed)),
-            height: Self.inputMinHeight, radius: Self.inputMinHeight / 2
+                   action: #selector(actionsPressed), size: Self.inputMinHeight),
+            pointSize: 16
         )
         configureInput()
-        let field = NSView()
+        let pill = ControlFill(radius: Self.inputMinHeight / 2)
+        pill.setAccessibilityIdentifier("helm.ai.inputBar")
         for subview in [inputScroll, placeholder] as [NSView] {
             subview.translatesAutoresizingMaskIntoConstraints = false
-            field.addSubview(subview)
+            pill.addSubview(subview)
         }
-        let pill = FieldBox(field, height: nil, radius: Self.inputMinHeight / 2)
-        pill.setAccessibilityIdentifier("helm.ai.inputBar")
         for subview in [plus, pill, actions] as [NSView] {
             subview.translatesAutoresizingMaskIntoConstraints = false
             row.addSubview(subview)
         }
         NSLayoutConstraint.activate([
-            inputScroll.leadingAnchor.constraint(equalTo: field.leadingAnchor, constant: 16 - Tokens.fieldPadding),
-            inputScroll.trailingAnchor.constraint(equalTo: field.trailingAnchor, constant: -16 + Tokens.fieldPadding),
-            inputScroll.topAnchor.constraint(equalTo: field.topAnchor),
-            inputScroll.bottomAnchor.constraint(equalTo: field.bottomAnchor),
+            inputScroll.leadingAnchor.constraint(equalTo: pill.leadingAnchor, constant: 16),
+            inputScroll.trailingAnchor.constraint(equalTo: pill.trailingAnchor, constant: -16),
+            // `inputHeight` leaves room for the window bar's focus ring; the same inset keeps this pill 36 points tall.
+            inputScroll.topAnchor.constraint(equalTo: pill.topAnchor, constant: Tokens.focusRingWidth),
+            inputScroll.bottomAnchor.constraint(equalTo: pill.bottomAnchor, constant: -Tokens.focusRingWidth),
             inputHeight,
             placeholder.leadingAnchor.constraint(equalTo: inputScroll.leadingAnchor),
             placeholder.bottomAnchor.constraint(equalTo: inputScroll.bottomAnchor, constant: -9),
-            plus.widthAnchor.constraint(equalToConstant: Self.inputMinHeight),
             plus.leadingAnchor.constraint(equalTo: row.leadingAnchor),
             plus.bottomAnchor.constraint(equalTo: row.bottomAnchor),
             pill.leadingAnchor.constraint(equalTo: plus.trailingAnchor, constant: 8),
             pill.trailingAnchor.constraint(equalTo: actions.leadingAnchor, constant: -8),
             pill.topAnchor.constraint(equalTo: row.topAnchor),
             pill.bottomAnchor.constraint(equalTo: row.bottomAnchor),
-            actions.widthAnchor.constraint(equalToConstant: Self.inputMinHeight),
             actions.trailingAnchor.constraint(equalTo: row.trailingAnchor),
             actions.bottomAnchor.constraint(equalTo: row.bottomAnchor)
         ])
         return row
     }
 
-    private func button(_ symbol: String, label: String, toolTip: String, id: String, action: Selector) -> NSButton {
+    /// A 36-point filled circle that is all button, with a 15-point glyph in `textPrimary`.
+    private func roundButton(_ button: NSButton, pointSize: CGFloat) -> NSView {
+        button.image = button.image?.withSymbolConfiguration(.init(pointSize: pointSize, weight: .medium))
+        button.contentTintColor = Tokens.textPrimary
+        let fill = ControlFill(radius: Self.inputMinHeight / 2)
+        fill.addSubview(button)
+        NSLayoutConstraint.activate([
+            button.topAnchor.constraint(equalTo: fill.topAnchor),
+            button.bottomAnchor.constraint(equalTo: fill.bottomAnchor),
+            button.leadingAnchor.constraint(equalTo: fill.leadingAnchor),
+            button.trailingAnchor.constraint(equalTo: fill.trailingAnchor)
+        ])
+        return fill
+    }
+
+    private func button(
+        _ symbol: String, label: String, toolTip: String, id: String, action: Selector, size: CGFloat = 18
+    ) -> NSButton {
         let button = NSButton(
             image: NSImage(systemSymbolName: symbol, accessibilityDescription: label) ?? NSImage(),
             target: self, action: action
@@ -158,8 +176,8 @@ final class ChatPaneController: NSViewController {
         button.setAccessibilityIdentifier(id)
         button.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
-            button.widthAnchor.constraint(equalToConstant: 18),
-            button.heightAnchor.constraint(equalToConstant: 18)
+            button.widthAnchor.constraint(equalToConstant: size),
+            button.heightAnchor.constraint(equalToConstant: size)
         ])
         return button
     }
@@ -209,6 +227,25 @@ final class ChatPaneController: NSViewController {
 
     @objc private func actionsPressed() {
         onActions()
+    }
+}
+
+/// Quick AI's control look: a `controlFill` with no edge, unlike a `FieldBox`.
+private final class ControlFill: NSView {
+    init(radius: CGFloat) {
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.cornerRadius = radius
+        layer?.cornerCurve = .continuous
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        layer?.backgroundColor = Tokens.controlFill.cgColor
     }
 }
 
