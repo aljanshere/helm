@@ -24,6 +24,8 @@ final class PickerButton: NSView {
         icon.contentTintColor = Tokens.textSecondary
         chevron.contentTintColor = Tokens.textSecondary
         chevron.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 10, weight: .semibold)
+        // The header's search field gives way to the trigger, never the other way round.
+        title.setContentCompressionResistancePriority(.required, for: .horizontal)
         let stack = NSStackView(views: [icon, title, chevron])
         stack.spacing = 6
         stack.setCustomSpacing(8, after: title)
