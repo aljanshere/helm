@@ -10,8 +10,9 @@ final class SectionHeaderView: NSTableRowView {
         NSLayoutConstraint.activate([
             title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Tokens.rowPadding),
             title.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -Tokens.rowPadding),
+            // Pinned to the bottom, so the first header, which drops the gap above, keeps its title in place.
             title.centerYAnchor.constraint(
-                equalTo: topAnchor, constant: Tokens.sectionGapAbove + Tokens.sectionTitleHeight / 2
+                equalTo: bottomAnchor, constant: -(Tokens.sectionGapBelow + Tokens.sectionTitleHeight / 2)
             )
         ])
     }

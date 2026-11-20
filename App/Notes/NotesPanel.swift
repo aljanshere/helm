@@ -131,8 +131,20 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
     }
 
     func show() {
+        moveToPointerScreen()
         makeKeyAndOrderFront(nil)
         log.notice("notes.shown")
+    }
+
+    /// The window shows on the screen the user works on, the one under the pointer, as the launcher does.
+    private func moveToPointerScreen() {
+        guard let pointer = NSScreen.under(NSEvent.mouseLocation) else { return }
+        let screens = NSScreen.screens.map { NotesFrame.Screen(frame: $0.frame, visible: $0.visibleFrame) }
+        let active = NotesFrame.Screen(frame: pointer.frame, visible: pointer.visibleFrame)
+        let target = NotesFrame.placed(frame, active: active, screens: screens)
+        guard target != frame else { return }
+        setFrame(target, display: false)
+        log.notice("notes.moved to=\(NSStringFromRect(target), privacy: .public)")
     }
 
     func hide() {
@@ -162,10 +174,10 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
         keymap.onOpenPanel("browse")
     }
 
-    /// Status item "Settings…" and ⌘,: the sheet on the notes window, shown first if hidden.
+    /// "Open Notes Settings" and ⌘,: the settings view of the action panel, the notes window shown first.
     func showSettings() {
-        if !isVisible { makeKeyAndOrderFront(nil) }
-        NotificationCenter.default.post(name: .settingsOpen, object: nil)
+        show()
+        keymap.onOpenPanel("settings")
     }
 
     /// Escape with "Escape Key Loses Focus": the window stays, the previous app gets the keyboard back.

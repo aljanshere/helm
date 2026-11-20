@@ -294,6 +294,8 @@ The app is `LSUIElement`, so it starts with the `.accessory` activation policy. 
 
 Every Helm panel (launcher, ⌘K, confirm alert, Notes and its ⌘K) sits on one `PanelSurface`: `NSVisualEffectView` with `material = .popover`, `blendingMode = .behindWindow`, and `state = .active`, under a tint of black at 35% in dark mode and white at 60% in light mode, with the 26-point continuous corner (18 for ⌘K). The window frame draws the 1-point edge, and the system draws the shadow.
 
+The Notes actions panel floats over the notes window, which has the same surface, so on that surface alone it would melt into the window. Its `PanelSurface` is the popover kind: a tint of white at 6% in dark mode and 85% in light mode, so it reads lighter than the window, a 1-point inner edge of white at 14% (black at 12% in light mode), and a rounded `maskImage`, so the window server shapes the system shadow to the corners instead of the rectangle.
+
 The target backdrop reads 8 darker than `.headerView` over black, 5 darker over grey, and 1 lighter over white [V for Notes], and about 10 darker over a dark desktop [V, the launcher on Aljan's Mac, 2026-11-19]. Measured side by side in helm-vm in dark mode, the surface lands within 3 of that target over black, grey, white, and a dark desktop, where `.headerView` was 9 off. Light mode has no target sample, so its tint keeps the light look within 9 of `.headerView` [V helm-vm, 2026-11-19]. Footer pills use `NSGlassEffectView`. When the panel is not key, the pills drop their glass and the pill content drops to 40% opacity.
 
 ### Layout
@@ -313,7 +315,7 @@ The target backdrop reads 8 darker than `.headerView` over black, 5 darker over 
 | Row radius | 12 |
 | Row inner padding | 8 horizontal |
 | Row icon | 22 by 22, gap 12 to the title |
-| Running app dot | 3 by 3, 5 below the icon, `fg40` |
+| Running app | The type label reads "Running" instead of "Application", in `textSecondary`; no dot |
 | Title | Inter 13 weight 400, `textPrimary`, letter spacing +0.1, single line with tail truncation |
 | Subtitle | Inter 13 weight 400, `textSecondary` |
 | Alias badge | Height 18, minimum width 18, padding 6, radius 6, `surfaceToken` fill, Inter 13 `textSecondary`; a space shows as "␣" |
@@ -322,7 +324,7 @@ The target backdrop reads 8 darker than `.headerView` over black, 5 darker over 
 | Hover | `selection5` fill on the one row under the pointer; it follows the pointer through a scroll, and fades back over 70 ms when the pointer leaves. An arrow key, new rows, or the panel hiding clear it |
 | Selection | `selection10` fill |
 | Disabled row | 30% opacity |
-| Section header | 12 high, 12 above, 8 below, Inter 11 `textSecondary` |
+| Section header | 12 high, 12 above (none above the first one, so the list starts 8 below the search bar), 8 below, Inter 11 `textSecondary` |
 | Separator | 1 point, 8 above and below, `separator` |
 | Empty state | Centered image 100 by 78, 24 gap, then "No Results" in Inter 13 `textSecondary` |
 
@@ -554,7 +556,7 @@ With a typed query, the sections are the inline results (**Calculator**, then **
 
 ### Applications
 
-- Row: app icon, display name, running dot, type label "Application".
+- Row: app icon, display name, type label "Application", or "Running" while the app runs.
 - ↵ **Open Application** with `NSWorkspace.shared.openApplication(at:configuration:)`, then hide.
 - ⌘↵ **Show in Finder**.
 - Other actions: **Copy Path** (⇧⌘C, then a HUD "Copied Path"), **Quit Application** and **Force Quit Application** (only while running), **Add to Favorites**, **Configure Command**, **Reset Ranking**.
@@ -622,7 +624,11 @@ The notes window is the one place where a whole window's content is SwiftUI (`No
 
 The notes window stays with Aljan while he works in other apps. It is a non-activating `NSPanel` at level `.floating` with `hidesOnDeactivate = false` and collection behavior `.canJoinAllSpaces`, `.fullScreenAuxiliary`, and `.canJoinAllApplications`, so clicking another app, a browser, a full-screen app, or another Space never hides it [V, helm-vm2]. Only Esc (with the default Escape setting), ⌘W, ⌘Q, the close button, and Toggle Notes hide it. Toggle Notes (⌥N, root search, the menu bar item) hides the window only while it is focused, meaning the window or its ⌘K panel, popover, or sheet has the keyboard. A window on screen but unfocused comes back to the keyboard instead [V, helm-vm2].
 
-The window opens as a 460 × 580 point portrait page at first use, empty or not. The user resizes it down to 336 points wide (the actions panel plus margins) and 162 points tall (the title row, about three lines, and the bottom bar) [V]. Hiding it, ending a resize, and quitting Helm save its size with its position in `notes.sqlite`, so the next show and the next launch reuse both [V]. Window auto-sizing, which fits the height to the text between 128 and 860 points, stays as the "Enable Window Auto-Sizing" action and is off by default.
+The window opens as a 460 × 580 point portrait page at first use, empty or not. The user resizes it down to 336 points wide (the actions panel plus margins) and 162 points tall (the title row, about three lines, and the bottom bar) [V]. Hiding it, ending a resize, and quitting Helm save its size with its position in `notes.sqlite`, so the next show and the next launch reuse both [V].
+
+The window shows on the screen Aljan works on: the screen under the pointer, the same rule the launcher uses. Toggle Notes, Create Note, and Search Notes check it each time the window shows or comes back to the keyboard. When the window's screen (the one holding most of it, as AppKit picks `NSWindow.screen`) is the pointer's screen, nothing moves. Otherwise the window moves to the same place relative to the two screens' visible frames: its top-left corner keeps its fraction of the old visible frame's width and height from the top-left. It keeps its size, shrinks only where it does not fit, and is clamped inside the new visible frame. A window on a screen that is no longer connected is centered on the pointer's screen. The move is saved as any other frame, on hide, resize end, and quit. `NotesFrame.placed` holds the rule, with unit tests; the VM has one screen, so Aljan checks multi-screen behavior on his Mac.
+
+Window auto-sizing, which fits the height to the text between 128 and 860 points, stays as the "Enable Window Auto-Sizing" action and is off by default.
 
 Layout, top to bottom:
 
@@ -632,6 +638,8 @@ Layout, top to bottom:
 - **Unfocused**, the window keeps only the title, the text, and the count. The traffic lights, the top pill, the format bar, and its toggle hide, and the title drops to 60% opacity. The format bar comes back with the focus when it was on.
 
 The actions panel and Browse Notes open as a child window 320 points × zoom wide, centered on the notes window, with the top edge 88 points below the window's top, under the title row. The panel stays 8 points above the window's bottom, and its list scrolls when the window is shorter. It never gets shorter than its search field and five rows (240 points × zoom): in a window too short for that, it hangs below the window, and in a narrower window it overhangs the sides. It always stays 8 points inside the screen's visible frame: near the screen's bottom it moves up over the window's title row, so the search field and every row stay on screen. While the panel has the keyboard, the notes window still draws as key, so its traffic lights stay colored. The actions panel's search field reads "Search for actions…". Browse Notes has a "Search for notes…" field, and the selected row shows pin and delete buttons.
+
+Notes Settings ("Open Notes Settings" in ⌘K, or ⌘,) opens as a view of the same panel, with the same width, placement, and screen clamp, never as a sheet. It shows a "Settings" title with a close button (×) at its top right, then the Escape Key Loses Focus toggle and the Zoom level. The close button, Esc, and a click outside close it, and the note takes the keyboard back.
 
 ### Calculator
 
@@ -763,7 +771,7 @@ H12 ships these choices, each [U], not measured live:
   - **Input bar.** A rounded bar at the bottom reads "Ask anything…". ↵ sends. ⇧↵ adds a line. The bar grows with its text up to six lines. The + on its left opens the actions list. Replies stream in as they arrive. An empty chat shows the Helm mark.
   - **Chat Settings** is an inspector pane inside the window with a close button: **Model** (opens the model picker), **Working Folder** for Claude Code only (typed; a path that is no folder shows "No Such Folder" and is not saved), and **Additional Instructions**, saved per chat as you type and sent with every reply as the system prompt. A click anywhere in the box, its placeholder included, puts the caret in it. Helm has no extensions or tool toggles, so none show.
   - **Model picker** is a popover under the Model button: a search field, every configured provider's models under the provider's name, and a card about the highlighted model (what runs it and where). A search with no hits shows "No Matching Models"; "No Models" shows only when no provider has a model. The popover stays inside the window. ↑ and ↓ move from the field; ↵ or a click picks.
-  - **Actions (⌘K)** is the launcher's action list, centered over the chat: Change Model… ⇧⌘M, Chat Settings… ⇧⌘,, Open AI Settings ⌥⌘,; then for the shown chat Archive Chat or Unarchive Chat, Stop Reply ⌘. while its reply streams, and Delete Chat ⌃X (with confirmation, an alert over the window; ⌃X has no text editing meaning in macOS, so it works from any field). The shortcuts also work without opening the list; pressed while the list shows, they close it first, as a click on a row does. Every other ⌘ key pressed in the list, such as ⌘N or ⌘,, also closes it first; ⌘K, ⌘W, and ⌘Q only close it, and the Edit keys (⌘Z, ⇧⌘Z, ⌘X, ⌘C, ⌘V, ⌘A) stay in its search field. Cancelling the delete alert puts focus back where it was, or in the input bar when that field is gone (the model picker closes as the alert shows). Deleting the shown chat clears the input bar. ⌘N always opens a new chat that is not archived; it reuses the shown chat only while that chat is empty and not archived. The new chat starts with an empty input bar, so a draft never carries over. Helm has no attachments or dictation, so the list offers neither.
+  - **Actions (⌘K)** is the launcher's action list, centered over the chat. It opens with its search field focused and closes on Esc, ⌘K, a second click on ⌘ or +, running an action, a click anywhere outside it (that click only closes it, as with the model picker), or when another app or window takes the keyboard. It offers Change Model… ⇧⌘M, Chat Settings… ⇧⌘,, Open AI Settings ⌥⌘,; then for the shown chat Archive Chat or Unarchive Chat, Stop Reply ⌘. while its reply streams, and Delete Chat ⌃X (with confirmation, an alert over the window; ⌃X has no text editing meaning in macOS, so it works from any field). The shortcuts also work without opening the list; pressed while the list shows, they close it first, as a click on a row does. Every other ⌘ key pressed in the list, such as ⌘N or ⌘,, also closes it first; ⌘K, ⌘W, and ⌘Q only close it, and the Edit keys (⌘Z, ⇧⌘Z, ⌘X, ⌘C, ⌘V, ⌘A) stay in its search field. Cancelling the delete alert puts focus back where it was, or in the input bar when that field is gone (the model picker closes as the alert shows). Deleting the shown chat clears the input bar. ⌘N always opens a new chat that is not archived; it reuses the shown chat only while that chat is empty and not archived. The new chat starts with an empty input bar, so a draft never carries over. Helm has no attachments or dictation, so the list offers neither.
 - **Quick AI.** In root search, Tab opens AI Chat, with the query as the first message when the query is not empty. The header always shows the hint on the right in root search, unless argument fields show: "Quick AI" (13 points, `textSecondary`) and a ⇥ keycap, 8 points apart.
 - **Ask AI** is a fallback command that does the same.
 - Messages render Markdown through `AttributedString(markdown:)`. Code blocks use JetBrains Mono.

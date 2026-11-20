@@ -3,11 +3,11 @@ import HelmCore
 
 final class ResultRowView: ListRowView {
     private let icon = SymbolImageView()
-    private let runningDot = RunningDot()
     private let title = NSTextField(labelWithString: "")
     private let subtitle = NSTextField(labelWithString: "")
     private let typeLabel = NSTextField(labelWithString: "")
     private var iconURL: URL?
+    private var kindLabel = ""
     // The badge and keycaps are added on first use, so the rows of items with neither lay out as before H05.
     private var badge: AliasBadge?
     private var hotkeyCaps: NSStackView?
@@ -25,7 +25,7 @@ final class ResultRowView: ListRowView {
         icon.imageScaling = .scaleProportionallyUpOrDown
         title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         subtitle.setContentCompressionResistancePriority(.defaultLow - 1, for: .horizontal)
-        for view in [icon, runningDot, title, subtitle, typeLabel] as [NSView] {
+        for view in [icon, title, subtitle, typeLabel] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
@@ -35,8 +35,6 @@ final class ResultRowView: ListRowView {
             icon.centerYAnchor.constraint(equalTo: centerYAnchor),
             icon.widthAnchor.constraint(equalToConstant: Tokens.rowIconSize),
             icon.heightAnchor.constraint(equalToConstant: Tokens.rowIconSize),
-            runningDot.centerXAnchor.constraint(equalTo: icon.centerXAnchor),
-            runningDot.topAnchor.constraint(equalTo: icon.bottomAnchor, constant: 5),
             title.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: Tokens.rowIconGap),
             title.centerYAnchor.constraint(equalTo: centerYAnchor),
             subtitle.centerYAnchor.constraint(equalTo: centerYAnchor),
@@ -97,9 +95,15 @@ final class ResultRowView: ListRowView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    var showsRunning: Bool {
-        get { !runningDot.isHidden }
-        set { runningDot.isHidden = !newValue }
+    /// A running app says "Running" where its type label stands.
+    var showsRunning = false {
+        didSet { showTypeLabel() }
+    }
+
+    private func showTypeLabel() {
+        typeLabel.attributedStringValue = NSAttributedString(
+            string: showsRunning ? "Running" : kindLabel, attributes: Tokens.secondaryText
+        )
     }
 
     func configure(_ item: RootItem, preferences: ItemPreferences?) {
@@ -123,9 +127,8 @@ final class ResultRowView: ListRowView {
             string: item.subtitle ?? "", attributes: Tokens.secondaryText
         )
         subtitle.isHidden = item.subtitle == nil
-        typeLabel.attributedStringValue = NSAttributedString(
-            string: item.kind.typeLabel, attributes: Tokens.secondaryText
-        )
+        kindLabel = item.kind.typeLabel
+        showTypeLabel()
         switch item.icon {
         case .file(let url):
             iconURL = url
@@ -153,28 +156,5 @@ final class ResultRowView: ListRowView {
             x: title.frame.maxX + Tokens.rowPadding, y: ((bounds.height - AliasBadge.height) / 2).rounded(),
             width: badge.width, height: AliasBadge.height
         )
-    }
-}
-
-private final class RunningDot: NSView {
-    override init(frame: NSRect) {
-        super.init(frame: frame)
-        wantsLayer = true
-        layer?.cornerRadius = 1.5
-        setAccessibilityElement(true)
-        setAccessibilityRole(.image)
-        setAccessibilityLabel("Running")
-        NSLayoutConstraint.activate([
-            widthAnchor.constraint(equalToConstant: 3), heightAnchor.constraint(equalToConstant: 3)
-        ])
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
-
-    override var wantsUpdateLayer: Bool { true }
-
-    override func updateLayer() {
-        layer?.backgroundColor = Tokens.runningDot.cgColor
     }
 }

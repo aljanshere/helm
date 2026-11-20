@@ -25,7 +25,6 @@ public struct NotesView: View {
     let onContentChange: () -> Void
     private let find = FindController.shared
     private let focus = NotesWindowFocus.shared
-    @State private var isSettingsOpen = false
 
     public init(
         store: NoteStore, settings: NotesCore.Settings, onAction: @escaping (String) -> Void = { _ in },
@@ -97,8 +96,6 @@ public struct NotesView: View {
             .overlay(alignment: .top) { ToastHost() }
             .ignoresSafeArea()
             .environment(\.notesZoom, settings.zoom)
-            .sheet(isPresented: $isSettingsOpen, onDismiss: focusEditor) { SettingsView(settings: settings) }
-            .onReceive(NotificationCenter.default.publisher(for: .settingsOpen)) { _ in isSettingsOpen = true }
             .onAppear(perform: onContentChange)
             .onChange(of: store.currentNote?.id, onContentChange)
             .onChange(of: preview?.id, onContentChange)
@@ -106,12 +103,6 @@ public struct NotesView: View {
             .onReceive(NotificationCenter.default.publisher(for: NSText.didChangeNotification)) {
                 if $0.object is NotesTextView { onContentChange() }
             }
-    }
-
-    /// SettingsView.tsx `onClose`: the editor takes the keyboard back.
-    private func focusEditor() {
-        guard let textView = FindController.shared.textView else { return }
-        textView.window?.makeFirstResponder(textView)
     }
 
     /// commands.ts `restoreDeletedNote`; opening the restored note ends the preview.
