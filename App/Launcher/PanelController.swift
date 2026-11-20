@@ -186,7 +186,7 @@ final class PanelController: NSObject, NSWindowDelegate {
             return
         }
         // Turning `.accessory` while Helm is the active app makes macOS deactivate Helm, so the panel would resign
-        // key and hide. Over Helm's own active Settings window the panel keeps the regular policy.
+        // key and hide. Over Helm's own active AI Chat window the panel keeps the regular policy.
         let overOtherApp = !NSApp.isActive
         policy.update { $0.panelShows = overOtherApp }
         panel.setFrame(sizedOpeningFrame(on: screen), display: false)
