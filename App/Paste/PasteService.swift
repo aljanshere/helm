@@ -34,6 +34,17 @@ enum PasteService {
         }
     }
 
+    /// What the paste actions name: the app, or a Helm window such as Notes with Helm's icon.
+    static func destination(of target: Target?) -> PasteDestination? {
+        switch target {
+        case .window(let window):
+            PasteDestination(name: window.title.isEmpty ? "Helm" : window.title, icon: .file(Bundle.main.bundleURL))
+        case .app(let app):
+            app.localizedName.flatMap { name in app.bundleURL.map { PasteDestination(name: name, icon: .file($0)) } }
+        case nil: nil
+        }
+    }
+
     /// The text the user last put on the pasteboard, even while a paste's own write still sits there, so a snippet
     /// expanded right after another fills `{clipboard}` with the user's copy.
     static func clipboardText() -> String? {

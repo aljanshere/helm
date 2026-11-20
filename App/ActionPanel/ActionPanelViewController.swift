@@ -181,6 +181,8 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
         list.arrangedSubviews.forEach { $0.removeFromSuperview() }
         rows = []
         var height = Tokens.listPadding * 2
+        // One row's icon indents every title, so the titles stay in one column.
+        let hasIcons = visible.contains { $0.actions.contains { $0.icon != nil } }
         for (index, section) in visible.enumerated() {
             if let title = section.title {
                 add(SectionTitle(title), height: Tokens.sectionHeaderHeight)
@@ -190,7 +192,7 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
                 height += Self.separatorHeight
             }
             for action in section.actions {
-                let row = ActionRowView(action)
+                let row = ActionRowView(action, hasIconColumn: hasIcons)
                 let rowIndex = rows.count
                 row.onClick = { [unowned self] in
                     select(rowIndex)
@@ -227,10 +229,13 @@ private final class FlippedView: NSView {
 }
 
 private final class ActionRowView: NSView {
+    private static let iconSize: CGFloat = 16
+    private static let iconGap: CGFloat = 8
+
     let action: Action
     var onClick: () -> Void = {}
 
-    init(_ action: Action) {
+    init(_ action: Action, hasIconColumn: Bool) {
         self.action = action
         super.init(frame: .zero)
         wantsLayer = true
@@ -248,8 +253,21 @@ private final class ActionRowView: NSView {
             subview.translatesAutoresizingMaskIntoConstraints = false
             addSubview(subview)
         }
+        let titleInset = Tokens.rowPadding + (hasIconColumn ? Self.iconSize + Self.iconGap : 0)
+        if let image = action.icon.map(Self.image(for:)) {
+            let icon = NSImageView(image: image)
+            icon.imageScaling = .scaleProportionallyUpOrDown
+            icon.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(icon)
+            NSLayoutConstraint.activate([
+                icon.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Tokens.rowPadding),
+                icon.centerYAnchor.constraint(equalTo: centerYAnchor),
+                icon.widthAnchor.constraint(equalToConstant: Self.iconSize),
+                icon.heightAnchor.constraint(equalToConstant: Self.iconSize)
+            ])
+        }
         NSLayoutConstraint.activate([
-            title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Tokens.rowPadding),
+            title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: titleInset),
             title.centerYAnchor.constraint(equalTo: centerYAnchor),
             keys.leadingAnchor.constraint(greaterThanOrEqualTo: title.trailingAnchor, constant: Tokens.rowIconGap),
             keys.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Tokens.rowPadding),
@@ -263,6 +281,14 @@ private final class ActionRowView: NSView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    private static func image(for icon: HelmCore.IconRef) -> NSImage {
+        switch icon {
+        case .file(let url): NSWorkspace.shared.icon(forFile: url.path)
+        case .symbol(let name): NSImage(systemSymbolName: name, accessibilityDescription: nil) ?? NSImage()
+        case .tile(let symbol, let group): TileIcon.image(symbol: symbol, group: group)
+        }
+    }
 
     var isSelected = false {
         didSet {

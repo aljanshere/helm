@@ -6,16 +6,35 @@ public struct Action: Equatable, Sendable {
     public let shortcut: KeyCombo?
     public let style: ActionStyle
     public let kind: ActionKind
+    /// Shown before the title; a paste action shows the icon of where it pastes.
+    public let icon: IconRef?
 
     public init(
         id: String, title: String, shortcut: KeyCombo? = nil, style: ActionStyle = .regular,
-        kind: ActionKind = .perform
+        kind: ActionKind = .perform, icon: IconRef? = nil
     ) {
         self.id = id
         self.title = title
         self.shortcut = shortcut
         self.style = style
         self.kind = kind
+        self.icon = icon
+    }
+}
+
+/// The app or Helm window a paste goes to, as the paste actions name and show it.
+public struct PasteDestination: Equatable, Sendable {
+    public let name: String
+    public let icon: IconRef
+
+    public init(name: String, icon: IconRef) {
+        self.name = name
+        self.icon = icon
+    }
+
+    /// "Paste to TextEdit", or plain "Paste" when nothing can take the paste.
+    public static func pasteTitle(to destination: PasteDestination?) -> String {
+        destination.map { "Paste to \($0.name)" } ?? "Paste"
     }
 }
 

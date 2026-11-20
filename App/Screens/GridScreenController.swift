@@ -22,7 +22,8 @@ final class GridScreenController: NSViewController, PushedScreen, NSCollectionVi
 
     let navigationTitle: String
     let icon: HelmCore.IconRef
-    let primaryTitle: String
+    /// Read on every show, so a paste names the app that had the keyboard then.
+    let primaryTitle: () -> String
     /// Runs the action key on the selected cell; returns whether the key belonged to an action.
     var onAction: (GridCell, Shortcut) -> Bool = { _, _ in false }
     private let sectionsForQuery: (String) -> [GridSection]
@@ -33,7 +34,7 @@ final class GridScreenController: NSViewController, PushedScreen, NSCollectionVi
     private var query = ""
     private var position: GridPosition?
 
-    init(command: Command, primaryTitle: String, sections: @escaping (String) -> [GridSection]) {
+    init(command: Command, primaryTitle: @escaping () -> String, sections: @escaping (String) -> [GridSection]) {
         navigationTitle = command.title
         icon = command.icon
         self.primaryTitle = primaryTitle

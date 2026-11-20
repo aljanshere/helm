@@ -179,13 +179,21 @@ extension PanelController {
         quickLook.close(unlessPreviewing: item)
         let isFallback = navigation.top == nil && item.map { fallbackIDs.contains($0.id) } == true
         header.showArguments(isFallback ? [] : item?.arguments ?? [], for: item)
+        updateFooter()
+    }
+
+    /// What the paste actions name: where the keyboard was when the panel last showed.
+    var pasteDestination: PasteDestination? { PasteService.destination(of: pasteTarget) }
+
+    /// Also runs when the paste target changes, because the paste title names it.
+    func updateFooter() {
         if let form = navigation.top?.content as? FormScreenController {
             footer.primaryTitle = form.submitTitle
             footer.primaryKeys = ShortcutTable.keys(for: .secondaryAction)
             return
         }
         let isPermission = navigation.top?.content is PermissionScreen
-        let gridTitle = (navigation.top?.content as? GridScreenController)?.primaryTitle
+        let gridTitle = (navigation.top?.content as? GridScreenController)?.primaryTitle()
         footer.primaryTitle = isPermission ? "Open System Settings" : gridTitle ?? selectedActions.first?.title
         footer.primaryKeys = ShortcutTable.keys(for: .primaryAction)
     }

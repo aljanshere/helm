@@ -9,6 +9,8 @@ final class FooterPills: NSView {
     init() {
         super.init(frame: .zero)
         title.setAccessibilityIdentifier("helm.footer.primary")
+        // A long app name in "Paste to <app>" truncates here, so the ↵ keycap stays whole.
+        title.widthAnchor.constraint(lessThanOrEqualToConstant: 280).isActive = true
         let actions = NSTextField(
             labelWithAttributedString: NSAttributedString(string: "Actions", attributes: Tokens.actionText)
         )

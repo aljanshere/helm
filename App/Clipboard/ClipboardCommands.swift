@@ -19,9 +19,9 @@ enum ClipboardAction: String {
         .delete: .delete, .deleteAll: .deleteAll
     ]
 
-    private func title(isPinned: Bool) -> String {
+    private func title(isPinned: Bool, destination: PasteDestination?) -> String {
         switch self {
-        case .paste: "Paste"
+        case .paste: PasteDestination.pasteTitle(to: destination)
         case .copy: "Copy to Clipboard"
         case .pastePlainText: "Paste as Plain Text"
         case .pin: isPinned ? "Unpin Entry" : "Pin Entry"
@@ -31,14 +31,15 @@ enum ClipboardAction: String {
     }
 
     /// Paste as Plain Text only for text, links, and colors.
-    static func actions(for entry: ClipboardEntry) -> [Action] {
+    static func actions(for entry: ClipboardEntry, pastingTo destination: PasteDestination?) -> [Action] {
         let isText = [.text, .link, .color].contains(entry.kind)
         let all: [ClipboardAction] = [.paste, .copy] + (isText ? [.pastePlainText] : []) + [.pin, .delete, .deleteAll]
         return all.map { action in
             Action(
-                id: action.rawValue, title: action.title(isPinned: entry.isPinned),
+                id: action.rawValue, title: action.title(isPinned: entry.isPinned, destination: destination),
                 shortcut: shortcuts[action].map(ShortcutTable.keys(for:)),
-                style: [.delete, .deleteAll].contains(action) ? .destructive : .regular
+                style: [.delete, .deleteAll].contains(action) ? .destructive : .regular,
+                icon: [.paste, .pastePlainText].contains(action) ? destination?.icon : nil
             )
         }
     }
