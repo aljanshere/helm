@@ -179,6 +179,16 @@ final class NoteStoreTests {
         #expect(store.navigateBackStack == [middle] && store.navigateForwardStack == [newest])
     }
 
+    @Test func switchingToAMissingOrDeletedNoteThrowsAndStaysPut() async throws {
+        let ids = try insert("a", "b")
+        try store.loadWindowData(noteId: ids[0])
+        try repo.delete(id: ids[1])
+
+        await #expect(throws: NoteError.self) { try await self.store.setCurrentNote(ids[1]) }
+        await #expect(throws: NoteError.self) { try await self.store.setCurrentNote("01M7X68XD0RQ70T40HPP0G0Q42") }
+        #expect(store.currentNoteId == ids[0])
+    }
+
     @Test func duplicateCopiesRawContent() async throws {
         let id = try repo.insert(text: "a", rawContent: "<p>a</p>").id
         try store.loadWindowData(noteId: id)
