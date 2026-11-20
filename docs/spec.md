@@ -292,11 +292,11 @@ The app is `LSUIElement`, so it starts with the `.accessory` activation policy. 
 
 ### Material
 
-Every Helm panel (launcher, ⌘K, confirm alert, Notes and its ⌘K) sits on one `PanelSurface`: `NSVisualEffectView` with `material = .popover`, `blendingMode = .behindWindow`, and `state = .active`, under a tint of black at 35% in dark mode and white at 60% in light mode, with the 26-point continuous corner (18 for ⌘K). The window frame draws the 1-point edge, and the system draws the shadow. Every `PanelSurface` carries a rounded `maskImage` of its corner, so the window server shapes a borderless window's shadow to the corners instead of the rectangle; without it the ⌘K panel showed a square corner behind its rounded one [V live].
+Every Helm panel (launcher, ⌘K, confirm alert, Notes and its ⌘K) sits on one `PanelSurface`: `NSVisualEffectView` with `material = .popover`, `blendingMode = .behindWindow`, and `state = .active`, under a tint of black at 40% in dark mode and white at 40% in light mode, with the 26-point continuous corner (18 for ⌘K). The window frame draws the 1-point edge, and the system draws the shadow. Every `PanelSurface` carries a rounded `maskImage` of its corner, so the window server shapes a borderless window's shadow to the corners instead of the rectangle; without it the ⌘K panel showed a square corner behind its rounded one [V live].
 
 The Notes actions panel floats over the notes window, which has the same surface, so on that surface alone it would melt into the window. Its `PanelSurface` is the popover kind: a tint of white at 6% in dark mode and 85% in light mode, so it reads lighter than the window, and a 1-point inner edge of white at 14% (black at 12% in light mode).
 
-The target backdrop reads 8 darker than `.headerView` over black, 5 darker over grey, and 1 lighter over white [V for Notes], and about 10 darker over a dark desktop [V, the launcher on Aljan's Mac, 2026-11-19]. Measured side by side in helm-vm in dark mode, the surface lands within 3 of that target over black, grey, white, and a dark desktop, where `.headerView` was 9 off. Light mode has no target sample, so its tint keeps the light look within 9 of `.headerView` [V helm-vm, 2026-11-19]. Footer pills use `NSGlassEffectView`. When the panel is not key, the pills drop their glass and the pill content drops to 40% opacity.
+The target surface reads 76 over a white backdrop and 20 over a black one in dark mode, and 244 over white and 191 over black in light mode. Without a tint, `.popover` reads 127 and 34 in dark mode and 236 and 148 in light mode, so a 40% tint in both modes lands on the target over both backdrops, within 1 [V helm-vm2, 2026-11-20]. Over the desktop the launcher surface lands within 2 of the target in dark mode. The 35% dark tint read 2 to 3 too light, and the 60% light tint read 21 too light over black. Footer pills use `NSGlassEffectView`. When the panel is not key, the pills drop their glass and the pill content drops to 40% opacity.
 
 ### Layout
 
@@ -311,6 +311,7 @@ The target backdrop reads 8 darker than `.headerView` over black, 5 darker over 
 | Loading bar | 1-point line at the header bottom, a moving gradient, 1.5 s per cycle |
 | List padding | 8 on every side |
 | Scroll padding | 64 at the start, 52 at the end, so rows never hide under the footer pills |
+| Footer fade | The list fades out over its bottom 70 points, so a row under the footer reads as covered: opacity 100% at 70 above the bottom edge, 65% at 60, 43% at 50, 28% at 40, 15% at 25, and 5% at the edge. A gradient mask on the results scroll view |
 | Row height | 38; 124 for the Calculator and Color rows |
 | Row radius | 12 |
 | Row inner padding | 8 horizontal |
