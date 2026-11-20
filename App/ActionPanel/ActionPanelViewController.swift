@@ -258,7 +258,7 @@ private final class ActionRowView: NSView {
             let icon = NSImageView(image: image)
             icon.imageScaling = .scaleProportionallyUpOrDown
             // The row's label already names the app.
-            icon.setAccessibilityElement(false)
+            icon.cell?.setAccessibilityElement(false)
             icon.translatesAutoresizingMaskIntoConstraints = false
             addSubview(icon)
             NSLayoutConstraint.activate([
