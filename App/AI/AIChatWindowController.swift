@@ -37,6 +37,8 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
     static let retryDelay = Duration.seconds(1)
     /// The chat keeps this width while the side panes show; opening Chat Settings widens the window for it.
     static let chatMinWidth: CGFloat = 440
+    /// The sidebar's width as the window opens, as the target's 280.
+    static let sidebarWidth: CGFloat = 280
 
     let repository: ChatRepository
     let settings: SettingsStore
@@ -93,6 +95,9 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
         makeContent()
         // A content view controller sizes the window to its fitting size, which is the minimum.
         window.setContentSize(NSSize(width: max(860, split.view.fittingSize.width), height: 600))
+        if split.splitViewItems.first?.isCollapsed == false {
+            split.splitView.setPosition(Self.sidebarWidth, ofDividerAt: 0)
+        }
         window.center()
     }
 
@@ -193,6 +198,7 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
         sidebar.show(repository.chats, selected: chat)
         let thread = chat.flatMap { repository[$0] }
         window?.title = thread?.title ?? ChatThread.untitled
+        window?.subtitle = modelTitle
         chatSettings.show(thread, models: modelTitle, isClaudeCode: isClaudeCode)
         chatPane.onChatShown(thread?.title ?? ChatThread.untitled, modelTitle)
     }
@@ -232,6 +238,7 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
     /// Settings saved new providers, or the window opened.
     func reloadModels() {
         let thread = selected.flatMap { repository[$0] }
+        window?.subtitle = modelTitle
         chatSettings.show(thread, models: modelTitle, isClaudeCode: isClaudeCode)
         chatPane.onChatShown(thread?.title ?? ChatThread.untitled, modelTitle)
     }

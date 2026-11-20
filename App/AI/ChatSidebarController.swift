@@ -13,6 +13,15 @@ final class ChatSidebarController: NSViewController, NSTableViewDataSource, NSTa
     private var selected: ChatID?
     private var showsArchive = false
     private var rows: [ChatSidebar.Row] = []
+    /// One hovered row for the whole list, as in `ResultsTableView`.
+    private var hoveredRow: Int? {
+        didSet {
+            guard hoveredRow != oldValue else { return }
+            for row in [oldValue, hoveredRow].compactMap(\.self) where row < table.numberOfRows {
+                (table.rowView(atRow: row, makeIfNecessary: false) as? ListRowView)?.isHovered = row == hoveredRow
+            }
+        }
+    }
 
     override func loadView() {
         let content = NSView()
@@ -31,23 +40,15 @@ final class ChatSidebarController: NSViewController, NSTableViewDataSource, NSTa
         row.spacing = 6
         row.edgeInsets = NSEdgeInsets(top: 0, left: 2, bottom: 0, right: 2)
         let searchBox = FieldBox(row, radius: Tokens.fieldHeight / 2)
-        table.addTableColumn(NSTableColumn(identifier: .init("chat")))
-        table.headerView = nil
-        table.style = .sourceList
-        table.rowHeight = 32
-        table.dataSource = self
-        table.delegate = self
-        table.target = self
-        table.action = #selector(clicked)
-        table.setAccessibilityIdentifier("helm.ai.chats")
-        let menu = NSMenu()
-        menu.delegate = self
-        table.menu = menu
+        configureTable()
         let scroll = NSScrollView()
         scroll.documentView = table
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
+        scroll.addTrackingArea(NSTrackingArea(
+            rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self
+        ))
         for subview in [searchBox, scroll] as [NSView] {
             subview.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(subview)
@@ -57,11 +58,30 @@ final class ChatSidebarController: NSViewController, NSTableViewDataSource, NSTa
             searchBox.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 10),
             searchBox.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -10),
             scroll.topAnchor.constraint(equalTo: searchBox.bottomAnchor, constant: 8),
-            scroll.leadingAnchor.constraint(equalTo: content.leadingAnchor),
-            scroll.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            scroll.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: Tokens.listPadding),
+            scroll.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -Tokens.listPadding),
             scroll.bottomAnchor.constraint(equalTo: content.bottomAnchor)
         ])
         view = content
+    }
+
+    /// The launcher's row fills, not the source list's, so the sidebar shares the panel's selection and hover.
+    private func configureTable() {
+        table.addTableColumn(NSTableColumn(identifier: .init("chat")))
+        table.headerView = nil
+        table.style = .plain
+        table.selectionHighlightStyle = .none
+        table.backgroundColor = .clear
+        table.intercellSpacing = .zero
+        table.rowHeight = 32
+        table.dataSource = self
+        table.delegate = self
+        table.target = self
+        table.action = #selector(clicked)
+        table.setAccessibilityIdentifier("helm.ai.chats")
+        let menu = NSMenu()
+        menu.delegate = self
+        table.menu = menu
     }
 
     var keyViews: [NSView] { [search, table] }
@@ -76,6 +96,7 @@ final class ChatSidebarController: NSViewController, NSTableViewDataSource, NSTa
     private func reload() {
         loadViewIfNeeded()
         rows = ChatSidebar(chats: chats, search: search.stringValue, showsArchive: showsArchive).rows
+        hoveredRow = nil
         table.reloadData()
         guard let row = rows.firstIndex(of: .chat(selected ?? ChatID(""))) else {
             table.deselectAll(nil)
@@ -102,15 +123,17 @@ final class ChatSidebarController: NSViewController, NSTableViewDataSource, NSTa
         let icon = NSImageView()
         switch rows[row] {
         case .section(let name):
+            // Date sections are small plain labels, as the launcher's section titles; Recent and Archive carry an
+            // icon at row size, as the toggles they head.
+            let symbol = ["Recent": "bubble.left", "Archive": "archivebox"][name]
             title = NSTextField(labelWithString: name)
-            title.font = Tokens.inter(size: 13, weight: 500)
+            title.font = Tokens.inter(size: symbol == nil ? 11 : 13, weight: 400)
             title.textColor = Tokens.textSecondary
-            let symbol = name == "Archive" ? "archivebox" : "bubble.left"
-            icon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+            icon.image = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
             icon.contentTintColor = Tokens.textSecondary
         case .chat(let id):
             title = NSTextField(labelWithString: chats.first { $0.id == id }?.title ?? "")
-            title.font = Tokens.inter(size: 13, weight: 500)
+            title.font = Tokens.inter(size: 13, weight: 400)
             title.textColor = Tokens.textPrimary
         case .noChats:
             title = NSTextField(labelWithString: "No Chats")
@@ -125,7 +148,7 @@ final class ChatSidebarController: NSViewController, NSTableViewDataSource, NSTa
         cell.textField = title
         let hasIcon = icon.image != nil
         NSLayoutConstraint.activate([
-            icon.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 4),
+            icon.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: Tokens.rowPadding + 5),
             icon.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
             icon.widthAnchor.constraint(equalToConstant: hasIcon ? 16 : 0),
             title.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: hasIcon ? 8 : 0),
@@ -133,6 +156,32 @@ final class ChatSidebarController: NSViewController, NSTableViewDataSource, NSTa
             title.centerYAnchor.constraint(equalTo: cell.centerYAnchor)
         ])
         return cell
+    }
+
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
+        ListRowView()
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        updateHover(event)
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        updateHover(event)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        hoveredRow = nil
+    }
+
+    /// Only chat rows light up under the pointer, as only they can be selected.
+    private func updateHover(_ event: NSEvent) {
+        let row = table.row(at: table.convert(event.locationInWindow, from: nil))
+        guard rows.indices.contains(row), case .chat = rows[row] else {
+            hoveredRow = nil
+            return
+        }
+        hoveredRow = row
     }
 
     func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool {

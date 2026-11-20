@@ -3,9 +3,9 @@ import HelmCore
 
 /// The messages of one chat in one read-only text view. The reply that is streaming is drawn after the saved
 /// messages, and each delta redraws only its last block. While the model thinks, a grey "Thinking…" row grows in
-/// its place. Tool and thinking rows show collapsed and open on click. The window labels each message "You" or "AI".
-/// The launcher draws the user's message as a bubble on the right, the reply unlabeled on the left, and each run of
-/// tool calls as one row that names them and counts them, which a click opens.
+/// its place. Tool and thinking rows show collapsed and open on click. The user's message is a bubble on the right,
+/// the reply is unlabeled on the left, and each run of tool calls is one row that names them and counts them, which a
+/// click opens.
 final class ChatTranscriptView: NSScrollView, NSTextViewDelegate, @preconcurrency NSTextLayoutManagerDelegate {
     private static let toolScheme = "helm-tool"
     private static let bubblePadding = NSSize(width: 12, height: 8)
@@ -23,10 +23,8 @@ final class ChatTranscriptView: NSScrollView, NSTextViewDelegate, @preconcurrenc
     private var openDraftOffset = 0
     private var openLocation = 0
     private var closedBlocks = 0
-    private let style: ChatPaneController.Style
 
-    init(style: ChatPaneController.Style) {
-        self.style = style
+    init() {
         super.init(frame: .zero)
         hasVerticalScroller = true
         autohidesScrollers = true
@@ -34,14 +32,10 @@ final class ChatTranscriptView: NSScrollView, NSTextViewDelegate, @preconcurrenc
         textView.isEditable = false
         textView.isSelectable = true
         textView.drawsBackground = false
-        if style == .launcher {
-            // The text lines up with the screen header's edges.
-            textView.textContainerInset = NSSize(width: Tokens.headerPadding, height: 16)
-            textView.textContainer?.lineFragmentPadding = 0
-            textView.textLayoutManager?.delegate = self
-        } else {
-            textView.textContainerInset = NSSize(width: 20, height: 16)
-        }
+        // The text lines up with the header's edges.
+        textView.textContainerInset = NSSize(width: Tokens.headerPadding, height: 16)
+        textView.textContainer?.lineFragmentPadding = 0
+        textView.textLayoutManager?.delegate = self
         textView.isVerticallyResizable = true
         textView.autoresizingMask = [.width]
         textView.textContainer?.widthTracksTextView = true
@@ -60,7 +54,7 @@ final class ChatTranscriptView: NSScrollView, NSTextViewDelegate, @preconcurrenc
     override func setFrameSize(_ newSize: NSSize) {
         let oldWidth = frame.width
         super.setFrameSize(newSize)
-        guard style == .launcher, newSize.width != oldWidth, !messages.isEmpty else { return }
+        guard newSize.width != oldWidth, !messages.isEmpty else { return }
         show(messages, draft: draft, thinking: thinking)
     }
 
@@ -68,7 +62,7 @@ final class ChatTranscriptView: NSScrollView, NSTextViewDelegate, @preconcurrenc
         self.messages = messages
         let storage = NSMutableAttributedString()
         for run in runs(of: messages) {
-            storage.append(style == .launcher && run[0].role == .tool ? renderToolGroup(run) : render(run[0]))
+            storage.append(run[0].role == .tool ? renderToolGroup(run) : render(run[0]))
         }
         savedLength = storage.length
         textView.textStorage?.setAttributedString(storage)
@@ -89,11 +83,8 @@ final class ChatTranscriptView: NSScrollView, NSTextViewDelegate, @preconcurrenc
             self.thinking = nil
             openDraftOffset = 0
             closedBlocks = 0
-            let label = NSAttributedString(
-                string: draft.isEmpty || style == .launcher ? "" : "AI\n", attributes: Self.label
-            )
-            storage.replaceCharacters(in: NSRange(savedLength..<storage.length), with: label)
-            openLocation = savedLength + label.length
+            storage.replaceCharacters(in: NSRange(savedLength..<storage.length), with: "")
+            openLocation = savedLength
         }
         self.draft = draft
         let utf8 = draft.utf8
@@ -135,20 +126,15 @@ final class ChatTranscriptView: NSScrollView, NSTextViewDelegate, @preconcurrenc
 
     private func render(_ message: ChatMessage) -> NSAttributedString {
         switch message.role {
-        case .user where style == .launcher: renderBubble(message.text)
-        case .user: render(role: .user, body: NSAttributedString(string: message.text, attributes: Self.body))
-        case .assistant: render(role: .assistant, body: Self.markdown(message.text))
+        case .user: renderBubble(message.text)
+        case .assistant: renderReply(message.text)
         case .tool: renderDisclosure(message, title: { $0 }, body: Self.code)
         case .thinking: renderDisclosure(message, title: { "Thought for \($0)s" }, body: Self.thought)
         }
     }
 
-    private func render(role: ChatMessageRole, body: NSAttributedString) -> NSAttributedString {
-        let block = NSMutableAttributedString()
-        if style == .window {
-            block.append(NSAttributedString(string: role == .user ? "You\n" : "AI\n", attributes: Self.label))
-        }
-        block.append(body)
+    private func renderReply(_ text: String) -> NSAttributedString {
+        let block = NSMutableAttributedString(attributedString: Self.markdown(text))
         block.append(NSAttributedString(string: "\n\n", attributes: Self.body))
         return block
     }
@@ -206,10 +192,10 @@ final class ChatTranscriptView: NSScrollView, NSTextViewDelegate, @preconcurrenc
         return row
     }
 
-    /// Consecutive tool calls form one run in the launcher; every other message is a run of its own.
+    /// Consecutive tool calls form one run; every other message is a run of its own.
     private func runs(of messages: [ChatMessage]) -> [[ChatMessage]] {
         messages.reduce(into: []) { runs, message in
-            if style == .launcher, message.role == .tool, runs.last?.last?.role == .tool {
+            if message.role == .tool, runs.last?.last?.role == .tool {
                 runs[runs.count - 1].append(message)
             } else {
                 runs.append([message])
@@ -345,7 +331,7 @@ extension ChatTranscriptView {
 }
 
 private extension NSAttributedString.Key {
-    /// On a user message in the launcher: the width of the bubble drawn behind it.
+    /// On a user message: the width of the bubble drawn behind it.
     static let chatBubbleWidth = NSAttributedString.Key("helm.chatBubbleWidth")
 }
 

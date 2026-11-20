@@ -1,5 +1,6 @@
 import AppKit
 import HelmCore
+import NotesUI
 
 extension NSToolbarItem.Identifier {
     static let aiNewChat = Self("helm.ai.newChat")
@@ -31,6 +32,14 @@ extension AIChatWindowController: NSToolbarDelegate {
         sidebarItem.isCollapsed = !layout.showsSidebar
         inspector.isCollapsed = !layout.showsChatSettings
         split.splitViewItems = [sidebarItem, chatItem, inspector]
+        // Behind-window blending replaces what draws under it in the window (the sidebar and inspector materials, the
+        // window background), so each pane shows the launcher panel's surface.
+        for pane in [sidebar, windowPane, chatSettings] {
+            let surface = PanelSurface(cornerRadius: 0, content: NSView())
+            surface.frame = pane.view.bounds
+            surface.autoresizingMask = [.width, .height]
+            pane.view.addSubview(surface, positioned: .below, relativeTo: nil)
+        }
         window?.contentViewController = split
         layoutObservers = [sidebarItem, inspector].map { item in
             item.observe(\.isCollapsed) { [unowned self] _, _ in saveLayout() }
