@@ -3,9 +3,12 @@ import HelmCore
 
 /// The messages of one chat in one read-only text view. The reply that is streaming is drawn after the saved
 /// messages, and each delta redraws only its last block. While the model thinks, a grey "Thinking…" row grows in
-/// its place. Tool and thinking rows show collapsed and open on click.
-final class ChatTranscriptView: NSScrollView, NSTextViewDelegate {
+/// its place. Tool and thinking rows show collapsed and open on click. The window labels each message "You" or "AI".
+/// The launcher draws the user's message as a bubble on the right, the reply unlabeled on the left, and each run of
+/// tool calls as one row that names them and counts them, which a click opens.
+final class ChatTranscriptView: NSScrollView, NSTextViewDelegate, @preconcurrency NSTextLayoutManagerDelegate {
     private static let toolScheme = "helm-tool"
+    private static let bubblePadding = NSSize(width: 12, height: 8)
 
     private let textView = NSTextView()
     private var messages: [ChatMessage] = []
@@ -20,11 +23,10 @@ final class ChatTranscriptView: NSScrollView, NSTextViewDelegate {
     private var openDraftOffset = 0
     private var openLocation = 0
     private var closedBlocks = 0
-    /// Each run of tool calls shows as one row that names them and counts them, and a click lists them.
-    private let groupsTools: Bool
+    private let style: ChatPaneController.Style
 
-    init(groupsTools: Bool = false) {
-        self.groupsTools = groupsTools
+    init(style: ChatPaneController.Style) {
+        self.style = style
         super.init(frame: .zero)
         hasVerticalScroller = true
         autohidesScrollers = true
@@ -32,7 +34,14 @@ final class ChatTranscriptView: NSScrollView, NSTextViewDelegate {
         textView.isEditable = false
         textView.isSelectable = true
         textView.drawsBackground = false
-        textView.textContainerInset = NSSize(width: 20, height: 16)
+        if style == .launcher {
+            // The text lines up with the screen header's edges.
+            textView.textContainerInset = NSSize(width: Tokens.headerPadding, height: 16)
+            textView.textContainer?.lineFragmentPadding = 0
+            textView.textLayoutManager?.delegate = self
+        } else {
+            textView.textContainerInset = NSSize(width: 20, height: 16)
+        }
         textView.isVerticallyResizable = true
         textView.autoresizingMask = [.width]
         textView.textContainer?.widthTracksTextView = true
@@ -47,11 +56,19 @@ final class ChatTranscriptView: NSScrollView, NSTextViewDelegate {
 
     var text: String { textView.string }
 
+    /// A bubble's indent depends on the width (see `renderBubble`), so a new width redraws the chat.
+    override func setFrameSize(_ newSize: NSSize) {
+        let oldWidth = frame.width
+        super.setFrameSize(newSize)
+        guard style == .launcher, newSize.width != oldWidth, !messages.isEmpty else { return }
+        show(messages, draft: draft, thinking: thinking)
+    }
+
     func show(_ messages: [ChatMessage], draft: String, thinking: String?) {
         self.messages = messages
         let storage = NSMutableAttributedString()
         for run in runs(of: messages) {
-            storage.append(groupsTools && run[0].role == .tool ? renderToolGroup(run) : render(run[0]))
+            storage.append(style == .launcher && run[0].role == .tool ? renderToolGroup(run) : render(run[0]))
         }
         savedLength = storage.length
         textView.textStorage?.setAttributedString(storage)
@@ -72,7 +89,9 @@ final class ChatTranscriptView: NSScrollView, NSTextViewDelegate {
             self.thinking = nil
             openDraftOffset = 0
             closedBlocks = 0
-            let label = NSAttributedString(string: draft.isEmpty ? "" : "AI\n", attributes: Self.label)
+            let label = NSAttributedString(
+                string: draft.isEmpty || style == .launcher ? "" : "AI\n", attributes: Self.label
+            )
             storage.replaceCharacters(in: NSRange(savedLength..<storage.length), with: label)
             openLocation = savedLength + label.length
         }
@@ -116,6 +135,7 @@ final class ChatTranscriptView: NSScrollView, NSTextViewDelegate {
 
     private func render(_ message: ChatMessage) -> NSAttributedString {
         switch message.role {
+        case .user where style == .launcher: renderBubble(message.text)
         case .user: render(role: .user, body: NSAttributedString(string: message.text, attributes: Self.body))
         case .assistant: render(role: .assistant, body: Self.markdown(message.text))
         case .tool: renderDisclosure(message, title: { $0 }, body: Self.code)
@@ -124,10 +144,48 @@ final class ChatTranscriptView: NSScrollView, NSTextViewDelegate {
     }
 
     private func render(role: ChatMessageRole, body: NSAttributedString) -> NSAttributedString {
-        let block = NSMutableAttributedString(string: role == .user ? "You\n" : "AI\n", attributes: Self.label)
+        let block = NSMutableAttributedString()
+        if style == .window {
+            block.append(NSAttributedString(string: role == .user ? "You\n" : "AI\n", attributes: Self.label))
+        }
         block.append(body)
         block.append(NSAttributedString(string: "\n\n", attributes: Self.body))
         return block
+    }
+
+    /// One paragraph indented so its lines end `bubblePadding` before the trailing edge and are no wider than its
+    /// widest line; `BubbleLayoutFragment` draws the bubble behind it. The bubble is at most 70% of the width. Line
+    /// breaks become line separators, so a message of several lines is still one paragraph and one bubble.
+    private func renderBubble(_ message: String) -> NSAttributedString {
+        let padding = Self.bubblePadding
+        let text = message.replacingOccurrences(of: "\n", with: "\u{2028}")
+        let width = contentSize.width - 2 * textView.textContainerInset.width
+        let textWidth = ceil(NSAttributedString(string: text, attributes: Self.body).boundingRect(
+            with: NSSize(width: max(1, width * 0.7 - 2 * padding.width), height: .greatestFiniteMagnitude),
+            options: .usesLineFragmentOrigin
+        ).width)
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.headIndent = max(0, width - textWidth - padding.width)
+        paragraph.firstLineHeadIndent = paragraph.headIndent
+        paragraph.tailIndent = -padding.width
+        paragraph.paragraphSpacingBefore = padding.height
+        paragraph.paragraphSpacing = padding.height
+        var attributes = Self.body
+        attributes[.paragraphStyle] = paragraph
+        attributes[.chatBubbleWidth] = textWidth + 2 * padding.width
+        let block = NSMutableAttributedString(string: text + "\n", attributes: attributes)
+        block.append(NSAttributedString(string: "\n", attributes: Self.body))
+        return block
+    }
+
+    func textLayoutManager(
+        _ textLayoutManager: NSTextLayoutManager, textLayoutFragmentFor location: any NSTextLocation,
+        in textElement: NSTextElement
+    ) -> NSTextLayoutFragment {
+        guard let paragraph = (textElement as? NSTextParagraph)?.attributedString, paragraph.length > 0,
+              let width = paragraph.attribute(.chatBubbleWidth, at: 0, effectiveRange: nil) as? CGFloat
+        else { return NSTextLayoutFragment(textElement: textElement, range: textElement.elementRange) }
+        return BubbleLayoutFragment(textElement: textElement, width: width, padding: Self.bubblePadding.height)
     }
 
     /// A tool or thinking row: its text's first line names it through `title`, and the rest shows when it is open.
@@ -148,10 +206,10 @@ final class ChatTranscriptView: NSScrollView, NSTextViewDelegate {
         return row
     }
 
-    /// Consecutive tool calls form one run when tools group; every other message is a run of its own.
+    /// Consecutive tool calls form one run in the launcher; every other message is a run of its own.
     private func runs(of messages: [ChatMessage]) -> [[ChatMessage]] {
         messages.reduce(into: []) { runs, message in
-            if groupsTools, message.role == .tool, runs.last?.last?.role == .tool {
+            if style == .launcher, message.role == .tool, runs.last?.last?.role == .tool {
                 runs[runs.count - 1].append(message)
             } else {
                 runs.append([message])
@@ -163,21 +221,25 @@ final class ChatTranscriptView: NSScrollView, NSTextViewDelegate {
     private func renderToolGroup(_ tools: [ChatMessage]) -> NSAttributedString {
         // Apart from the first tool's own id, so opening the run leaves that tool's row closed.
         let id = "run-\(tools[0].id)"
-        var attributes = Self.thought
+        var attributes = Self.body
+        attributes[.foregroundColor] = Tokens.textSecondary
         attributes[.link] = URL(string: "\(Self.toolScheme):\(id)")
         let row = NSMutableAttributedString()
-        let tint = NSImage.SymbolConfiguration(paletteColors: [Tokens.textSecondary])
+        let symbol = NSImage.SymbolConfiguration(pointSize: 15, weight: .regular)
+            .applying(.init(paletteColors: [Tokens.textSecondary]))
         if let icon = NSImage(systemSymbolName: "wrench.and.screwdriver", accessibilityDescription: "Tools")?
-            .withSymbolConfiguration(tint) {
+            .withSymbolConfiguration(symbol) {
             row.append(Self.attachment(icon, attributes: attributes))
-            row.append(NSAttributedString(string: "  ", attributes: attributes))
+            var gap = attributes
+            gap[.kern] = 2
+            row.append(NSAttributedString(string: " ", attributes: gap))
         }
         var names: [String] = []
         for tool in tools {
             let name = tool.text.prefix { $0 != "\n" }
             if !names.contains(String(name)) { names.append(String(name)) }
         }
-        row.append(NSAttributedString(string: names.joined(separator: ", ") + "  ", attributes: attributes))
+        row.append(NSAttributedString(string: names.joined(separator: ", ") + " ", attributes: attributes))
         row.append(Self.attachment(Self.badge(tools.count), attributes: attributes))
         row.append(NSAttributedString(string: "\n", attributes: Self.body))
         if expandedRows.contains(id) {
@@ -191,9 +253,9 @@ final class ChatTranscriptView: NSScrollView, NSTextViewDelegate {
     private static func attachment(_ image: NSImage, attributes: [NSAttributedString.Key: Any]) -> NSAttributedString {
         let attachment = NSTextAttachment()
         attachment.image = image
-        // Centers the image on the 13-point text's x-height.
-        attachment.bounds = NSRect(x: 0, y: -(image.size.height - 9) / 2, width: image.size.width,
-                                   height: image.size.height)
+        let capHeight = (attributes[.font] as? NSFont)?.capHeight ?? 0
+        attachment.bounds = NSRect(x: 0, y: ((capHeight - image.size.height) / 2).rounded(),
+                                   width: image.size.width, height: image.size.height)
         let text = NSMutableAttributedString(attachment: attachment)
         text.addAttributes(attributes, range: NSRange(location: 0, length: text.length))
         return text
@@ -202,9 +264,9 @@ final class ChatTranscriptView: NSScrollView, NSTextViewDelegate {
     /// A pill with the count, drawn once per redraw with the current appearance's colors.
     private static func badge(_ count: Int) -> NSImage {
         let text = NSAttributedString(string: "\(count)", attributes: [
-            .font: Tokens.inter(size: 11, weight: 500), .foregroundColor: Tokens.textSecondary
+            .font: Tokens.inter(size: 12, weight: 500), .foregroundColor: Tokens.textSecondary
         ])
-        let size = NSSize(width: max(18, ceil(text.size().width) + 10), height: 17)
+        let size = NSSize(width: max(19, ceil(text.size().width) + 10), height: 17)
         return NSImage(size: size, flipped: false) { rect in
             Tokens.selection10.setFill()
             NSBezierPath(roundedRect: rect, xRadius: rect.height / 2, yRadius: rect.height / 2).fill()
@@ -221,7 +283,9 @@ final class ChatTranscriptView: NSScrollView, NSTextViewDelegate {
         show(messages, draft: draft, thinking: thinking)
         return true
     }
+}
 
+extension ChatTranscriptView {
     private static let body: [NSAttributedString.Key: Any] = [
         .font: Tokens.inter(size: 14, weight: 400), .foregroundColor: Tokens.textPrimary
     ]
@@ -277,5 +341,49 @@ final class ChatTranscriptView: NSScrollView, NSTextViewDelegate {
             result.append(NSAttributedString(string: String(parsed[run.range].characters), attributes: attributes))
         }
         return result
+    }
+}
+
+private extension NSAttributedString.Key {
+    /// On a user message in the launcher: the width of the bubble drawn behind it.
+    static let chatBubbleWidth = NSAttributedString.Key("helm.chatBubbleWidth")
+}
+
+/// A user message's bubble: `width` wide at the text container's trailing edge, from `padding` above its first line
+/// to `padding` below its last, filled with `selection5`.
+private final class BubbleLayoutFragment: NSTextLayoutFragment {
+    private static let radius: CGFloat = 12
+    private let width: CGFloat
+    private let padding: CGFloat
+
+    init(textElement: NSTextElement, width: CGFloat, padding: CGFloat) {
+        self.width = width
+        self.padding = padding
+        super.init(textElement: textElement, range: textElement.elementRange)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    /// In fragment coordinates.
+    private var bubbleRect: CGRect {
+        let lines = textLineFragments.filter { $0.characterRange.length > 0 }
+        guard let top = lines.first?.typographicBounds.minY, let bottom = lines.last?.typographicBounds.maxY else {
+            return .zero
+        }
+        let trailing = (textLayoutManager?.textContainer?.size.width ?? 0) - layoutFragmentFrame.minX
+        return CGRect(x: trailing - width, y: top - padding, width: width, height: bottom - top + 2 * padding)
+    }
+
+    override var renderingSurfaceBounds: CGRect {
+        super.renderingSurfaceBounds.union(bubbleRect)
+    }
+
+    override func draw(at point: CGPoint, in context: CGContext) {
+        Tokens.selection5.setFill()
+        NSBezierPath(
+            roundedRect: bubbleRect.offsetBy(dx: point.x, dy: point.y), xRadius: Self.radius, yRadius: Self.radius
+        ).fill()
+        super.draw(at: point, in: context)
     }
 }

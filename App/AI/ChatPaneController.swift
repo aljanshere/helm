@@ -37,7 +37,7 @@ final class ChatPaneController: NSViewController {
 
     init(style: Style = .window) {
         self.style = style
-        transcript = ChatTranscriptView(groupsTools: style == .launcher)
+        transcript = ChatTranscriptView(style: style)
         super.init(nibName: nil, bundle: nil)
     }
 
