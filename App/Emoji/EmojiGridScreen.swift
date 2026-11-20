@@ -8,6 +8,10 @@ enum EmojiCommands {
     )
     static let table = [search]
 
+    static func item(_ value: String) -> ItemID {
+        ItemID("emoji:\(value)")
+    }
+
     /// Built on first use; `AppDelegate` touches it off the main thread at launch.
     static let index: EmojiIndex = {
         guard let url = Bundle.main.url(forResource: "emoji", withExtension: "json") else {
@@ -32,27 +36,34 @@ extension GridSection {
     }
 }
 
+/// A grid action's id: the shortcut a key row runs, or the effect a row without keys names.
+private enum EmojiAction: String {
+    case primaryAction, secondaryAction, tertiaryAction, resetRanking
+}
+
 extension PanelController {
     func openEmojiGrid(byHotkey: Bool) {
         let start = ProcessInfo.processInfo.systemUptime
-        let actions = { [unowned self] () -> [Action] in
+        let actions = { [unowned self] (cell: GridCell?) -> [ActionSection] in
             let destination = pasteDestination
             let rows: [(title: String, shortcut: Shortcut)] = [
                 (PasteDestination.pasteTitle(to: destination), .primaryAction),
                 ("Copy", .secondaryAction),
                 (PasteDestination.pasteTitle(to: destination, suffix: " and Keep Window Open"), .tertiaryAction)
             ]
-            return rows.map { row in
+            let main = ActionSection(title: cell?.name, actions: rows.map { row in
                 Action(
                     id: "\(row.shortcut)", title: row.title, shortcut: ShortcutTable.keys(for: row.shortcut),
                     icon: row.shortcut == .secondaryAction ? nil : destination?.icon
                 )
-            }
+            })
+            guard let cell, frecency[EmojiCommands.item(cell.value)] != nil else { return [main] }
+            return [main, ActionSection(title: nil, actions: [ItemAction.resetRanking.action()])]
         }
         let screen = GridScreenController(command: EmojiCommands.search, actions: actions) { [unowned self] in
             EmojiCommands.index.sections(for: $0, frecency: Array(frecency.values)).map(GridSection.init)
         }
-        screen.onAction = { [unowned self] cell, shortcut in runEmojiAction(shortcut, on: cell.value) }
+        screen.onAction = { [unowned self] cell, action in runEmojiAction(action, on: cell.value) }
         push(screen, command: EmojiCommands.search.id, byHotkey: byHotkey)
         // Only once the grid sits in the panel: the layout cannot place a cell at zero width.
         screen.filter("")
@@ -61,16 +72,35 @@ extension PanelController {
         perfLog.notice("emoji_first_frame_ms=\(elapsed, format: .fixed(precision: 2))")
     }
 
-    private func runEmojiAction(_ shortcut: Shortcut, on value: String) -> Bool {
-        switch shortcut {
+    private func runEmojiAction(_ action: Action, on value: String) -> Bool {
+        switch EmojiAction(rawValue: action.id) {
         case .primaryAction: pasteEmoji(value, keepsWindowOpen: false)
         case .secondaryAction:
             copy(value, hud: "Copied to Clipboard")
-            recordVisit(ItemID("emoji:\(value)"), term: "")
+            recordVisit(EmojiCommands.item(value), term: "")
         case .tertiaryAction: pasteEmoji(value, keepsWindowOpen: true)
-        default: return false
+        case .resetRanking: confirmResetRanking(value)
+        case nil: return false
         }
         return true
+    }
+
+    private func confirmResetRanking(_ value: String) {
+        confirmAlert.onCancel = { [unowned self] in
+            dismissAlert()
+            log.notice("alert.cancelled")
+        }
+        confirmAlert.onConfirm = { [unowned self] in
+            dismissAlert()
+            resetRanking(EmojiCommands.item(value))
+        }
+        confirmAlert.show(
+            title: "Reset Ranking?",
+            message: "\(value) will no longer rank higher in search results. Using it again raises its ranking "
+                + "over time.",
+            confirmTitle: "Reset", over: panel
+        )
+        log.notice("alert.shown title=Reset Ranking")
     }
 
     /// Paste and Keep Window Open shows the panel again only after the paste restored the pasteboard, so the ⌘V
@@ -92,7 +122,7 @@ extension PanelController {
         }
         send(.commandRan(closesWindow: true, at: Date()))
         Task { [weak self] in
-            if await PasteService.paste(value, into: target) { self?.recordVisit(ItemID("emoji:\(value)"), term: "") }
+            if await PasteService.paste(value, into: target) { self?.recordVisit(EmojiCommands.item(value), term: "") }
             if keepsWindowOpen { self?.open() }
         }
     }
