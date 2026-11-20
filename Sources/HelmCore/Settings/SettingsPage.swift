@@ -39,7 +39,7 @@ public enum SettingsPage: String, CaseIterable, Sendable {
     /// feature page has its feature's color.
     public var icon: IconRef {
         switch self {
-        case .general: .tile(symbol: "gearshape.fill", color: .gray)
+        case .general: .tile(symbol: "gearshape", color: .gray)
         case .commands: .tile(symbol: "command", color: .gray)
         case .hyperKey: .tile(symbol: "keyboard.fill", color: .gray)
         case .permissions: .tile(symbol: "hand.raised.fill", color: .gray)
