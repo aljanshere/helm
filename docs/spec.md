@@ -721,6 +721,7 @@ H12 ships these choices, each [U], not measured live:
 ### Emoji and symbols
 
 - **Search Emoji & Symbols** is a grid of 8 columns with sections by category and a **Frequently Used** section first, ordered by frecency. A pick updates it at once, while the grid shows, and the selected cell stays.
+- On an emoji I used, in any section or in search results, ⌘K adds **Reset Ranking** in its own section, with no shortcut. It asks first (**Reset Ranking?**, **Cancel** and **Reset**, Return confirms), then deletes only that emoji's frecency record and shows the **Ranking Reset** toast. The emoji leaves Frequently Used at once and comes back only when I use it again, and the selection moves to the emoji that takes its place.
 - Search matches the emoji name and its CLDR keywords. Emoji I used come first, by frecency. The rest rank by match: exact name, then a name match on one of the 100 most used emoji, then name prefix, exact keyword, name words, and keyword words; inside a match the more used emoji comes first.
 - Actions: ↵ **Paste** into the previous app, ⌘↵ **Copy**, ⇧⌘↵ **Paste and Keep Window Open**. ⌘K lists the three for the selected cell, under its name, in the launcher's action list.
 - Data: `Resources/emoji.json`, generated from Unicode `emoji-test.txt` and CLDR English annotations, with each emoji's `rank` from Unicode's emoji frequency list (2019), by `scripts/gen-emoji.swift` and committed. Symbols (arrows, math, currency, and the ⌘⌥⇧⌃ keys) come from a short committed list.

@@ -93,6 +93,29 @@ struct EmojiIndexTests {
         #expect(first?.records.map(\.value) == ["🎉", "⌘", "👍"])
     }
 
+    @Test func resetRankingDropsOnlyThatEmojiFromFrequentlyUsed() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "helm-emoji-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let app = FrecencyRecord(
+            item: ItemID("app:com.apple.Chess"), frecencyDate: 900, searchTerms: ["c"], openedAt: .now
+        )
+        let repository = try FrecencyRepository(HelmDatabase.open(in: folder))
+        let emoji = [used("👍", frecencyDate: 100), used("🎉", frecencyDate: 200), used("⌘", frecencyDate: 300)]
+        for record in emoji + [app] {
+            try await repository.save(record)
+        }
+
+        try await repository.delete(ItemID("emoji:🎉"))
+
+        let reopened = try FrecencyRepository(HelmDatabase.open(in: folder)).all()
+        #expect(Set(reopened.keys) == [app.item, ItemID("emoji:👍"), ItemID("emoji:⌘")])
+        let sections = index.sections(for: "", frecency: Array(reopened.values))
+        #expect(sections.first?.kind == .frequentlyUsed)
+        #expect(sections.first?.records.map(\.value) == ["⌘", "👍"])
+        #expect(sections.contains { $0.records.contains { $0.value == "🎉" } })
+    }
+
     @Test func frequentlyUsedKeepsTheTopSixteen() {
         let records = (0..<20).map { EmojiRecord(value: "\($0)", name: "n\($0)", keywords: [], category: .math) }
         let frecency = records.map { used($0.value, frecencyDate: Double($0.value) ?? 0) }
