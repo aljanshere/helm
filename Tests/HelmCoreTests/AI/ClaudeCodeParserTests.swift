@@ -13,6 +13,22 @@ struct ClaudeCodeParserTests {
         ])
     }
 
+    @Test func thinkingStreamsAsDeltasAndASubagentsThinkingStaysOut() {
+        expectSameEventsForEverySplit(ClaudeCodeStreamParser(), aiFixture("claude-code-thinking.jsonl"), [
+            .session(id: "7e8f9a0b-1c2d-4e3f-8a9b-0c1d2e3f4a5b"),
+            .thinkingDelta(""), .thinkingDelta("Fayllara "), .thinkingDelta("baxmalıyam 🤔"),
+            .toolUse(name: "Bash", input: #"{"command":"ls"}"#),
+            .thinkingDelta(""),
+            .textDelta("Bir fayl: "), .textDelta("a.txt."),
+            .finished
+        ])
+    }
+
+    @Test func aMalformedLineFailsTheReplyAndBlankLinesAreSkipped() {
+        var parser = ClaudeCodeStreamParser()
+        #expect(parser.parse(Data("\n{\"type\":\n".utf8)) == [.failed("The provider sent a malformed stream line.")])
+    }
+
     @Test func errorResultFailsTheReply() {
         expectSameEventsForEverySplit(ClaudeCodeStreamParser(), aiFixture("claude-code-error.jsonl"), [
             .session(id: "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e"),

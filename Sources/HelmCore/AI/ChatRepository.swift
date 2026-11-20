@@ -35,8 +35,9 @@ public struct ChatThread: Equatable, Sendable {
 }
 
 public enum ChatMessageRole: String, Sendable {
-    /// A tool row is a Claude Code tool call: its text is the tool name, a newline, and the input as JSON.
-    case user, assistant, tool
+    /// A tool row is a Claude Code tool call: its text is the tool name, a newline, and the input as JSON. A thinking
+    /// row's text is how many seconds the model thought, a newline, and the thinking, which may be empty.
+    case user, assistant, tool, thinking
 }
 
 public struct ChatMessage: Equatable, Sendable {
@@ -55,7 +56,7 @@ public struct ChatMessage: Equatable, Sendable {
             switch message.role {
             case .user: role = .user
             case .assistant: role = .assistant
-            case .tool: continue
+            case .tool, .thinking: continue
             }
             if let last = turns.last, last.role == role {
                 turns[turns.count - 1] = ChatTurn(role: role, text: last.text + "\n\n" + message.text)
@@ -92,6 +93,24 @@ public final class ChatRepository {
         try db.execute(sql: """
             ALTER TABLE ai_chats ADD COLUMN instructions TEXT NOT NULL DEFAULT '';
             ALTER TABLE ai_chats ADD COLUMN archived INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0, 1));
+            """)
+    }
+
+    /// Thinking rows. SQLite cannot change a CHECK, so the table is copied into a new one. Runs once, as `ai_v4`.
+    nonisolated static func allowThinkingRows(_ db: Database) throws {
+        try db.execute(sql: """
+            CREATE TABLE ai_messages_v4 (
+                id TEXT NOT NULL PRIMARY KEY,
+                chat_id TEXT NOT NULL REFERENCES ai_chats(id) ON DELETE CASCADE,
+                position INTEGER NOT NULL,
+                role TEXT NOT NULL CHECK (role IN ('user', 'assistant', 'tool', 'thinking')),
+                text TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                UNIQUE (chat_id, position)
+            ) STRICT, WITHOUT ROWID;
+            INSERT INTO ai_messages_v4 SELECT id, chat_id, position, role, text, created_at FROM ai_messages;
+            DROP TABLE ai_messages;
+            ALTER TABLE ai_messages_v4 RENAME TO ai_messages;
             """)
     }
 

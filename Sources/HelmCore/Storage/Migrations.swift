@@ -13,7 +13,8 @@ enum Migrations {
         ("ai_v2_seed", ChatRepository.seedAskAIFallback),
         ("snippets_v1", SnippetsRepository.createTable),
         ("clipboard_v1", ClipboardRepository.createTables),
-        ("ai_v3", ChatRepository.addInstructionsAndArchive)
+        ("ai_v3", ChatRepository.addInstructionsAndArchive),
+        ("ai_v4", ChatRepository.allowThinkingRows)
     ]
 
     static var migrator: DatabaseMigrator {
