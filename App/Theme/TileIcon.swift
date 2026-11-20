@@ -69,6 +69,8 @@ extension HelmCore.IconRef {
         case .file(let url): NSWorkspace.shared.icon(forFile: url.path)
         case .symbol(let name): NSImage(systemSymbolName: name, accessibilityDescription: nil) ?? NSImage()
         case .tile(let symbol, let group): TileIcon.image(symbol: symbol, group: group)
+        case .swatch(let color): ContentIcon.swatch(color)
+        case .thumbnail(let url): NSImage(contentsOf: url) ?? NSImage()
         }
         if case .symbol = self { return source }
         let appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)

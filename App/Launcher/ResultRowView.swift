@@ -170,6 +170,15 @@ final class ResultRowView: ListRowView {
         case .tile(let symbol, let group):
             iconURL = nil
             icon.image = TileIcon.image(symbol: symbol, group: group)
+        case .swatch(let color):
+            iconURL = nil
+            icon.image = ContentIcon.swatch(color)
+        case .thumbnail(let url):
+            iconURL = url
+            icon.image = ContentIcon.thumbnail(url) { [weak self] image in
+                guard let self, iconURL == url else { return }
+                icon.image = image
+            }
         }
     }
 

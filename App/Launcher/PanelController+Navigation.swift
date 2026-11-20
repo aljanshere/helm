@@ -170,10 +170,12 @@ extension PanelController {
             results.isHidden = true
             emptyState.isHidden = true
         }
+        let custom = top as? HeaderCustomizing
         header.show(
             isPushed: top != nil, showsField: !(top is FormScreenController),
-            placeholder: top == nil ? SearchHeader.rootPlaceholder : "Search…"
+            placeholder: top == nil ? SearchHeader.rootPlaceholder : custom?.searchPlaceholder ?? "Search…"
         )
+        header.setAccessory(custom?.headerAccessory)
         if let top { screenPill.show(top) }
         updatePanelSize()
         header.isHidden = top is QuickAIScreen

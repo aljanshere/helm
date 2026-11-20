@@ -120,7 +120,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     /// may be to the preview.
     func windowDidResignKey(_ notification: Notification) {
         guard let child = notification.object as? NSWindow, child !== panel else {
-            let toOwnChildWindow = actionPanel.isVisible || confirmAlert.isVisible
+            let toOwnChildWindow = actionPanel.isVisible || confirmAlert.isVisible || PickerWindow.isShown(over: panel)
             if toOwnChildWindow {
                 quickLook.close()
             } else if quickLook.isShowing {
