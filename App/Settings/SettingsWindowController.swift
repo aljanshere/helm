@@ -55,6 +55,7 @@ private struct SettingsView: View {
     @Bindable var navigation: SettingsNavigation
     let page: (SettingsPage) -> AnyView
     @State private var search = ""
+    @Environment(\.colorScheme) private var colorScheme
 
     private var selection: Binding<SettingsPage?> {
         Binding(get: { navigation.history.current }, set: { page in
@@ -101,10 +102,9 @@ private struct SettingsView: View {
 
     private func rows(_ pages: [SettingsPage]) -> some View {
         ForEach(pages, id: \.self) { page in
-            Label {
+            HStack(spacing: 10) {
+                Image(nsImage: page.icon.image(in: colorScheme))
                 Text(page.title)
-            } icon: {
-                Image(nsImage: page.icon.image)
             }
             .frame(minHeight: 32)
             .accessibilityIdentifier("helm.settings.page.\(page.rawValue)")

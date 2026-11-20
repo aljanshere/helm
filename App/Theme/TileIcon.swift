@@ -1,5 +1,6 @@
 import AppKit
 import HelmCore
+import SwiftUI
 
 @MainActor
 enum TileIcon {
@@ -11,7 +12,7 @@ enum TileIcon {
     static func image(symbol: String, color: TileColor) -> NSImage {
         let key = "\(symbol)/\(color)"
         if let image = cache[key] { return image }
-        let configuration = NSImage.SymbolConfiguration(pointSize: 12, weight: .semibold)
+        let configuration = NSImage.SymbolConfiguration(pointSize: 12, weight: .medium)
             .applying(NSImage.SymbolConfiguration(paletteColors: [.white]))
         let glyph = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
             .withSymbolConfiguration(configuration)
@@ -39,12 +40,19 @@ enum TileIcon {
 }
 
 extension HelmCore.IconRef {
-    /// The icon drawn at once, for SwiftUI views; root search rows load file icons off the main thread instead.
-    @MainActor var image: NSImage {
-        switch self {
+    /// The icon for a SwiftUI view in `scheme`. SwiftUI draws an `NSImage` once, so a tile would keep the
+    /// appearance it was first drawn in; a new image per scheme makes it follow an appearance change. Root search
+    /// rows load file icons off the main thread instead.
+    @MainActor func image(in scheme: ColorScheme) -> NSImage {
+        let source = switch self {
         case .file(let url): NSWorkspace.shared.icon(forFile: url.path)
         case .symbol(let name): NSImage(systemSymbolName: name, accessibilityDescription: nil) ?? NSImage()
         case .tile(let symbol, let color): TileIcon.image(symbol: symbol, color: color)
+        }
+        let appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+        return NSImage(size: source.size, flipped: false) { rect in
+            (appearance ?? NSAppearance.currentDrawing()).performAsCurrentDrawingAppearance { source.draw(in: rect) }
+            return true
         }
     }
 }

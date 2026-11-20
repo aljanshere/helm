@@ -41,8 +41,8 @@ public enum SettingsPage: String, CaseIterable, Sendable {
         switch self {
         case .general: .tile(symbol: "gearshape.fill", color: .gray)
         case .commands: .tile(symbol: "command", color: .gray)
-        case .hyperKey: .tile(symbol: "capslock.fill", color: .gray)
-        case .permissions: .tile(symbol: "lock.shield.fill", color: .gray)
+        case .hyperKey: .tile(symbol: "keyboard.fill", color: .gray)
+        case .permissions: .tile(symbol: "hand.raised.fill", color: .gray)
         case .aiChat: .tile(symbol: "sparkles", color: .pink)
         case .clipboard: .tile(symbol: "doc.on.clipboard.fill", color: .blue)
         case .snippets: .tile(symbol: "text.quote", color: .orange)
