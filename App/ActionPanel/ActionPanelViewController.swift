@@ -246,6 +246,7 @@ private final class ActionRowView: NSView {
 
     let action: Action
     var onClick: () -> Void = {}
+    private var symbolLayer: CALayer?
 
     init(_ action: Action, hasIconColumn: Bool) {
         self.action = action
@@ -266,17 +267,10 @@ private final class ActionRowView: NSView {
             addSubview(subview)
         }
         let titleInset = Tokens.rowPadding + (hasIconColumn ? Self.iconSize + Self.iconGap : 0)
-        if let icon = Self.iconView(for: action) {
-            // The row's label already names the action or the app.
-            icon.cell?.setAccessibilityElement(false)
-            icon.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(icon)
-            NSLayoutConstraint.activate([
-                icon.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Tokens.rowPadding),
-                icon.centerYAnchor.constraint(equalTo: centerYAnchor),
-                icon.widthAnchor.constraint(equalToConstant: Self.iconSize),
-                icon.heightAnchor.constraint(equalToConstant: Self.iconSize)
-            ])
+        switch action.icon {
+        case .some(.symbol(let name)): addSymbol(name)
+        case .some(let icon): addIcon(icon)
+        case nil: if let name = ActionIcons.symbol(for: action.id) { addSymbol(name) }
         }
         NSLayoutConstraint.activate([
             title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: titleInset),
@@ -294,19 +288,43 @@ private final class ActionRowView: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    /// The action's own icon, such as the app a paste goes to, else its symbol in the title's color.
-    private static func iconView(for action: Action) -> NSImageView? {
-        if let icon = action.icon {
-            let view = NSImageView(image: image(for: icon))
-            view.imageScaling = .scaleProportionallyUpOrDown
-            return view
-        }
-        guard let symbol = ActionIcons.symbol(for: action.id),
-              let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) else { return nil }
-        let view = NSImageView(image: image)
-        view.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 14, weight: .medium)
-        view.contentTintColor = action.style == .destructive ? Tokens.red : Tokens.textPrimary
-        return view
+    /// The action's own icon, such as the app a paste goes to.
+    private func addIcon(_ icon: HelmCore.IconRef) {
+        let view = NSImageView(image: Self.image(for: icon))
+        view.imageScaling = .scaleProportionallyUpOrDown
+        // The row's label already names the app.
+        view.cell?.setAccessibilityElement(false)
+        view.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(view)
+        NSLayoutConstraint.activate([
+            view.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Tokens.rowPadding),
+            view.centerYAnchor.constraint(equalTo: centerYAnchor),
+            view.widthAnchor.constraint(equalToConstant: Self.iconSize),
+            view.heightAnchor.constraint(equalToConstant: Self.iconSize)
+        ])
+    }
+
+    /// A symbol in the title's color, drawn as a masked layer: an image view per row made each ⌘K open about 4 ms
+    /// slower (PR #32).
+    private func addSymbol(_ name: String) {
+        guard let image = ActionIcons.bitmap(for: name) else { return }
+        let mask = CALayer()
+        mask.contents = image
+        mask.contentsGravity = .center
+        mask.contentsScale = ActionIcons.bitmapScale
+        let icon = CALayer()
+        icon.mask = mask
+        layer?.addSublayer(icon)
+        symbolLayer = icon
+    }
+
+    override func layout() {
+        super.layout()
+        let box = CGRect(
+            x: Tokens.rowPadding, y: (bounds.height - Self.iconSize) / 2, width: Self.iconSize, height: Self.iconSize
+        )
+        symbolLayer?.frame = box
+        symbolLayer?.mask?.frame = CGRect(origin: .zero, size: box.size)
     }
 
     private static func image(for icon: HelmCore.IconRef) -> NSImage {
@@ -328,6 +346,7 @@ private final class ActionRowView: NSView {
 
     override func updateLayer() {
         layer?.backgroundColor = isSelected ? Tokens.selection10.cgColor : nil
+        symbolLayer?.backgroundColor = (action.style == .destructive ? Tokens.red : Tokens.textPrimary).cgColor
     }
 
     override func mouseDown(with event: NSEvent) {
