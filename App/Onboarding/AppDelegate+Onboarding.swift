@@ -12,7 +12,7 @@ extension AppDelegate {
             onClose: { [unowned self] skipped in
                 onboardingWindow = nil
                 if skipped != nil { save(false, for: .showOnboarding) }
-                returnFocus()
+                windowClosed("onboarding")
                 appLog.notice("onboarding.closed skipped=\(skipped.map(String.init) ?? "quit", privacy: .public)")
             }
         )
@@ -23,9 +23,7 @@ extension AppDelegate {
     /// Shows Settings or onboarding in front with the launcher hidden. Helm stays `.accessory`, because switching the
     /// policy back on close slides the whole menu bar.
     func present(_ controller: NSWindowController, as name: String) {
-        if let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != getpid() {
-            appBeforeWindow = front
-        }
+        rememberAppBeforeWindow()
         panelController?.closeForHelmWindow()
         controller.showWindow(nil)
         // AppKit counts Helm active until the hidden launcher hands focus back, and until then it sends no
@@ -39,14 +37,38 @@ extension AppDelegate {
         appLog.notice("\(name, privacy: .public).shown")
     }
 
-    /// An accessory app stays active after its window closes, so the app the user came from gets the keyboard back
-    /// unless another Helm window took it.
-    func returnFocus() {
+    func rememberAppBeforeWindow() {
+        guard let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != getpid() else { return }
+        appBeforeWindow = front
+    }
+
+    /// Drops the closed window's policy token, if it had one, and hands the keyboard on when that window had it: to
+    /// the frontmost Helm window still open, else to the app the user came from. Dropping to `.accessory` makes macOS
+    /// deactivate Helm, so a Settings window left behind AI Chat would otherwise lose the keyboard to another app.
+    func windowClosed(_ name: String) {
+        let hadKeyboard = NSApp.isActive
+        policy.update { $0.close(name) }
         DispatchQueue.main.async { [self] in
-            guard NSApp.isActive, NSApp.keyWindow == nil, let app = appBeforeWindow else { return }
+            guard hadKeyboard else { return }
+            if let window = nextHelmWindow() {
+                NSApp.activate(ignoringOtherApps: true)
+                window.makeKeyAndOrderFront(nil)
+                appLog.notice("focus.kept window=\(window.title, privacy: .public)")
+                return
+            }
+            guard NSApp.keyWindow == nil, let app = appBeforeWindow else { return }
             app.activate()
             appLog.notice("focus.returned app=\(app.bundleIdentifier ?? "none", privacy: .public)")
         }
+    }
+
+    /// The front one of Settings, onboarding, AI Chat, and the notes window, in on-screen order.
+    private func nextHelmWindow() -> NSWindow? {
+        let windows = [settingsWindow?.window, onboardingWindow?.window, aiChatWindow?.window]
+        return (NSWindow.windowNumbers(options: []) ?? [])
+            .lazy
+            .compactMap { NSApp.window(withWindowNumber: $0.intValue) }
+            .first { $0 is NotesPanel || windows.contains($0) }
     }
 }
 
