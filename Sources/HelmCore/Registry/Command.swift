@@ -20,7 +20,7 @@ public struct CommandID: Hashable, Sendable {
 
 /// A color token from the spec's color table.
 public enum TileColor: Hashable, Sendable {
-    case red
+    case gray, red, pink, blue, orange
 }
 
 public enum IconRef: Hashable, Sendable {
