@@ -6,6 +6,7 @@ final class LauncherPanel: NSPanel {
     let surface = NSView()
     var onShortcut: (Shortcut) -> Bool = { _ in false }
     var onNumber: (Int) -> Bool = { _ in false }
+    var onNumberHints: (Bool) -> Void = { _ in }
     var onDrag: () -> Void = {}
     private(set) var markedRangeAtKeyDown: NSRange?
     private var isShaking = false
@@ -65,8 +66,32 @@ final class LauncherPanel: NSPanel {
         if event.type == .keyDown {
             let editor = firstResponder as? NSTextView
             markedRangeAtKeyDown = editor?.hasMarkedText() == true ? editor?.markedRange() : nil
+            holdCommand(alone: false)
+        }
+        if event.type == .flagsChanged {
+            holdCommand(alone: event.modifierFlags.intersection([.shift, .control, .option, .command]) == .command)
         }
         super.sendEvent(event)
+    }
+
+    /// ⌘ held alone for 0.25 s shows the ⌘1 to ⌘9 numbers. A chord such as ⌘K or ⌘↵ presses its key well inside
+    /// that, so it does not flash them. Any key, another modifier, or ⌘'s release hides them.
+    private func holdCommand(alone: Bool) {
+        NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(showNumberHints), object: nil)
+        if alone {
+            perform(#selector(showNumberHints), with: nil, afterDelay: 0.25)
+        } else {
+            onNumberHints(false)
+        }
+    }
+
+    @objc private func showNumberHints() {
+        onNumberHints(true)
+    }
+
+    override func resignKey() {
+        super.resignKey()
+        holdCommand(alone: false)
     }
 
     /// The search bar and the bottom bar move the panel, unless what is under the pointer takes the click.

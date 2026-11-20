@@ -84,7 +84,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         header.onShortcut = { [unowned self] shortcut in handle(shortcut) }
         results.onSelectionChange = { [unowned self] in selectionChanged() }
         results.onClick = { [unowned self] in _ = handle(.primaryAction) }
-        panel.onNumber = { [unowned self] number in openResult(number: number) }
+        handleNumberKeys()
         let workspace = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
             workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in

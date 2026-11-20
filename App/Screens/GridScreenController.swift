@@ -63,6 +63,11 @@ final class GridScreenController: NSViewController, PushedScreen, NSCollectionVi
         scroll.scrollerStyle = .overlay
         scroll.automaticallyAdjustsContentInsets = false
         scroll.contentInsets = NSEdgeInsets(top: 0, left: 0, bottom: Tokens.footerHeight + Tokens.listPadding, right: 0)
+        scroll.contentView.postsBoundsChangedNotifications = true
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(contentScrolled), name: NSView.boundsDidChangeNotification,
+            object: scroll.contentView
+        )
         let container = NSView()
         for subview in [emptyState, scroll] as [NSView] {
             subview.translatesAutoresizingMaskIntoConstraints = false
@@ -169,14 +174,43 @@ final class GridScreenController: NSViewController, PushedScreen, NSCollectionVi
             .map { GridPosition(section: $0.section, item: $0.item) }
     }
 
+    /// The cells ⌘1 to ⌘9 run: the first nine, counted from the top of the grid in reading order.
+    private var numberedCells: [GridPosition] {
+        Array(sections.enumerated().lazy.flatMap { section, cells in
+            cells.cells.indices.lazy.map { GridPosition(section: section, item: $0) }
+        }.prefix(9))
+    }
+
     /// ⌘1 to ⌘9: selects the cell with that number, counted from the top. Returns false when there is none.
     func select(number: Int) -> Bool {
-        let positions = sections.enumerated().flatMap { section, cells in
-            cells.cells.indices.map { GridPosition(section: section, item: $0) }
-        }
-        guard positions.indices.contains(number - 1) else { return false }
-        select(positions[number - 1])
+        let numbered = numberedCells
+        guard numbered.indices.contains(number - 1) else { return false }
+        select(numbered[number - 1])
         return true
+    }
+
+    /// While ⌘ is held alone, each numbered cell that shows fully above the footer carries its number.
+    var showsNumbers = false {
+        didSet {
+            guard showsNumbers != oldValue else { return }
+            updateNumbers()
+        }
+    }
+
+    private func updateNumbers() {
+        for path in collection.indexPathsForVisibleItems() {
+            (collection.item(at: path) as? GridItem)?.numberHint.show(number(at: path))
+        }
+    }
+
+    private func number(at path: IndexPath) -> Int? {
+        guard showsNumbers, let frame = collection.layoutAttributesForItem(at: path)?.frame,
+              ListSelection.showsFully(frame, in: shownRect) else { return nil }
+        return numberedCells.firstIndex(of: GridPosition(section: path.section, item: path.item)).map { $0 + 1 }
+    }
+
+    @objc private func contentScrolled() {
+        if showsNumbers { updateNumbers() }
     }
 
     /// A click selects the cell and runs ↵ on it.
@@ -212,6 +246,8 @@ final class GridScreenController: NSViewController, PushedScreen, NSCollectionVi
         -> NSCollectionViewItem {
         let item = collectionView.makeItem(withIdentifier: GridItem.identifier, for: indexPath)
         (item as? GridItem)?.configure(sections[indexPath.section].cells[indexPath.item])
+        // A reused cell may still carry the number of the cell it showed before.
+        (item as? GridItem)?.numberHint.show(number(at: indexPath), animated: false)
         return item
     }
 
@@ -257,6 +293,7 @@ private final class GridItem: NSCollectionViewItem {
     static let identifier = NSUserInterfaceItemIdentifier("helm.grid.cell")
 
     private let label = NSTextField(labelWithString: "")
+    let numberHint = NumberHint()
 
     override func loadView() {
         let cellView = GridCellView()
@@ -265,9 +302,12 @@ private final class GridItem: NSCollectionViewItem {
         label.alignment = .center
         label.translatesAutoresizingMaskIntoConstraints = false
         cellView.addSubview(label)
+        cellView.addSubview(numberHint)
         NSLayoutConstraint.activate([
             label.centerXAnchor.constraint(equalTo: cellView.centerXAnchor),
-            label.centerYAnchor.constraint(equalTo: cellView.centerYAnchor)
+            label.centerYAnchor.constraint(equalTo: cellView.centerYAnchor),
+            numberHint.topAnchor.constraint(equalTo: cellView.topAnchor, constant: 4),
+            numberHint.trailingAnchor.constraint(equalTo: cellView.trailingAnchor, constant: -4)
         ])
         view = cellView
     }

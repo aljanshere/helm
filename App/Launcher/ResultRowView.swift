@@ -42,6 +42,34 @@ final class ResultRowView: ListRowView {
             typeLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Tokens.rowPadding),
             typeLabel.centerYAnchor.constraint(equalTo: centerYAnchor)
         ])
+        typeLabel.wantsLayer = true
+        typeLabel.layer?.mask = labelFade
+        labelFade.startPoint = CGPoint(x: 0, y: 0.5)
+        labelFade.endPoint = CGPoint(x: 1, y: 0.5)
+        fadeTypeLabel(under: false)
+        numberHint.onShownChange = { [unowned self] shows in
+            hintRoom.isActive = shows
+            fadeTypeLabel(under: shows)
+        }
+    }
+
+    /// The number hint covers the type label's end, which fades out before it, and pushes the keycaps left when the
+    /// label is too short to hold it.
+    private lazy var hintRoom = typeLabel.widthAnchor.constraint(
+        greaterThanOrEqualToConstant: Self.hintWidth + Self.hintGap
+    )
+    private let labelFade = CAGradientLayer()
+    private static let hintWidth: CGFloat = 18
+    private static let hintGap: CGFloat = 4
+    private static let fadeLength: CGFloat = 8
+
+    private func fadeTypeLabel(under shows: Bool) {
+        let opaque = NSColor.black.cgColor
+        let clear = NSColor.clear.cgColor
+        CATransaction.begin()
+        CATransaction.setAnimationDuration(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.12)
+        labelFade.colors = shows ? [opaque, opaque, clear, clear] : [opaque, opaque, opaque, opaque]
+        CATransaction.commit()
     }
 
     private func makeBadge() -> AliasBadge {
@@ -151,6 +179,13 @@ final class ResultRowView: ListRowView {
 
     override func layout() {
         super.layout()
+        let width = max(typeLabel.bounds.width, 1)
+        let fadeEnd = max(width - Self.hintWidth - Self.hintGap, 0)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        labelFade.frame = typeLabel.bounds
+        labelFade.locations = [0, max(fadeEnd - Self.fadeLength, 0), fadeEnd, width].map { NSNumber(value: $0 / width) }
+        CATransaction.commit()
         guard let badge, !badge.isHidden else { return }
         badge.frame = NSRect(
             x: title.frame.maxX + Tokens.rowPadding, y: ((bounds.height - AliasBadge.height) / 2).rounded(),
