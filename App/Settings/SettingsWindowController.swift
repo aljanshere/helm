@@ -102,7 +102,7 @@ private struct SettingsView: View {
 
     private func rows(_ pages: [SettingsPage]) -> some View {
         ForEach(pages, id: \.self) { page in
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 Image(nsImage: page.icon.image(in: colorScheme))
                 Text(page.title)
             }
