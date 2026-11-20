@@ -5,17 +5,19 @@ import os
 final class FooterPills: NSView {
     private let title = NSTextField(labelWithString: "")
     private let primaryCaps = NSStackView(views: Keycap.caps(for: ShortcutTable.keys(for: .primaryAction)))
+    private let primaryButton: PillButton
 
     init() {
-        super.init(frame: .zero)
-        title.setAccessibilityIdentifier("helm.footer.primary")
         let actions = NSTextField(
             labelWithAttributedString: NSAttributedString(string: "Actions", attributes: Tokens.actionText)
         )
-        actions.setAccessibilityIdentifier("helm.footer.actions")
-        primaryCaps.spacing = Tokens.buttonTitlePadding
-        let primaryButton = Self.button([title, primaryCaps])
+        primaryButton = Self.button([title, primaryCaps])
         let actionsButton = Self.button([actions] + Keycap.caps(for: ShortcutTable.keys(for: .toggleActionPanel)))
+        super.init(frame: .zero)
+        title.setAccessibilityIdentifier("helm.footer.primary")
+        actions.setAccessibilityIdentifier("helm.footer.actions")
+        actionsButton.setAccessibilityLabel("Actions")
+        primaryCaps.spacing = Tokens.buttonTitlePadding
         primaryButton.onClick = { [unowned self] in onPrimary() }
         actionsButton.onClick = { [unowned self] in onActions() }
         let content = NSStackView(views: [primaryButton, actionsButton])
@@ -50,6 +52,7 @@ final class FooterPills: NSView {
             // Most keystrokes keep an app selected, and resetting the same title relayouts the glass for nothing.
             guard primaryTitle != oldValue else { return }
             title.attributedStringValue = NSAttributedString(string: primaryTitle ?? "", attributes: Tokens.actionText)
+            primaryButton.setAccessibilityLabel(primaryTitle)
             isHidden = primaryTitle == nil
         }
     }
@@ -88,12 +91,18 @@ private final class PillButton: NSControl {
             content.leadingAnchor.constraint(equalTo: leadingAnchor),
             content.trailingAnchor.constraint(equalTo: trailingAnchor)
         ])
-        setAccessibilityElement(false)
+        setAccessibilityElement(true)
+        setAccessibilityRole(.button)
     }
 
     /// A control with no cell lists no children, which would hide labels such as `helm.footer.actions`.
     override func accessibilityChildren() -> [Any]? {
         NSAccessibility.unignoredChildren(from: subviews)
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        onClick()
+        return true
     }
 
     @available(*, unavailable)
@@ -108,10 +117,13 @@ private final class PillButton: NSControl {
         isPressed = true
     }
 
-    /// Runs on release inside, as a button does.
+    /// Runs on release inside, as a button does. The later clicks of a double click run nothing, because the first one
+    /// may already have changed the screen and its action.
     override func mouseUp(with event: NSEvent) {
         defer { isPressed = false }
-        guard isPressed, bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
+        guard isPressed, event.clickCount < 2, bounds.contains(convert(event.locationInWindow, from: nil)) else {
+            return
+        }
         onClick()
     }
 }

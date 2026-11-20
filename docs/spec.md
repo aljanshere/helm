@@ -337,7 +337,7 @@ The footer is two floating glass pills, not a bar. The footer area is 44 high, a
 | Pill | Height 36, padding 4, fully rounded, minimum width 36; an empty pill is hidden |
 | Left pill at root | Icon button that opens the About menu (⇧⌘K) with **Settings…** (⌘,) and **Quit Helm**, which has no keys |
 | Left pill on a pushed screen | The screen's icon and navigation title |
-| Right pill | The primary action's title and an ↵ keycap, then **Actions** and a ⌘K keycap. A click on either half runs its keys: the primary action, or ⌘K, which a second click closes |
+| Right pill | The primary action's title and an ↵ keycap, then **Actions** and a ⌘K keycap. A click on either half runs its keys: the primary action, or ⌘K. The open action list covers the pill, and a click outside the list closes it. The later clicks of a double click run nothing. Each half is an accessibility button named by its title |
 | Action button | Height 28, minimum width 28, padding 6, gap 4, title Inter 12, icon 18 by 18, hover `fg5` |
 | Toast | Replaces the left pill with the same pill shape; styles pending (spinner), success (green glow), and failure (red glow) |
 | Toast timing | Success and failure are gone 3 s after they show, the last 200 ms a fade; pending stays until replaced |
