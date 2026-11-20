@@ -10,7 +10,13 @@ private let log = Logger(subsystem: "com.aljan.helm", category: "notes")
 final class NotesController {
     private let store: NoteStore
     private let settings: NotesCore.Settings
-    private lazy var panel = NotesPanel(store: store, settings: settings)
+    private lazy var panel: NotesPanel = {
+        let panel = NotesPanel(store: store, settings: settings)
+        panel.onCreateQuicklink = { [unowned self] in onCreateQuicklink($0, $1) }
+        return panel
+    }()
+    /// The notes ⌘K's Create Quicklink, with the note's title and deeplink.
+    var onCreateQuicklink: (_ name: String, _ link: String) -> Void = { _, _ in }
 
     init(dataDirectory: URL) throws {
         let url = NotesCore.Database.defaultURL(in: dataDirectory)
@@ -36,6 +42,22 @@ final class NotesController {
         case .create: panel.createNote()
         case .search: panel.searchNotes()
         }
+    }
+
+    /// Shows the notes window on the note a deeplink names. False when the URL is not a note's deeplink.
+    func open(_ url: URL) -> Bool {
+        guard let noteId = NoteLink.noteId(in: url) else { return false }
+        log.notice("notes.open_link")
+        panel.show()
+        Task { [store] in
+            do {
+                try await store.setCurrentNote(noteId)
+            } catch {
+                log.error("notes.open_link failed: \(String(describing: error), privacy: .public)")
+                store.onToast("Note not found", nil, .failure)
+            }
+        }
+        return true
     }
 
     /// `applicationWillTerminate` returns before a flush `Task` could run, so termination waits for it.
