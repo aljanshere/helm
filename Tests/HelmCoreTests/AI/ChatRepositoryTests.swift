@@ -162,23 +162,38 @@ struct ChatRepositoryTests {
         try repository.append(.user, "old trip", to: archived.id, at: start.addingTimeInterval(3))
         try repository.setArchived(true, for: archived.id)
         let chats = repository.chats
+        let now = start.addingTimeInterval(60)
 
-        #expect(ChatSidebar(chats: chats, search: "", showsArchive: false).rows == [
+        #expect(ChatSidebar(chats: chats, search: "", showsArchive: false, now: now).rows == [
             .section("Recent"), .chat(kept.id), .section("Archive")
         ])
-        #expect(ChatSidebar(chats: chats, search: "", showsArchive: true).rows == [
+        #expect(ChatSidebar(chats: chats, search: "", showsArchive: true, now: now).rows == [
             .section("Recent"), .chat(kept.id), .section("Archive"), .chat(archived.id)
         ])
-        #expect(ChatSidebar(chats: chats, search: "TRIP", showsArchive: false).rows == [
+        #expect(ChatSidebar(chats: chats, search: "TRIP", showsArchive: false, now: now).rows == [
             .section("Recent"), .chat(kept.id), .section("Archive"), .chat(archived.id)
         ])
-        #expect(ChatSidebar(chats: chats, search: "old", showsArchive: false).rows == [
+        #expect(ChatSidebar(chats: chats, search: "old", showsArchive: false, now: now).rows == [
             .section("Recent"), .section("Archive"), .chat(archived.id)
         ])
-        #expect(ChatSidebar(chats: [], search: "", showsArchive: false).rows == [
+        #expect(ChatSidebar(chats: [], search: "", showsArchive: false, now: now).rows == [
             .section("Recent"), .section("Archive")
         ])
-        #expect(ChatSidebar(chats: chats, search: "zzz", showsArchive: true).rows == [.noChats])
+        #expect(ChatSidebar(chats: chats, search: "zzz", showsArchive: true, now: now).rows == [.noChats])
+    }
+
+    @Test func sidebarSplitsChatsByAge() throws {
+        let repository = try ChatRepository(database)
+        let day: TimeInterval = 24 * 60 * 60
+        let old = try repository.createChat(folder: "~", at: start)
+        let lastWeek = try repository.createChat(folder: "~", at: start.addingTimeInterval(10 * day))
+        let recent = try repository.createChat(folder: "~", at: start.addingTimeInterval(17 * day))
+        let now = start.addingTimeInterval(20 * day)
+
+        #expect(ChatSidebar(chats: repository.chats, search: "", showsArchive: false, now: now).rows == [
+            .section("Recent"), .chat(recent.id), .section("Last week"), .chat(lastWeek.id), .section("Older"),
+            .chat(old.id), .section("Archive")
+        ])
     }
 
     @Test func turnsDropToolRowsAndJoinTurnsOfOneRole() {
