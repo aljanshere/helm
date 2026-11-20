@@ -6,8 +6,14 @@ enum AICommands {
     static let askAI = CommandID("helm.ask-ai")
 
     static let table = [
-        Command(id: chat, title: "AI Chat", subtitle: "AI", icon: .symbol("bubble.left.and.text.bubble.right")),
-        Command(id: askAI, title: "Ask AI", subtitle: "AI", icon: .symbol("sparkles"), fallback: .takesQuery)
+        Command(
+            id: chat, title: "AI Chat", subtitle: "AI",
+            icon: .tile(symbol: "bubble.left.and.text.bubble.right.fill", group: .aiChat)
+        ),
+        Command(
+            id: askAI, title: "Ask AI", subtitle: "AI", icon: .tile(symbol: "sparkles", group: .aiChat),
+            fallback: .takesQuery
+        )
     ]
 }
 

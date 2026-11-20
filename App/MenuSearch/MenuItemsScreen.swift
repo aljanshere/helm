@@ -4,7 +4,7 @@ import os
 
 enum MenuSearchCommand {
     static let id = CommandID("helm.search-menu-items")
-    static let icon = HelmCore.IconRef.symbol("filemenu.and.selection")
+    static let icon = HelmCore.IconRef.tile(symbol: "filemenu.and.selection", group: .menuBar)
     static let table = [Command(id: id, title: "Search Menu Items", subtitle: "Menu Bar", icon: icon)]
 }
 

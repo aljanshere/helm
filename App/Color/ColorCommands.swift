@@ -9,7 +9,10 @@ enum ColorCommands {
     private static let log = Logger(subsystem: "com.aljan.helm", category: "panel")
 
     static let table = [
-        Command(id: pick, title: "Pick Color", subtitle: "Color Picker", icon: .symbol("eyedropper"))
+        Command(
+            id: pick, title: "Pick Color", subtitle: "Color Picker",
+            icon: .tile(symbol: "eyedropper.full", group: .color)
+        )
     ]
 
     /// Checked on each hotkey press, so the window list is read only while a pick is pending.

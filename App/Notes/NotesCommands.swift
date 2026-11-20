@@ -19,9 +19,17 @@ enum NotesCommand: CaseIterable {
     }
 
     static let table = [
-        Command(id: toggle.id, title: "Toggle Notes", subtitle: "Notes", icon: .symbol("note.text")),
-        Command(id: create.id, title: "Create Note", subtitle: "Notes", icon: .symbol("square.and.pencil")),
-        Command(id: search.id, title: "Search Notes", subtitle: "Notes", icon: .symbol("magnifyingglass"))
+        Command(
+            id: toggle.id, title: "Toggle Notes", subtitle: "Notes", icon: .tile(symbol: "note.text", group: .notes)
+        ),
+        Command(
+            id: create.id, title: "Create Note", subtitle: "Notes",
+            icon: .tile(symbol: "square.and.pencil", group: .notes)
+        ),
+        Command(
+            id: search.id, title: "Search Notes", subtitle: "Notes",
+            icon: .tile(symbol: "magnifyingglass", group: .notes)
+        )
     ]
 }
 

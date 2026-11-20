@@ -4,7 +4,7 @@ import HelmCore
 enum EmojiCommands {
     static let search = Command(
         id: CommandID("helm.search-emoji"), title: "Search Emoji & Symbols", subtitle: "Emoji",
-        icon: .symbol("face.smiling")
+        icon: .tile(symbol: "face.smiling", group: .emoji)
     )
     static let table = [search]
 

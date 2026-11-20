@@ -9,20 +9,14 @@ enum TileIcon {
     private static var cache: [String: NSImage] = [:]
 
     /// The drawing handler runs at draw time, so the tile follows the appearance of the view that draws it.
-    static func image(symbol: String, color: TileColor) -> NSImage {
-        let key = "\(symbol)/\(color)"
+    static func image(symbol: String, group: TileGroup) -> NSImage {
+        let key = "\(symbol)/\(group)"
         if let image = cache[key] { return image }
         let configuration = NSImage.SymbolConfiguration(pointSize: 12, weight: .medium)
             .applying(NSImage.SymbolConfiguration(paletteColors: [.white]))
         let glyph = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
             .withSymbolConfiguration(configuration)
-        let fill = switch color {
-        case .gray: Tokens.tileGray
-        case .red: Tokens.red
-        case .pink: Tokens.tilePink
-        case .blue: Tokens.tileBlue
-        case .orange: Tokens.tileOrange
-        }
+        let fill = fill(for: group)
         let image = NSImage(size: size, flipped: false) { rect in
             let bottom = fill.usingColorSpace(.sRGB) ?? fill
             let top = bottom.blended(withFraction: 0.15, of: .white) ?? bottom
@@ -37,6 +31,21 @@ enum TileIcon {
         cache[key] = image
         return image
     }
+
+    /// The one table of tile colors: each command group's fill.
+    static func fill(for group: TileGroup) -> NSColor {
+        switch group {
+        case .helm, .menuBar: Tokens.tileGray
+        case .system: Tokens.red
+        case .aiChat: Tokens.tilePink
+        case .clipboard, .files: Tokens.tileBlue
+        case .snippets: Tokens.tileOrange
+        case .notes, .emoji: Tokens.tileYellow
+        case .quicklinks: Tokens.tileGreen
+        case .windows: Tokens.tileIndigo
+        case .color: Tokens.tilePurple
+        }
+    }
 }
 
 extension HelmCore.IconRef {
@@ -47,7 +56,7 @@ extension HelmCore.IconRef {
         let source = switch self {
         case .file(let url): NSWorkspace.shared.icon(forFile: url.path)
         case .symbol(let name): NSImage(systemSymbolName: name, accessibilityDescription: nil) ?? NSImage()
-        case .tile(let symbol, let color): TileIcon.image(symbol: symbol, color: color)
+        case .tile(let symbol, let group): TileIcon.image(symbol: symbol, group: group)
         }
         let appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
         return NSImage(size: source.size, flipped: false) { rect in

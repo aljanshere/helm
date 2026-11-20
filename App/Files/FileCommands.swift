@@ -3,7 +3,7 @@ import HelmCore
 
 enum FileCommands {
     static let search = CommandID("helm.search-files")
-    static let icon = IconRef.symbol("doc.text.magnifyingglass")
+    static let icon = IconRef.tile(symbol: "doc.text.magnifyingglass", group: .files)
 
     static let table = [
         Command(id: search, title: "Search Files", subtitle: "File Search", icon: icon, fallback: .takesQuery)

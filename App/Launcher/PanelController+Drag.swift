@@ -4,7 +4,10 @@ import HelmCore
 enum PanelPositionCommand {
     static let reset = CommandID("helm.reset-panel-position")
     static let table = [
-        Command(id: reset, title: "Reset Panel Position", subtitle: "Helm", icon: .symbol("arrow.counterclockwise"))
+        Command(
+            id: reset, title: "Reset Panel Position", subtitle: "Helm",
+            icon: .tile(symbol: "arrow.counterclockwise", group: .helm)
+        )
     ]
 }
 
