@@ -8,7 +8,7 @@ final class ClipboardHistoryScreen: ListScreenController, HeaderCustomizing {
     private static let allTypes = "all"
     private static let filters: [PickerOption<String>] = [
         PickerOption(value: allTypes, title: "All Types", icon: .symbol("list.bullet")),
-        PickerOption(value: ClipboardKind.text.rawValue, title: "Text Only", icon: .symbol("doc.text"), group: 1),
+        PickerOption(value: ClipboardKind.text.rawValue, title: "Text Only", icon: .symbol("T"), group: 1),
         PickerOption(value: ClipboardKind.image.rawValue, title: "Images Only", icon: .symbol("photo"), group: 1),
         PickerOption(value: ClipboardKind.file.rawValue, title: "Files Only", icon: .symbol("doc"), group: 1),
         PickerOption(value: ClipboardKind.link.rawValue, title: "Links Only", icon: .symbol("link"), group: 1),

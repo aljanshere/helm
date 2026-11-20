@@ -1,5 +1,6 @@
 import AppKit
 import HelmCore
+import NotesUI
 
 /// Helm's one dropdown: a trigger that shows the current choice and opens `PickerWindow` under itself.
 @MainActor
@@ -24,20 +25,26 @@ final class PickerButton: NSView {
         layer?.cornerCurve = .continuous
         icon.contentTintColor = Tokens.textSecondary
         chevron.contentTintColor = Tokens.textSecondary
-        chevron.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 10, weight: .semibold)
-        // The header's search field gives way to the trigger, never the other way round.
-        title.setContentCompressionResistancePriority(.required, for: .horizontal)
+        chevron.imageScaling = .scaleProportionallyDown
+        // Measured on the target trigger: 13 to the icon, 9.5 from the icon to the text, 12 from the text to a 10 by 6
+        // chevron, and 11 after it, so "All Types" makes it 125 wide [V helm-vm2].
         let stack = NSStackView(views: [icon, title, chevron])
-        stack.spacing = 6
-        stack.setCustomSpacing(8, after: title)
+        stack.spacing = 7
+        stack.setCustomSpacing(10, after: title)
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
+        // The header's search field gives way to the trigger, never the other way round.
+        for view in [icon, title, chevron] {
+            view.setContentCompressionResistancePriority(.required, for: .horizontal)
+        }
         NSLayoutConstraint.activate([
             heightAnchor.constraint(equalToConstant: 32),
             icon.widthAnchor.constraint(equalToConstant: 14),
             icon.heightAnchor.constraint(equalToConstant: 14),
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10),
+            chevron.widthAnchor.constraint(equalToConstant: 10),
+            chevron.heightAnchor.constraint(equalToConstant: 6),
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 13),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -11),
             stack.centerYAnchor.constraint(equalTo: centerYAnchor)
         ])
         setAccessibilityElement(true)
@@ -100,14 +107,17 @@ final class PickerButton: NSView {
 
     private func showSelection() {
         let option = options.first { $0.value == selected }
-        title.attributedStringValue = NSAttributedString(string: option?.title ?? "", attributes: Tokens.bodyText)
+        title.attributedStringValue = NSAttributedString(
+            string: option?.title ?? "", attributes: Tokens.secondaryText
+        )
         icon.image = option?.icon.flatMap(PickerWindow.image)
         icon.isHidden = icon.image == nil
         setAccessibilityLabel(option?.title)
     }
 
     private func showOpen(_ open: Bool) {
-        chevron.image = NSImage(systemSymbolName: open ? "chevron.up" : "chevron.down", accessibilityDescription: nil)
+        chevron.image = NSImage(systemSymbolName: open ? "chevron.up" : "chevron.down", accessibilityDescription: nil)?
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 9, weight: .bold))
         effectiveAppearance.performAsCurrentDrawingAppearance {
             layer?.backgroundColor = (open ? Tokens.selection5 : .clear).cgColor
         }
@@ -119,18 +129,26 @@ final class PickerButton: NSView {
 @MainActor
 final class PickerWindow: NSPanel, NSTextFieldDelegate {
     static let width: CGFloat = 188
-    static let maximumHeight: CGFloat = 280
-    private static let fieldHeight: CGFloat = 40
+    static let maximumHeight: CGFloat = 276
+    private static let cornerRadius: CGFloat = 18
+    private static let fieldHeight: CGFloat = 38
     private static let rowHeight: CGFloat = 36
     private static let inset: CGFloat = 8
     private static let groupGap: CGFloat = 17
-    private static let surface = NSColor(name: nil) { appearance in
+    /// Over the launcher's surface material, so the panel reads #373636 in dark mode and #F8F7F7 in light [V helm-vm2].
+    private static let tint = NSColor(name: nil) { appearance in
         appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(srgbRed: 0x36 / 255, green: 0x34 / 255, blue: 0x34 / 255, alpha: 1)
-            : NSColor(srgbRed: 0xF9 / 255, green: 0xF7 / 255, blue: 0xF7 / 255, alpha: 1)
+            ? NSColor.black.withAlphaComponent(0.1) : .clear
+    }
+    /// A 1-point inner edge in dark mode only; in light mode the window's shadow draws the only edge.
+    private static let edge = NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? NSColor.white.withAlphaComponent(0.08) : .clear
     }
 
     var onClose: () -> Void = {}
+    /// The tint and edge over the window's surface material, holding the field and the rows.
+    private let content = NSView()
     private let field = InputField()
     private let rows = FlippedView()
     private let scroll = NSScrollView()
@@ -169,9 +187,11 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
 
     static func image(for icon: HelmCore.IconRef) -> NSImage? {
         switch icon {
+        // A one-letter name draws that letter in the serif face, such as Text Only's "T".
+        case .symbol(let name) where name.count == 1: ContentIcon.letter(name)
         case .symbol(let name):
             NSImage(systemSymbolName: name, accessibilityDescription: nil)?
-                .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 13, weight: .regular))
+                .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 13, weight: .semibold))
         case .file(let url): NSWorkspace.shared.icon(forFile: url.path)
         case .tile(let symbol, let group): TileIcon.image(symbol: symbol, group: group)
         case .swatch(let color): ContentIcon.swatch(color)
@@ -180,9 +200,8 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
     }
 
     private func makeContent() -> NSView {
-        let content = NSView()
         content.wantsLayer = true
-        content.layer?.cornerRadius = 14
+        content.layer?.cornerRadius = Self.cornerRadius
         content.layer?.cornerCurve = .continuous
         content.layer?.borderWidth = 1
         field.isBordered = false
@@ -203,9 +222,8 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
         hairline.fillColor = Tokens.separator
         scroll.documentView = rows
         scroll.drawsBackground = false
-        scroll.hasVerticalScroller = true
-        scroll.autohidesScrollers = true
-        scroll.scrollerStyle = .overlay
+        // The target shows no scroller, not even the flash an overlay scroller gives on open; the wheel still scrolls.
+        scroll.hasVerticalScroller = false
         rows.setAccessibilityRole(.menu)
         rows.setAccessibilityIdentifier("helm.picker")
         for view in [field, hairline, scroll, noResults] as [NSView] {
@@ -216,10 +234,10 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
             field.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 16),
             field.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -16),
             field.centerYAnchor.constraint(equalTo: content.topAnchor, constant: Self.fieldHeight / 2),
-            hairline.topAnchor.constraint(equalTo: content.topAnchor, constant: Self.fieldHeight - 1),
+            hairline.topAnchor.constraint(equalTo: content.topAnchor, constant: Self.fieldHeight - 0.5),
             hairline.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             hairline.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            hairline.heightAnchor.constraint(equalToConstant: 1),
+            hairline.heightAnchor.constraint(equalToConstant: 0.5),
             scroll.topAnchor.constraint(equalTo: content.topAnchor, constant: Self.fieldHeight),
             scroll.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             scroll.trailingAnchor.constraint(equalTo: content.trailingAnchor),
@@ -227,7 +245,7 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
             noResults.centerXAnchor.constraint(equalTo: scroll.centerXAnchor),
             noResults.centerYAnchor.constraint(equalTo: scroll.centerYAnchor)
         ])
-        return content
+        return PanelSurface(cornerRadius: Self.cornerRadius, content: content)
     }
 
     func show(_ model: PickerModel<String>, below anchor: NSView, onPick: @escaping (String) -> Void) {
@@ -237,8 +255,9 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
         field.stringValue = ""
         let anchorFrame = parent.convertToScreen(anchor.convert(anchor.bounds, to: nil))
         let height = reload()
+        // 3 left of the trigger and 11 under it, as the target sits [V helm-vm2].
         setFrame(NSRect(
-            x: anchorFrame.minX - 2, y: anchorFrame.minY - 9 - height, width: Self.width, height: height
+            x: anchorFrame.minX - 3, y: anchorFrame.minY - 11 - height, width: Self.width, height: height
         ), display: false)
         parent.addChildWindow(self, ordered: .above)
         orderFront(nil)
@@ -321,8 +340,9 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
                 line.boxType = .custom
                 line.borderWidth = 0
                 line.fillColor = Tokens.separator
-                let middle = top + (Self.groupGap / 2).rounded(.down)
-                line.frame = NSRect(x: 15, y: middle, width: Self.width - 30, height: 1)
+                // A half-point line as wide as the highlight, as the target draws it [V helm-vm2].
+                let middle = top + (Self.groupGap / 2).rounded(.down) + 0.5
+                line.frame = NSRect(x: Self.inset, y: middle, width: Self.width - 2 * Self.inset, height: 0.5)
                 rows.addSubview(line)
                 top += Self.groupGap
             }
@@ -341,11 +361,9 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
         rows.frame = NSRect(x: 0, y: 0, width: Self.width, height: listHeight)
         noResults.isHidden = !model.shown.isEmpty
         showHighlight()
-        if let content = contentView {
-            content.effectiveAppearance.performAsCurrentDrawingAppearance {
-                content.layer?.backgroundColor = Self.surface.cgColor
-                content.layer?.borderColor = Tokens.border.cgColor
-            }
+        content.effectiveAppearance.performAsCurrentDrawingAppearance {
+            content.layer?.backgroundColor = Self.tint.cgColor
+            content.layer?.borderColor = Self.edge.cgColor
         }
         return min(Self.fieldHeight + listHeight, Self.maximumHeight)
     }

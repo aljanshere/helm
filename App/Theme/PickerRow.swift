@@ -33,11 +33,11 @@ final class PickerRow: NSView {
             addSubview(view)
         }
         NSLayoutConstraint.activate([
-            icon.centerXAnchor.constraint(equalTo: leadingAnchor, constant: 17),
+            icon.centerXAnchor.constraint(equalTo: leadingAnchor, constant: 16),
             icon.centerYAnchor.constraint(equalTo: centerYAnchor),
             icon.widthAnchor.constraint(lessThanOrEqualToConstant: 16),
             icon.heightAnchor.constraint(lessThanOrEqualToConstant: 16),
-            title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 33),
+            title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 32),
             title.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -8),
             title.centerYAnchor.constraint(equalTo: centerYAnchor)
         ])
