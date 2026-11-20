@@ -23,8 +23,11 @@ public struct PickerModel<Value: Hashable & Sendable>: Sendable {
     /// An index into `shown`; nil only when nothing is shown.
     public private(set) var highlighted: Int?
 
+    private let selected: Value?
+
     public init(options: [PickerOption<Value>], selected: Value?) {
         self.options = options
+        self.selected = selected
         shown = options
         highlighted = options.firstIndex { $0.value == selected } ?? (options.isEmpty ? nil : 0)
     }
@@ -33,13 +36,15 @@ public struct PickerModel<Value: Hashable & Sendable>: Sendable {
         highlighted.map { shown[$0].value }
     }
 
-    /// The highlight stays on its option while the query keeps it, else moves to the first match.
+    /// The highlight stays on its option while the query keeps it, else goes to the current value when shown, else
+    /// to the first match.
     public mutating func setQuery(_ text: String) {
         let kept = highlightedValue
         query = text
         let trimmed = text.trimmingCharacters(in: .whitespaces)
         shown = trimmed.isEmpty ? options : options.filter { $0.title.localizedStandardContains(trimmed) }
-        highlighted = shown.firstIndex { $0.value == kept } ?? (shown.isEmpty ? nil : 0)
+        highlighted = shown.firstIndex { $0.value == kept } ?? shown.firstIndex { $0.value == selected }
+            ?? (shown.isEmpty ? nil : 0)
     }
 
     /// ↑ and ↓ stop at the ends.

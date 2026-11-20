@@ -78,6 +78,11 @@ final class PickerButton: NSView {
         toggle()
     }
 
+    /// The title label would take the click otherwise.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        frame.contains(point) ? self : nil
+    }
+
     override func mouseDown(with event: NSEvent) {
         if takesKeyboardFocus { window?.makeFirstResponder(self) }
         toggle()

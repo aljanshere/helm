@@ -50,6 +50,11 @@ final class PickerRow: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
+    /// The title label would take the click otherwise.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        frame.contains(point) ? self : nil
+    }
+
     override func mouseDown(with event: NSEvent) {
         onClick()
     }

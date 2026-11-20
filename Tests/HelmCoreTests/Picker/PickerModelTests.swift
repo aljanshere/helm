@@ -56,4 +56,12 @@ struct PickerModelTests {
         let clearedAgain = model.clearQuery()
         #expect(!clearedAgain)
     }
+
+    @Test func clearingANoMatchQueryHighlightsTheCurrentValueAgain() {
+        var model = PickerModel(options: options, selected: "email")
+        model.setQuery("zzz")
+        #expect(model.highlightedValue == nil)
+        _ = model.clearQuery()
+        #expect(model.highlightedValue == "email")
+    }
 }
