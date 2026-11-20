@@ -72,6 +72,8 @@ private struct SettingsView: View {
             .overlay {
                 if pages.isEmpty { ContentUnavailableView.search }
             }
+            // Set on the list alone, because an identifier on the column would also replace the search field's.
+            .accessibilityIdentifier("helm.settings.sidebar")
             .safeAreaInset(edge: .top) {
                 TextField("Search settings...", text: $search)
                     .textFieldStyle(FieldBoxStyle(isSearch: true))
@@ -80,7 +82,6 @@ private struct SettingsView: View {
                     .accessibilityIdentifier("helm.settings.search")
             }
             .navigationSplitViewColumnWidth(232)
-            .accessibilityIdentifier("helm.settings.sidebar")
         } detail: {
             page(navigation.history.current)
                 .id(navigation.history.current)
