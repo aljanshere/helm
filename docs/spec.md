@@ -338,10 +338,11 @@ The footer is two floating glass pills, not a bar. The footer area is 44 high, a
 | Part | Token |
 |---|---|
 | Pill | Height 36, padding 4, fully rounded, minimum width 36; an empty pill is hidden |
-| Left pill at root | Icon button that opens the About menu (⇧⌘K) with **Settings…** (⌘,) and **Quit Helm**, which has no keys |
+| Left pill at root | A 28-point round button inside the 36-point pill. A click or ⇧⌘K opens the About menu: the ⌘K panel anchored 8 points inside the launcher's bottom-left corner, over the pill, with the header **Helm v<version>**, **Settings** (⌘,), and, after a separator, **Quit Helm**, which has no keys. ⇧⌘K or ⌘K closes it |
+| Tooltip | Hovering the left button shows **About Menu** with filled ⇧⌘K keycaps (`fg10`, no border) in a 30-high popover-surface window with radius 10, centered over the button with its bottom 2 points above the pill. It shows 266 ms after the hover starts and fades in over 117 ms; leaving or clicking hides it at once [V reference, 60 fps] |
 | Left pill on a pushed screen | The screen's icon and navigation title |
 | Right pill | The primary action's title and an ↵ keycap, then **Actions** and a ⌘K keycap. A click on either half runs its keys: the primary action, or ⌘K. The open action list covers the pill, and a click outside the list closes it. The later clicks of a double click run nothing. Each half is an accessibility button named by its title |
-| Action button | Height 28, minimum width 28, padding 6, gap 4, title Inter 12, icon 18 by 18, hover `fg5` |
+| Action button | Height 28, minimum width 28, padding 6, gap 4 (2 between keycaps), title Inter 12, icon 18 by 18, fully rounded; hover `fg5` and pressed `fg10`, each switched within one frame with no fade |
 | Toast | Replaces the left pill with the same pill shape; styles pending (spinner), success (green glow), and failure (red glow) |
 | Toast timing | Success and failure are gone 3 s after they show, the last 200 ms a fade; pending stays until replaced |
 | HUD | A pill in its own window at level 101, shown with `orderFrontRegardless` after the panel hides, centered horizontally on the panel's screen with the 36-point pill's bottom edge 158 points above the bottom of the screen frame. It stays fully visible 1.2 s, then fades out over about 1 s with an ease-out curve. Target, measured live on 2026-11-18: a 218x52 HUD window with its bottom 150 points above the screen frame's bottom, alpha 1 from 0.08 s to 1.27 s after ↵, alpha 0 at 2.25 s [V]. The 8-point shadow margin inside that window is inferred from 52 − 36 [I] |

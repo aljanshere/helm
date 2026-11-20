@@ -20,7 +20,7 @@ final class FooterPills: NSView {
         title.setAccessibilityIdentifier("helm.footer.primary")
         actions.setAccessibilityIdentifier("helm.footer.actions")
         actionsButton.setAccessibilityLabel("Actions")
-        primaryCaps.spacing = Tokens.buttonTitlePadding
+        primaryCaps.spacing = Keycap.gap
         primaryButton.onClick = { [unowned self] in onPrimary() }
         actionsButton.onClick = { [unowned self] in onActions() }
         let content = NSStackView(views: [primaryButton, actionsButton])
@@ -75,7 +75,7 @@ final class FooterPills: NSView {
 
     private static func button(_ views: [NSView]) -> PillButton {
         let stack = NSStackView(views: views)
-        stack.spacing = Tokens.buttonTitlePadding
+        stack.spacing = Keycap.gap
         stack.setCustomSpacing(Tokens.buttonTitlePadding * 2, after: views[0])
         stack.edgeInsets = NSEdgeInsets(
             top: 0, left: Tokens.buttonPadding + Tokens.buttonTitlePadding, bottom: 0, right: Tokens.buttonPadding
@@ -275,8 +275,10 @@ private final class FooterTooltip {
     private static let delay: TimeInterval = 0.266
     private static let fadeIn: TimeInterval = 0.117
     private static let gap: CGFloat = 2
+    private static let height: CGFloat = 30
 
     private let window: NSPanel
+    private let size: NSSize
     private var pending: DispatchWorkItem?
 
     init(title: String, keys: KeyCombo) {
@@ -286,12 +288,12 @@ private final class FooterTooltip {
         let caps = Keycap.caps(for: keys)
         caps.forEach { $0.isFilled = true }
         let content = NSStackView(views: [label] + caps)
-        content.spacing = 1
+        content.spacing = Keycap.gap
         content.setCustomSpacing(7, after: label)
         content.edgeInsets = NSEdgeInsets(top: 0, left: 10, bottom: 0, right: 5)
-        let surface = PanelSurface(cornerRadius: 10, content: content, popover: true)
+        size = NSSize(width: content.fittingSize.width, height: Self.height)
         window = NSPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 0, height: 30), styleMask: [.borderless, .nonactivatingPanel],
+            contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered, defer: true
         )
         window.isOpaque = false
@@ -299,8 +301,7 @@ private final class FooterTooltip {
         window.hasShadow = true
         window.ignoresMouseEvents = true
         window.animationBehavior = .none
-        window.contentView = surface
-        surface.heightAnchor.constraint(equalToConstant: 30).isActive = true
+        window.contentView = PanelSurface(cornerRadius: 10, content: content, popover: true)
     }
 
     func show(over button: NSView) {
@@ -324,7 +325,6 @@ private final class FooterTooltip {
     /// Centered over the button, its bottom `gap` above the pill, which reaches `pillPadding` above the button.
     private func present(over buttonRect: NSRect, in parent: NSWindow) {
         let anchor = parent.convertToScreen(buttonRect)
-        let size = window.contentView?.fittingSize ?? .zero
         window.setFrame(NSRect(
             x: (anchor.midX - size.width / 2).rounded(), y: anchor.maxY + Tokens.pillPadding + Self.gap,
             width: size.width, height: size.height
@@ -339,6 +339,8 @@ private final class FooterTooltip {
 }
 
 final class Keycap: NSView {
+    /// Between two keycaps of one shortcut in the footer and its tooltip, a 20-point pitch as measured.
+    static let gap: CGFloat = 2
     static let glyphs = [
         "ctrl": "⌃", "opt": "⌥", "shift": "⇧", "cmd": "⌘", "return": "↵", "esc": "⎋", "tab": "⇥", "space": "␣",
         "delete": "⌫", "up": "↑", "down": "↓", "left": "←", "right": "→"
