@@ -39,6 +39,12 @@ final class BlockLayoutFragment: NSTextLayoutFragment {
     /// items at the same indent count, deeper list items and empty paragraphs (which the serializer drops) are
     /// skipped, anything else restarts the count. One forward pass; `NotesTextStorage` caches it between edits.
     static func orderedNumbers(in storage: NSAttributedString) -> [Int: Int] {
+        orderedCounts(in: storage).numbers
+    }
+
+    /// `orderedNumbers`, and the count each indent has reached at the end of the text: an ordered item added there
+    /// at indent `i` is number `open[i] + 1` (0 past the end of `open`).
+    static func orderedCounts(in storage: NSAttributedString) -> (numbers: [Int: Int], open: [Int]) {
         var numbers: [Int: Int] = [:]
         var counts: [Int] = []
         (storage.string as NSString).enumerateSubstrings(
@@ -58,15 +64,17 @@ final class BlockLayoutFragment: NSTextLayoutFragment {
             counts[indent] += 1
             numbers[paragraph.location] = counts[indent]
         }
-        return numbers
+        return (numbers, counts)
     }
 
     // MARK: - Geometry (fragment coordinates: x = 0 at the text's leading edge, y down)
 
-    /// The list marker's cell: one gutter wide, left of the text, as tall as the first line.
+    /// The list marker's cell: one gutter wide, left of the first line's text, as tall as that line. The first line,
+    /// not x = 0: the empty line after a trailing newline is laid out with the next paragraph's indent and can start
+    /// the fragment further left.
     var gutterRect: CGRect {
         let width = Styler.gutter * scale
-        return CGRect(x: -width, y: firstLine.minY, width: width, height: firstLine.height)
+        return CGRect(x: firstLine.minX - width, y: firstLine.minY, width: width, height: firstLine.height)
     }
 
     private var firstLine: CGRect {
@@ -104,18 +112,9 @@ final class BlockLayoutFragment: NSTextLayoutFragment {
     override func draw(at point: CGPoint, in context: CGContext) {
         let area = blockRect.offsetBy(dx: point.x, dy: point.y)
         let gutter = gutterRect.offsetBy(dx: point.x, dy: point.y)
-        let baseline = point.y + baseline
-        // Bullet and checkbox share a 14 pt cell at the gutter's leading edge, 8 pt before the text; the
-        // number sits 0.3 em left of the text. Both centre on the first line's x-height.
-        let cell = CGRect(
-            x: gutter.minX, y: baseline - markerFont.xHeight / 2 - 7 * scale, width: 14 * scale, height: 14 * scale
-        )
         switch block {
-        case .bullet:
-            NSColor(Theme.accent).setFill()
-            NSBezierPath(ovalIn: cell.insetBy(dx: 4 * scale, dy: 4 * scale)).fill()
-        case .ordered: drawMarker("\(number).", rightEdge: gutter.maxX - 4 * scale, baseline: baseline)
-        case let .task(_, checked): drawCheckbox(checked, in: cell)
+        case .bullet, .ordered, .task:
+            Self.drawListMarker(block, number: number, gutter: gutter, baseline: point.y + baseline, scale: scale)
         case .quote:
             let bar = CGRect(x: area.minX, y: area.minY, width: 3 * scale, height: area.height)
             context.saveGState()
@@ -135,19 +134,33 @@ final class BlockLayoutFragment: NSTextLayoutFragment {
         super.draw(at: point, in: context)
     }
 
-    private var markerFont: NSFont {
-        .monospacedDigitSystemFont(ofSize: Theme.bodySize * scale, weight: .regular)
-    }
-
-    private func drawMarker(_ marker: String, rightEdge: CGFloat, baseline: CGFloat) {
-        let text = NSAttributedString(
-            string: marker, attributes: [.font: markerFont, .foregroundColor: NSColor(Theme.accent)]
+    /// A list item's bullet, number, or checkbox in `gutter`, the marker cell of the line on `baseline`. Also drawn
+    /// by `NotesTextView` for the empty last paragraph, which has no fragment of its own.
+    static func drawListMarker(_ block: BlockAttr, number: Int, gutter: CGRect, baseline: CGFloat, scale: CGFloat) {
+        let markerFont = NSFont.monospacedDigitSystemFont(ofSize: Theme.bodySize * scale, weight: .regular)
+        // Bullet and checkbox share a 14 pt cell at the gutter's leading edge, 8 pt before the text; the
+        // number sits 0.3 em left of the text. Both centre on the first line's x-height.
+        let cell = CGRect(
+            x: gutter.minX, y: baseline - markerFont.xHeight / 2 - 7 * scale, width: 14 * scale, height: 14 * scale
         )
-        text.draw(at: CGPoint(x: rightEdge - text.size().width, y: baseline - markerFont.ascender))
+        switch block {
+        case .bullet:
+            NSColor(Theme.accent).setFill()
+            NSBezierPath(ovalIn: cell.insetBy(dx: 4 * scale, dy: 4 * scale)).fill()
+        case .ordered:
+            let text = NSAttributedString(
+                string: "\(number).", attributes: [.font: markerFont, .foregroundColor: NSColor(Theme.accent)]
+            )
+            text.draw(at: CGPoint(
+                x: gutter.maxX - 4 * scale - text.size().width, y: baseline - markerFont.ascender
+            ))
+        case let .task(_, checked): drawCheckbox(checked, in: cell, scale: scale)
+        default: break
+        }
     }
 
     /// Unchecked: a secondary-colour outline. Checked: an accent fill with a white checkmark.
-    private func drawCheckbox(_ checked: Bool, in cell: CGRect) {
+    private static func drawCheckbox(_ checked: Bool, in cell: CGRect, scale: CGFloat) {
         guard checked else {
             let inset = 0.75 * scale
             let outline = NSBezierPath(
@@ -193,5 +206,25 @@ final class BlockLayoutFragment: NSTextLayoutFragment {
         }
         if joinsNext { shape.size.height += radius }
         return NSBezierPath(roundedRect: shape, xRadius: radius, yRadius: radius)
+    }
+}
+
+extension NotesTextView {
+    /// The empty last paragraph has no character, so no `BlockLayoutFragment`: its list block lives only in the
+    /// typing attributes, and its marker is drawn here, at the caret's line.
+    func drawEmptyLastItemMarker() {
+        guard let textStorage = textStorage as? NotesTextStorage, let font = typingAttributes[.font] as? NSFont,
+              let block = typingAttributes[.noteBlock] as? BlockAttr, let indent = block.listIndent,
+              (string as NSString).paragraphRange(for: selectedRange()).length == 0,
+              let origin = caretLineOrigin()
+        else { return }
+        let scale = CGFloat(zoom)
+        let open = block == .ordered(indent: indent) ? textStorage.orderedCounts.open : []
+        let number = (indent < open.count ? open[indent] : 0) + 1
+        let gutter = CGRect(x: origin.x - Styler.gutter * scale, y: origin.y, width: Styler.gutter * scale, height: 0)
+        // TextKit puts a line's baseline at its font's ascender, rounded.
+        BlockLayoutFragment.drawListMarker(
+            block, number: number, gutter: gutter, baseline: origin.y + font.ascender.rounded(), scale: scale
+        )
     }
 }

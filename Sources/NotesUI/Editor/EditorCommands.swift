@@ -295,6 +295,8 @@ extension NotesTextView {
         change(&attributes)
         let block = attributes[.noteBlock] as? BlockAttr ?? .paragraph
         typingAttributes = attributes.merging(Styler.attributes(block: block, inline: attributes, zoom: zoom)) { $1 }
+        // The empty last paragraph's marker and placeholder are drawn from the typing attributes.
+        needsDisplay = true
     }
 
     // MARK: - Markdown while typing
