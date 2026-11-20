@@ -3,6 +3,15 @@ import CoreGraphics
 /// Where the launcher panel opens, in Cocoa screen coordinates (origin at the bottom left of the primary screen).
 public enum PanelFrame {
     public static let size = CGSize(width: 750, height: 475)
+    /// The search bar's height, the whole panel in compact mode.
+    public static let compactHeight: CGFloat = 64
+
+    /// `frame` at `size`'s height with its top-left corner kept, moved back inside `visible` when growing pushed it
+    /// past the bottom.
+    public static func resized(_ frame: CGRect, to size: PanelSize, visible: CGRect) -> CGRect {
+        let height = size.height
+        return clamped(CGRect(x: frame.minX, y: frame.maxY - height, width: frame.width, height: height), to: visible)
+    }
 
     /// The frame of the first screen under `point` by `NSMouseInRect` rules, else the first screen.
     public static func screen(under point: CGPoint, in screens: [CGRect]) -> CGRect? {
