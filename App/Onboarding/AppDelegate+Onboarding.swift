@@ -12,7 +12,7 @@ extension AppDelegate {
             onClose: { [unowned self] skipped in
                 onboardingWindow = nil
                 if skipped != nil { save(false, for: .showOnboarding) }
-                policy.update { $0.close("onboarding") }
+                returnFocus()
                 appLog.notice("onboarding.closed skipped=\(skipped.map(String.init) ?? "quit", privacy: .public)")
             }
         )
@@ -20,9 +20,12 @@ extension AppDelegate {
         present(controller, as: "onboarding")
     }
 
-    /// Shows a regular Helm window, Settings or onboarding, in front with the launcher hidden.
+    /// Shows Settings or onboarding in front with the launcher hidden. Helm stays `.accessory`, because switching the
+    /// policy back on close slides the whole menu bar.
     func present(_ controller: NSWindowController, as name: String) {
-        policy.update { $0.open(name) }
+        if let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != getpid() {
+            appBeforeWindow = front
+        }
         panelController?.closeForHelmWindow()
         controller.showWindow(nil)
         // AppKit counts Helm active until the hidden launcher hands focus back, and until then it sends no
@@ -34,6 +37,16 @@ extension AppDelegate {
             controller.window?.makeFirstResponder(nil)
         }
         appLog.notice("\(name, privacy: .public).shown")
+    }
+
+    /// An accessory app stays active after its window closes, so the app the user came from gets the keyboard back
+    /// unless another Helm window took it.
+    func returnFocus() {
+        DispatchQueue.main.async { [self] in
+            guard NSApp.isActive, NSApp.keyWindow == nil, let app = appBeforeWindow else { return }
+            app.activate()
+            appLog.notice("focus.returned app=\(app.bundleIdentifier ?? "none", privacy: .public)")
+        }
     }
 }
 

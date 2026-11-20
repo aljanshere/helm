@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var settings: SettingsStore?
     private var settingsWindow: SettingsWindowController?
     var onboardingWindow: OnboardingWindowController?
+    var appBeforeWindow: NSRunningApplication?
     private var chats: ChatRepository?
     private var keychain: KeychainStore?
     private var aiChatWindow: AIChatWindowController?
@@ -218,7 +219,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         } onClose: { [unowned self] in
             settingsWindow = nil
-            policy.update { $0.close("settings") }
+            returnFocus()
             appLog.notice("settings.closed")
         }
     }
