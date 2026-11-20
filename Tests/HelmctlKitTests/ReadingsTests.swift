@@ -122,4 +122,20 @@ struct ReadingsTests {
         #expect(percentile(0.95, of: [7]) == 7)
         #expect(percentile(0.5, of: []) == nil)
     }
+
+    @Test func readsALoneModifierPressAndRelease() throws {
+        let press = try #require(ModifierStep("cmd:down"))
+        #expect(press.keyCode == 0x37)
+        #expect(press.flags == .maskCommand)
+        #expect(press.isDown)
+        let release = try #require(ModifierStep("cmd:up"))
+        #expect(release.keyCode == 0x37)
+        #expect(!release.isDown)
+        #expect(ModifierStep("opt:down")?.flags == .maskAlternate)
+    }
+
+    @Test(arguments: ["cmd", "cmd+k", "cmd:repeat", "k:down", "cmd:down:up", ""])
+    func refusesAnythingButALoneModifierStep(_ text: String) {
+        #expect(ModifierStep(text) == nil)
+    }
 }

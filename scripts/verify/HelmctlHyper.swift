@@ -47,6 +47,28 @@ func capsLock(_ options: Options) {
     emit(["on": CGEventSource.flagsState(.hidSystemState).contains(.maskAlphaShift)])
 }
 
+/// Posts steps such as `cmd:down cmd+k`, `--gap-ms` apart, in one call, since each helmctl call takes seconds. Releases
+/// alone always post, even with the panel gone, so a ⌘3 that opened an app never leaves ⌘ held in the VM.
+func keySteps(_ options: Options) {
+    let steps = options.words[1].split(separator: " ").map(String.init)
+    let pid = helmPID(options)
+    if !steps.allSatisfy({ ModifierStep($0)?.isDown == false }) { requireKeyTarget(options, helm: pid) }
+    for (index, step) in steps.enumerated() {
+        if index > 0 { Thread.sleep(forTimeInterval: options.gap) }
+        guard let modifier = ModifierStep(step) else {
+            post(combo(step))
+            continue
+        }
+        guard let event = CGEvent(keyboardEventSource: nil, virtualKey: modifier.keyCode, keyDown: modifier.isDown)
+        else { fail("could not create a key event") }
+        event.type = .flagsChanged
+        event.flags = modifier.flags
+        event.post(tap: .cghidEventTap)
+    }
+    Thread.sleep(forTimeInterval: 0.05)
+    emit(["posted": options.words[1], "panel_visible": panelOnScreen(pid), "frontmost": frontmostBundleID()])
+}
+
 /// Each step is a key combination, optionally with `:down`, `:repeat` (an auto-repeat down) or `:up`, such as
 /// `f18:down j f18:up`. A listen-only tap after every session tap, Helm's included, records what apps receive.
 func tapListen(_ options: Options) {

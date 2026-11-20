@@ -1,10 +1,11 @@
 import AppKit
 import HelmCore
 
-final class ColorRowView: NSTableRowView {
+final class ColorRowView: NSTableRowView, NumberHinting {
     static let height: CGFloat = 124
     private static let swatchSize: CGFloat = 84
 
+    let numberHint = NumberHint()
     private let swatch = NSView()
     private let hex = NSTextField(labelWithString: "")
     private let rgb = NSTextField(labelWithString: "")
@@ -42,6 +43,7 @@ final class ColorRowView: NSTableRowView {
             forms.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -Tokens.rowPadding),
             forms.centerYAnchor.constraint(equalTo: centerYAnchor)
         ])
+        addNumberHint()
     }
 
     @available(*, unavailable)

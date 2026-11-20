@@ -453,7 +453,7 @@ When the panel hides, Helm schedules a pop to root. The delay starts as the time
 | ⇧⌘↵ | Third action, such as Paste and Keep Window Open |
 | ⌥↵ | Paste as plain text |
 | ↑, ↓, ⌃P, ⌃N | Previous or next row. When a scroll moved the selected row out of view, the key selects the hovered row, else the first fully visible row (↓) or the last (↑) |
-| ⌘1 to ⌘9 | Select that result, counted from the top of the list or grid, and run its primary action |
+| ⌘1 to ⌘9 | Select that result, counted from the top of the list or grid, and run its primary action. See Number hints |
 | Click | Select the row or cell and run its primary action; a double click runs it once. While ⌘K shows, a click on the launcher only closes ⌘K |
 | ←, → | Previous or next cell in a grid; elsewhere the field moves its cursor |
 | ⌘↑, ⌘↓ | Previous or next section |
@@ -478,6 +478,10 @@ When the panel hides, Helm schedules a pop to root. The delay starts as the time
 | ⇧Tab | The previous argument field |
 
 `LauncherPanel.performKeyEquivalent` and the search field's `control(_:textView:doCommandBy:)` read one shortcut table. Neither handles a key while the field editor `hasMarkedText()`, so Return, arrows, and Esc reach the input method during composition.
+
+### Number hints
+
+Holding ⌘ alone for 0.25 s shows which number opens which result. Each of the first nine results of the list or grid, counted from the top as ⌘1 to ⌘9 count them, shows a keycap with its number while it shows whole above the footer pills. Section headers get no number. A list row's keycap stands at the row's right end, where the type label ends, and the label fades out before it; a short or empty label leaves room for it, so the row's hotkey and menu shortcut keycaps move left. A grid cell's keycap stands in its top right corner. The numbers follow the rows when the list scrolls, so a numbered row scrolled out of view or under the footer hides its keycap, and ⌘ with that number still runs it. Any key, another modifier, ⌘'s release, or the launcher losing key hides them, so a chord such as ⌘K or ⌘↵ pressed within 0.25 s never shows them. The keycaps fade and scale in and out over 0.12 s, and appear at once under Reduce Motion.
 
 ## Root search
 

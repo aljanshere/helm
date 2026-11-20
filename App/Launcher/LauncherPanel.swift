@@ -6,6 +6,7 @@ final class LauncherPanel: NSPanel {
     let surface = NSView()
     var onShortcut: (Shortcut) -> Bool = { _ in false }
     var onNumber: (Int) -> Bool = { _ in false }
+    var onNumberHints: (Bool) -> Void = { _ in }
     var onDrag: () -> Void = {}
     private(set) var markedRangeAtKeyDown: NSRange?
     private var isShaking = false
@@ -35,6 +36,7 @@ final class LauncherPanel: NSPanel {
         alphaValue = 0
         ignoresMouseEvents = true
         contentView = PanelSurface(cornerRadius: Tokens.windowRadius, content: surface)
+        watchCommandKey()
     }
 
     /// The caret is the text color, not the system accent color.
@@ -67,6 +69,40 @@ final class LauncherPanel: NSPanel {
             markedRangeAtKeyDown = editor?.hasMarkedText() == true ? editor?.markedRange() : nil
         }
         super.sendEvent(event)
+    }
+
+    /// Watches keys before AppKit routes them, because a ⌘ chord a key equivalent or the menu takes never reaches
+    /// `sendEvent`.
+    private func watchCommandKey() {
+        NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [weak self] event in
+            let flags = event.modifierFlags.intersection([.shift, .control, .option, .command])
+            let alone = event.type == .flagsChanged && flags == .command
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.holdCommand(alone: alone && self.isKeyWindow)
+            }
+            return event
+        }
+    }
+
+    /// ⌘ held alone for 0.25 s shows the ⌘1 to ⌘9 numbers. A chord such as ⌘K or ⌘↵ presses its key well inside
+    /// that, so it does not flash them. Any key, another modifier, or ⌘'s release hides them.
+    private func holdCommand(alone: Bool) {
+        NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(showNumberHints), object: nil)
+        if alone {
+            perform(#selector(showNumberHints), with: nil, afterDelay: 0.25)
+        } else {
+            onNumberHints(false)
+        }
+    }
+
+    @objc private func showNumberHints() {
+        onNumberHints(true)
+    }
+
+    override func resignKey() {
+        super.resignKey()
+        holdCommand(alone: false)
     }
 
     /// The search bar and the bottom bar move the panel, unless what is under the pointer takes the click.

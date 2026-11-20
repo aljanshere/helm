@@ -94,6 +94,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         let shown = selection.show(rows.compactMap(\.item?.id), keeping: kept)
         select(rows.firstIndex { shown != nil && $0.item?.id == shown })
         isReloading = false
+        if showsNumbers { updateNumbers() }
         if selectedItem?.id != before { onSelectionChange() }
     }
 
@@ -125,12 +126,12 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         select(start ?? items[min(max(current + offset, 0), items.count - 1)])
     }
 
-    /// ⌘1 to ⌘9: selects the result with that number, counted from the top. Returns false when there is none.
-    func select(number: Int) -> Bool {
-        let items = rows.indices.filter { rows[$0].item != nil }
-        guard items.indices.contains(number - 1) else { return false }
-        select(items[number - 1])
-        return true
+    /// While ⌘ is held alone, each numbered row that shows fully above the footer carries its number.
+    var showsNumbers = false {
+        didSet {
+            guard showsNumbers != oldValue else { return }
+            updateNumbers()
+        }
     }
 
     /// The table's visible rect, less the insets the header gap and footer pills cover.
@@ -172,6 +173,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     /// while the pointer hovers the list.
     @objc private func contentScrolled() {
         if hoveredRow != nil { updateHover() }
+        if showsNumbers { updateNumbers() }
     }
 
     override func viewDidMoveToWindow() {
@@ -244,6 +246,13 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     }
 
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
+        let view = makeRowView(row)
+        // A reused row may still carry the number of the row it showed before.
+        (view as? NumberHinting)?.numberHint.show(number(ofRow: row, in: numberedRows), animated: false)
+        return view
+    }
+
+    private func makeRowView(_ row: Int) -> NSTableRowView {
         switch rows[row] {
         case .header(let title):
             let view = spareHeaders.popLast() ?? SectionHeaderView()
@@ -287,5 +296,35 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         guard !isReloading else { return }
         selection.userMoved(to: selectedItem?.id)
         onSelectionChange()
+    }
+}
+
+extension ResultsTableView {
+    /// The rows ⌘1 to ⌘9 run: the first nine results, counted from the top of the list, headers skipped.
+    private var numberedRows: [Int] {
+        Array(rows.indices.lazy.filter { self.rows[$0].item != nil }.prefix(9))
+    }
+
+    /// ⌘1 to ⌘9: selects the result with that number, counted from the top. Returns false when there is none.
+    func select(number: Int) -> Bool {
+        let numbered = numberedRows
+        guard numbered.indices.contains(number - 1) else { return false }
+        select(numbered[number - 1])
+        return true
+    }
+
+    private func updateNumbers() {
+        let numbered = numberedRows
+        table.enumerateAvailableRowViews { view, row in
+            (view as? NumberHinting)?.numberHint.show(number(ofRow: row, in: numbered))
+        }
+    }
+
+    /// A row in the gap above the footer pills still shows whole, so only the pills' strip hides a number.
+    private func number(ofRow row: Int, in numbered: [Int]) -> Int? {
+        var shown = shownRect
+        shown.size.height += Tokens.listPadding
+        guard showsNumbers, ListSelection.showsFully(table.rect(ofRow: row), in: shown) else { return nil }
+        return numbered.firstIndex(of: row).map { $0 + 1 }
     }
 }
