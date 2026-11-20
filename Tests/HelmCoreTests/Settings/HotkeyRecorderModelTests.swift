@@ -26,6 +26,16 @@ struct HotkeyRecorderModelTests {
         #expect(model.saveAt == nil)
     }
 
+    /// With Spotlight's shortcut turned off in System Settings, ⌘Space is free; whether macOS holds it is checked
+    /// when the keys save, not by the recorder.
+    @Test func commandSpaceRecords() throws {
+        var model = HotkeyRecorderModel(saved: f19)
+        _ = model.receive(try key("cmd+space"), at: now)
+        let saved = model.receive(.tick, at: now + 1.5)
+        #expect(saved)
+        #expect(model.saved == KeyCombo("cmd+space"))
+    }
+
     @Test func showsTheKeysLiveBeforeTheySave() throws {
         var model = HotkeyRecorderModel(saved: f19)
         _ = model.receive(.modifiers([.ctrl, .opt]), at: now)
@@ -81,7 +91,7 @@ struct HotkeyRecorderModelTests {
     }
 
     @Test(arguments: [
-        "shift+a", "cmd+q", "cmd+w", "cmd+h", "cmd+m", "cmd+tab", "cmd+space", "cmd+c", "cmd+v", "cmd+x", "cmd+a",
+        "shift+a", "cmd+q", "cmd+w", "cmd+h", "cmd+m", "cmd+tab", "cmd+c", "cmd+v", "cmd+x", "cmd+a",
         "cmd+z", "cmd+k", "cmd+,", "shift+cmd+k", "ctrl+p"
     ])
     func aRefusedComboIsNeverSaved(_ text: String) throws {
