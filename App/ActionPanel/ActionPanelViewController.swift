@@ -17,15 +17,10 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
     private let list = NSStackView()
     private let scroll = OverlayScrollView()
     private let hairline = NSBox()
-    private var stack: [[ActionSection]] = []
+    /// Each level of sections, with the id of the row that opened it.
+    private var stack: [(sections: [ActionSection], openedBy: String?)] = []
     private var rows: [ActionRowView] = []
     private var selection = 0
-    /// The one row under the pointer, as in the root list: rows never track the pointer themselves.
-    private var hoveredRow: Int? {
-        didSet {
-            for (index, row) in rows.enumerated() { row.isHovered = index == hoveredRow }
-        }
-    }
     private var editor: NSView?
 
     override func loadView() {
@@ -85,13 +80,8 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
         // The list stops at its ends instead of bouncing past them.
         scroll.verticalScrollElasticity = .none
         scroll.addTrackingArea(NSTrackingArea(
-            rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self
+            rect: .zero, options: [.mouseMoved, .activeAlways, .inVisibleRect], owner: self
         ))
-        scroll.contentView.postsBoundsChangedNotifications = true
-        NotificationCenter.default.addObserver(
-            self, selector: #selector(contentScrolled), name: NSView.boundsDidChangeNotification,
-            object: scroll.contentView
-        )
     }
 
     private func configureField() {
@@ -116,7 +106,7 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
 
     func show(_ sections: [ActionSection]) -> CGFloat {
         closeEditor()
-        stack = [sections]
+        stack = [(sections, nil)]
         setPlaceholder("Search for actions…")
         field.stringValue = ""
         view.window?.makeFirstResponder(field)
@@ -154,7 +144,7 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
     }
 
     private func refilter() {
-        resize(to: render(ActionFilter.filter(stack.last ?? [], by: field.stringValue)))
+        resize(to: render(ActionFilter.filter(stack.last?.sections ?? [], by: field.stringValue)))
     }
 
     private func resize(to height: CGFloat) {
@@ -170,9 +160,10 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
                 field.stringValue = ""
                 refilter()
             } else if stack.count > 1 {
-                stack.removeLast()
+                let opener = stack.removeLast().openedBy
                 setPlaceholder(stack.count > 1 ? "Search…" : "Search for actions…")
                 refilter()
+                if let row = rows.firstIndex(where: { $0.action.id == opener }) { select(row) }
             } else {
                 onClose()
             }
@@ -192,7 +183,7 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
             onRun(action)
             return
         }
-        stack.append(sections)
+        stack.append((sections, action.id))
         field.stringValue = ""
         setPlaceholder("Search…")
         refilter()
@@ -200,7 +191,6 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
 
     private func render(_ visible: [ActionSection]) -> CGFloat {
         list.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        hoveredRow = nil
         rows = []
         var height = Tokens.listPadding * 2
         // One row's icon indents every title, so the titles stay in one column.
@@ -239,49 +229,32 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
         ])
     }
 
-    /// An arrow press while the selection is scrolled out of view starts from the hovered or a visible row, as in the
-    /// root list, instead of scrolling back to the selection first.
+    /// An arrow press while a scroll has moved the selection out of view starts from a visible row, as in the root
+    /// list, instead of scrolling back to the selection first.
     private func moveSelection(by offset: Int) {
         guard rows.indices.contains(selection) else { return }
-        let hovered = hoveredRow
-        // The key takes over from the pointer, so the hover goes before the selection scrolls under a still pointer.
-        hoveredRow = nil
         let shown = scroll.documentVisibleRect
         let frame = { (row: Int) in self.rows[row].convert(self.rows[row].bounds, to: self.scroll.documentView) }
         let start = ListSelection.arrowStart(
             selectionShows: shown.intersects(frame(selection)),
-            visible: rows.indices.filter { ListSelection.showsFully(frame($0), in: shown) }, hovered: hovered,
+            visible: rows.indices.filter { ListSelection.showsFully(frame($0), in: shown) }, hovered: nil,
             down: offset > 0
         )
         select(start ?? selection + offset)
     }
 
-    override func mouseMoved(with event: NSEvent) { updateHover() }
-
-    override func mouseEntered(with event: NSEvent) { updateHover() }
-
-    override func mouseExited(with event: NSEvent) { hoveredRow = nil }
-
-    /// Wheel and momentum scrolls move the rows under a still pointer, so the hover follows them.
-    @objc private func contentScrolled() {
-        if hoveredRow != nil || NSApp.currentEvent?.type == .scrollWheel { updateHover() }
+    /// Only a real pointer move selects the row under it; rows that scroll or open under a still pointer do not.
+    override func mouseMoved(with event: NSEvent) {
+        guard let hit = view.window?.contentView?.hitTest(event.locationInWindow),
+              let row = rows.firstIndex(where: { hit.isDescendant(of: $0) }), row != selection else { return }
+        select(row, scrolling: false)
     }
 
-    private func updateHover() {
-        guard let window = view.window, let document = scroll.documentView else { return }
-        let location = window.mouseLocationOutsideOfEventStream
-        guard let hit = window.contentView?.hitTest(location), hit.isDescendant(of: list) else {
-            hoveredRow = nil
-            return
-        }
-        let point = document.convert(location, from: nil)
-        hoveredRow = rows.firstIndex { $0.convert($0.bounds, to: document).contains(point) }
-    }
-
-    private func select(_ index: Int) {
+    private func select(_ index: Int, scrolling: Bool = true) {
         guard !rows.isEmpty else { return }
         selection = min(max(index, 0), rows.count - 1)
         for (rowIndex, row) in rows.enumerated() { row.isSelected = rowIndex == selection }
+        guard scrolling else { return }
         list.layoutSubtreeIfNeeded()
         rows[selection].scrollToVisible(rows[selection].bounds)
     }

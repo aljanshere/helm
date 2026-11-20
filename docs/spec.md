@@ -360,7 +360,10 @@ The footer is two floating glass pills, not a bar. The footer area is 44 high, a
 | Surface | The popover tint of `PanelSurface`, a lighter fill than the launcher's, with the 1-point edge |
 | Destructive actions | Red title, confirmation alert before running |
 | Filtering | Fuzzy; while filtering, sections flatten into one list without titles |
-| Close | Esc clears its search first, then pops a submenu, then closes; a click outside, a resize, or deactivation closes it |
+| Pointer | Moving the pointer onto a row selects it, with the selection fill; there is no separate hover fill. Rows that scroll or open under a still pointer leave the selection alone. ↑ and ↓ go on from the selected row, and ↵ runs it |
+| Arrows | When a scroll moved the selected row out of view, ↑ starts from the last fully visible row and ↓ from the first, instead of scrolling back to the selection |
+| Scroll | A trackpad or wheel scroll stops at the list's ends, with no bounce |
+| Close | Esc clears its search first, then pops a submenu and selects the row that opened it, then closes; a click outside, a resize, or deactivation closes it |
 
 Opening ⌘K moves key focus to the child panel. The launcher's resign-key handler ignores a resign whose new key window is its own child, so the launcher stays visible.
 

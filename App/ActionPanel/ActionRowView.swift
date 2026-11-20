@@ -106,17 +106,10 @@ final class ActionRowView: NSView {
         }
     }
 
-    var isHovered = false {
-        didSet {
-            guard isHovered != oldValue else { return }
-            needsDisplay = true
-        }
-    }
-
     override var wantsUpdateLayer: Bool { true }
 
     override func updateLayer() {
-        layer?.backgroundColor = isSelected ? Tokens.selection10.cgColor : isHovered ? Tokens.selection5.cgColor : nil
+        layer?.backgroundColor = isSelected ? Tokens.selection10.cgColor : nil
         symbolLayer?.backgroundColor = (action.style == .destructive ? Tokens.red : Tokens.textPrimary).cgColor
     }
 
