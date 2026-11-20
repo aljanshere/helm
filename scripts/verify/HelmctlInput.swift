@@ -79,6 +79,7 @@ func hotkey(_ options: Options) {
 
 func key(_ options: Options) {
     guard options.words.count == 2 else { fail("usage: helmctl key <combo> [--into <bundle id>]") }
+    if let step = ModifierStep(options.words[1]) { return hold(step, options) }
     let pressed = combo(options.words[1])
     let pid = helmPID(options)
     requireKeyTarget(options, helm: pid)
@@ -87,6 +88,20 @@ func key(_ options: Options) {
     let changedMS = waitForPanelChange(pid, from: before, timeout: 0.3)
     emit(["posted": pressed.description, "panel_visible": panelOnScreen(pid), "notes_visible": notesOnScreen(pid),
           "changed_ms": changedMS ?? NSNull(), "frontmost": frontmostBundleID()])
+}
+
+/// A release always posts, even with the panel gone, so a ⌘3 that opened an app never leaves ⌘ held in the VM.
+func hold(_ step: ModifierStep, _ options: Options) {
+    let pid = helmPID(options)
+    if step.isDown { requireKeyTarget(options, helm: pid) }
+    guard let event = CGEvent(keyboardEventSource: nil, virtualKey: step.keyCode, keyDown: step.isDown) else {
+        fail("could not create a key event")
+    }
+    event.type = .flagsChanged
+    event.flags = step.flags
+    event.post(tap: .cghidEventTap)
+    Thread.sleep(forTimeInterval: 0.05)
+    emit(["posted": options.words[1], "panel_visible": panelOnScreen(pid), "frontmost": frontmostBundleID()])
 }
 
 func type(_ options: Options) {

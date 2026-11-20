@@ -6,6 +6,7 @@
 #   snap                             Helm's process, windows, panel placement, frontmost app, and pointer screen as JSON
 #   hotkey [--type <text>] [--gap-ms <n>]  press the launcher hotkey (ctrl+opt+cmd+f19), then type <text> after n ms
 #   key <combo> [--into <bundle id>] press keys such as esc or opt+e; into Helm's panel unless --into names the frontmost app
+#   key cmd:down | key cmd:up        hold or release a lone modifier (cmd, shift, opt, ctrl) across later calls; up always posts
 #   type <text> [--into <bundle id>] [--gap-ms <n>]  type text n ms apart, with the same target rule as key
 #   click <x> <y>                    click at global coordinates (origin top left) on a Helm, TextEdit, or swatch window only
 #   dclick <x> <y>                   double click there (click state 1, then 2 after 80 ms), with the same window rule as click
