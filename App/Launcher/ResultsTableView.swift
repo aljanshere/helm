@@ -71,14 +71,12 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
             top: Tokens.listPadding, left: 0, bottom: Tokens.footerHeight + Tokens.listPadding, right: 0
         )
         wantsLayer = true
-        layer?.mask = footerFade
+        layer?.mask = FooterFade()
     }
-
-    private let footerFade = FooterFade()
 
     override func layout() {
         super.layout()
-        footerFade.fit(bounds)
+        (layer?.mask as? FooterFade)?.fit(bounds)
     }
 
     @available(*, unavailable)
