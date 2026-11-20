@@ -7,7 +7,7 @@ import os
 public final class ClipboardRepository: Sendable {
     public static let previewLength = 5000
     private static let log = Logger(subsystem: "com.aljan.helm", category: "clipboard")
-    private let writer: any DatabaseWriter
+    let writer: any DatabaseWriter
     public let imagesDirectory: URL
 
     public init(_ writer: any DatabaseWriter, imagesDirectory: URL) {
@@ -99,12 +99,12 @@ public final class ClipboardRepository: Sendable {
     }
 
     /// A file entry's text is its paths, one per line and short, so the list reads it for the first file's icon.
-    private static let columns = """
+    static let columns = """
         SELECT id, kind, title, source_bundle_id, content_hash, first_copied_at, last_copied_at, copy_count,
             pinned_position, CASE kind WHEN 'file' THEN substr(text, 1, 1024) END AS paths FROM clipboard_entries
         """
 
-    private static func entry(_ row: Row) -> ClipboardEntry {
+    static func entry(_ row: Row) -> ClipboardEntry {
         let paths: String? = row["paths"]
         return ClipboardEntry(
             id: row["id"], kind: ClipboardKind(rawValue: row["kind"]) ?? .text, title: row["title"] ?? "",

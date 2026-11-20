@@ -238,6 +238,44 @@ struct ClipboardRepositoryTests {
         #expect(repository.imageFile(of: image) == images.appending(path: "\(image.contentHash).png"))
         #expect(FileManager.default.fileExists(atPath: images.appending(path: "\(image.contentHash).png").path))
     }
+}
+
+/// Edit and the email migration.
+extension ClipboardRepositoryTests {
+    @Test func editReplacesTheTextInPlaceAndKeepsSourceTimesAndPin() throws {
+        let alpha = try save("alpha words", at: 1)
+        _ = try save("beta", at: 2)
+        #expect(try repository.togglePin(alpha.id))
+        let edited = try #require(try repository.update(alpha.id, text: "https://example.com/edited\nmore"))
+        #expect(edited.id == alpha.id)
+        #expect(edited.kind == .text)
+        #expect(edited.title == "https://example.com/edited")
+        #expect(edited.sourceBundleID == alpha.sourceBundleID)
+        #expect(edited.lastCopiedAt == alpha.lastCopiedAt && edited.firstCopiedAt == alpha.firstCopiedAt)
+        #expect(edited.isPinned)
+        #expect(try repository.entries(matching: "alpha").isEmpty)
+        #expect(try repository.entries(matching: "edited").map(\.id) == [alpha.id])
+        #expect(try repository.plainText(of: alpha.id) == "https://example.com/edited\nmore")
+        #expect(try repository.representations(of: alpha.id).map(\.uti) == [ClipboardType.plainText])
+        #expect(try repository.update(alpha.id, text: "survey@example.com")?.kind == .email)
+    }
+
+    @Test func editToAnotherEntrysTextMergesIntoTheEditedEntry() throws {
+        let alpha = try save("alpha", at: 1)
+        _ = try save("beta", at: 2)
+        _ = try repository.update(alpha.id, text: "beta")
+        #expect(try repository.entries().map(\.id) == [alpha.id])
+        #expect(try repository.entries(matching: "beta").map(\.id) == [alpha.id])
+    }
+
+    @Test func editSkipsImagesAndMissingEntries() throws {
+        let png = Data([0x89, 0x50, 0x4E, 0x47])
+        let image = try repository.save(ClipboardClassifier.classify(ClipboardCopy(
+            representations: [ClipboardRepresentation(uti: ClipboardType.png, data: png)], sourceBundleID: nil
+        )).get())
+        #expect(try repository.update(image.id, text: "text") == nil)
+        #expect(try repository.update("missing", text: "text") == nil)
+    }
 
     @Test func emailsMigrationKeepsEntriesSearchAndRepresentations() throws {
         let old = try DatabaseQueue()

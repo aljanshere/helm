@@ -12,11 +12,11 @@ enum ClipboardCommands {
 }
 
 enum ClipboardAction: String {
-    case paste, copy, pastePlainText, pin, delete, deleteAll
+    case paste, copy, pastePlainText, edit, pin, delete, deleteAll
 
     private static let shortcuts: [ClipboardAction: Shortcut] = [
         .paste: .primaryAction, .copy: .secondaryAction, .pastePlainText: .pasteAsPlainText, .pin: .pin,
-        .delete: .delete, .deleteAll: .deleteAll
+        .edit: .edit, .delete: .delete, .deleteAll: .deleteAll
     ]
 
     private func title(isPinned: Bool, destination: PasteDestination?) -> String {
@@ -24,16 +24,18 @@ enum ClipboardAction: String {
         case .paste: PasteDestination.pasteTitle(to: destination)
         case .copy: "Copy to Clipboard"
         case .pastePlainText: PasteDestination.pasteTitle(to: destination, suffix: " as Plain Text")
+        case .edit: "Edit"
         case .pin: isPinned ? "Unpin Entry" : "Pin Entry"
         case .delete: "Delete Entry"
         case .deleteAll: "Delete All Entries"
         }
     }
 
-    /// Paste as Plain Text only for text, links, emails, and colors.
+    /// Paste as Plain Text and Edit only for text, links, emails, and colors.
     static func actions(for entry: ClipboardEntry, pastingTo destination: PasteDestination?) -> [Action] {
-        let isText = [.text, .link, .email, .color].contains(entry.kind)
-        let all: [ClipboardAction] = [.paste, .copy] + (isText ? [.pastePlainText] : []) + [.pin, .delete, .deleteAll]
+        let isText = ClipboardRepository.editableKinds.contains(entry.kind)
+        let all: [ClipboardAction] = [.paste, .copy] + (isText ? [.pastePlainText, .edit] : [])
+            + [.pin, .delete, .deleteAll]
         return all.map { action in
             Action(
                 id: action.rawValue, title: action.title(isPinned: entry.isPinned, destination: destination),
@@ -70,6 +72,7 @@ extension PanelController {
         case .paste: pasteClipboardEntry(entry, plainText: false)
         case .pastePlainText: pasteClipboardEntry(entry, plainText: true)
         case .copy: copyClipboardEntry(entry)
+        case .edit: editClipboardEntry(entry, in: clipboard)
         case .pin:
             change(clipboard, screen) { _ = try $0.togglePin(entry.id) }
         case .delete:
@@ -95,6 +98,39 @@ extension PanelController {
             screen?.isChanging = false
             screen?.reload()
         }
+    }
+
+    /// A form with the entry's text; ⌘↵ saves it in place and returns to the list, Esc goes back unchanged.
+    private func editClipboardEntry(_ entry: ClipboardEntry, in clipboard: ClipboardRepository) {
+        let text: String
+        do {
+            text = try clipboard.plainText(of: entry.id) ?? ""
+        } catch {
+            ClipboardCommands.log.error("clipboard.edit read failed: \(error, privacy: .public)")
+            return toast.show("Failed to Open Entry", style: .failure)
+        }
+        let model = FormModel(fields: [
+            .init(id: "text", title: "Content", kind: .textArea, isRequired: true, value: text)
+        ])
+        let form = FormScreenController(
+            title: "Edit Entry", icon: ClipboardCommands.icon, submitTitle: "Save", model: model
+        )
+        form.onSubmit = { [unowned self] model in
+            let edited = model["text"]
+            Task { [weak self] in
+                do {
+                    _ = try await Task.detached { try clipboard.update(entry.id, text: edited) }.value
+                } catch {
+                    ClipboardCommands.log.error("clipboard.edit failed: \(error, privacy: .public)")
+                    self?.toast.show("Failed to Save Entry", style: .failure)
+                    return
+                }
+                self?.popScreen()
+                (self?.navigation.top?.content as? ClipboardHistoryScreen)?.reload()
+            }
+        }
+        form.onEscape = { [unowned self] in escape(searchHasText: false) }
+        push(form, command: ClipboardCommands.history.id)
     }
 
     private func confirmDeleteAll(_ clipboard: ClipboardRepository, _ screen: ClipboardHistoryScreen) {
