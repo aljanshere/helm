@@ -117,7 +117,7 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
     private static let surface = NSColor(name: nil) { appearance in
         appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
             ? NSColor(srgbRed: 0x36 / 255, green: 0x34 / 255, blue: 0x34 / 255, alpha: 1)
-            : NSColor(srgbRed: 0xFA / 255, green: 0xFA / 255, blue: 0xFA / 255, alpha: 1)
+            : NSColor(srgbRed: 0xF9 / 255, green: 0xF7 / 255, blue: 0xF7 / 255, alpha: 1)
     }
 
     var onClose: () -> Void = {}
@@ -170,7 +170,7 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
     private func makeContent() -> NSView {
         let content = NSView()
         content.wantsLayer = true
-        content.layer?.cornerRadius = 12
+        content.layer?.cornerRadius = 14
         content.layer?.cornerCurve = .continuous
         content.layer?.borderWidth = 1
         field.isBordered = false
@@ -304,7 +304,16 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
         rowFrames = []
         var top = Self.inset
         for (index, option) in model.shown.enumerated() {
-            if index > 0, option.group != model.shown[index - 1].group { top += Self.groupGap }
+            if index > 0, option.group != model.shown[index - 1].group {
+                let line = NSBox()
+                line.boxType = .custom
+                line.borderWidth = 0
+                line.fillColor = Tokens.separator
+                let middle = top + (Self.groupGap / 2).rounded(.down)
+                line.frame = NSRect(x: 15, y: middle, width: Self.width - 30, height: 1)
+                rows.addSubview(line)
+                top += Self.groupGap
+            }
             let frame = NSRect(x: Self.inset, y: top, width: Self.width - 2 * Self.inset, height: Self.rowHeight)
             let row = PickerRow(option) { [weak self] in
                 guard let self else { return }
@@ -330,7 +339,7 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
     }
 
     private func showHighlight() {
-        for case let (index, row as PickerRow) in rows.subviews.enumerated() {
+        for (index, row) in rows.subviews.compactMap({ $0 as? PickerRow }).enumerated() {
             row.isHighlighted = index == model.highlighted
         }
         if let index = model.highlighted { rows.scrollToVisible(rowFrames[index].insetBy(dx: 0, dy: -Self.inset)) }
@@ -339,62 +348,4 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
 
 private final class FlippedView: NSView {
     override var isFlipped: Bool { true }
-}
-
-@MainActor
-private final class PickerRow: NSView {
-    private let onClick: () -> Void
-
-    var isHighlighted = false {
-        didSet {
-            effectiveAppearance.performAsCurrentDrawingAppearance {
-                layer?.backgroundColor = (isHighlighted ? Tokens.selection10 : .clear).cgColor
-            }
-            setAccessibilitySelected(isHighlighted)
-        }
-    }
-
-    init(_ option: PickerOption<String>, onClick: @escaping () -> Void) {
-        self.onClick = onClick
-        super.init(frame: .zero)
-        wantsLayer = true
-        layer?.cornerRadius = Tokens.fieldRadius
-        layer?.cornerCurve = .continuous
-        let title = NSTextField(labelWithAttributedString: NSAttributedString(
-            string: option.title, attributes: Tokens.bodyText
-        ))
-        let icon = SymbolImageView()
-        icon.image = option.icon.flatMap(PickerWindow.image)
-        icon.contentTintColor = Tokens.textPrimary
-        icon.imageScaling = .scaleProportionallyDown
-        for view in [icon, title] as [NSView] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(view)
-        }
-        NSLayoutConstraint.activate([
-            icon.centerXAnchor.constraint(equalTo: leadingAnchor, constant: 17),
-            icon.centerYAnchor.constraint(equalTo: centerYAnchor),
-            icon.widthAnchor.constraint(lessThanOrEqualToConstant: 16),
-            icon.heightAnchor.constraint(lessThanOrEqualToConstant: 16),
-            title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 33),
-            title.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -8),
-            title.centerYAnchor.constraint(equalTo: centerYAnchor)
-        ])
-        setAccessibilityElement(true)
-        setAccessibilityRole(.menuItem)
-        setAccessibilityLabel(option.title)
-        setAccessibilityIdentifier("helm.picker.row")
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
-
-    override func mouseDown(with event: NSEvent) {
-        onClick()
-    }
-
-    override func accessibilityPerformPress() -> Bool {
-        onClick()
-        return true
-    }
 }

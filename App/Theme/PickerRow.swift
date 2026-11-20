@@ -1,0 +1,61 @@
+import AppKit
+import HelmCore
+
+/// One option of `PickerWindow`: its icon and title, with a rounded fill while highlighted.
+@MainActor
+final class PickerRow: NSView {
+    private let onClick: () -> Void
+
+    var isHighlighted = false {
+        didSet {
+            effectiveAppearance.performAsCurrentDrawingAppearance {
+                layer?.backgroundColor = (isHighlighted ? Tokens.selection10 : .clear).cgColor
+            }
+            setAccessibilitySelected(isHighlighted)
+        }
+    }
+
+    init(_ option: PickerOption<String>, onClick: @escaping () -> Void) {
+        self.onClick = onClick
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.cornerRadius = 10
+        layer?.cornerCurve = .continuous
+        let title = NSTextField(labelWithAttributedString: NSAttributedString(
+            string: option.title, attributes: Tokens.bodyText
+        ))
+        let icon = SymbolImageView()
+        icon.image = option.icon.flatMap(PickerWindow.image)
+        icon.contentTintColor = Tokens.textPrimary
+        icon.imageScaling = .scaleProportionallyDown
+        for view in [icon, title] as [NSView] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(view)
+        }
+        NSLayoutConstraint.activate([
+            icon.centerXAnchor.constraint(equalTo: leadingAnchor, constant: 17),
+            icon.centerYAnchor.constraint(equalTo: centerYAnchor),
+            icon.widthAnchor.constraint(lessThanOrEqualToConstant: 16),
+            icon.heightAnchor.constraint(lessThanOrEqualToConstant: 16),
+            title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 33),
+            title.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -8),
+            title.centerYAnchor.constraint(equalTo: centerYAnchor)
+        ])
+        setAccessibilityElement(true)
+        setAccessibilityRole(.menuItem)
+        setAccessibilityLabel(option.title)
+        setAccessibilityIdentifier("helm.picker.row")
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override func mouseDown(with event: NSEvent) {
+        onClick()
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        onClick()
+        return true
+    }
+}

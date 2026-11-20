@@ -13,7 +13,7 @@ final class ClipboardHistoryScreen: ListScreenController, HeaderCustomizing {
         PickerOption(value: ClipboardKind.file.rawValue, title: "Files Only", icon: .symbol("doc"), group: 1),
         PickerOption(value: ClipboardKind.link.rawValue, title: "Links Only", icon: .symbol("link"), group: 1),
         PickerOption(value: ClipboardKind.email.rawValue, title: "Emails Only", icon: .symbol("at"), group: 1),
-        PickerOption(value: ClipboardKind.color.rawValue, title: "Colors Only", icon: .symbol("paintpalette"), group: 1)
+        PickerOption(value: ClipboardKind.color.rawValue, title: "Colors Only", icon: .symbol("eyedropper"), group: 1)
     ]
     private static let dayFormat: DateFormatter = {
         let format = DateFormatter()

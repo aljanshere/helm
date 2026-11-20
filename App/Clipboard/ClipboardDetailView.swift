@@ -89,23 +89,23 @@ struct ClipboardDetailView: View {
                 .padding(24)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if case .color = content.entry.kind, let color = ColorValue(content.detail.preview ?? "") {
-            VStack(alignment: .leading, spacing: 9) {
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
+            VStack(alignment: .leading, spacing: 10) {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .fill(Color(nsColor: ContentIcon.color(color)))
                     .frame(width: 180, height: 120)
                 Text(content.detail.preview ?? "")
-                    .font(.custom("InterVariable", size: 12).weight(.medium))
+                    .font(.custom("InterVariable", size: 12))
                     .foregroundStyle(Color.black)
                     .padding(.leading, 4)
             }
             .padding(4)
-            .padding(.bottom, 14)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white))
+            .padding(.bottom, 12)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollView {
                 Text(content.detail.preview ?? "")
-                    .font(Font(Tokens.mono(size: 12)))
+                    .font(Font(Tokens.mono(size: 13)))
                     .foregroundStyle(Color(nsColor: Tokens.textPrimary))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 24)
@@ -117,7 +117,7 @@ struct ClipboardDetailView: View {
     private func information(_ content: ClipboardDetailContent) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Information")
-                .font(.custom("InterVariable", size: 11).weight(.medium))
+                .font(.custom("InterVariable", size: 11))
                 .foregroundStyle(Color(nsColor: Tokens.textSecondary))
                 .padding(.leading, 8)
             VStack(spacing: 0) {
@@ -136,7 +136,7 @@ struct ClipboardDetailView: View {
                     .padding(.horizontal, 8)
                     .frame(height: 28)
                     .background(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
                             .fill(Color(nsColor: index.isMultiple(of: 2) ? Tokens.selection5 : .clear))
                     )
                 }
