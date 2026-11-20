@@ -75,8 +75,8 @@ private final class PanelTint: NSView {
     override func updateLayer() {
         let isDark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         let tint = switch (isDark, popover) {
-        case (true, false): NSColor.black.withAlphaComponent(0.35)
-        case (false, false): NSColor.white.withAlphaComponent(0.6)
+        case (true, false): NSColor.black.withAlphaComponent(0.4)
+        case (false, false): NSColor.white.withAlphaComponent(0.4)
         case (true, true): NSColor.white.withAlphaComponent(0.06)
         case (false, true): NSColor.white.withAlphaComponent(0.6)
         }

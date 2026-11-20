@@ -15,7 +15,8 @@ extension PanelController {
             }
             guard let self else { return }
             frecency[item] = nil
-            showResults()
+            if navigation.top == nil { showResults() }
+            (navigation.top?.content as? GridScreenController)?.refresh()
             toast.show("Ranking Reset", style: .success)
             log.notice("frecency.reset item=\(item.raw, privacy: .public)")
         }
