@@ -17,11 +17,12 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
     private let list = NSStackView()
     private let scroll = OverlayScrollView()
     private let hairline = NSBox()
-    /// One level of sections, with the search text and the submenu row it had when a submenu opened from it.
+    /// One level of sections, with the search text, submenu row, and scroll it had when a submenu opened from it.
     private struct Level {
         let sections: [ActionSection]
         var query = ""
         var openedRow: String?
+        var scrollOrigin = NSPoint.zero
     }
 
     private var stack: [Level] = []
@@ -167,10 +168,12 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
                 refilter()
             } else if stack.count > 1 {
                 stack.removeLast()
+                let level = stack[stack.count - 1]
                 setPlaceholder(stack.count > 1 ? "Search…" : "Search for actions…")
-                field.stringValue = stack[stack.count - 1].query
+                field.stringValue = level.query
                 refilter()
-                if let row = rows.firstIndex(where: { $0.action.id == stack.last?.openedRow }) { select(row) }
+                scroll.contentView.scroll(to: level.scrollOrigin)
+                if let row = rows.firstIndex(where: { $0.action.id == level.openedRow }) { select(row) }
             } else {
                 onClose()
             }
@@ -192,6 +195,7 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
         }
         stack[stack.count - 1].query = field.stringValue
         stack[stack.count - 1].openedRow = action.id
+        stack[stack.count - 1].scrollOrigin = scroll.contentView.bounds.origin
         stack.append(Level(sections: sections))
         field.stringValue = ""
         setPlaceholder("Search…")
@@ -226,6 +230,7 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
                 height += Self.rowHeight
             }
         }
+        scroll.contentView.scroll(to: .zero)
         select(0)
         return min(height + 1 + Self.fieldHeight, ActionPanelWindow.maximumHeight)
     }
