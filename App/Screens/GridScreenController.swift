@@ -22,12 +22,12 @@ final class GridScreenController: NSViewController, PushedScreen, NSCollectionVi
 
     let navigationTitle: String
     let icon: HelmCore.IconRef
-    /// The ⌘K list for a cell, in order; the first is ↵. Read on every show, so a paste names the app that had the
-    /// keyboard then.
-    let actions: () -> [Action]
-    var primaryTitle: String? { actions().first?.title }
-    /// Runs the action key on the selected cell; returns whether the key belonged to an action.
-    var onAction: (GridCell, Shortcut) -> Bool = { _, _ in false }
+    /// The ⌘K sections for a cell, or for no cell; the first action is ↵. Read on every show, so a paste names the
+    /// app that had the keyboard then.
+    let actions: (GridCell?) -> [ActionSection]
+    var primaryTitle: String? { primaryAction(on: selectedCell)?.title }
+    /// Runs one of the cell's actions; returns whether it ran.
+    var onAction: (GridCell, Action) -> Bool = { _, _ in false }
     private let sectionsForQuery: (String) -> [GridSection]
     private let scroll = NSScrollView()
     private let collection = GridCollectionView()
@@ -37,7 +37,7 @@ final class GridScreenController: NSViewController, PushedScreen, NSCollectionVi
     private var position: GridPosition?
 
     init(
-        command: Command, actions: @escaping () -> [Action],
+        command: Command, actions: @escaping (GridCell?) -> [ActionSection],
         sections: @escaping (String) -> [GridSection]
     ) {
         navigationTitle = command.title
@@ -111,12 +111,15 @@ final class GridScreenController: NSViewController, PushedScreen, NSCollectionVi
     }
 
     /// Reads the cells again for the same search, such as after a pick changed Frequently Used, and keeps the selected
-    /// cell when its section still lists it.
+    /// cell when its section still lists it. A cell its section dropped hands the selection to the one that took its
+    /// place.
     func refresh() {
-        let kept = position.map { (sections[$0.section].title, cell(at: $0).value) }
+        let kept = position.map { (title: sections[$0.section].title, value: cell(at: $0).value, item: $0.item) }
         filter(query)
-        guard let kept, let section = sections.firstIndex(where: { $0.title == kept.0 }),
-              let item = sections[section].cells.firstIndex(where: { $0.value == kept.1 }) else { return }
+        guard let kept, let section = sections.firstIndex(where: { $0.title == kept.title }),
+              !sections[section].cells.isEmpty else { return }
+        let cells = sections[section].cells
+        let item = cells.firstIndex { $0.value == kept.value } ?? min(kept.item, cells.count - 1)
         select(GridPosition(section: section, item: item))
     }
 
@@ -152,18 +155,23 @@ final class GridScreenController: NSViewController, PushedScreen, NSCollectionVi
             select(start ?? position.moved(move, counts: sections.map(\.cells.count), columns: Self.columns))
             return true
         }
-        guard let position, [.primaryAction, .secondaryAction, .tertiaryAction].contains(shortcut) else { return false }
+        guard let position, [.primaryAction, .secondaryAction, .tertiaryAction].contains(shortcut),
+              let action = action(for: ShortcutTable.keys(for: shortcut), on: cell(at: position)) else { return false }
         // A click on the footer pill also lands here, and `isARepeat` throws for a mouse event.
         if let event = NSApp.currentEvent, event.type == .keyDown,
            !gate.admits(pressedAt: event.timestamp, isRepeat: event.isARepeat) { return true }
-        return onAction(cell(at: position), shortcut)
+        return onAction(cell(at: position), action)
     }
 
     var selectedCell: GridCell? { position.map(cell(at:)) }
 
-    /// One section titled with the cell's name, as a list row's ⌘K is titled with the row.
-    func actionSections(for cell: GridCell) -> [ActionSection] {
-        [ActionSection(title: cell.name, actions: actions())]
+    func action(for keys: KeyCombo?, on cell: GridCell) -> Action? {
+        guard let keys else { return nil }
+        return actions(cell).flatMap(\.actions).first { $0.shortcut == keys }
+    }
+
+    private func primaryAction(on cell: GridCell?) -> Action? {
+        actions(cell).first?.actions.first
     }
 
     private func cell(at position: GridPosition) -> GridCell {
@@ -234,7 +242,9 @@ final class GridScreenController: NSViewController, PushedScreen, NSCollectionVi
     private func clicked(_ path: IndexPath) {
         let position = GridPosition(section: path.section, item: path.item)
         select(position)
-        _ = onAction(cell(at: position), .primaryAction)
+        let cell = cell(at: position)
+        guard let action = primaryAction(on: cell) else { return }
+        _ = onAction(cell, action)
     }
 
     private func select(_ next: GridPosition?) {
@@ -293,22 +303,24 @@ extension PanelController {
     var gridActionSections: [ActionSection]? {
         guard let grid = navigation.top?.content as? GridScreenController, let cell = grid.selectedCell
         else { return nil }
-        return grid.actionSections(for: cell)
-    }
-
-    func runOnGrid(_ action: Action) -> Bool {
-        runOnGrid(action.shortcut)
+        return grid.actions(cell)
     }
 
     /// Runs a ⌘K action on the selected cell, which ⌘K cannot change, and closes ⌘K first, as a paste hides the panel.
-    /// Returns false when `keys` are no action of the grid on top.
-    func runOnGrid(_ keys: KeyCombo?) -> Bool {
+    /// Returns false when `action` is no action of the grid on top.
+    func runOnGrid(_ action: Action) -> Bool {
         guard let grid = navigation.top?.content as? GridScreenController, let cell = grid.selectedCell,
-              let shortcut = keys.flatMap(ShortcutTable.shortcut(for:)),
-              grid.actions().contains(where: { $0.shortcut == keys })
+              let current = grid.actions(cell).flatMap(\.actions).first(where: { $0.id == action.id })
         else { return false }
         closeActionPanel()
-        return grid.onAction(cell, shortcut)
+        return grid.onAction(cell, current)
+    }
+
+    func runOnGrid(_ keys: KeyCombo?) -> Bool {
+        guard let grid = navigation.top?.content as? GridScreenController, let cell = grid.selectedCell,
+              let action = grid.action(for: keys, on: cell)
+        else { return false }
+        return runOnGrid(action)
     }
 }
 
