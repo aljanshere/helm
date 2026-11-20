@@ -65,7 +65,6 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         )
         drawsBackground = false
         hasVerticalScroller = true
-        scrollerStyle = .overlay
         automaticallyAdjustsContentInsets = false
         contentInsets = NSEdgeInsets(
             top: Tokens.listPadding, left: 0, bottom: Tokens.footerHeight + Tokens.listPadding, right: 0
@@ -74,6 +73,14 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    /// The rows span the list's full width: with a mouse attached, macOS switches scroll views to legacy scrollers,
+    /// which would reserve a column on the right.
+    override var scrollerStyle: NSScroller.Style {
+        get { .overlay }
+        // swiftlint:disable:next unused_setter_value
+        set { super.scrollerStyle = .overlay }
+    }
 
     var selectedItem: RootItem? {
         rows.indices.contains(table.selectedRow) ? rows[table.selectedRow].item : nil
@@ -237,7 +244,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
 
     func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
         switch rows[row].item?.kind {
-        case nil where row == 0: Tokens.sectionHeaderHeight - Tokens.sectionGapAbove
+        case nil where row == 0: SectionHeaderView.firstHeight
         case nil: Tokens.sectionHeaderHeight
         case .calculator: CalculatorRowView.height
         case .color: ColorRowView.height
