@@ -91,6 +91,8 @@ final class ModelPickerController: NSViewController, NSTableViewDataSource, NSTa
     private func makeCard() -> NSStackView {
         cardTitle.font = Tokens.inter(size: 13, weight: 650)
         cardTitle.textColor = Tokens.textPrimary
+        cardTitle.lineBreakMode = .byTruncatingTail
+        cardTitle.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         cardText.font = Tokens.inter(size: 11, weight: 400)
         cardText.textColor = Tokens.textSecondary
         cardText.setAccessibilityIdentifier("helm.ai.modelPicker.card")
