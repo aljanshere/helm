@@ -74,7 +74,7 @@ public struct HotkeyRecorderModel: Equatable, Sendable {
 
     private static let reserved: Set<KeyCombo> = {
         let panel = ShortcutTable.bindings.filter { $0.shortcut != .toggleLauncher }.map(\.keys)
-        let system = ["q", "w", "h", "m", "tab", "c", "v", "x", "a", "z"].compactMap { KeyCombo("cmd+\($0)") }
+        let system = ["q", "w", "h", "m", "tab", "space", "c", "v", "x", "a", "z"].compactMap { KeyCombo("cmd+\($0)") }
         return Set(panel + system)
     }()
 

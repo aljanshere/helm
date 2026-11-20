@@ -13,9 +13,10 @@ public final class StableGlass: NSGlassEffectView {
 }
 
 /// The rounded behind-window surface under Helm's panels, with `content` filling it: the `.popover` material under a
-/// tint that darkens it in dark mode and lightens it in light mode (see docs/spec.md, Material).
+/// tint that darkens it in dark mode and lightens it in light mode (see docs/spec.md, Material). A `popover` surface
+/// floats over another Helm window: a lighter tint, a 1-point edge, and a mask the window's shadow follows.
 public final class PanelSurface: NSVisualEffectView {
-    public init(cornerRadius: CGFloat, content: NSView) {
+    public init(cornerRadius: CGFloat, content: NSView, popover: Bool = false) {
         super.init(frame: .zero)
         material = .popover
         blendingMode = .behindWindow
@@ -24,7 +25,9 @@ public final class PanelSurface: NSVisualEffectView {
         layer?.cornerRadius = cornerRadius
         layer?.cornerCurve = .continuous
         layer?.masksToBounds = true
-        for view in [PanelTint(), content] {
+        // The layer's rounding does not reach the window server, which shapes a borderless window's shadow from this.
+        if popover { maskImage = Self.mask(cornerRadius: cornerRadius) }
+        for view in [PanelTint(cornerRadius: cornerRadius, popover: popover), content] {
             view.frame = bounds
             view.autoresizingMask = [.width, .height]
             addSubview(view)
@@ -35,15 +38,50 @@ public final class PanelSurface: NSVisualEffectView {
     required init?(coder: NSCoder) {
         fatalError("init(coder:) is not supported")
     }
+
+    private static func mask(cornerRadius: CGFloat) -> NSImage {
+        let edge = cornerRadius * 2 + 1
+        let image = NSImage(size: NSSize(width: edge, height: edge), flipped: false) { rect in
+            NSColor.black.setFill()
+            NSBezierPath(roundedRect: rect, xRadius: cornerRadius, yRadius: cornerRadius).fill()
+            return true
+        }
+        image.capInsets = NSEdgeInsets(top: cornerRadius, left: cornerRadius, bottom: cornerRadius, right: cornerRadius)
+        image.resizingMode = .stretch
+        return image
+    }
 }
 
 private final class PanelTint: NSView {
+    private let popover: Bool
+
+    init(cornerRadius: CGFloat, popover: Bool) {
+        self.popover = popover
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.cornerRadius = cornerRadius
+        layer?.cornerCurve = .continuous
+        layer?.borderWidth = popover ? 1 : 0
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
     override var wantsUpdateLayer: Bool { true }
 
     override func updateLayer() {
         let isDark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        layer?.backgroundColor = (isDark ? NSColor.black.withAlphaComponent(0.35)
-            : NSColor.white.withAlphaComponent(0.6)).cgColor
+        let tint = switch (isDark, popover) {
+        case (true, false): NSColor.black.withAlphaComponent(0.35)
+        case (false, false): NSColor.white.withAlphaComponent(0.6)
+        case (true, true): NSColor.white.withAlphaComponent(0.06)
+        case (false, true): NSColor.white.withAlphaComponent(0.85)
+        }
+        layer?.backgroundColor = tint.cgColor
+        layer?.borderColor = (isDark ? NSColor.white.withAlphaComponent(0.14)
+            : NSColor.black.withAlphaComponent(0.12)).cgColor
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }

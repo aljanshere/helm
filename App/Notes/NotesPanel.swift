@@ -162,10 +162,10 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
         keymap.onOpenPanel("browse")
     }
 
-    /// Status item "Settings…" and ⌘,: the sheet on the notes window, shown first if hidden.
+    /// "Open Notes Settings" and ⌘,: the settings view of the action panel, the notes window shown first.
     func showSettings() {
-        if !isVisible { makeKeyAndOrderFront(nil) }
-        NotificationCenter.default.post(name: .settingsOpen, object: nil)
+        show()
+        keymap.onOpenPanel("settings")
     }
 
     /// Escape with "Escape Key Loses Focus": the window stays, the previous app gets the keyboard back.

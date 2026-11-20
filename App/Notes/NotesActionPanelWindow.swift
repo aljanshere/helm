@@ -12,6 +12,8 @@ final class NotesActionPanelWindow: NSPanel, NSWindowDelegate {
     private var height = ActionPanelView.maxHeight
     /// Set while `show` orders the panel in: a resign arriving then is not the user leaving the panel.
     private var isShowing = false
+    /// The local mouse-down monitor while the panel shows.
+    private var clickOutside: Any?
 
     /// `onAction` runs a leaf action in the notes window once the panel is hidden.
     init(store: NoteStore, settings: NotesCore.Settings, onAction: @escaping (String) -> Void) {
@@ -29,16 +31,17 @@ final class NotesActionPanelWindow: NSPanel, NSWindowDelegate {
         isReleasedWhenClosed = false
         backgroundColor = .clear
         isOpaque = false
-        // The system shadow stays rectangular behind the rounded glass (masksToBounds + invalidateShadow did not help).
-        hasShadow = false
+        hasShadow = true
         delegate = self
 
         let host = NSHostingView(
-            rootView: ActionPanelView(model: model, store: store) { [weak self] in self?.apply(height: $0) }
-                .zoomed(by: settings)
+            rootView: ActionPanelView(model: model, store: store, settings: settings) { [weak self] in
+                self?.apply(height: $0)
+            }
+            .zoomed(by: settings)
         )
         host.sizingOptions = []
-        contentView = PanelSurface(cornerRadius: Theme.panelRadius, content: host)
+        contentView = PanelSurface(cornerRadius: Theme.panelRadius, content: host, popover: true)
 
         model.onClose = { [weak self] in self?.hide() }
         model.onAction = { [weak self] id in
@@ -65,6 +68,11 @@ final class NotesActionPanelWindow: NSPanel, NSWindowDelegate {
         setFrame(placement(over: parent), display: false)
         guard !isVisible else { return }
         isShowing = true
+        // A click on the notes window leaves this panel key (it shares the parent's key state), so no resign closes it.
+        clickOutside = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
+            if let self, event.window !== self { hide() }
+            return event
+        }
         parent.addChildWindow(self, ordered: .above)
         makeKeyAndOrderFront(nil)
         Task { [weak self] in
@@ -94,6 +102,8 @@ final class NotesActionPanelWindow: NSPanel, NSWindowDelegate {
     /// Detaches and hides without refocusing the notes window: clicking another app must not take focus back.
     func dismiss() {
         guard isVisible else { return }
+        clickOutside.map(NSEvent.removeMonitor)
+        clickOutside = nil
         parent?.removeChildWindow(self)
         orderOut(nil)
         model.reset()
