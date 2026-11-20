@@ -52,6 +52,7 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
     let split = NSSplitViewController()
     let actionPanel = ActionPanelWindow()
     let actionList = ActionPanelViewController()
+    var actionPanelClickMonitor: Any?
     let modelPicker = NSPopover()
     let confirmAlert = ConfirmAlert()
     var transcript: ChatTranscriptView { chatPane.transcript }
@@ -83,6 +84,7 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
         window.minSize = NSSize(width: 640, height: 420)
         super.init(window: window)
         window.delegate = self
+        actionPanel.delegate = self
         window.onKeys = { [unowned self] keys in runShortcut(keys) }
         makeContent()
         // A content view controller sizes the window to its fitting size, which is the minimum.
@@ -204,6 +206,12 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
     func showToast(_ text: String, style: ToastPill.Style) {
         chatPane.toast.show(text, style: style)
         log.notice("ai.toast style=\(String(describing: style), privacy: .public) text=\(text, privacy: .public)")
+    }
+
+    /// Another app or Helm window took the keyboard: the actions list closes, or it would float over that app.
+    func windowDidResignKey(_ notification: Notification) {
+        guard notification.object as? NSWindow === actionPanel, actionPanel.isVisible else { return }
+        dismissActionPanel()
     }
 
     func windowWillClose(_ notification: Notification) {
