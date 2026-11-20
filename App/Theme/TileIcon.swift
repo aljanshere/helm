@@ -6,7 +6,12 @@ import SwiftUI
 enum TileIcon {
     private static let size = NSSize(width: Tokens.rowIconSize, height: Tokens.rowIconSize)
     private static let radius: CGFloat = 6
-    private static let glyphBox: CGFloat = 14
+    /// Measured on the symbol image, which pads the glyph by about 3 points, so only a glyph wider than about
+    /// 15 points shrinks.
+    private static let glyphBox: CGFloat = 18
+    /// Palette symbols draw extra layers under a dark appearance (`face.smiling` fills its face), so the white glyph
+    /// always draws in the light appearance.
+    private static let glyphAppearance = NSAppearance(named: .aqua)
     private static var cache: [String: NSImage] = [:]
 
     /// The drawing handler runs at draw time, so the tile follows the appearance of the view that draws it.
@@ -24,11 +29,13 @@ enum TileIcon {
             NSGradient(starting: top, ending: bottom)?
                 .draw(in: NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius), angle: -90)
             if let glyph {
-                // A wide symbol shrinks to the glyph box, so every tile's glyph reads the same size.
+                // A wide symbol shrinks to the glyph box, so it stays inside the tile.
                 let scale = min(1, glyphBox / max(glyph.size.width, glyph.size.height))
                 let drawn = NSSize(width: glyph.size.width * scale, height: glyph.size.height * scale)
                 let origin = NSPoint(x: rect.midX - drawn.width / 2, y: rect.midY - drawn.height / 2)
-                glyph.draw(in: NSRect(origin: origin, size: drawn))
+                (glyphAppearance ?? NSAppearance.currentDrawing()).performAsCurrentDrawingAppearance {
+                    glyph.draw(in: NSRect(origin: origin, size: drawn))
+                }
             }
             return true
         }
