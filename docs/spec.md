@@ -304,6 +304,7 @@ The target backdrop reads 8 darker than `.headerView` over black, 5 darker over 
 | Logo | SF Symbol `helm`, 22 by 22, `textTertiary` |
 | Search field | Height 32, Inter 18 at weight 350, letter spacing −0.1, line height 32 |
 | Placeholder | "Search for apps or commands…" in `textPlaceholder`; when the selected item has arguments, the item's title |
+| Caret | `textPrimary` in every panel field, not the system accent color |
 | Back button | Pushed screens only, 22 by 22 `chevron.left`, `textSecondary`, tooltip "Esc to go back, ⌘Esc to go to root search" |
 | Loading bar | 1-point line at the header bottom, a moving gradient, 1.5 s per cycle |
 | List padding | 8 on every side |
