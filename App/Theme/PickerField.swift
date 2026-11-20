@@ -15,6 +15,11 @@ struct PickerField<Value: Hashable>: NSViewRepresentable {
         return button
     }
 
+    /// As wide as its title, so the form's value column ends with it instead of stretching it.
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView button: PickerButton, context: Context) -> CGSize? {
+        button.fittingSize
+    }
+
     func updateNSView(_ button: PickerButton, context: Context) {
         button.selected = options.firstIndex { $0.value == selection }.map(String.init) ?? ""
         button.onPick = { value in

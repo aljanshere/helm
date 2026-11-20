@@ -21,16 +21,16 @@ final class PickerButton: NSView {
     init(identifier: String) {
         super.init(frame: .zero)
         wantsLayer = true
-        layer?.cornerRadius = Tokens.fieldRadius
+        layer?.cornerRadius = 10
         layer?.cornerCurve = .continuous
         icon.contentTintColor = Tokens.textSecondary
         chevron.contentTintColor = Tokens.textSecondary
-        chevron.imageScaling = .scaleProportionallyDown
-        // Measured on the target trigger: 13 to the icon, 9.5 from the icon to the text, 12 from the text to a 10 by 6
-        // chevron, and 11 after it, so "All Types" makes it 125 wide [V helm-vm2].
+        // Measured on the target trigger: the icon's glyph 13 from the left, the text 9.5 after it, a 10 by 6 chevron
+        // glyph 12 after the text and 11 from the right, so "All Types" makes it 125 wide [V helm-vm2]. The symbol
+        // images pad their glyphs, so the gaps here are between images.
         let stack = NSStackView(views: [icon, title, chevron])
-        stack.spacing = 7
-        stack.setCustomSpacing(10, after: title)
+        stack.spacing = 6
+        stack.setCustomSpacing(8, after: title)
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
         // The header's search field gives way to the trigger, never the other way round.
@@ -39,12 +39,8 @@ final class PickerButton: NSView {
         }
         NSLayoutConstraint.activate([
             heightAnchor.constraint(equalToConstant: 32),
-            icon.widthAnchor.constraint(equalToConstant: 14),
-            icon.heightAnchor.constraint(equalToConstant: 14),
-            chevron.widthAnchor.constraint(equalToConstant: 10),
-            chevron.heightAnchor.constraint(equalToConstant: 6),
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 13),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -11),
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 11),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -9),
             stack.centerYAnchor.constraint(equalTo: centerYAnchor)
         ])
         setAccessibilityElement(true)
@@ -117,7 +113,7 @@ final class PickerButton: NSView {
 
     private func showOpen(_ open: Bool) {
         chevron.image = NSImage(systemSymbolName: open ? "chevron.up" : "chevron.down", accessibilityDescription: nil)?
-            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 9, weight: .bold))
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 12, weight: .bold))
         effectiveAppearance.performAsCurrentDrawingAppearance {
             layer?.backgroundColor = (open ? Tokens.selection5 : .clear).cgColor
         }
@@ -135,10 +131,10 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
     private static let rowHeight: CGFloat = 36
     private static let inset: CGFloat = 8
     private static let groupGap: CGFloat = 17
-    /// Over the launcher's surface material, so the panel reads #373636 in dark mode and #F8F7F7 in light [V helm-vm2].
+    /// Over the launcher's surface material, which reads #1E1D1D and #F5F5F5 here, so the panel reads #373636 in dark
+    /// mode and #F8F7F7 in light as the target does [V helm-vm2].
     private static let tint = NSColor(name: nil) { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor.black.withAlphaComponent(0.1) : .clear
+        NSColor.white.withAlphaComponent(appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? 0.11 : 0.3)
     }
     /// A 1-point inner edge in dark mode only; in light mode the window's shadow draws the only edge.
     private static let edge = NSColor(name: nil) { appearance in
