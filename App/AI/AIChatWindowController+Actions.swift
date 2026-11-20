@@ -84,14 +84,31 @@ extension AIChatWindowController {
         )
         window.addChildWindow(actionPanel, ordered: .above)
         actionPanel.makeKeyAndOrderFront(nil)
+        // A click in the chat window leaves the list key, so it would stay up. Like the model picker, a click outside
+        // only closes the list, so a second click on ⌘ or + toggles it.
+        actionPanelClickMonitor = NSEvent.addLocalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        ) { [unowned self] event in
+            guard event.window !== actionPanel else { return event }
+            closeActionPanel()
+            return nil
+        }
         log.notice("ai.actions.shown")
     }
 
     func closeActionPanel() {
         guard actionPanel.isVisible else { return }
+        dismissActionPanel()
+        window?.makeKeyAndOrderFront(nil)
+    }
+
+    /// Hides the list without taking key back, so another app or window that took the keyboard keeps it.
+    func dismissActionPanel() {
+        if let actionPanelClickMonitor { NSEvent.removeMonitor(actionPanelClickMonitor) }
+        actionPanelClickMonitor = nil
         window?.removeChildWindow(actionPanel)
         actionPanel.orderOut(nil)
-        window?.makeKeyAndOrderFront(nil)
+        log.notice("ai.actions.closed")
     }
 
     func run(_ command: AIChatAction, on chat: ChatID?) {
