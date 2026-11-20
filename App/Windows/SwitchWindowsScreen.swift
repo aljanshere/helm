@@ -85,6 +85,7 @@ extension PanelController {
         let screen = SwitchWindowsScreen(
             title: "Switch Windows", icon: SwitchWindowsCommand.icon, sectionTitle: "Windows", sortsByTitle: false
         )
+        screen.results.onSelectionChange = { [unowned self] in selectionChanged() }
         screen.reload()
         return screen
     }
