@@ -32,6 +32,16 @@ struct SettingsPageTests {
         #expect(SettingsPage(page.id) == page)
     }
 
+    @Test(arguments: SettingsPage.allCases)
+    func eachPageCommandShowsItsSidebarTile(page: SettingsPage) {
+        let command = SettingsPage.table.first { $0.id == page.id }
+        #expect(command?.icon == page.icon)
+        guard case .tile = page.icon else {
+            Issue.record("\(page) has no tile")
+            return
+        }
+    }
+
     @Test func idsAreUniqueAndOutsideIdsMatchNoPage() {
         #expect(CommandRegistry(tables: [SettingsPage.table]).commands.count == SettingsPage.allCases.count + 1)
         #expect(SettingsPage(SettingsPage.openID) == nil)

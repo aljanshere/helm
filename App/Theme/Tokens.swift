@@ -17,6 +17,11 @@ enum Tokens {
     static let red = appearanceColor(dark: 0xFF6363, light: 0xB12424)
     // [U] The warning yellow is not measured live.
     static let yellow = appearanceColor(dark: 0xFFC531, light: 0x9A6700)
+    /// Tile fills, the bottom of the tile's gradient; white glyphs stay readable on each in both appearances.
+    static let tileGray = appearanceColor(dark: 0x3A3A3C, light: 0x8E8E93)
+    static let tilePink = appearanceColor(dark: 0xE5384F, light: 0xE5384F)
+    static let tileBlue = appearanceColor(dark: 0x0A84FF, light: 0x007AFF)
+    static let tileOrange = appearanceColor(dark: 0xFF9F0A, light: 0xF28C00)
 
     static let windowRadius: CGFloat = 26
     static let headerHeight: CGFloat = 64

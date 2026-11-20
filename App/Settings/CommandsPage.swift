@@ -16,6 +16,7 @@ struct CommandsPage: View {
     let orderFallbacks: ([ItemID]) -> [ItemID: ItemPreferences]
     @State var preferences: [ItemID: ItemPreferences]
     @State private var filter = ""
+    @Environment(\.colorScheme) private var colorScheme
 
     private var rows: [Row] {
         let text = filter.trimmingCharacters(in: .whitespaces)
@@ -34,7 +35,7 @@ struct CommandsPage: View {
             Table(rows) {
                 TableColumn("Name") { row in
                     HStack(spacing: 8) {
-                        Image(nsImage: icon(for: row.item))
+                        Image(nsImage: row.item.icon.image(in: colorScheme))
                             .resizable()
                             .frame(width: 18, height: 18)
                         Text(row.item.title)
@@ -107,14 +108,6 @@ struct CommandsPage: View {
         Binding(get: { preferences[item]?.fallbackOrder != nil }, set: { isOn in
             preferences = setFallback(isOn, item)
         })
-    }
-
-    private func icon(for item: RootItem) -> NSImage {
-        switch item.icon {
-        case .file(let url): NSWorkspace.shared.icon(forFile: url.path)
-        case .symbol(let name): NSImage(systemSymbolName: name, accessibilityDescription: nil) ?? NSImage()
-        case .tile(let symbol, let color): TileIcon.image(symbol: symbol, color: color)
-        }
     }
 }
 
