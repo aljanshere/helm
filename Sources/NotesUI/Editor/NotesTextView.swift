@@ -216,10 +216,10 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
 
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
-        guard let placeholder, let caret = caretFrame() else { return }
+        drawEmptyLastItemMarker()
+        guard let placeholder, let origin = caretLineOrigin() else { return }
         var attributes = typingAttributes
         attributes[.foregroundColor] = NSColor(Theme.secondary)
-        let origin = NSPoint(x: caret.minX + textContainerOrigin.x, y: caret.minY + textContainerOrigin.y)
         (placeholder as NSString).draw(at: origin, withAttributes: attributes)
     }
 
@@ -242,20 +242,20 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
         return end
     }
 
-    private func caretFrame() -> NSRect? {
+    func caretLineOrigin() -> NSPoint? {
         guard let textLayoutManager, let contentStorage = textLayoutManager.textContentManager,
               let location = contentStorage.location(
                   contentStorage.documentRange.location, offsetBy: selectedRange().location
               )
         else { return nil }
-        var frame: NSRect?
+        var origin: NSPoint?
         textLayoutManager.enumerateTextSegments(
             in: NSTextRange(location: location), type: .standard, options: .rangeNotRequired
         ) { _, segment, _, _ in
-            frame = segment
+            origin = NSPoint(x: segment.minX + textContainerOrigin.x, y: segment.minY + textContainerOrigin.y)
             return false
         }
-        return frame
+        return origin
     }
 
     func typingAttributes(for block: BlockAttr) -> [NSAttributedString.Key: Any] {

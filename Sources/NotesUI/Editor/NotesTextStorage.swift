@@ -10,15 +10,17 @@ final class NotesTextStorage: NSTextStorage {
     /// Span edited since `takeEditedRange()`, as its start and its distance from the end: later edits elsewhere
     /// shift neither, so the union of several edits stays exact.
     private var pendingEdit: (start: Int, tail: Int)?
-    private var numbers: [Int: Int]?
+    private var counts: (numbers: [Int: Int], open: [Int])?
 
-    /// `BlockLayoutFragment.orderedNumbers` of the current text, recomputed only after an edit.
-    var orderedNumbers: [Int: Int] {
-        if let numbers { return numbers }
-        let computed = BlockLayoutFragment.orderedNumbers(in: self)
-        numbers = computed
+    /// `BlockLayoutFragment.orderedCounts` of the current text, recomputed only after an edit.
+    var orderedCounts: (numbers: [Int: Int], open: [Int]) {
+        if let counts { return counts }
+        let computed = BlockLayoutFragment.orderedCounts(in: self)
+        counts = computed
         return computed
     }
+
+    var orderedNumbers: [Int: Int] { orderedCounts.numbers }
 
     override var string: String { backing.string }
 
@@ -41,7 +43,7 @@ final class NotesTextStorage: NSTextStorage {
     }
 
     override func processEditing() {
-        numbers = nil
+        counts = nil
         if !isRestyling {
             unstyled = editedRange
             pendingEdit = (

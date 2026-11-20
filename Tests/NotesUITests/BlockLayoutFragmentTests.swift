@@ -28,6 +28,14 @@ struct BlockLayoutFragmentTests {
         #expect(Bridge.toMarkdown(text) == "1. a\n2. b\n\nx\n\n1. c")
     }
 
+    /// An ordered item added at the end continues the count its indent has reached there.
+    @Test(arguments: [
+        ("1. a\n2. b", [2]), ("1. a\n   1. x\n   2. y", [1, 2]), ("1. a\n- b", [0]), ("1. a\n\npara", []), ("", [])
+    ])
+    func orderedCountsOpenAtTheEnd(_ markdown: String, _ open: [Int]) {
+        #expect(BlockLayoutFragment.orderedCounts(in: Bridge.fromMarkdown(markdown, zoom: 1)).open == open)
+    }
+
     @Test func orderedNumbersOfLongListInOnePass() {
         let text = Bridge.fromMarkdown((1...2_000).map { "\($0). item" }.joined(separator: "\n"), zoom: 1)
         var numbers: [Int: Int] = [:]
@@ -113,6 +121,39 @@ struct BlockLayoutFragmentTests {
         withKnownIssue { #expect(lineTop(view, at: caret) == empty) }
     }
 
+    /// The empty last item has no character, so no fragment: its marker shows at once, where its first character's
+    /// fragment draws it, and only it goes with Backspace. Left of the caret's text one shape shows per line: the
+    /// item's marker, and the line above's marker or text.
+    @Test(arguments: [
+        ("", "- "), ("", "* "), ("", "1. "), ("", "[ ] "), ("- a", "\n"), ("1. a", "\n"), ("- [x] a", "\n"),
+        ("- a", "\n\t"), ("a", "\n- ")
+    ], [1, 1.25, 1.5, 2])
+    func emptyLastItemShowsItsMarker(_ edit: (markdown: String, keys: String), _ zoom: Double) throws {
+        let (markdown, keys) = edit
+        let shapes = markdown.isEmpty ? 1 : 2
+        let view = editor(markdown, zoom: zoom)
+        view.setSelectedRange(NSRange(location: view.textStorage!.length, length: 0))
+        for key in keys {
+            switch key {
+            case "\n": view.insertNewline(nil)
+            case "\t": view.insertTab(nil)
+            default: view.insertText(String(key), replacementRange: NSRange(location: NSNotFound, length: 0))
+            }
+        }
+        let gutter = try view.textContainerOrigin.x + #require(caretX(view))
+        let shown = markerRects(view, leftOf: gutter)
+        #expect(shown.count == shapes)
+        try #require(shown.count == shapes)
+        view.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
+        #expect(markerRects(view, leftOf: gutter) == shown)
+        view.deleteBackward(nil)
+        view.deleteBackward(nil)
+        let after = markerRects(view, leftOf: gutter)
+        // An emptied note draws its placeholder instead.
+        #expect(Array(after.prefix(shapes - 1)) == shown.dropLast())
+        #expect(!after.contains(shown[shapes - 1]))
+    }
+
     /// A code block's padding sits on its outer paragraphs, inside their fragments, and follows the block's edges.
     @Test func codeBlockPaddingOnOuterParagraphs() throws {
         let view = editor("x\n```\na\nb\n```\nafter")
@@ -152,6 +193,44 @@ struct BlockLayoutFragmentTests {
             return line == nil
         }
         return top
+    }
+
+    private func caretX(_ view: NotesTextView) -> CGFloat? {
+        let content = view.textLayoutManager!.textContentManager!
+        guard let location = content.location(content.documentRange.location, offsetBy: view.selectedRange().location)
+        else { return nil }
+        var caretX: CGFloat?
+        view.textLayoutManager!.enumerateTextSegments(
+            in: NSTextRange(location: location), type: .standard, options: .rangeNotRequired
+        ) { _, segment, _, _ in
+            caretX = segment.minX
+            return false
+        }
+        return caretX
+    }
+
+    /// Bounds of each run of rows with drawn pixels left of `maxX`, top to bottom, in view points.
+    private func markerRects(_ view: NotesTextView, leftOf maxX: CGFloat) -> [CGRect] {
+        view.textLayoutManager!.textViewportLayoutController.layoutViewport()
+        let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+        view.cacheDisplay(in: view.bounds, to: rep)
+        let scale = CGFloat(rep.pixelsWide) / view.bounds.width
+        var rects: [CGRect] = []
+        var current: CGRect?
+        for row in 0..<rep.pixelsHigh {
+            let drawn = (0..<Int(maxX * scale)).filter { (rep.colorAt(x: $0, y: row)?.alphaComponent ?? 0) > 0.1 }
+            guard let first = drawn.first, let last = drawn.last else {
+                if let rect = current { rects.append(rect) }
+                current = nil
+                continue
+            }
+            let line = CGRect(x: first, y: row, width: last - first + 1, height: 1)
+            current = current?.union(line) ?? line
+        }
+        if let rect = current { rects.append(rect) }
+        return rects.map {
+            CGRect(x: $0.minX / scale, y: $0.minY / scale, width: $0.width / scale, height: $0.height / scale)
+        }
     }
 
     private func paragraphStarts(_ text: NSAttributedString) -> [Int] {
