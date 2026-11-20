@@ -60,7 +60,21 @@ final class PickerButton: NSView {
         showOpen(true)
     }
 
+    /// A form's dropdown takes Tab focus; the header filter leaves focus in the search field.
+    var takesKeyboardFocus = false
+
+    override var acceptsFirstResponder: Bool { takesKeyboardFocus }
+    override var canBecomeKeyView: Bool { takesKeyboardFocus }
+
+    /// Space, ↵, and ↓ open it, as they open a pop-up button.
+    override func keyDown(with event: NSEvent) {
+        guard [49, 36, 76, 125].contains(event.keyCode), event.modifierFlags.isDisjoint(with: [.command, .control])
+        else { return super.keyDown(with: event) }
+        toggle()
+    }
+
     override func mouseDown(with event: NSEvent) {
+        if takesKeyboardFocus { window?.makeFirstResponder(self) }
         toggle()
     }
 
