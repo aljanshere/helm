@@ -32,10 +32,10 @@ extension PanelController {
         return true
     }
 
-    /// Tab in root search with a non-empty query.
+    /// Tab in root search opens AI Chat, sending the query when there is one.
     func quickAI() -> Bool {
-        guard let query = quickAIQuery else { return false }
-        openAIChat(sending: query)
+        guard navigation.top == nil else { return false }
+        openAIChat(sending: quickAIQuery)
         return true
     }
 
