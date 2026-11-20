@@ -1,0 +1,77 @@
+import AppKit
+
+extension ResultsTableView {
+    /// The view spans to the panel's right edge, so the knob sits in the list padding beside the rows, from 3 points
+    /// under the search header to 2 above the footer.
+    func setUpChrome() {
+        verticalScroller = ListScroller()
+        hasVerticalScroller = true
+        scrollerStyle = .overlay
+        automaticallyAdjustsContentInsets = false
+        let padding = Tokens.listPadding
+        contentInsets = NSEdgeInsets(top: padding, left: 0, bottom: Tokens.footerHeight + padding, right: padding)
+        scrollerInsets = NSEdgeInsets(top: -8, left: 0, bottom: -9.5, right: -padding)
+        wantsLayer = true
+        layer?.mask = ListFade()
+    }
+}
+
+/// The list's mask: rows fade out as they scroll under the footer pills or up under the search header, so a row
+/// there reads as covered.
+final class ListFade: CAGradientLayer {
+    /// Opacity by distance in points above the list's bottom edge.
+    private static let bottomStops: [(height: CGFloat, alpha: CGFloat)] = [
+        (0, 0.05), (25, 0.15), (40, 0.28), (50, 0.43), (60, 0.65), (70, 1)
+    ]
+    /// Opacity by distance in points below the list's top edge, nearest stop last.
+    private static let topStops: [(height: CGFloat, alpha: CGFloat)] = [
+        (24, 1), (16, 0.9), (8, 0.82), (6, 0.78), (0, 0)
+    ]
+
+    override init() {
+        super.init()
+        // The scroll view's layer is flipped, so unit y 1 is the list's bottom edge.
+        startPoint = CGPoint(x: 0.5, y: 1)
+        endPoint = CGPoint(x: 0.5, y: 0)
+        colors = (Self.bottomStops + Self.topStops).map { NSColor.black.withAlphaComponent($0.alpha).cgColor }
+    }
+
+    override init(layer: Any) { super.init(layer: layer) }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    func fit(_ bounds: CGRect) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        frame = bounds
+        let height = max(bounds.height, 1)
+        locations = Self.bottomStops.map { NSNumber(value: Double($0.height / height)) }
+            + Self.topStops.map { NSNumber(value: Double(1 - $0.height / height)) }
+        CATransaction.commit()
+    }
+}
+
+/// The list's overlay scroller: a thin rounded knob and no track. The scroll view still shows it while the list
+/// scrolls and hides it after.
+final class ListScroller: NSScroller {
+    private static let knobWidth: CGFloat = 6
+    private static let rightInset: CGFloat = 3
+    private static let knobColor = NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? .white.withAlphaComponent(0.4) : .black.withAlphaComponent(0.4)
+    }
+
+    override static var isCompatibleWithOverlayScrollers: Bool { true }
+
+    override func drawKnobSlot(in slotRect: NSRect, highlight flag: Bool) {}
+
+    override func drawKnob() {
+        let knob = rect(for: .knob)
+        let shape = NSRect(
+            x: bounds.maxX - Self.rightInset - Self.knobWidth, y: knob.minY, width: Self.knobWidth, height: knob.height
+        )
+        Self.knobColor.setFill()
+        NSBezierPath(roundedRect: shape, xRadius: Self.knobWidth / 2, yRadius: Self.knobWidth / 2).fill()
+    }
+}
