@@ -55,13 +55,15 @@ enum TileIcon {
 extension HelmCore.IconRef {
     /// The icon for a SwiftUI view in `scheme`. SwiftUI draws an `NSImage` once, so a tile would keep the
     /// appearance it was first drawn in; a new image per scheme makes it follow an appearance change. Root search
-    /// rows load file icons off the main thread instead.
+    /// rows load file icons off the main thread instead. A symbol stays a template image, so SwiftUI tints it for
+    /// the scheme itself; a redrawn copy would lose that and draw black.
     @MainActor func image(in scheme: ColorScheme) -> NSImage {
         let source = switch self {
         case .file(let url): NSWorkspace.shared.icon(forFile: url.path)
         case .symbol(let name): NSImage(systemSymbolName: name, accessibilityDescription: nil) ?? NSImage()
         case .tile(let symbol, let group): TileIcon.image(symbol: symbol, group: group)
         }
+        if case .symbol = self { return source }
         let appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
         return NSImage(size: source.size, flipped: false) { rect in
             (appearance ?? NSAppearance.currentDrawing()).performAsCurrentDrawingAppearance { source.draw(in: rect) }
