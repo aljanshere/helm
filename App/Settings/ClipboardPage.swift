@@ -13,12 +13,12 @@ struct ClipboardPage: View {
 
     var body: some View {
         Form {
-            Picker("Keep History For", selection: $retentionDays) {
-                ForEach(ClipboardRetention.choices, id: \.self) { days in
-                    Text(ClipboardRetention.title(days: days)).tag(days)
-                }
+            LabeledContent("Keep History For") {
+                PickerField(
+                    options: ClipboardRetention.choices.map { ($0, ClipboardRetention.title(days: $0)) },
+                    selection: $retentionDays, identifier: "helm.settings.clipboard.retention"
+                )
             }
-            .accessibilityIdentifier("helm.settings.clipboard.retention")
             Toggle("Skip Copies That Look Like Secrets", isOn: $skipSecrets)
                 .accessibilityIdentifier("helm.settings.clipboard.skipSecrets")
             Section("Ignored Applications") {
