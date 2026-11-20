@@ -4,7 +4,7 @@ import HelmCore
 import SwiftUI
 
 enum OnboardingStep: Int, CaseIterable {
-    case welcome, hotkey, permissions, clipboard, snippets, windows, aiChat, notes, done
+    case welcome, permissions, hotkey, clipboard, snippets, windows, aiChat, notes, done
 }
 
 /// One feature screen of the tour: what it does, and what to type in the launcher to try it.
