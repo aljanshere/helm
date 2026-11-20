@@ -22,7 +22,7 @@ enum Tokens {
     static let tileBlue = appearanceColor(dark: 0x0A84FF, light: 0x007AFF)
     static let tileOrange = appearanceColor(dark: 0xE07800, light: 0xD47500)
     static let tileYellow = appearanceColor(dark: 0xBF8700, light: 0xB88200)
-    static let tileGreen = appearanceColor(dark: 0x30B24E, light: 0x28A745)
+    static let tileGreen = appearanceColor(dark: 0x28A745, light: 0x28A745)
     static let tileIndigo = appearanceColor(dark: 0x5E5CE6, light: 0x5856D6)
     static let tilePurple = appearanceColor(dark: 0xAF52DE, light: 0xA347D1)
 
