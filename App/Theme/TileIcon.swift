@@ -6,6 +6,7 @@ import SwiftUI
 enum TileIcon {
     private static let size = NSSize(width: Tokens.rowIconSize, height: Tokens.rowIconSize)
     private static let radius: CGFloat = 6
+    private static let glyphBox: CGFloat = 14
     private static var cache: [String: NSImage] = [:]
 
     /// The drawing handler runs at draw time, so the tile follows the appearance of the view that draws it.
@@ -23,8 +24,11 @@ enum TileIcon {
             NSGradient(starting: top, ending: bottom)?
                 .draw(in: NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius), angle: -90)
             if let glyph {
-                let origin = NSPoint(x: rect.midX - glyph.size.width / 2, y: rect.midY - glyph.size.height / 2)
-                glyph.draw(in: NSRect(origin: origin, size: glyph.size))
+                // A wide symbol shrinks to the glyph box, so every tile's glyph reads the same size.
+                let scale = min(1, glyphBox / max(glyph.size.width, glyph.size.height))
+                let drawn = NSSize(width: glyph.size.width * scale, height: glyph.size.height * scale)
+                let origin = NSPoint(x: rect.midX - drawn.width / 2, y: rect.midY - drawn.height / 2)
+                glyph.draw(in: NSRect(origin: origin, size: drawn))
             }
             return true
         }
