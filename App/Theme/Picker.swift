@@ -14,7 +14,8 @@ final class PickerButton: NSView {
     private let icon = SymbolImageView()
     private let title = NSTextField(labelWithString: "")
     private let chevron = SymbolImageView()
-    private let popover = PickerWindow()
+    /// Made on first open, so a screen with a dropdown opens without building a window.
+    private var popover: PickerWindow?
 
     init(identifier: String) {
         super.init(frame: .zero)
@@ -42,18 +43,20 @@ final class PickerButton: NSView {
         setAccessibilityElement(true)
         setAccessibilityRole(.popUpButton)
         setAccessibilityIdentifier(identifier)
-        popover.onClose = { [weak self] in self?.showOpen(false) }
         showOpen(false)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    var isOpen: Bool { popover.isVisible }
+    var isOpen: Bool { popover?.isVisible == true }
 
     func toggle() {
-        guard !isOpen else { return popover.close(returningKey: true) }
+        if let popover, popover.isVisible { return popover.close(returningKey: true) }
         guard window != nil else { return }
+        let popover = popover ?? PickerWindow()
+        popover.onClose = { [weak self] in self?.showOpen(false) }
+        self.popover = popover
         popover.show(PickerModel(options: options, selected: selected), below: self) { [weak self] value in
             guard let self else { return }
             selected = value
@@ -146,6 +149,8 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
         backgroundColor = .clear
         hasShadow = true
         canHide = false
+        // helmctl tells the launcher panel apart from its child windows by title.
+        title = "Picker"
         contentView = makeContent()
     }
 
