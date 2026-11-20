@@ -296,6 +296,8 @@ private final class FooterTooltip {
             contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered, defer: true
         )
+        // Above the launcher's level, as a tooltip, so nothing that looks for the launcher window takes it instead.
+        window.level = .popUpMenu
         window.isOpaque = false
         window.backgroundColor = .clear
         window.hasShadow = true
