@@ -4,7 +4,8 @@
 # and the session it resumed to claude-stub.log in the guest root, one folder above this script's bin. A call without
 # --resume starts a new session id. CLAUDE_STUB_EXIT=<n> makes it print an error to stderr and exit n instead.
 # CLAUDE_STUB_DELTAS=<n> sends a long turn instead: n thinking deltas, n text deltas, a tool call, a subagent line,
-# then n more text deltas, CLAUDE_STUB_DELAY_MS (default 50) apart.
+# then n more text deltas, CLAUDE_STUB_DELAY_MS (default 50) apart. CLAUDE_STUB_TOOLS=<n> makes the short turn call n
+# tools in a row (Bash, Read, Grep, ...).
 set -euo pipefail
 log=$(cd "$(dirname "$0")/.." && pwd)/claude-stub.log
 session=""
@@ -48,7 +49,11 @@ if [ -n "${CLAUDE_STUB_DELTAS:-}" ]; then
   exit 0
 fi
 delta "Looking at the folder. "
-line "{\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_stub\",\"name\":\"Bash\",\"input\":{\"command\":\"ls\"}}]},\"session_id\":\"$session\",\"parent_tool_use_id\":null}"
-line "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_stub\",\"content\":\"notes.txt\"}]},\"session_id\":\"$session\",\"parent_tool_use_id\":null}"
+tools=(Bash Read Grep)
+for i in $(seq "${CLAUDE_STUB_TOOLS:-1}"); do
+  name=${tools[$(( (i - 1) % 3 ))]}
+  line "{\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_stub$i\",\"name\":\"$name\",\"input\":{\"command\":\"ls\"}}]},\"session_id\":\"$session\",\"parent_tool_use_id\":null}"
+  line "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_stub$i\",\"content\":\"notes.txt\"}]},\"session_id\":\"$session\",\"parent_tool_use_id\":null}"
+done
 delta "Claude stub reply."
 line "{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"result\":\"Claude stub reply.\",\"session_id\":\"$session\"}"

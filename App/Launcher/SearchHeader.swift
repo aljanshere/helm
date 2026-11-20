@@ -25,6 +25,11 @@ final class SearchHeader: NSView, NSTextFieldDelegate {
     private let logo = SymbolImageView()
     private let backButton = NSButton()
     private lazy var quickAIHintWidth = quickAIHint.fittingSize.width + Tokens.headerGap
+    let favorites = HeaderFavorites()
+    /// The compact search bar shows the favorites in place of the Quick AI hint.
+    var showsFavorites = false {
+        didSet { if showsFavorites != oldValue { updateQuickAIHint() } }
+    }
     private var placeholder = rootPlaceholder
     private lazy var fillsHeader = field.trailingAnchor.constraint(
         equalTo: trailingAnchor, constant: -Tokens.headerPadding
@@ -66,7 +71,7 @@ final class SearchHeader: NSView, NSTextFieldDelegate {
         backButton.setAccessibilityIdentifier("helm.back")
         backButton.isHidden = true
 
-        for view in [logo, backButton, field, arguments, quickAIHint] as [NSView] {
+        for view in [logo, backButton, field, arguments, quickAIHint, favorites] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
@@ -128,19 +133,32 @@ final class SearchHeader: NSView, NSTextFieldDelegate {
         quickAIHint.setAccessibilityRole(.staticText)
         quickAIHint.setAccessibilityLabel("Quick AI ⇥")
         quickAIHint.setAccessibilityIdentifier("helm.quickAI")
+        favorites.isHidden = true
         NSLayoutConstraint.activate([
             quickAIHint.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Tokens.headerPadding),
-            quickAIHint.centerYAnchor.constraint(equalTo: centerYAnchor)
+            quickAIHint.centerYAnchor.constraint(equalTo: centerYAnchor),
+            favorites.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -HeaderFavorites.trailingInset),
+            favorites.centerYAnchor.constraint(equalTo: centerYAnchor)
         ])
     }
 
     /// Tab opens Quick AI in root search, unless argument fields take it. The search field stops short of the hint,
     /// so a long query never runs under it.
     private func updateQuickAIHint() {
-        quickAIHint.isHidden = !backButton.isHidden || !arguments.visibleFields.isEmpty
-        let hintWidth = quickAIHint.isHidden ? 0 : quickAIHintWidth
+        let atRoot = backButton.isHidden && arguments.visibleFields.isEmpty
+        favorites.isHidden = !atRoot || !showsFavorites
+        quickAIHint.isHidden = !atRoot || showsFavorites
+        let hintWidth = if !favorites.isHidden {
+            favorites.fittingSize.width + HeaderFavorites.trailingInset - Tokens.headerPadding + Tokens.headerGap
+        } else {
+            quickAIHint.isHidden ? 0 : quickAIHintWidth
+        }
         let constant = -Tokens.headerPadding - hintWidth
         if fillsHeader.constant != constant { fillsHeader.constant = constant }
+    }
+
+    func setFavorites(_ items: [RootItem]) {
+        if favorites.show(items) { updateQuickAIHint() }
     }
 
     /// With arguments, the search field shrinks to its text so the fields follow it, and its placeholder becomes the

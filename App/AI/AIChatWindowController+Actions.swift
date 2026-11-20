@@ -5,6 +5,8 @@ import HelmCore
 /// on ⌘N through the main menu.
 enum AIChatAction: String, CaseIterable {
     case changeModel, chatSettings, openAISettings, archive, stopReply, delete
+    /// Quick AI's own: the window has New Chat in its toolbar, and copies with ⌘C from the transcript.
+    case newChat, openInWindow, copyReply
 
     var keys: KeyCombo? {
         let text: String? = switch self {
@@ -13,6 +15,9 @@ enum AIChatAction: String, CaseIterable {
         case .openAISettings: "opt+cmd+,"
         case .stopReply: "cmd+."
         case .delete: "ctrl+x"
+        case .newChat: "cmd+n"
+        case .openInWindow: "cmd+o"
+        case .copyReply: "shift+cmd+c"
         case .archive: nil
         }
         return text.flatMap(KeyCombo.init)
@@ -26,6 +31,9 @@ enum AIChatAction: String, CaseIterable {
         case .archive: isArchived ? "Unarchive Chat" : "Archive Chat"
         case .stopReply: "Stop Reply"
         case .delete: "Delete Chat"
+        case .newChat: "New Chat"
+        case .openInWindow: "Open in AI Chat"
+        case .copyReply: "Copy Last Reply"
         }
         return Action(id: rawValue, title: title, shortcut: keys, style: self == .delete ? .destructive : .regular)
     }
@@ -43,6 +51,53 @@ extension AIChatWindowController {
         ].filter { !$0.isEmpty }.map { actions in
             ActionSection(title: nil, actions: actions.map { $0.action(isArchived: isArchived) })
         }
+    }
+
+    /// Quick AI lists models in place of the picker, because a popover would take the keyboard and hide the launcher.
+    /// Archive and Delete stay in the window, where the chat list shows what they change.
+    var quickAIActionSections: [ActionSection] {
+        let hasReply = messages.contains { $0.role == .assistant }
+        let first: [AIChatAction] = [.newChat, .openInWindow] + (hasReply ? [.copyReply] : [])
+        let streams = active?.chat == selected && selected != nil
+        let second: [AIChatAction] = (streams ? [.stopReply] : []) + [.openAISettings]
+        let models = Action(
+            id: AIChatAction.changeModel.rawValue, title: "Change Model…", shortcut: AIChatAction.changeModel.keys,
+            kind: .submenu(modelSections)
+        )
+        return [
+            ActionSection(title: nil, actions: [models] + first.map { $0.action(isArchived: false) }),
+            ActionSection(title: nil, actions: second.map { $0.action(isArchived: false) })
+        ]
+    }
+
+    /// Every configured model under its provider's name; an action's id is the choice it picks.
+    var modelSections: [ActionSection] {
+        providers.map { provider in
+            ActionSection(title: provider.name, actions: provider.models.map { model in
+                let choice = AIModelChoice(providerID: provider.id, model: model)
+                return Action(
+                    id: Self.modelActionPrefix + provider.id + "/" + model,
+                    title: ModelPickerController.title(of: choice, in: providers),
+                    icon: choice == currentChoice ? .symbol("checkmark") : nil
+                )
+            })
+        }.filter { !$0.actions.isEmpty }
+    }
+
+    static let modelActionPrefix = "model:"
+
+    /// Runs a Quick AI action or model row; false when `id` is neither.
+    func runQuickAI(_ id: String) -> Bool {
+        if id.hasPrefix(Self.modelActionPrefix) {
+            let choice = AIModelChoice.all(providers).first {
+                Self.modelActionPrefix + $0.providerID + "/" + $0.model == id
+            }
+            if let choice { pick(choice) }
+            return choice != nil
+        }
+        guard let command = AIChatAction(rawValue: id) else { return false }
+        run(command, on: selected)
+        return true
     }
 
     func runShortcut(_ keys: KeyCombo) -> Bool {
@@ -123,7 +178,21 @@ extension AIChatWindowController {
         case .stopReply: stopReply()
         case .archive: if let chat { toggleArchive(chat) }
         case .delete: if let chat { confirmDelete(chat) }
+        case .newChat, .openInWindow, .copyReply: runQuickAI(command, on: chat)
         }
+    }
+
+    private func runQuickAI(_ command: AIChatAction, on chat: ChatID?) {
+        if command == .newChat { return newChat(nil) }
+        if command == .openInWindow {
+            let request = AIChatRequest(query: nil, keyDown: nil, chat: chat)
+            NSApp.sendAction(#selector(AppDelegate.openAIChat(_:)), to: nil, from: request)
+            return
+        }
+        guard let reply = messages.last(where: { $0.role == .assistant }) else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(reply.text, forType: .string)
+        showToast("Copied Reply", style: .success)
     }
 
     private func confirmDelete(_ chat: ChatID) {
@@ -183,7 +252,7 @@ extension AIChatWindowController {
     /// The window grows, within its screen, so the chat keeps `chatMinWidth` beside the pane.
     private func showChatSettings() {
         guard let window, let item = split.splitViewItems.last, item.isCollapsed else { return }
-        let others = split.splitViewItems.dropLast().filter { !$0.isCollapsed && $0.viewController !== chatPane }
+        let others = split.splitViewItems.dropLast().filter { !$0.isCollapsed && $0.viewController !== windowPane }
         let needed = others.reduce(Self.chatMinWidth + item.minimumThickness) {
             $0 + $1.viewController.view.frame.width
         }

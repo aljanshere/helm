@@ -33,5 +33,6 @@ extension PanelController {
             if let shortcut = ShortcutTable.shortcut(for: footer.primaryKeys) { _ = handle(shortcut) }
         }
         footer.onActions = { [unowned self] in _ = handle(.toggleActionPanel) }
+        header.favorites.onRun = { [unowned self] item in _ = run(ShortcutTable.keys(for: .primaryAction), on: item) }
     }
 }

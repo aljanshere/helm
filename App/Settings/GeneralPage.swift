@@ -15,9 +15,13 @@ struct GeneralPage: View {
     let setHotkey: (KeyCombo?) -> String?
     let setShowMenuBarIcon: (Bool) -> Void
     let setPopToRootTimeout: (Int) -> Void
+    let setWindowMode: (WindowMode) -> Void
+    let setShowFavoritesInCompactMode: (Bool) -> Void
     @State var hotkey: KeyCombo?
     @State var showMenuBarIcon: Bool
     @State var popToRootTimeout: Int
+    @State var windowMode: WindowMode
+    @State var showFavoritesInCompactMode: Bool
     @State private var launchAtLogin = false
     @State private var refusal: String?
 
@@ -56,12 +60,22 @@ struct GeneralPage: View {
                 }
             }
             .accessibilityIdentifier("helm.settings.popToRootTimeout")
+            Picker("Window Mode", selection: $windowMode) {
+                Text("Default").tag(WindowMode.default)
+                Text("Compact").tag(WindowMode.compact)
+            }
+            .accessibilityIdentifier("helm.settings.windowMode")
+            Toggle("Show Favorites in Compact Mode", isOn: $showFavoritesInCompactMode)
+                .disabled(windowMode != .compact)
+                .accessibilityIdentifier("helm.settings.showFavoritesInCompactMode")
         }
         .formStyle(.grouped)
         .onAppear { launchAtLogin = SMAppService.mainApp.status == .enabled }
         .onChange(of: launchAtLogin) { _, isOn in setLaunchAtLogin(isOn) }
         .onChange(of: showMenuBarIcon) { _, isOn in setShowMenuBarIcon(isOn) }
         .onChange(of: popToRootTimeout) { _, seconds in setPopToRootTimeout(seconds) }
+        .onChange(of: windowMode) { _, mode in setWindowMode(mode) }
+        .onChange(of: showFavoritesInCompactMode) { _, isOn in setShowFavoritesInCompactMode(isOn) }
     }
 
     /// Returns false when the keys were refused, and shows why under the recorder.
