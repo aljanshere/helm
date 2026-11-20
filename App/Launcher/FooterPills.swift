@@ -1,11 +1,12 @@
 import AppKit
 import HelmCore
-import os
+import NotesUI
 
 final class FooterPills: NSView {
     private let title = NSTextField(labelWithString: "")
     private let primaryCaps = NSStackView(views: Keycap.caps(for: ShortcutTable.keys(for: .primaryAction)))
     private let primaryButton: PillButton
+    private let actionsButton: PillButton
 
     init() {
         // A long app name in "Paste to <app>" truncates here, so the ↵ keycap stays whole.
@@ -14,7 +15,7 @@ final class FooterPills: NSView {
             labelWithAttributedString: NSAttributedString(string: "Actions", attributes: Tokens.actionText)
         )
         primaryButton = Self.button([title, primaryCaps])
-        let actionsButton = Self.button([actions] + Keycap.caps(for: ShortcutTable.keys(for: .toggleActionPanel)))
+        actionsButton = Self.button([actions] + Keycap.caps(for: ShortcutTable.keys(for: .toggleActionPanel)))
         super.init(frame: .zero)
         title.setAccessibilityIdentifier("helm.footer.primary")
         actions.setAccessibilityIdentifier("helm.footer.actions")
@@ -67,6 +68,11 @@ final class FooterPills: NSView {
         }
     }
 
+    func clearHover() {
+        primaryButton.clearHover()
+        actionsButton.clearHover()
+    }
+
     private static func button(_ views: [NSView]) -> PillButton {
         let stack = NSStackView(views: views)
         stack.spacing = Tokens.buttonTitlePadding
@@ -78,23 +84,64 @@ final class FooterPills: NSView {
     }
 }
 
-/// Half of the footer pill. Being an `NSControl` keeps a press on it from moving the panel.
+/// A button inside a footer pill, 28 high and fully rounded. Being an `NSControl` keeps a press on it from moving the
+/// panel.
 private final class PillButton: NSControl {
+    static let height = Tokens.pillHeight - Tokens.pillPadding * 2
+
     var onClick: () -> Void = {}
-    private var isPressed = false
+    var onHover: (Bool) -> Void = { _ in }
+    private var isPressed = false {
+        didSet { needsDisplay = true }
+    }
+    private(set) var isHovered = false {
+        didSet {
+            guard isHovered != oldValue else { return }
+            needsDisplay = true
+            onHover(isHovered)
+        }
+    }
 
     init(content: NSView) {
         super.init(frame: .zero)
+        wantsLayer = true
+        layer?.cornerRadius = Self.height / 2
         content.translatesAutoresizingMaskIntoConstraints = false
         addSubview(content)
         NSLayoutConstraint.activate([
             content.topAnchor.constraint(equalTo: topAnchor),
             content.bottomAnchor.constraint(equalTo: bottomAnchor),
             content.leadingAnchor.constraint(equalTo: leadingAnchor),
-            content.trailingAnchor.constraint(equalTo: trailingAnchor)
+            content.trailingAnchor.constraint(equalTo: trailingAnchor),
+            heightAnchor.constraint(equalToConstant: Self.height),
+            widthAnchor.constraint(greaterThanOrEqualToConstant: Self.height)
         ])
+        // The panel never activates Helm, so the area has to track while another app is active.
+        addTrackingArea(NSTrackingArea(
+            rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self
+        ))
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
+    }
+
+    override var wantsUpdateLayer: Bool { true }
+
+    /// The fill switches in one frame, with no fade.
+    override func updateLayer() {
+        layer?.backgroundColor = isPressed ? Tokens.selection10.cgColor : isHovered ? Tokens.selection5.cgColor : nil
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        isHovered = true
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        isHovered = false
+    }
+
+    /// A panel that hides under the pointer gets no exit event, so it clears the hover itself.
+    func clearHover() {
+        isHovered = false
     }
 
     /// A control with no cell lists no children, which would hide labels such as `helm.footer.actions`.
@@ -174,25 +221,35 @@ final class ScreenPill: NSView {
     }
 }
 
+/// The round pill at the root's bottom left. Its button opens the About menu and names it in a tooltip.
 final class AboutPill: NSView {
-    private let aboutMenu = AboutMenu.make()
-    private let log = Logger(subsystem: "com.aljan.helm", category: "panel")
+    var onClick: () -> Void = {}
+    private let button: PillButton
+    private let tooltip = FooterTooltip(title: "About Menu", keys: ShortcutTable.keys(for: .toggleAboutMenu))
 
     init() {
+        let icon = NSImageView(
+            image: NSImage(systemSymbolName: "helm", accessibilityDescription: nil) ?? NSImage()
+        )
+        icon.contentTintColor = Tokens.textSecondary
+        icon.imageAlignment = .alignCenter
+        button = PillButton(content: icon)
         super.init(frame: .zero)
-        let button = NSButton(image: NSImage(systemSymbolName: "helm", accessibilityDescription: "Helm") ?? NSImage(),
-                              target: nil, action: nil)
-        button.target = self
-        button.action = #selector(showMenu)
-        button.isBordered = false
-        button.contentTintColor = Tokens.textSecondary
         button.setAccessibilityIdentifier("helm.footer.about")
+        button.setAccessibilityLabel("About Menu")
+        button.onClick = { [unowned self] in onClick() }
+        button.onHover = { [unowned self] in $0 ? tooltip.show(over: button) : tooltip.hide() }
+        let content = NSStackView(views: [button])
+        content.edgeInsets = NSEdgeInsets(
+            top: 0, left: Tokens.pillPadding, bottom: 0, right: Tokens.pillPadding
+        )
         let glass = NSGlassEffectView()
         glass.cornerRadius = Tokens.pillHeight / 2
-        glass.contentView = button
+        glass.contentView = content
         glass.translatesAutoresizingMaskIntoConstraints = false
         addSubview(glass)
         NSLayoutConstraint.activate([
+            button.widthAnchor.constraint(equalToConstant: PillButton.height),
             glass.topAnchor.constraint(equalTo: topAnchor),
             glass.bottomAnchor.constraint(equalTo: bottomAnchor),
             glass.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -205,13 +262,79 @@ final class AboutPill: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    @objc func showMenu() {
-        // The point is the menu's top-left corner, so the menu opens above the pill.
-        let top = bounds.maxY + Tokens.pillPadding + aboutMenu.size.height
-        let items = aboutMenu.items.filter { !$0.isHidden }.map(\.title).joined(separator: ",")
-        log.notice("about_menu.shown items=\(items, privacy: .public)")
-        let chosen = aboutMenu.popUp(positioning: nil, at: NSPoint(x: 0, y: top), in: self)
-        log.notice("about_menu.closed chosen=\(chosen)")
+    func clearHover() {
+        button.clearHover()
+        tooltip.hide()
+    }
+}
+
+/// A label with keycaps above a footer button, in a window of its own so it can reach past the panel's edge. It shows
+/// 266 ms after the pointer rests on the button and fades in over 117 ms, as measured on the reference.
+@MainActor
+private final class FooterTooltip {
+    private static let delay: TimeInterval = 0.266
+    private static let fadeIn: TimeInterval = 0.117
+    private static let gap: CGFloat = 2
+
+    private let window: NSPanel
+    private var pending: DispatchWorkItem?
+
+    init(title: String, keys: KeyCombo) {
+        let label = NSTextField(
+            labelWithAttributedString: NSAttributedString(string: title, attributes: Tokens.actionText)
+        )
+        let caps = Keycap.caps(for: keys)
+        caps.forEach { $0.isFilled = true }
+        let content = NSStackView(views: [label] + caps)
+        content.spacing = 1
+        content.setCustomSpacing(7, after: label)
+        content.edgeInsets = NSEdgeInsets(top: 0, left: 10, bottom: 0, right: 5)
+        let surface = PanelSurface(cornerRadius: 10, content: content, popover: true)
+        window = NSPanel(
+            contentRect: NSRect(x: 0, y: 0, width: 0, height: 30), styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered, defer: true
+        )
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.hasShadow = true
+        window.ignoresMouseEvents = true
+        window.animationBehavior = .none
+        window.contentView = surface
+        surface.heightAnchor.constraint(equalToConstant: 30).isActive = true
+    }
+
+    func show(over button: NSView) {
+        hide()
+        let work = DispatchWorkItem { [weak self, weak button] in
+            guard let self, let button, let parent = button.window else { return }
+            present(over: button.convert(button.bounds, to: nil), in: parent)
+        }
+        pending = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.delay, execute: work)
+    }
+
+    func hide() {
+        pending?.cancel()
+        pending = nil
+        guard window.isVisible else { return }
+        window.parent?.removeChildWindow(window)
+        window.orderOut(nil)
+    }
+
+    /// Centered over the button, its bottom `gap` above the pill, which reaches `pillPadding` above the button.
+    private func present(over buttonRect: NSRect, in parent: NSWindow) {
+        let anchor = parent.convertToScreen(buttonRect)
+        let size = window.contentView?.fittingSize ?? .zero
+        window.setFrame(NSRect(
+            x: (anchor.midX - size.width / 2).rounded(), y: anchor.maxY + Tokens.pillPadding + Self.gap,
+            width: size.width, height: size.height
+        ), display: true)
+        window.alphaValue = 0
+        parent.addChildWindow(window, ordered: .above)
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = Self.fadeIn
+            window.animator().alphaValue = 1
+        }
     }
 }
 
@@ -251,9 +374,15 @@ final class Keycap: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
+    /// A tooltip's keycaps are filled and have no border.
+    var isFilled = false {
+        didSet { needsDisplay = true }
+    }
+
     override var wantsUpdateLayer: Bool { true }
 
     override func updateLayer() {
-        layer?.borderColor = Tokens.border.cgColor
+        layer?.borderColor = isFilled ? nil : Tokens.border.cgColor
+        layer?.backgroundColor = isFilled ? Tokens.selection10.cgColor : nil
     }
 }

@@ -13,7 +13,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     let toast = ToastPill()
     let aboutPill = AboutPill()
     let screenPill = ScreenPill()
-    private let actionPanel = ActionPanelWindow()
+    let actionPanel = ActionPanelWindow()
     let actionList = ActionPanelViewController()
     let confirmAlert = ConfirmAlert()
     let hud = HUDWindow()
@@ -78,7 +78,9 @@ final class PanelController: NSObject, NSWindowDelegate {
         actionPanel.delegate = self
         actionPanel.onKeys = { [unowned self] keys in handleActionPanelKeys(keys) }
         confirmAlert.delegate = self
-        actionList.onRun = { [unowned self] in if !runOnScreen($0), let item = actionPanelItem { run($0, on: item) } }
+        actionList.onRun = { [unowned self] in
+            if !runAbout($0), !runOnScreen($0), let item = actionPanelItem { run($0, on: item) }
+        }
         actionList.onClose = { [unowned self] in closeActionPanel() }
         header.onEscape = { [unowned self] in escape(searchHasText: !header.field.stringValue.isEmpty) }
         header.onBack = { [unowned self] in popScreen() }
@@ -205,6 +207,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         actionList.closeEditor()
         confirmAlert.dismiss()
         toast.dismiss()
+        clearFooterHover()
         quickLook.close()
         (navigation.top?.content as? SearchFilesScreen)?.stop()
         panel.ignoresMouseEvents = true
@@ -310,7 +313,7 @@ extension PanelController {
         case .closeWindow: send(.close(.default, at: Date()))
         case .popToRoot: send(.popToRootRequested)
         case .toggleActionPanel: openActionPanel()
-        case .toggleAboutMenu: aboutPill.showMenu()
+        case .toggleAboutMenu: openAboutMenu()
         default: return run(ShortcutTable.keys(for: shortcut), on: activeList?.selectedItem)
         }
         return true
@@ -320,7 +323,7 @@ extension PanelController {
     private func handleActionPanelKeys(_ keys: KeyCombo) -> Bool {
         guard !actionList.isEditing else { return false }
         switch ShortcutTable.shortcut(for: keys) {
-        case .toggleActionPanel:
+        case .toggleActionPanel, .toggleAboutMenu:
             closeActionPanel()
             return true
         case .closeWindow:
@@ -328,7 +331,7 @@ extension PanelController {
             return true
         default: break
         }
-        return runOnGrid(keys) || runOnQuickAI(keys) || run(keys, on: actionPanelItem)
+        return runAbout(keys) || runOnGrid(keys) || runOnQuickAI(keys) || run(keys, on: actionPanelItem)
     }
 
     /// ⌘K keeps the item it opened on, because an app rescan while it shows resets the launcher's selection.
