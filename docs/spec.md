@@ -27,6 +27,7 @@ Each row lists the plan PR that builds it.
 | Calculator | Arithmetic, percentages, functions, unit conversion, time zones, and dates inline in root search | H11 |
 | Window management | Halves, thirds, fourths, quarters, sixths, maximize (also almost, height, width), center, reasonable size, larger and smaller, move to an edge, fullscreen, displays, restore; layouts with a preview | H12, window-layouts |
 | Window switcher | Switch Windows list of open windows | H13 |
+| Kill Process | List processes with CPU and memory, sort, search by name or PID, kill and force kill | kill-process |
 | Menu bar search | Search Menu Items of the frontmost app | H14 |
 | Emoji and symbols | Grid picker that pastes into the previous app | H15 |
 | File search | Search Files command over Spotlight | H16 |
@@ -803,6 +804,21 @@ Left out of the first layout PR: per-display entries, what each app opens, Other
 - Other actions: **Minimize Window**, **Close Window**, **Quit Application**.
 - Windows on other Spaces are not listed in v1.
 - Permission: Accessibility.
+
+### Kill Process
+
+- **Kill Process** is a root search command with a red system tile and the keywords kill, process, pid, task, and force quit. It pushes a list of every process Helm can see. Each row has the app's icon (the outermost enclosing `.app` for a helper, else the executable's file icon, else a gear), the name (the running app's localized name, else the executable's file name, else the kernel's short name), the subtitle `PID 412`, plus ` · <App>` for a helper inside another app's bundle, and CPU and memory at the right, such as `12.3%   140 MB`. CPU is a share of one core, so it can pass 100%. Memory is the physical footprint.
+- **Sort.** The header's shared picker, ⌘P or a click, sorts by **CPU** (default) or **Memory**, both descending. Unknown values sort last, ties by name and then PID. The choice stays for the app session.
+- **Search.** The placeholder is "Search by name or PID…". Text matches the name and subtitle with the root search matcher, so a helper is found by its app's name too. An all-digit query lists the exact PID first, then PIDs that start with it, then name matches.
+- **Actions.** ↵ **Kill Process** sends SIGTERM. ⌘↵ **Force Kill Process** sends SIGKILL. **Kill All “<name>”** sends SIGTERM to every process of my user with that name. ⇧⌘C **Copy Path**, **Show in Finder**, and **Copy PID** follow; a process with no readable path has no path actions.
+- **Confirms.** Force Kill always asks, because it loses unsaved work. Kill All asks and names the count ("This sends a kill to 3 processes named “Helper”."). Any kill of a system process asks first, SIGTERM included. A system process belongs to another user, or its executable sits under `/System/`, `/usr/`, `/bin/`, `/sbin/`, or `/Library/Apple/`. A plain kill of my own non-system process runs at once.
+- **Helm itself.** Helm never kills its own PID: the failure toast **Helm Cannot Kill Itself**. Kill All leaves Helm out.
+- **Results.** EPERM shows **Not Permitted to Kill <name>** and ESRCH shows **<name> Already Ended**, as failure toasts. After SIGTERM, Helm checks off the main thread for up to 1 second whether the process ended: **Killed <name>** (success) or **<name> Is Still Running** (warning; ⌘↵ force kills). A force kill shows **Killed <name>** at once. The panel stays open and the list refreshes at once. Helm logs `process.kill signal=<term|kill> result=<ok|eperm|esrch|still_running>` at notice level, with no names.
+- **Refresh.** The list samples again every 2 seconds while the screen is on top and the panel shows. The timer stops while the panel is hidden or the screen is left. The selected row stays across refreshes. The first open takes two samples 250 ms apart, so CPU shows in the first list, and "No Results" stays hidden until that list arrives [U, not measured live]. A keystroke only filters the last sample.
+- **Mechanism.** libproc only, no `ps`: `proc_listallpids`, `proc_pidinfo` with `PROC_PIDT_SHORTBSDINFO` (uid, status, short name), `proc_pidpath`, and `proc_pid_rusage` v4 (user plus system time in Mach ticks, converted with `mach_timebase_info`, and `ri_phys_footprint`). CPU is the change in CPU time over the change in wall time against the previous sample of that PID. Another user's processes show name, path, and uid, but no CPU or memory, because macOS refuses their task info.
+- **Measured** on the host (M4 Pro) [V]: one libproc pass over 693 processes took 3.6 ms, against 45 ms for `ps -axo`. In a release build of HelmCore at host load 9, a pass over 735 processes took 4.7 to 6.2 ms, and filtering them for one keystroke took 0.7 to 5 ms. Measured live in `helm-vm2` on 2026-11-22 [V]: about 350 rows, sorted by CPU and by Memory; a `sleep` and a test app found by name and by PID; ↵ on an app that ignores SIGTERM showed **<name> Is Still Running**, and ⌘↵ asked, then ended it; ↵ on `/bin/sleep` asked as a system process, then **Killed sleep**; ⌘↵ on Helm showed **Helm Cannot Kill Itself**. Typing on the screen: `keystroke_render_ms` p95 14.3 ms over 47 keystrokes. Hidden over the screen, Helm used 0.04% CPU and 2.1 wakeups per second over 20 s, so the refresh stops.
+- Left out: elevation with sudo or Touch ID (EPERM explains instead), grouping by app, Restart, Force Kill All, a detail pane, and settings for the refresh interval or confirms.
+- Permissions: none.
 
 ### Menu bar search
 
