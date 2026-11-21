@@ -12,15 +12,20 @@ enum OnboardingCommand {
     ]
 }
 
-/// The setup window: a titled window with the launcher's surface. Get Started finishes it; Skip, the close button,
-/// and ⌘W skip it. Quitting Helm also closes it, with `skipped` nil, so the next launch shows it again.
+/// The setup window: a titled, always-dark window. The last step's Open Helm, or the launcher hotkey pressed on that
+/// step, finishes it; the close button and ⌘W skip it. Quitting Helm also closes it, with `skipped` nil, so the
+/// next launch shows it again.
 final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
     private let onClose: (_ skipped: Bool?) -> Void
     private var skipped: Bool?
     private var view: OnboardingView?
+    private(set) var step = OnboardingStep.welcome
+
+    /// On Try it now the launcher hotkey ends onboarding instead of opening the launcher over it.
+    var finishesOnHotkey: Bool { step == .tryIt }
 
     init(
-        hotkey: @escaping () -> KeyCombo?, notesHotkey: KeyCombo?, setHotkey: @escaping (KeyCombo?) -> String?,
+        hotkey: @escaping () -> KeyCombo?, setHotkey: @escaping (KeyCombo?) -> String?,
         onClose: @escaping (_ skipped: Bool?) -> Void
     ) {
         self.onClose = onClose
@@ -34,16 +39,19 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
         window.titlebarAppearsTransparent = true
         window.isMovableByWindowBackground = true
         window.isReleasedWhenClosed = false
-        window.backgroundColor = .clear
-        window.isOpaque = false
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.backgroundColor = OnboardingView.background
         // A step swaps its controls, and without a new key view loop Tab from the window then reaches nothing.
         window.autorecalculatesKeyViewLoop = true
         super.init(window: window)
-        view = OnboardingView(hotkey: hotkey, notesHotkey: notesHotkey, setHotkey: setHotkey) { [weak self] in
-            self?.skipped = $0
-            self?.window?.close()
+        view = OnboardingView(hotkey: hotkey, setHotkey: setHotkey) { [weak self] in
+            self?.step = $0
+        } finish: { [weak self] in
+            self?.finish()
         }
         showWelcome()
+        // With a full-size content view the frame, not the content rect, is the canvas.
+        window.setFrame(NSRect(origin: .zero, size: OnboardingView.size), display: false)
         window.center()
         window.delegate = self
     }
@@ -51,7 +59,16 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
     /// A new hosting view starts the steps again from Welcome.
     func showWelcome() {
         guard let view else { return }
-        window?.contentView = PanelSurface(cornerRadius: Tokens.windowRadius, content: NSHostingView(rootView: view))
+        step = .welcome
+        let host = NSHostingView(rootView: view)
+        // The hosting view would grow the window by the hidden title bar's height to fit the canvas below it.
+        host.sizingOptions = []
+        window?.contentView = host
+    }
+
+    func finish() {
+        skipped = false
+        window?.close()
     }
 
     @available(*, unavailable)
