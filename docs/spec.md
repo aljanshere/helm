@@ -499,7 +499,7 @@ When the panel hides, Helm schedules a pop to root. The delay starts as the time
 | ⌃⇧X | Delete all |
 | ⌘Y | Quick Look |
 | ⌘P | Open the filter dropdown |
-| Tab | Quick AI from root search, or the next argument field |
+| Tab | Complete the selected row's path while root search lists a typed path, else Quick AI from root search, or the next argument field |
 | ⇧Tab | The previous argument field |
 
 `LauncherPanel.performKeyEquivalent` and the search field's `control(_:textView:doCommandBy:)` read one shortcut table. Neither handles a key while the field editor `hasMarkedText()`, so Return, arrows, and Esc reach the input method during composition.
@@ -550,6 +550,18 @@ Helm uses this model [V].
 With an empty query, the sections are **Favorites** (by favorite order), **Suggestions** (at most 5 items with a score above 1 that are neither favorites nor bound to a hotkey, by frecency), **Commands** (A to Z), and **Applications** (A to Z). No item shows twice.
 
 With a typed query, the sections are the inline results (**Calculator**, then **Color** [U]; no query parses as both today), then **Results**, then `Use "<term>" with…`. The fallback section lists every enabled fallback command, by fallback order, that is not already in Results. The Calculator row is hidden when a Results title or alias starts with the query.
+
+A typed path shows **Files**, then `Use "<term>" with…`, and leaves out Results, Calculator, and Color. See Typed paths.
+
+### Typed paths
+
+- A query is a path when, after leading spaces, it is `~`, starts with `~/`, or starts with `/`. Spaces inside it are kept. `~user` and names without a leading `/` are not paths.
+- The folder is the text through the last `/`, with `~` expanded to the home folder and `.` and `..` resolved. The text after the last `/` is the prefix; a lone `.` means the folder itself. `~` alone names the home folder inside its parent.
+- **Files** lists the folder's children whose names start with the prefix, ignoring case and diacritics, hidden files included. The exact name comes first, then the newest modification date, then the name. It shows at most 50 rows. A path that matches nothing, or a folder that is missing or unreadable, shows only the fallbacks.
+- Row: file icon, name, and the parent folder with `~` for the home folder, as in File search.
+- `PathListingCache` keeps the last folder's children, so typing within one folder ranks at once. Each keystroke rereads the folder on a utility queue and redraws only when the listing changed. A folder with a read in flight starts no second one, so a slow or unmounted volume never blocks the panel. Each read logs `path_list_ms` and its entry count.
+- Actions are File search's, with **Open in Terminal** after **Open With…** for a folder. ↵ opens a folder in Finder and a file in its default app. **Move to Trash** refreshes the list.
+- Tab sets the field to the selected row's path as typed plus its name, with a trailing `/` for a folder, so the next Tab steps into it. An app or other package completes without the `/`. While Tab would complete, the header hint reads **Complete ⇥** in place of **Quick AI ⇥**.
 
 ## Command configuration
 
