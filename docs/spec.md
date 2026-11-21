@@ -347,27 +347,6 @@ The footer is two floating glass pills, not a bar. The footer area is 44 high, a
 | Toast timing | Success and failure are gone 3 s after they show, the last 200 ms a fade; pending stays until replaced |
 | HUD | A pill in its own window at level 101, shown with `orderFrontRegardless` after the panel hides, centered horizontally on the panel's screen with the 36-point pill's bottom edge 158 points above the bottom of the screen frame. It stays fully visible 1.2 s, then fades out over about 1 s with an ease-out curve. Target, measured live on 2026-11-18: a 218x52 HUD window with its bottom 150 points above the screen frame's bottom, alpha 1 from 0.08 s to 1.27 s after ↵, alpha 0 at 2.25 s [V]. The 8-point shadow margin inside that window is inferred from 52 − 36 [I] |
 
-### Dock
-
-A floating row of buttons under the launcher in its own child window. Each button runs one root item; the last button opens the dock editor. Measured from a 2x reference screenshot (1918 by 1482 pixels, dark mode, launcher 1480 pixels wide), halved to points [V screenshot, pixel edges]:
-
-| Part | Token |
-|---|---|
-| Data | `dock_items` setting: an ordered JSON list of item ids (`cmd:<id>` or `app:<bundle id>`). Default `cmd:helm.clipboard-history`, `cmd:helm.ai-chat`, `cmd:helm.search-emoji`, `app:com.apple.calculator`. Helm has no Calculator command, so the default fourth button opens the Calculator app. An id that matches no command, app, or quicklink is skipped, not deleted. The editor button is not in the list and is always last |
-| Count | At most 10 items plus the editor button: 11 buttons with one magnified are 705 points wide, inside the 750-point launcher. Adding an 11th shakes the launcher |
-| Window | Borderless, non-activating, never key, title `Dock`, child of the launcher, the launcher's width and 126 high, its top edge on the launcher's bottom edge. Clear outside the pill, so clicks there fall through |
-| Pill | The launcher's surface (`PanelSurface`, `.popover` material, dark tint black 0.4, light tint white 0.4), radius 20, height 72, centered under the launcher, its top 54 below the launcher (room for the tooltip). Measured: 662 by 144 pixels at y 1230, 108 pixels under the launcher's bottom edge, centered on it to within 1 pixel |
-| Button | 54 by 54, radius 12, 8 apart, 9 from the pill's edges; fill `selection5` (fg 0.05), 1-point edge `separator` (fg 0.1). Measured: 107 pixels square, 16 to 17 apart, 17 to 19 from the pill's edges, corner offsets fit radius 24 pixels |
-| Icon | One third of the button (18 points): a tile's symbol drawn without its tile, as its outline variant (`.fill` dropped) when one exists, in `textSecondary`, a symbol in `textSecondary`, an app's own icon at half the button (app icons carry a margin). The editor button is `square.grid.2x2`, accessibility label **Edit Dock** |
-| Hover | The button under the pointer grows to 67 by 67 (×1.24), bottom edge fixed, so it rises 4 above the pill, and the pill widens by 13; fill `controlFill` (fg 0.12), edge `focusRing` (fg 0.3), glyph `textPrimary`. Measured: 133 by 134 pixels, bottom on the row's bottom, 8 pixels above the pill |
-| Motion | Grow and shrink over 150 ms ease-out. With Reduce Motion the size changes in one step |
-| Tooltip | The footer's tooltip window (shared, title `Tooltip`) with the item's title and no keycaps, centered over the hovered button with its bottom 10 above it; same 266 ms delay and 150 ms fade. Measured: 175 by 51 pixels, 20 pixels above the hovered button |
-| Click | Pops to root search, then runs the item's primary action, the same path as ↵ on its row. A click never takes key from the launcher, so typing still goes to the search field |
-| Shown | While the launcher shows in the Default window mode, on root search and on pushed screens. It orders in one main-queue turn after the launcher, so it never delays the search field. Compact mode has no dock. It hides with the launcher and moves with it |
-| Screen bottom | When the 126 points under the launcher do not fit in the screen's visible frame, the dock does not show. This is checked each time the launcher shows; a drag carries a shown dock along until the next show |
-
-The editor is a pushed list screen, **Edit Dock**: section **In Dock** lists the dock's items in order, section **Add to Dock** lists every other command, app, and quicklink by title, and the search field filters both. ↵ or a click adds the selected row to the end of the dock or removes it, and the footer's primary title says which (**Add to Dock** or **Remove from Dock**). ⇧⌘↑ and ⇧⌘↓ move an In Dock row up or down. ⌘K lists those three actions. Every change saves at once and redraws the dock under the launcher.
-
 ### ⌘K action panel
 
 | Property | Value |
