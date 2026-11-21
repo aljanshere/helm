@@ -29,6 +29,9 @@ final class ChatTranscriptView: NSScrollView, NSTextViewDelegate, @preconcurrenc
         hasVerticalScroller = true
         autohidesScrollers = true
         drawsBackground = false
+        // The first message starts 28 points under the header, the bottom stays 16 points over the input bar.
+        automaticallyAdjustsContentInsets = false
+        contentInsets.top = 12
         textView.isEditable = false
         textView.isSelectable = true
         textView.drawsBackground = false
@@ -203,23 +206,20 @@ final class ChatTranscriptView: NSScrollView, NSTextViewDelegate, @preconcurrenc
         }
     }
 
-    /// The tools' names and a count badge on one line; open, the run's own tool rows follow it.
+    /// A tool tile, the tools' names in `textTertiary`, and a count badge on one line; open, the run's own tool rows
+    /// follow it.
     private func renderToolGroup(_ tools: [ChatMessage]) -> NSAttributedString {
         // Apart from the first tool's own id, so opening the run leaves that tool's row closed.
         let id = "run-\(tools[0].id)"
         var attributes = Self.body
-        attributes[.foregroundColor] = Tokens.textSecondary
+        attributes[.foregroundColor] = Tokens.textTertiary
         attributes[.link] = URL(string: "\(Self.toolScheme):\(id)")
         let row = NSMutableAttributedString()
-        let symbol = NSImage.SymbolConfiguration(pointSize: 15, weight: .regular)
-            .applying(.init(paletteColors: [Tokens.textSecondary]))
-        if let icon = NSImage(systemSymbolName: "wrench.and.screwdriver", accessibilityDescription: "Tools")?
-            .withSymbolConfiguration(symbol) {
-            row.append(Self.attachment(icon, attributes: attributes))
-            var gap = attributes
-            gap[.kern] = 2
-            row.append(NSAttributedString(string: " ", attributes: gap))
-        }
+        row.append(Self.attachment(TileIcon.image(symbol: "wrench.and.screwdriver", group: .helm),
+                                   attributes: attributes))
+        var gap = attributes
+        gap[.kern] = 2
+        row.append(NSAttributedString(string: " ", attributes: gap))
         var names: [String] = []
         for tool in tools {
             let name = tool.text.prefix { $0 != "\n" }
@@ -250,9 +250,9 @@ final class ChatTranscriptView: NSScrollView, NSTextViewDelegate, @preconcurrenc
     /// A pill with the count, drawn once per redraw with the current appearance's colors.
     private static func badge(_ count: Int) -> NSImage {
         let text = NSAttributedString(string: "\(count)", attributes: [
-            .font: Tokens.inter(size: 12, weight: 500), .foregroundColor: Tokens.textSecondary
+            .font: Tokens.inter(size: 11, weight: 400), .foregroundColor: Tokens.textSecondary
         ])
-        let size = NSSize(width: max(19, ceil(text.size().width) + 10), height: 17)
+        let size = NSSize(width: max(18, ceil(text.size().width) + 10), height: 15)
         return NSImage(size: size, flipped: false) { rect in
             Tokens.selection10.setFill()
             NSBezierPath(roundedRect: rect, xRadius: rect.height / 2, yRadius: rect.height / 2).fill()
@@ -273,7 +273,7 @@ final class ChatTranscriptView: NSScrollView, NSTextViewDelegate, @preconcurrenc
 
 extension ChatTranscriptView {
     private static let body: [NSAttributedString.Key: Any] = [
-        .font: Tokens.inter(size: 14, weight: 400), .foregroundColor: Tokens.textPrimary
+        .font: Tokens.inter(size: 13, weight: 400), .foregroundColor: Tokens.textPrimary
     ]
     private static let label: [NSAttributedString.Key: Any] = [
         .font: Tokens.inter(size: 12, weight: 600), .foregroundColor: Tokens.textSecondary
@@ -314,10 +314,10 @@ extension ChatTranscriptView {
             if intent.contains(.code) {
                 attributes = code
             } else if intent.contains(.stronglyEmphasized) {
-                attributes[.font] = Tokens.inter(size: 14, weight: 650)
+                attributes[.font] = Tokens.inter(size: 13, weight: 650)
             } else if intent.contains(.emphasized) {
                 attributes[.font] = NSFontManager.shared.convert(
-                    Tokens.inter(size: 14, weight: 400), toHaveTrait: .italicFontMask
+                    Tokens.inter(size: 13, weight: 400), toHaveTrait: .italicFontMask
                 )
             }
             // A reply could link file: or app URL schemes, which a click would open.

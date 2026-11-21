@@ -38,7 +38,7 @@ final class QuickAIScreen: NSViewController, PushedScreen, PanelShowObserver {
                                 id: "helm.ai.openInWindow", action: #selector(openPressed))
         open.image = open.image?.withSymbolConfiguration(.init(pointSize: 18, weight: .regular))
         open.contentTintColor = Tokens.textPrimary
-        titleLabel.font = Tokens.inter(size: 13, weight: 500)
+        titleLabel.font = Tokens.inter(size: 13, weight: 400)
         titleLabel.textColor = Tokens.textPrimary
         titleLabel.lineBreakMode = .byTruncatingTail
         titleLabel.setAccessibilityIdentifier("helm.ai.title")

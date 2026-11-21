@@ -54,9 +54,9 @@ final class ChatSidebarController: NSViewController, NSTableViewDataSource, NSTa
             content.addSubview(subview)
         }
         NSLayoutConstraint.activate([
-            searchBox.topAnchor.constraint(equalTo: content.safeAreaLayoutGuide.topAnchor, constant: 8),
-            searchBox.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 10),
-            searchBox.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -10),
+            searchBox.topAnchor.constraint(equalTo: content.safeAreaLayoutGuide.topAnchor, constant: 12),
+            searchBox.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: Tokens.listPadding),
+            searchBox.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -Tokens.listPadding),
             scroll.topAnchor.constraint(equalTo: searchBox.bottomAnchor, constant: 8),
             scroll.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: Tokens.listPadding),
             scroll.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -Tokens.listPadding),
@@ -73,7 +73,7 @@ final class ChatSidebarController: NSViewController, NSTableViewDataSource, NSTa
         table.selectionHighlightStyle = .none
         table.backgroundColor = .clear
         table.intercellSpacing = .zero
-        table.rowHeight = 32
+        table.rowHeight = 30
         table.dataSource = self
         table.delegate = self
         table.target = self

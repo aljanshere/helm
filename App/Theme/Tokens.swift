@@ -12,8 +12,6 @@ enum Tokens {
     static let selection5 = foreground(0.05)
     static let selection10 = foreground(0.1)
     static let focusRing = foreground(0.3)
-    /// Quick AI's round buttons and input pill.
-    static let controlFill = foreground(0.12)
     static let green = appearanceColor(dark: 0x59D499, light: 0x006B4F)
     static let red = appearanceColor(dark: 0xFF6363, light: 0xB12424)
     // [U] The warning yellow is not measured live.

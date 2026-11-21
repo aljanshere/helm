@@ -13,7 +13,7 @@ final class ChatPaneController: NSViewController {
 
     static let inputBarBottom: CGFloat = 8
     private static let inputMinHeight: CGFloat = 36
-    private static let inputFont = Tokens.inter(size: 14, weight: 400)
+    private static let inputFont = Tokens.inter(size: 13, weight: 400)
 
     let style: Style
     let transcript: ChatTranscriptView
@@ -72,11 +72,13 @@ final class ChatPaneController: NSViewController {
         view = content
     }
 
-    /// Quick AI's filled pill with + inside it, bottom-aligned so the pill grows upward.
+    /// An edged pill with + inside it, bottom-aligned so the pill grows upward.
     private func makeInputBar() -> NSView {
         let plus = button(
             "plus", label: "Actions", toolTip: "Actions (⌘K)", id: "helm.ai.plus", action: #selector(plusPressed)
         )
+        // Draws the glyph 14 points wide.
+        plus.image = plus.image?.withSymbolConfiguration(.init(pointSize: 17, weight: .regular))
         configureInput()
         let pill = ControlFill(radius: Self.inputMinHeight / 2)
         pill.setAccessibilityIdentifier("helm.ai.inputBar")
@@ -99,7 +101,7 @@ final class ChatPaneController: NSViewController {
     }
 
     /// A round + (New Chat), the input pill, and a round ⌘ (actions), bottom-aligned so the pill grows upward.
-    /// All three are filled with no edge, and focus does not change them.
+    /// All three are edged pills, and focus does not change them.
     private func makeLauncherBar() -> NSView {
         let row = NSView()
         // The point sizes draw both glyphs 15 points wide.
@@ -227,7 +229,8 @@ final class ChatPaneController: NSViewController {
     }
 }
 
-/// The chat's control look: a `controlFill` with no edge, unlike a `FieldBox`.
+/// The chat's control look: a field's `selection5` fill inside a 1-point `separator` edge, which focus does not change,
+/// unlike a `FieldBox`.
 private final class ControlFill: NSView {
     init(radius: CGFloat) {
         super.init(frame: .zero)
@@ -242,7 +245,9 @@ private final class ControlFill: NSView {
     override var wantsUpdateLayer: Bool { true }
 
     override func updateLayer() {
-        layer?.backgroundColor = Tokens.controlFill.cgColor
+        layer?.backgroundColor = Tokens.selection5.cgColor
+        layer?.borderColor = Tokens.separator.cgColor
+        layer?.borderWidth = 1
     }
 }
 
