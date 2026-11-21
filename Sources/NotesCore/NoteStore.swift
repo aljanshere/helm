@@ -167,7 +167,10 @@ public final class NoteStore {
 
     public func setCurrentNote(_ id: String) async throws {
         previewingDeletedNote = nil
-        guard currentNoteId != id, await flushForCriticalTransition() else { return }
+        guard currentNoteId != id else { return }
+        // Loading an unknown id falls back to the newest note, so a dead link would silently open another note.
+        guard let note = try repository.get(id: id), note.deletedAt == nil else { throw NoteError.noteNotFound }
+        guard await flushForCriticalTransition() else { return }
         try open(id)
     }
 

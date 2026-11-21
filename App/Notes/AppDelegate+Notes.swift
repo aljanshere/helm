@@ -1,0 +1,19 @@
+import AppKit
+
+extension AppDelegate {
+    func connectNotes() {
+        panelController?.onNotesCommand = { [unowned self] in notes?.run($0) }
+        notes?.onCreateQuicklink = { [unowned self] in panelController?.createQuicklink(name: $0, link: $1) }
+    }
+
+    @objc func toggleNotes(_ sender: Any?) {
+        notes?.run(.toggle)
+    }
+
+    /// A note's deeplink, such as a quicklink made by the notes ⌘K's Create Quicklink, opens that note.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls where notes?.open(url) != true {
+            appLog.error("url.open unknown url=\(url.absoluteString, privacy: .public)")
+        }
+    }
+}
