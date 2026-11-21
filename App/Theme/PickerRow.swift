@@ -28,6 +28,8 @@ final class PickerRow: NSView {
         icon.image = option.icon.flatMap(PickerWindow.image)
         icon.contentTintColor = Tokens.textPrimary
         icon.imageScaling = .scaleProportionallyDown
+        // Symbols draw at their own size; a 16-point box would shrink wide ones such as the photo. App icons fit 16.
+        let iconBox: CGFloat = if case .symbol = option.icon { 20 } else { 16 }
         for view in [icon, title] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
@@ -35,8 +37,8 @@ final class PickerRow: NSView {
         NSLayoutConstraint.activate([
             icon.centerXAnchor.constraint(equalTo: leadingAnchor, constant: 16),
             icon.centerYAnchor.constraint(equalTo: centerYAnchor),
-            icon.widthAnchor.constraint(lessThanOrEqualToConstant: 16),
-            icon.heightAnchor.constraint(lessThanOrEqualToConstant: 16),
+            icon.widthAnchor.constraint(lessThanOrEqualToConstant: iconBox),
+            icon.heightAnchor.constraint(lessThanOrEqualToConstant: iconBox),
             title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 32),
             title.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -8),
             title.centerYAnchor.constraint(equalTo: centerYAnchor)

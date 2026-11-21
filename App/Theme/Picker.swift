@@ -251,9 +251,9 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
         field.stringValue = ""
         let anchorFrame = parent.convertToScreen(anchor.convert(anchor.bounds, to: nil))
         let height = reload()
-        // 3 left of the trigger and 11 under it, as the target sits [V helm-vm2].
+        // 5 left of the trigger and 10.5 under it, as the target sits [V helm-vm2].
         setFrame(NSRect(
-            x: anchorFrame.minX - 3, y: anchorFrame.minY - 11 - height, width: Self.width, height: height
+            x: anchorFrame.minX - 5, y: anchorFrame.minY - 10.5 - height, width: Self.width, height: height
         ), display: false)
         parent.addChildWindow(self, ordered: .above)
         orderFront(nil)

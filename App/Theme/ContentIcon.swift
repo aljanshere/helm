@@ -27,14 +27,15 @@ enum ContentIcon {
         }
     }
 
-    /// A letter in the serif face, as a glyph: the Text Only option's "T".
+    /// A letter in the serif face, as a glyph cut to its ink: the Text Only option's "T", 12 points tall as the
+    /// target's [V helm-vm2].
     static func letter(_ text: String) -> NSImage {
-        let base = NSFont.systemFont(ofSize: 15, weight: .semibold)
-        let font = base.fontDescriptor.withDesign(.serif).flatMap { NSFont(descriptor: $0, size: 15) } ?? base
+        let base = NSFont.systemFont(ofSize: 17, weight: .semibold)
+        let font = base.fontDescriptor.withDesign(.serif).flatMap { NSFont(descriptor: $0, size: 17) } ?? base
         let string = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: NSColor.black])
-        let bounds = string.boundingRect(with: .zero, options: [.usesLineFragmentOrigin, .usesFontLeading])
-        let image = NSImage(size: NSSize(width: ceil(bounds.width), height: ceil(bounds.height)), flipped: false) { _ in
-            string.draw(at: .zero)
+        let ink = string.boundingRect(with: .zero, options: [.usesDeviceMetrics])
+        let image = NSImage(size: NSSize(width: ceil(ink.width), height: ceil(ink.height)), flipped: false) { _ in
+            string.draw(with: NSRect(origin: NSPoint(x: -ink.minX, y: -ink.minY), size: .zero), options: [])
             return true
         }
         image.isTemplate = true
