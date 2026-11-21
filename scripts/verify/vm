@@ -36,7 +36,7 @@ start() {
     return
   fi
   # The VM must outlive this SSH session, so the remote shell detaches it.
-  ssh -T -o BatchMode=yes "$vm_host" "nohup ~/bin/tart run --no-graphics --no-clipboard $(remote_args "$vm")> /dev/null 2>&1 &"
+  ssh -T -o BatchMode=yes -o ConnectTimeout=10 "$vm_host" "nohup ~/bin/tart run --no-graphics --no-clipboard $(remote_args "$vm")> /dev/null 2>&1 &"
 }
 boot() {
   running || start
