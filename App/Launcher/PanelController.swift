@@ -33,6 +33,8 @@ final class PanelController: NSObject, NSWindowDelegate {
     let hotkeys: HotkeyCenter
     var onNotesCommand: (NotesCommand) -> Void = { _ in }
     var onOpenSettings: (SettingsPage?) -> Void = { _ in }
+    /// Flips the setting and returns the HUD text.
+    var onScrollToggle: (ScrollToggle) -> String = { _ in "" }
     var aiChat: () -> AIChatWindowController? = { nil }
     let settings: SettingsStore
     private let policy: ActivationPolicy
