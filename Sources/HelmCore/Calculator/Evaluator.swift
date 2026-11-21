@@ -55,12 +55,16 @@ struct Evaluator {
             if let base = expression.literalBase, let integer = Int64(exactly: value) { return .based(integer, base) }
             return .number(value)
         }
-        if case .binary(.at, _, _) = expression {
-            guard quantity.value.isFinite else { throw .overflow }
-            return .duration(quantity.value)
-        }
         guard quantity.value.isFinite else { throw quantity.value.isNaN ? .domain : .overflow }
-        return .quantity(quantity.value, symbol: quantity.units[0].symbol)
+        let unit = quantity.units[0]
+        // `2 GB at 50 Mbps` reads `5 min 20 s`, and a sum of durations such as `2h 30m + 45m` reads `3 hours 15 min`.
+        switch expression {
+        case .binary(.at, _, _): return .duration(quantity.value)
+        case .binary(let operation, _, _)
+            where [.add, .subtract].contains(operation) && unit.kind == .duration && quantity.value >= 0:
+            return .duration(unit.base(quantity.value, ppi: ppi))
+        default: return .quantity(quantity.value, symbol: unit.symbol)
+        }
     }
 
     private func evaluate(_ expression: Expression) throws(CalcError) -> Quantity {

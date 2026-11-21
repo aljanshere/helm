@@ -228,10 +228,11 @@ enum Units {
     private static let time: [(CalcUnit, [String])] = [
         (unit(.duration, "ms", 0.001), ["ms", "millisecond", "milliseconds"]),
         (unit(.duration, "s", 1), ["s", "sec", "second", "seconds"]),
-        (unit(.duration, "min", 60), ["min", "minute", "minutes"]),
-        (unit(.duration, "hr", 3600), ["h", "hr", "hour", "hours"]),
-        (unit(.duration, "d", 86_400), ["d", "day", "days"]),
-        (unit(.duration, "wk", 604_800), ["w", "wk", "week", "weeks"])
+        // `m` is a meter first; next to a duration, as in `2h 30m`, it is a minute.
+        (unit(.duration, "min", 60), ["min", "mins", "minute", "minutes", "m"]),
+        (unit(.duration, "hours", 3600), ["h", "hr", "hrs", "hour", "hours"]),
+        (unit(.duration, "days", 86_400), ["d", "day", "days"]),
+        (unit(.duration, "weeks", 604_800), ["w", "wk", "week", "weeks"])
     ]
 
     private static let other: [(CalcUnit, [String])] = [

@@ -25,8 +25,8 @@ public enum CalcResult: Equatable, Sendable {
     public var answer: String {
         switch self {
         case .number(let value): Self.format(value)
-        case .quantity(let value, let symbol) where Self.attachedSymbols.contains(symbol): Self.format(value) + symbol
-        case .quantity(let value, let symbol), .currency(let value, let symbol, _): "\(Self.format(value)) \(symbol)"
+        case .quantity(let value, let symbol): Self.quantity(value, symbol)
+        case .currency(let value, let code, _): "\(Self.format(value)) \(code)"
         case .based(let value, let base): Self.format(value, base)
         case .scientific(let value): Self.scientific(value)
         case .duration(let seconds): Self.duration(seconds)
@@ -61,15 +61,24 @@ public enum CalcResult: Equatable, Sendable {
     /// Screen units and the degree sign follow the number with no space: `16px`, `90°`.
     private static let attachedSymbols: Set = ["px", "em", "rem", "dp", "°"]
 
-    /// Under a minute keeps the fraction (`0.5 s`); longer spans round to whole seconds.
+    /// Duration units written as words: `1.5 hours`, `1 day`.
+    private static let wordSymbols: Set = ["hours", "days", "weeks"]
+
+    private static func quantity(_ value: Double, _ symbol: String) -> String {
+        if attachedSymbols.contains(symbol) { return format(value) + symbol }
+        if value == 1, wordSymbols.contains(symbol) { return "1 \(symbol.dropLast())" }
+        return "\(format(value)) \(symbol)"
+    }
+
+    /// Under a minute keeps the fraction (`0.5 s`); longer spans round to whole seconds: `3 hours 15 min`.
     private static func duration(_ seconds: Double) -> String {
         guard seconds >= 60 else { return "\(format(seconds)) s" }
         var remaining = seconds.rounded()
-        let parts: [(String, Double)] = [("d", 86_400), ("h", 3600), ("min", 60), ("s", 1)]
+        let parts: [(String, Double)] = [("days", 86_400), ("hours", 3600), ("min", 60), ("s", 1)]
         return parts.compactMap { symbol, length in
             let count = (remaining / length).rounded(.down)
             remaining -= count * length
-            return count > 0 ? "\(format(count)) \(symbol)" : nil
+            return count > 0 ? quantity(count, symbol) : nil
         }.joined(separator: " ")
     }
 
