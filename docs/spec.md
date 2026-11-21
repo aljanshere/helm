@@ -751,7 +751,7 @@ H12 ships these choices, each [U], not measured live:
 - When the window refuses the move, as a full-screen window does, the command shows the HUD "Could Not Move Window" and Restore keeps its earlier frame. Restore forgets the frame of a window that closed.
 - The permission screen reads "Helm Needs Accessibility Access", and ↵ runs **Open System Settings**. On macOS 27 the button opens Privacy & Security at the "Device Control and Data Access" list.
 - Settings has a Permissions tab with Accessibility's status, read again each time Helm becomes active rather than polled.
-- The tiles of the added commands draw their region like the others. Almost Maximize shares Maximize's diagonal arrows, as the other launcher does. Maximize Height and Width draw a vertical or horizontal two-headed arrow, the moves an arrow in a ring, Make Larger and Smaller a plus and a minus, and Toggle Fullscreen two corner arrows.
+- The tiles of the added commands draw their region like the others. Almost Maximize draws Maximize's diagonal arrows 1.5 points shorter at each end. Maximize Height and Width draw a vertical or horizontal two-headed arrow, the moves a plain arrow, Make Larger and Smaller a plus and a minus, and Toggle Fullscreen two corner arrows.
 
 ### Window layouts (planned)
 
