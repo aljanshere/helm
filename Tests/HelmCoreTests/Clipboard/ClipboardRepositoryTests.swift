@@ -336,4 +336,32 @@ extension ClipboardRepositoryTests {
         let again = try after.save(candidate(address), at: Date(timeIntervalSince1970: 3))
         #expect(again.id == email.id && again.copyCount == 2)
     }
+
+    @Test func emailsMigrationMergesOneAddressStoredUnderTwoHashes() throws {
+        let old = try DatabaseQueue()
+        try Migrations.migrator.migrate(old, upTo: "ai_v4")
+        // The old capture hashed the raw bytes but stored the decoded text, so a copy with a byte order mark and
+        // one without became two rows with the same text.
+        let address = "bom@example.com"
+        let stored = { (bytes: Data) in
+            ClipboardCandidate(
+                kind: .text, title: address, text: address, sourceBundleID: nil,
+                contentHash: ClipboardClassifier.hash(kind: .text, bytes),
+                representations: [ClipboardRepresentation(uti: ClipboardType.plainText, data: bytes)]
+            )
+        }
+        let before = ClipboardRepository(old, imagesDirectory: images)
+        let marked = try before.save(stored(Data([0xEF, 0xBB, 0xBF]) + Data(address.utf8)),
+                                     at: Date(timeIntervalSince1970: 1))
+        _ = try before.togglePin(marked.id)
+        _ = try before.save(stored(Data(address.utf8)), at: Date(timeIntervalSince1970: 2))
+        try Migrations.migrator.migrate(old)
+        let after = ClipboardRepository(old, imagesDirectory: images)
+        let emails = try after.entries(kind: .email)
+        #expect(emails.count == 1)
+        #expect(emails.first?.copyCount == 2 && emails.first?.isPinned == true)
+        #expect(emails.first?.firstCopiedAt == Date(timeIntervalSince1970: 1))
+        #expect(emails.first?.lastCopiedAt == Date(timeIntervalSince1970: 2))
+        #expect(try after.entries(matching: "bom").count == 1)
+    }
 }

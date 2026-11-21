@@ -20,19 +20,7 @@ extension ClipboardRepository {
                 return nil
             }
             let rowid: Int64 = old["rowid"]
-            // A duplicate's pin and copies move into the edited entry before the duplicate goes.
-            try db.execute(
-                sql: """
-                    UPDATE clipboard_entries SET (pinned_position, copy_count, first_copied_at, last_copied_at) = (
-                        SELECT MAX(pinned_position), SUM(copy_count), MIN(first_copied_at), MAX(last_copied_at)
-                        FROM clipboard_entries WHERE id = ?1 OR content_hash = ?2
-                    ) WHERE id = ?1
-                    """,
-                arguments: [id, hash]
-            )
-            try db.execute(
-                sql: "DELETE FROM clipboard_entries WHERE content_hash = ? AND id != ?", arguments: [hash, id]
-            )
+            try Self.absorbDuplicates(db, into: id, hash: hash)
             // The index has no update trigger, so the old text leaves it and the new text joins it here.
             try db.execute(
                 sql: "INSERT INTO clipboard_fts(clipboard_fts, rowid, text) VALUES ('delete', ?, ?)",
@@ -89,10 +77,36 @@ extension ClipboardRepository {
         for row in candidates {
             let text: String = row["text"]
             guard ClipboardClassifier.textKind(text) == .email else { continue }
+            let id: String = row["id"]
+            let hash = ClipboardClassifier.hash(kind: .email, Data(text.utf8))
+            // Two old rows can hold the same address under different hashes, one copied with a byte order mark.
+            try absorbDuplicates(db, into: id, hash: hash)
             try db.execute(
-                sql: "UPDATE clipboard_entries SET kind = 'email', content_hash = ? WHERE id = ?",
-                arguments: [ClipboardClassifier.hash(kind: .email, Data(text.utf8)), row["id"] as String]
+                sql: "UPDATE clipboard_entries SET kind = 'email', content_hash = ? WHERE id = ?", arguments: [hash, id]
             )
         }
+    }
+
+    /// The entries that hold `hash` merge into entry `id` and go: it takes their pin, their copies, and the widest
+    /// span of copy times, so `id` can take that hash.
+    private static func absorbDuplicates(_ db: Database, into id: String, hash: String) throws {
+        try db.execute(
+            sql: """
+                UPDATE clipboard_entries SET (pinned_position, copy_count, first_copied_at, last_copied_at) = (
+                    SELECT MAX(pinned_position), SUM(copy_count), MIN(first_copied_at), MAX(last_copied_at)
+                    FROM clipboard_entries WHERE id = ?1 OR content_hash = ?2
+                ) WHERE id = ?1
+                """,
+            arguments: [id, hash]
+        )
+        // A migration runs with foreign keys off, so the cascade does not remove the duplicates' representations.
+        try db.execute(
+            sql: """
+                DELETE FROM clipboard_representations WHERE entry_id IN
+                    (SELECT id FROM clipboard_entries WHERE content_hash = ? AND id != ?)
+                """,
+            arguments: [hash, id]
+        )
+        try db.execute(sql: "DELETE FROM clipboard_entries WHERE content_hash = ? AND id != ?", arguments: [hash, id])
     }
 }
