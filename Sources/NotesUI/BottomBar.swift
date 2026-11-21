@@ -49,19 +49,24 @@ enum FormatPopover {
     }
 }
 
-/// BottomBar.tsx: the counter or the format pill in the centre, the format bar toggle on the right. Its buttons
+/// The counter in the centre, with share and delete on the left and the dynamic height and format bar toggles on
+/// the right while the pointer is over the window. The format bar, when on, takes the counter's place. Its buttons
 /// never keep focus: every action hands it back to the editor.
 struct BottomBar: View {
     /// ui.ts's localStorage keys.
     static let formatBarVisibleKey = "notes-format-bar-visible"
     static let counterModeKey = "notes-counter-mode"
 
-    /// The format bar toggle shows only while the notes window has the keyboard.
-    let isFocused: Bool
-    let onLink: () -> Void
+    /// The side buttons show only while the pointer is over the window.
+    let isHovered: Bool
+    /// The note's markdown, for Share.
+    let shareText: String
+    /// Runs a keymap action by id: Link, Delete Note and the dynamic height toggle.
+    let onAction: (String) -> Void
 
     @AppStorage(BottomBar.formatBarVisibleKey) private var isFormatBarVisible = false
     @AppStorage(BottomBar.counterModeKey) private var counterMode = CounterMode.characters
+    @AppStorage(WindowAutoSize.enabledKey) private var isDynamicHeight = true
     @State private var popover: FormatPopover?
     private let state = EditorState.shared
 
@@ -82,14 +87,46 @@ struct BottomBar: View {
 
     var body: some View {
         Group {
-            if isFormatBarVisible && isFocused { pill } else { counter }
+            if isFormatBarVisible { pill } else { counter }
         }
         .frame(maxWidth: .infinity)
-        .overlay(alignment: .trailing) {
-            if isFocused { formatBarToggle }
+        .overlay(alignment: .leading) {
+            if isHovered, !isFormatBarVisible {
+                HStack(spacing: 0) {
+                    ShareLink(item: shareText) {
+                        Image(systemName: "square.and.arrow.up").font(.system(size: 14))
+                            .frame(width: NotesChrome.size, height: NotesChrome.size).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .focusable(false)
+                    .help("Share…")
+                    NotesChrome.button("trash", Self.help("Delete Note", .delete)) { onAction("delete") }
+                }
+                .glassEffect(.regular.interactive(), in: .capsule)
+                .transition(.opacity)
+            }
         }
-        .frame(height: 32)
-        .padding([.horizontal, .bottom], 8)
+        .overlay(alignment: .trailing) {
+            if isHovered || isFormatBarVisible {
+                HStack(spacing: 0) {
+                    if !isFormatBarVisible {
+                        NotesChrome.button("arrow.up.and.down", "Dynamic Height", isOn: isDynamicHeight) {
+                            onAction("toggle-auto-sizing")
+                        }
+                    }
+                    NotesChrome.button(
+                        "textformat", Self.help("Toggle Format Bar", .toggleFormatBar), isOn: isFormatBarVisible
+                    ) {
+                        Self.toggleFormatBar()
+                        focusEditor()
+                    }
+                }
+                .glassEffect(.regular.interactive(), in: .capsule)
+                .transition(.opacity)
+            }
+        }
+        .frame(height: NotesChrome.size)
+        .padding([.horizontal, .bottom], NotesChrome.inset)
         .onChange(of: popover) {
             if popover == nil { focusEditor() }
         }
@@ -98,26 +135,11 @@ struct BottomBar: View {
         }
     }
 
-    private var formatBarToggle: some View {
-        Button {
-            Self.toggleFormatBar()
-            focusEditor()
-        } label: {
-            Image(systemName: isFormatBarVisible ? "xmark.circle.fill" : "textformat")
-                .frame(width: 32, height: 32)
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .circle)
-        .focusable(false)
-        .help(Self.help(isFormatBarVisible ? "Hide Format Buttons" : "Show Format Buttons", .toggleFormatBar))
-    }
-
     private var counter: some View {
         Text(counterMode.label(characters: state.characterCount, words: state.wordCount))
-            .font(.system(size: 13))
+            .font(.system(size: 12))
             .monospacedDigit()
-            .foregroundStyle(.quaternary)
+            .foregroundStyle(Theme.secondary)
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
             .contentShape(Rectangle())
@@ -139,7 +161,7 @@ struct BottomBar: View {
                 .format, "Format", icon: "character.cursor.ibeam",
                 active: !marks.isDisjoint(with: [.bold, .italic, .strike, .underline])
             )
-            iconButton(Self.help("Link", .link), icon: "link", active: state.isInLink) { _ in onLink() }
+            iconButton(Self.help("Link", .link), icon: "link", active: state.isInLink) { _ in onAction("format-link") }
             iconButton(
                 Self.help(MarkFormat.code.title, .code), icon: MarkFormat.code.icon, active: marks.contains(.code)
             ) { $0.toggleMark(.code) }

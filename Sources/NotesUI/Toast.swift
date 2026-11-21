@@ -11,15 +11,17 @@ public final class ToastCenter {
         let title: String
         let message: String?
         let variant: ToastVariant
+        /// An SF Symbol drawn in the accent colour instead of the variant's icon.
+        let symbol: String?
     }
 
     private(set) var current: Toast?
     @ObservationIgnored private var nextID = 0
 
-    public func show(title: String, message: String? = nil, variant: ToastVariant) {
+    public func show(title: String, message: String? = nil, variant: ToastVariant, symbol: String? = nil) {
         nextID += 1
         let id = nextID
-        current = Toast(id: id, title: title, message: message, variant: variant)
+        current = Toast(id: id, title: title, message: message, variant: variant, symbol: symbol)
         Task {
             try? await Task.sleep(for: .seconds(3))
             if current?.id == id { current = nil }
@@ -27,36 +29,45 @@ public final class ToastCenter {
     }
 }
 
-/// InWindowToasts: a centred pill 40 pt below the notes window's top.
+/// A capsule centred in the notes window.
 struct ToastHost: View {
     private let center = ToastCenter.shared
 
     var body: some View {
         if let toast = center.current {
             HStack(spacing: 6) {
-                icon(toast.variant)
+                icon(toast)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(toast.title).font(.system(size: 13)).lineLimit(1)
+                    Text(toast.title).font(.system(size: 13, weight: .medium)).lineLimit(1)
                     if let message = toast.message {
                         Text(message).font(.system(size: 11)).foregroundStyle(Theme.secondary).lineLimit(1)
                     }
                 }
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 14)
             .padding(.vertical, 8)
-            .glassEffect(.regular.tint(.black.opacity(0.4)), in: .rect(cornerRadius: 12))
+            .glassEffect(.regular.tint(tint(toast)), in: .capsule)
             .padding(.horizontal, 56)
-            .padding(.top, 40)
+            .frame(maxHeight: .infinity)
             .allowsHitTesting(false)
             .id(toast.id)
         }
     }
 
-    private func icon(_ variant: ToastVariant) -> some View {
-        switch variant {
-        case .success: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-        case .failure: Image(systemName: "xmark.circle.fill").foregroundStyle(.red)
-        case .warning: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
+    private func tint(_ toast: ToastCenter.Toast) -> Color {
+        toast.symbol == nil ? .black.opacity(0.4) : Theme.accent.opacity(0.18)
+    }
+
+    @ViewBuilder
+    private func icon(_ toast: ToastCenter.Toast) -> some View {
+        if let symbol = toast.symbol {
+            Image(systemName: symbol).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.accent)
+        } else {
+            switch toast.variant {
+            case .success: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+            case .failure: Image(systemName: "xmark.circle.fill").foregroundStyle(.red)
+            case .warning: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
+            }
         }
     }
 }

@@ -1,0 +1,55 @@
+import NotesCore
+import SwiftUI
+
+/// The notes window's controls, shown while the pointer is over the window.
+enum NotesChrome {
+    /// Each control is a 32-point square or circle, inset 14 points from the window's edges.
+    static let size: CGFloat = 32
+    static let inset: CGFloat = 14
+    /// Fade in and out with the pointer.
+    static let fade = Animation.easeOut(duration: 0.15)
+
+    /// A borderless 32-point button with an SF Symbol, filled with the accent colour when `isOn`.
+    static func button(
+        _ icon: String, _ help: String, isOn: Bool = false, action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 14))
+                .foregroundStyle(isOn ? Color.white : Theme.foreground)
+                .frame(width: size - 4, height: size - 4)
+                .background(isOn ? Theme.accent : .clear, in: .circle)
+                .frame(width: size, height: size)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .focusable(false)
+        .help(help)
+        .accessibilityLabel(help)
+    }
+}
+
+/// The close button at the top left; actions (⌘K), Browse Notes (⌘P) and New Note (⌘N) at the top right.
+struct TopChrome: View {
+    let onAction: (String) -> Void
+    let onOpenPanel: (String) -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            NotesChrome.button("xmark", "Close") { onAction("close-window") }
+                .glassEffect(.regular.interactive(), in: .circle)
+            Spacer()
+            HStack(spacing: 0) {
+                NotesChrome.button("command", "Actions \(Shortcut.toggleActionPanel.displayString)") {
+                    onOpenPanel("root")
+                }
+                NotesChrome.button("square.on.square", "Browse Notes \(Shortcut.browse.displayString)") {
+                    onOpenPanel("browse")
+                }
+                NotesChrome.button("plus", "New Note \(Shortcut.new.displayString)") { onAction("new") }
+            }
+            .glassEffect(.regular.interactive(), in: .capsule)
+        }
+        .padding(NotesChrome.inset)
+    }
+}

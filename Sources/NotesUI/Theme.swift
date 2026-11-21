@@ -3,17 +3,29 @@ import SwiftUI
 
 public enum Theme {
     // The notes window radius and the action panel radius.
-    public static let windowRadius: CGFloat = 26
+    public static let windowRadius: CGFloat = 28
     public static let panelRadius: CGFloat = 18
+    /// Over the notes window's glass: deeper at the top, clear from the middle down.
+    public static let windowShade = LinearGradient(
+        colors: [Color(nsColor: NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                ? .black.withAlphaComponent(0.3) : .white.withAlphaComponent(0.3)
+        }), .clear],
+        startPoint: .top, endPoint: .center
+    )
+    /// The notes window's width at first use; its height follows the text.
+    public static let windowWidth: CGFloat = 440
 
-    // Editor sizes at zoom 1.
-    public static let bodySize: CGFloat = 14
-    public static let h1Size: CGFloat = 22
-    public static let h2Size: CGFloat = 18
+    // Editor sizes at zoom 1, measured from rendered text widths.
+    public static let bodySize: CGFloat = 14.5
+    public static let h1Size: CGFloat = 24.5
+    public static let h2Size: CGFloat = 20
     public static let h3Size: CGFloat = 16
     public static let codeSize: CGFloat = 12.5
-    // Editor padding: 4 vertical, 19 horizontal, so text starts 24 points in from the window edge as in the target.
-    public static let editorInset = CGSize(width: 19, height: 4)
+    /// Body line height: 1.4 × the body size, the space between wrapped lines of one paragraph.
+    public static let bodyLineHeight: CGFloat = 20.3
+    // Editor padding: 4 vertical, 24 horizontal, so text starts 29 points in from the window edge.
+    public static let editorInset = CGSize(width: 24, height: 4)
 
     // shortcut: system placeholder colors until a palette pass picks Helm's own.
     public static let foreground = Color.primary

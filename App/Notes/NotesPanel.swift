@@ -36,20 +36,16 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
         self.settings = settings
         super.init(
             contentRect: NSRect(origin: .zero, size: Self.initialSize(saved: settings.windowSize)),
-            styleMask: [.titled, .closable, .resizable, .fullSizeContentView, .nonactivatingPanel],
+            styleMask: [.borderless, .resizable, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
         minSize = Self.minimumSize
-        // The hidden title names the window in the window list, where helmctl finds it.
+        // The title names the window in the window list, where helmctl finds it.
         title = "Notes"
-        titleVisibility = .hidden
-        titlebarAppearsTransparent = true
-        // An empty unified toolbar makes the title bar 52 pt tall, so the traffic lights sit on the title's line.
-        toolbar = NSToolbar()
-        toolbarStyle = .unified
-        // The window sizes itself to its text, so zoom stays grey like minimize.
-        standardWindowButton(.zoomButton)?.isEnabled = false
+        // Shows with a short fade (`show`) and hides at once.
+        animationBehavior = .none
+        hasShadow = true
         isMovableByWindowBackground = true
         isFloatingPanel = true
         level = .floating
@@ -70,22 +66,23 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
             self?.autoSizer.scheduleFit()
         })
         host.sizingOptions = []
-        contentView = PanelSurface(cornerRadius: Theme.windowRadius, content: host)
+        let glass = StableGlass()
+        glass.style = .regular
+        glass.cornerRadius = Theme.windowRadius
+        glass.tintColor = NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                ? .black.withAlphaComponent(0.45) : .white.withAlphaComponent(0.45)
+        }
+        glass.contentView = host
+        contentView = glass
 
-        // The saved position is the window's top-left corner.
+        // The saved position is the window's top-left corner. At first use: centred, 20 pt below the menu bar.
         if let origin = settings.windowOrigin {
             setFrameTopLeftPoint(origin)
-        } else {
-            center()
+        } else if let visible = NSScreen.under(NSEvent.mouseLocation)?.visibleFrame {
+            setFrameTopLeftPoint(NSPoint(x: visible.midX - frame.width / 2, y: visible.maxY - 20))
         }
 
-        // Any window's key change can move the keyboard into or out of the notes window or a window over it.
-        for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
-            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.updateFocus() }
-            }
-        }
-        updateFocus()
         NotificationCenter.default.addObserver(
             forName: NSApplication.willTerminateNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -96,9 +93,9 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
     /// The actions panel's width plus margins, and the auto-size floor. A drag by hand stops at 162 pt tall (measured).
     static let minimumSize = NSSize(width: ActionPanelView.width + 16, height: 128)
 
-    /// The size the window had when last saved, or a portrait page at first use, never under the minimum.
+    /// The size the window had when last saved, or one line of text at first use, never under the minimum.
     private static func initialSize(saved: NSSize?) -> NSSize {
-        let size = saved ?? NSSize(width: 460, height: 580)
+        let size = saved ?? NSSize(width: Theme.windowWidth, height: 181)
         return NSSize(width: max(size.width, minimumSize.width), height: max(size.height, minimumSize.height))
     }
 
@@ -108,15 +105,6 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
     private var isFocused: Bool {
         guard let key = NSApp.keyWindow else { return false }
         return key === self || key.parent === self || key.sheetParent === self
-    }
-
-    /// Unfocused, the window shows only its title, text and count: no traffic lights, top pill or format toggle.
-    private func updateFocus() {
-        let focused = isFocused
-        for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
-            standardWindowButton(button)?.isHidden = !focused
-        }
-        NotesWindowFocus.shared.isFocused = focused
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
@@ -133,7 +121,15 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
 
     func show() {
         moveToPointerScreen()
+        let wasVisible = isVisible
+        if !wasVisible { alphaValue = 0 }
         makeKeyAndOrderFront(nil)
+        if !wasVisible {
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.07
+                animator().alphaValue = 1
+            }
+        }
         log.notice("notes.shown")
     }
 
@@ -201,8 +197,14 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
             ToastCenter.shared.show(title: change.toast, variant: .success)
         } else if id == "open-settings" {
             showSettings()
+        } else if id == "close-window" {
+            hide()
         } else if id == "toggle-auto-sizing" {
             autoSizer.toggle()
+            ToastCenter.shared.show(
+                title: WindowAutoSize.isEnabled ? "Dynamic height on" : "Dynamic height off", variant: .success,
+                symbol: "arrow.up.and.down"
+            )
         } else if id == "create-quicklink" {
             store.commitEditorEdit()
             guard let note = store.currentNote else { return }
