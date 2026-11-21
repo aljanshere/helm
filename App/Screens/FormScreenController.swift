@@ -12,6 +12,9 @@ final class FormScreenController: NSViewController, PushedScreen, NSTextFieldDel
     private static let rowGap: CGFloat = 22
     private static let longTextHeight: CGFloat = 102
     private static let longTextInset: CGFloat = 9
+    private static let sharedGap: CGFloat = 8
+    /// The gap between the field column and an accessory to its right, and between that accessory and the panel edge.
+    private static let accessoryGap: CGFloat = 16
 
     let navigationTitle: String
     let icon: HelmCore.IconRef
@@ -20,6 +23,10 @@ final class FormScreenController: NSViewController, PushedScreen, NSTextFieldDel
     var onEscape: () -> Void = {}
     /// Styles each text area's text on load and after any field changes, such as a language dropdown.
     var styleTextArea: (NSTextStorage, FormModel) -> Void = { _, _ in }
+    /// Runs after a dropdown changes, such as to redraw `accessory`.
+    var onPick: (FormModel) -> Void = { _ in }
+    /// A view right of the field column, top aligned with it, such as a preview.
+    var accessory: NSView?
     private var model: FormModel
     private var controls: [String: NSView] = [:]
     private var errorLabels: [String: NSTextField] = [:]
@@ -42,34 +49,11 @@ final class FormScreenController: NSViewController, PushedScreen, NSTextFieldDel
         grid.rowSpacing = 0
         grid.columnSpacing = Self.titleGap
         grid.yPlacement = .top
-        for field in model.fields {
-            let title = NSTextField(
-                labelWithAttributedString: NSAttributedString(string: field.title, attributes: Tokens.formLabelText)
-            )
-            let control = makeControl(for: field)
-            Self.keyView(of: control).setAccessibilityIdentifier("helm.form.\(field.id)")
-            controls[field.id] = control
-            let box = FieldBox(
-                control, height: Self.height(of: field.kind), radius: Tokens.formFieldRadius, style: .form
-            )
-            // A scroll view has no width of its own, so the grid would shrink a text area when a row below relayouts.
-            box.widthAnchor.constraint(equalToConstant: Self.controlWidth).isActive = true
-            let row = grid.addRow(with: [title, box])
-            row.topPadding = grid.numberOfRows == 1 ? 0 : Self.rowGap
-            row.cell(at: 0).yPlacement = .none
-            title.centerYAnchor.constraint(equalTo: box.topAnchor, constant: Tokens.fieldHeight / 2).isActive = true
-            let error = NSTextField(labelWithString: "")
-            error.setAccessibilityIdentifier("helm.form.\(field.id).error")
-            errorLabels[field.id] = error
-            let errorRow = grid.addRow(with: [NSGridCell.emptyContentView, error])
-            errorRow.topPadding = 6
-            errorRow.isHidden = true
-            errorRows[field.id] = errorRow
-            if let hint = field.hint {
-                let hintRow = grid.addRow(with: [NSGridCell.emptyContentView, Self.hintLabel(hint)])
-                hintRow.topPadding = 7
-                hintRow.bottomPadding = 1
-            }
+        let rows = model.fields.reduce(into: [[FormModel.Field]]()) { rows, field in
+            if field.sharesRow, !rows.isEmpty { rows[rows.count - 1].append(field) } else { rows.append([field]) }
+        }
+        for fields in rows {
+            addRow(of: fields)
         }
         let order = model.fields.compactMap { controls[$0.id].map(Self.keyView) }
         for (control, next) in zip(order, order.dropFirst() + order.prefix(1)) { control.nextKeyView = next }
@@ -85,7 +69,58 @@ final class FormScreenController: NSViewController, PushedScreen, NSTextFieldDel
                 equalTo: container.centerXAnchor, constant: Self.controlWidth / 2
             )
         ])
+        if let accessory {
+            accessory.translatesAutoresizingMaskIntoConstraints = false
+            container.addSubview(accessory)
+            NSLayoutConstraint.activate([
+                accessory.topAnchor.constraint(equalTo: grid.topAnchor),
+                accessory.leadingAnchor.constraint(equalTo: grid.trailingAnchor, constant: Self.accessoryGap),
+                accessory.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -Self.accessoryGap)
+            ])
+        }
         view = container
+    }
+
+    /// One field, or fields that share a row, split its width, under the first field's title.
+    private func addRow(of fields: [FormModel.Field]) {
+        let title = NSTextField(
+            labelWithAttributedString: NSAttributedString(string: fields[0].title, attributes: Tokens.formLabelText)
+        )
+        let width = (Self.controlWidth - Self.sharedGap * CGFloat(fields.count - 1)) / CGFloat(fields.count)
+        let boxes = fields.map { field in
+            let control = makeControl(for: field)
+            Self.keyView(of: control).setAccessibilityIdentifier("helm.form.\(field.id)")
+            controls[field.id] = control
+            let box = FieldBox(
+                control, height: Self.height(of: field.kind), radius: Tokens.formFieldRadius, style: .form
+            )
+            // A scroll view has no width of its own, so the grid would shrink a text area when a row below relayouts.
+            box.widthAnchor.constraint(equalToConstant: width).isActive = true
+            return box
+        }
+        let content = boxes.count == 1 ? boxes[0] : NSStackView(views: boxes)
+        (content as? NSStackView)?.spacing = Self.sharedGap
+        let row = grid.addRow(with: [title, content])
+        row.topPadding = grid.numberOfRows == 1 ? 0 : Self.rowGap
+        row.cell(at: 0).yPlacement = .none
+        title.centerYAnchor.constraint(equalTo: content.topAnchor, constant: Tokens.fieldHeight / 2).isActive = true
+        for field in fields {
+            addErrorAndHint(of: field)
+        }
+    }
+
+    private func addErrorAndHint(of field: FormModel.Field) {
+        let error = NSTextField(labelWithString: "")
+        error.setAccessibilityIdentifier("helm.form.\(field.id).error")
+        errorLabels[field.id] = error
+        let errorRow = grid.addRow(with: [NSGridCell.emptyContentView, error])
+        errorRow.topPadding = 6
+        errorRow.isHidden = true
+        errorRows[field.id] = errorRow
+        guard let hint = field.hint else { return }
+        let hintRow = grid.addRow(with: [NSGridCell.emptyContentView, Self.hintLabel(hint)])
+        hintRow.topPadding = 7
+        hintRow.bottomPadding = 1
     }
 
     /// A text area fills its box; every other field is one 34-point line, or a fixed block for long text.
@@ -136,11 +171,14 @@ final class FormScreenController: NSViewController, PushedScreen, NSTextFieldDel
         case .dropdown(let options):
             let picker = PickerButton(identifier: "helm.form.\(field.id)", fillsField: true)
             picker.takesKeyboardFocus = true
-            picker.options = options.map { PickerOption(value: $0.value, title: $0.title) }
+            picker.options = options.map {
+                PickerOption(value: $0.value, title: $0.title, icon: $0.icon, group: $0.group)
+            }
             picker.selected = options.contains { $0.value == field.value } ? field.value : options.first?.value ?? ""
             picker.onPick = { [unowned self] value in
                 model.set(value, for: field.id)
                 restyleTextAreas()
+                onPick(model)
             }
             return picker
         }

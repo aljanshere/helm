@@ -43,6 +43,9 @@ final class PickerButton: NSView {
         for view in [icon, title, chevron] {
             view.setContentCompressionResistancePriority(.required, for: .horizontal)
         }
+        // A field has a fixed width, so a long title there, such as in a half-width field, ends in an ellipsis.
+        title.lineBreakMode = .byTruncatingTail
+        if fillsField { title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal) }
         NSLayoutConstraint.activate([
             heightAnchor.constraint(equalToConstant: 32),
             stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: fillsField ? 0 : 11),
