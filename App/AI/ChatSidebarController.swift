@@ -162,11 +162,8 @@ final class ChatSidebarController: NSViewController, NSTableViewDataSource, NSTa
         ListRowView()
     }
 
+    /// Only a real pointer move lights a row, as in `ResultsTableView`: the window can show under a still pointer.
     override func mouseMoved(with event: NSEvent) {
-        updateHover(event)
-    }
-
-    override func mouseEntered(with event: NSEvent) {
         updateHover(event)
     }
 

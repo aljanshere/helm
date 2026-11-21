@@ -13,6 +13,8 @@ public struct FormModel: Equatable, Sendable {
 
     public enum Kind: Equatable, Sendable {
         case text(placeholder: String)
+        /// One value that wraps over several lines, such as a long link; ↵ never starts a new line.
+        case longText(placeholder: String)
         /// Several lines; ↵ starts a new line.
         case textArea
         case dropdown([Option])
@@ -23,13 +25,18 @@ public struct FormModel: Equatable, Sendable {
         public let title: String
         public let kind: Kind
         public let isRequired: Bool
+        /// A line of help under the field, such as which placeholders a link takes.
+        public let hint: String?
         public fileprivate(set) var value: String
 
-        public init(id: String, title: String, kind: Kind, isRequired: Bool = false, value: String = "") {
+        public init(
+            id: String, title: String, kind: Kind, isRequired: Bool = false, hint: String? = nil, value: String = ""
+        ) {
             self.id = id
             self.title = title
             self.kind = kind
             self.isRequired = isRequired
+            self.hint = hint
             self.value = value
         }
     }

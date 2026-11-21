@@ -227,7 +227,9 @@ extension PanelController {
 
     /// Also runs when the paste target changes, because the paste title names it.
     func updateFooter() {
-        if let form = navigation.top?.content as? FormScreenController {
+        let form = navigation.top?.content as? FormScreenController
+        footer.showsActions = form == nil
+        if let form {
             footer.primaryTitle = form.submitTitle
             footer.primaryKeys = ShortcutTable.keys(for: .secondaryAction)
             return

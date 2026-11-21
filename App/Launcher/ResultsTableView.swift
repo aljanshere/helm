@@ -169,11 +169,9 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         onClick()
     }
 
+    /// Only a real pointer move lights a row. AppKit also sends an enter event when the list shows or grows under a
+    /// still pointer, which lit a second row beside the selection.
     override func mouseMoved(with event: NSEvent) {
-        updateHover()
-    }
-
-    override func mouseEntered(with event: NSEvent) {
         updateHover()
     }
 
