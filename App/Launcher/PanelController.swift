@@ -173,12 +173,6 @@ final class PanelController: NSObject, NSWindowDelegate {
         }
     }
 
-    private func focus(_ target: PasteService.Target?, as event: String) {
-        guard let target else { return }
-        PasteService.focus(target)
-        log.notice("panel.\(event, privacy: .public) target=\(PasteService.name(of: target), privacy: .public)")
-    }
-
     private func show() {
         if let target = PasteService.currentTarget() { pasteTarget = target }
         guard let screen = NSScreen.under(NSEvent.mouseLocation) else {
@@ -196,6 +190,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         hotkeys.holdPopToRoot(true)
         (navigation.top?.content as? PanelShowObserver)?.panelWillShow()
         focusTop()
+        hoverFooterUnderPointer()
         log.notice("panel.shown previous=\(PasteService.name(of: self.pasteTarget), privacy: .public)")
         Task { await refreshApps() }
         onShow()

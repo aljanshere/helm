@@ -38,4 +38,10 @@ extension PanelController {
         footer.clearHover()
         aboutPill.clearHover()
     }
+
+    /// A panel that shows under a resting pointer gets no enter event, so the button under the pointer hovers at once.
+    func hoverFooterUnderPointer() {
+        footer.hoverIfUnderPointer()
+        aboutPill.hoverIfUnderPointer()
+    }
 }

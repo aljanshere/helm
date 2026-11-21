@@ -73,6 +73,11 @@ final class FooterPills: NSView {
         actionsButton.clearHover()
     }
 
+    func hoverIfUnderPointer() {
+        primaryButton.hoverIfUnderPointer()
+        actionsButton.hoverIfUnderPointer()
+    }
+
     private static func button(_ views: [NSView]) -> PillButton {
         let stack = NSStackView(views: views)
         stack.spacing = Keycap.gap
@@ -118,7 +123,7 @@ private final class PillButton: NSControl {
         ])
         // The panel never activates Helm, so the area has to track while another app is active.
         addTrackingArea(NSTrackingArea(
-            rect: .zero, options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect], owner: self
+            rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self
         ))
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
@@ -131,8 +136,7 @@ private final class PillButton: NSControl {
         layer?.backgroundColor = isPressed ? Tokens.selection10.cgColor : isHovered ? Tokens.selection5.cgColor : nil
     }
 
-    /// Only a real move hovers: a panel that opens under a resting pointer sends an enter event, which must not.
-    override func mouseMoved(with event: NSEvent) {
+    override func mouseEntered(with event: NSEvent) {
         isHovered = true
     }
 
@@ -143,6 +147,14 @@ private final class PillButton: NSControl {
     /// A panel that hides under the pointer gets no exit event, so it clears the hover itself.
     func clearHover() {
         isHovered = false
+    }
+
+    /// A panel that shows under a resting pointer gets no enter event, so the button checks the pointer itself.
+    func hoverIfUnderPointer() {
+        let pointer = NSEvent.mouseLocation
+        // The compact panel keeps the footer below its bottom edge, where the pointer is not over it.
+        guard let window, window.frame.contains(pointer), !isHiddenOrHasHiddenAncestor else { return }
+        isHovered = bounds.contains(convert(window.convertPoint(fromScreen: pointer), from: nil))
     }
 
     /// A control with no cell lists no children, which would hide labels such as `helm.footer.actions`.
@@ -267,10 +279,14 @@ final class AboutPill: NSView {
         button.clearHover()
         tooltip.hide()
     }
+
+    func hoverIfUnderPointer() {
+        button.hoverIfUnderPointer()
+    }
 }
 
 /// A label with keycaps above a footer button, in a child window of the launcher so it can reach past the panel's edge.
-/// It shows 266 ms after the first pointer move on the button and fades in over 150 ms on the default curve, fitted to
+/// It shows 266 ms after the hover starts and fades in over 150 ms on the default curve, fitted to
 /// 60 fps recordings of the reference.
 @MainActor
 private final class FooterTooltip {
@@ -338,61 +354,5 @@ private final class FooterTooltip {
             context.timingFunction = CAMediaTimingFunction(name: .default)
             window.animator().alphaValue = 1
         }
-    }
-}
-
-final class Keycap: NSView {
-    /// Between two keycaps of one shortcut in the footer and its tooltip, a 20-point pitch as measured.
-    static let gap: CGFloat = 2
-    static let glyphs = [
-        "ctrl": "⌃", "opt": "⌥", "shift": "⇧", "cmd": "⌘", "return": "↵", "esc": "⎋", "tab": "⇥", "space": "␣",
-        "delete": "⌫", "up": "↑", "down": "↓", "left": "←", "right": "→"
-    ]
-
-    static func caps(for keys: KeyCombo) -> [Keycap] {
-        keys.description.split(separator: "+").map { Keycap(glyphs[String($0)] ?? $0.uppercased()) }
-    }
-
-    private let label: NSTextField
-
-    init(_ key: String) {
-        label = NSTextField(labelWithAttributedString: NSAttributedString(string: key, attributes: Tokens.keycapText))
-        super.init(frame: .zero)
-        wantsLayer = true
-        layer?.cornerRadius = 4
-        label.translatesAutoresizingMaskIntoConstraints = false
-        label.setContentCompressionResistancePriority(.required, for: .horizontal)
-        addSubview(label)
-        let snug = widthAnchor.constraint(equalToConstant: 18)
-        snug.priority = .defaultLow
-        NSLayoutConstraint.activate([
-            snug,
-            heightAnchor.constraint(equalToConstant: 18),
-            widthAnchor.constraint(greaterThanOrEqualToConstant: 18),
-            label.centerYAnchor.constraint(equalTo: centerYAnchor),
-            label.centerXAnchor.constraint(equalTo: centerXAnchor),
-            label.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: 4)
-        ])
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
-
-    /// A tooltip's keycaps are filled, have no border, and draw their glyph in the primary text color.
-    var isFilled = false {
-        didSet {
-            var text = Tokens.keycapText
-            text[.foregroundColor] = isFilled ? Tokens.textPrimary : Tokens.textSecondary
-            label.attributedStringValue = NSAttributedString(string: label.stringValue, attributes: text)
-            needsDisplay = true
-        }
-    }
-
-    override var wantsUpdateLayer: Bool { true }
-
-    override func updateLayer() {
-        layer?.borderWidth = isFilled ? 0 : 1
-        layer?.borderColor = Tokens.border.cgColor
-        layer?.backgroundColor = isFilled ? Tokens.selection10.cgColor : nil
     }
 }
