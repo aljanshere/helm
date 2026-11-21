@@ -81,6 +81,21 @@ struct WindowLayoutTests {
         #expect(try WindowLayoutsRepository(database).all == [coding])
     }
 
+    @Test func aRowThatNoLongerDecodesIsLeftOutInsteadOfFailingTheLaunch() throws {
+        let database = try DatabaseQueue()
+        try Migrations.migrator.migrate(database)
+        let kept = try WindowLayoutsRepository(database).insert(
+            name: "Kept", entries: [entry(.leftHalf, on: builtIn)], at: Date(timeIntervalSince1970: 1)
+        )
+        try database.write { db in
+            try db.execute(
+                sql: "INSERT INTO window_layouts VALUES ('bad', 'Bad', CAST('[{\"region\":\"gone\"}]' AS BLOB), ?, ?)",
+                arguments: [Date(), Date()]
+            )
+        }
+        #expect(try WindowLayoutsRepository(database).all == [kept])
+    }
+
     @Test func theSummaryNamesTheFirstProblemAndCountsTheRest() {
         #expect(LayoutProblem.summary([]) == "Layout Applied")
         #expect(LayoutProblem.summary([.appNotInstalled("Pages")]) == "Pages Is Not Installed")

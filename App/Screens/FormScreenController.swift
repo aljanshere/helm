@@ -177,6 +177,7 @@ final class FormScreenController: NSViewController, PushedScreen, NSTextFieldDel
             picker.selected = options.contains { $0.value == field.value } ? field.value : options.first?.value ?? ""
             picker.onPick = { [unowned self] value in
                 model.set(value, for: field.id)
+                showErrors()
                 restyleTextAreas()
                 onPick(model)
             }

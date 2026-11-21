@@ -1,10 +1,12 @@
 import Foundation
 import GRDB
+import os
 
 /// The `window_layouts` table, one row per layout with its entries as a JSON blob. Read once at launch and written
 /// through on every change.
 @MainActor
 public final class WindowLayoutsRepository {
+    private static let log = Logger(subsystem: "com.aljan.helm", category: "windows")
     private let writer: any DatabaseWriter
     public private(set) var all: [WindowLayout]
 
@@ -13,12 +15,17 @@ public final class WindowLayoutsRepository {
         let rows = try writer.read { db in
             try Row.fetchAll(db, sql: "SELECT * FROM window_layouts ORDER BY created_at")
         }
-        all = try rows.map { row in
-            let entries: Data = row["entries"]
-            return WindowLayout(
-                id: WindowLayoutID(row["id"]), name: row["name"],
-                entries: try JSONDecoder().decode([WindowLayout.Entry].self, from: entries)
-            )
+        // A row that no longer decodes, such as one naming a renamed command, stays in the table but out of the list,
+        // so it cannot stop Helm from starting.
+        all = rows.compactMap { row in
+            let id: String = row["id"]
+            do {
+                let entries = try JSONDecoder().decode([WindowLayout.Entry].self, from: row["entries"] as Data)
+                return WindowLayout(id: WindowLayoutID(id), name: row["name"], entries: entries)
+            } catch {
+                Self.log.error("window layout \(id, privacy: .public) is unreadable: \(error, privacy: .public)")
+                return nil
+            }
         }
     }
 

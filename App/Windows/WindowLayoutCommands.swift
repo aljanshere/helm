@@ -314,8 +314,11 @@ extension PanelController {
             window.place(given: frame, screens: NSScreen.screens.map(\.visibleFrame))
             placed.append((app, window))
         }
+        // Through Accessibility, as Switch Windows raises, because macOS may refuse `activate()` from an app that is
+        // not active, and the panel never activates Helm.
         for (app, window) in placed.reversed() {
-            app.activate()
+            let element = AXUIElementCreateApplication(app.processIdentifier)
+            AXUIElementSetAttributeValue(element, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
             AXUIElementPerformAction(window.element, kAXRaiseAction as CFString)
         }
         let summary = LayoutProblem.summary(problems)
