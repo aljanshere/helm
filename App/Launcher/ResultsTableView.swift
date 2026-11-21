@@ -25,6 +25,8 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     /// A click on a row selects it, then runs this as ↵ would.
     var onClick: () -> Void = {}
     private var isReloading = false
+    /// The row a reload selected, which the next layout scrolls into view.
+    private var rowToReveal: Int?
     private var selection = ListSelection()
     /// The one row under the pointer. Rows never track the pointer themselves: a row that scrolls or hides away
     /// from under a still pointer gets no exit event, which left several rows lit at once.
@@ -69,6 +71,10 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
 
     override func layout() {
         super.layout()
+        if let row = rowToReveal {
+            rowToReveal = nil
+            reveal(row)
+        }
         fitFade()
     }
 
@@ -231,13 +237,24 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     }
 
     private func select(_ row: Int?) {
+        rowToReveal = nil
         guard let row else {
             table.deselectAll(nil)
             if !isReloading { onSelectionChange() }
             return
         }
         table.selectRowIndexes([row], byExtendingSelection: false)
-        guard row > 1 else { return scrollToTop() }
+        guard !isReloading else {
+            // Until the next layout a reloaded list can still have its old height, or none before its first layout,
+            // and a scroll worked out against that height leaves the rows off the list's top once the height updates.
+            rowToReveal = row
+            needsLayout = true
+            return
+        }
+        reveal(row)
+    }
+
+    private func reveal(_ row: Int) {
         table.scrollRowToVisible(rows[row - 1].item == nil ? row - 1 : row)
         table.scrollRowToVisible(row)
     }
@@ -315,13 +332,6 @@ extension ResultsTableView {
     func selectTopRow() {
         select(rows.firstIndex { $0.item != nil })
         selection.userMoved(to: nil)
-    }
-
-    /// A list is often filled before its first layout, while it is too short to show its top row, and scrolling that
-    /// row into view then left the list scrolled past its first section title once it grew.
-    private func scrollToTop() {
-        contentView.scroll(to: NSPoint(x: 0, y: -contentInsets.top))
-        reflectScrolledClipView(contentView)
     }
 
     /// The rows ⌘1 to ⌘9 run: the first nine results, counted from the top of the list, headers skipped.
