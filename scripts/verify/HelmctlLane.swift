@@ -6,8 +6,6 @@ let lane = ProcessInfo.processInfo.environment["HELM_VERIFY_LANE"].flatMap { $0.
 let onDesktop = ProcessInfo.processInfo.environment["HELM_VERIFY_DESKTOP"] == "1"
 let pasteboardSave = "pasteboard.plist"
 let appearanceSave = "appearance.plist"
-/// lock.sh hands a lock idle this long to another lane, so a save idle this long is a crashed lane's.
-let laneIdleLimit: TimeInterval = 15 * 60
 
 func requireDesktopSafe(_ name: String, _ options: Options) {
     guard DesktopPolicy.commands.contains(name) else { fail("\(name) is refused on a real Mac's desktop") }
@@ -23,15 +21,14 @@ func laneFolder() -> String {
     return "\(root)/lanes/\(lane)"
 }
 
-/// What the lane saved to put back at teardown. It counts only for the lane that saved it, and only while that lane
-/// keeps calling: every call touches it, so one idle past the lock's limit is a crashed lane's and gets discarded.
+/// What the lane saved to put back at teardown. It belongs to the lane whose folder and name it carries, however long
+/// that lane paused, so only its own teardown uses it.
 func loadSave(_ name: String) -> [String: Any]? {
     let path = "\(laneFolder())/\(name)"
-    guard let attributes = try? FileManager.default.attributesOfItem(atPath: path) else { return nil }
-    let modified = attributes[.modificationDate] as? Date ?? .distantPast
+    guard FileManager.default.fileExists(atPath: path) else { return nil }
     guard let data = FileManager.default.contents(atPath: path),
           let saved = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
-          saved["lane"] as? String == lane, Date().timeIntervalSince(modified) < laneIdleLimit else {
+          saved["lane"] as? String == lane else {
         try? FileManager.default.removeItem(atPath: path)
         return nil
     }
@@ -48,12 +45,6 @@ func save(_ name: String, _ payload: [String: Any]) {
     guard FileManager.default.createFile(
         atPath: "\(laneFolder())/\(name)", contents: data, attributes: [.posixPermissions: 0o600]
     ) else { fail("could not write \(name)") }
-}
-
-func touchSaves() {
-    for name in [pasteboardSave, appearanceSave] where loadSave(name) != nil {
-        try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: "\(laneFolder())/\(name)")
-    }
 }
 
 /// Keeps every item's types in the order its owner wrote them, so rich content reads back as it was.

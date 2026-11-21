@@ -378,7 +378,6 @@ enum Helmctl {
         if onDesktop {
             requireDesktopSafe(name == "ax" ? options.words.prefix(2).joined(separator: " ") : name, options)
         }
-        if name != "snap" { touchSaves() }
         command(options)
     }
 }
