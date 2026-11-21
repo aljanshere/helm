@@ -47,6 +47,8 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         table.intercellSpacing = .zero
         table.selectionHighlightStyle = .none
         table.backgroundColor = .clear
+        // The first section title reaches above the first row into the list's top padding, outside the table.
+        table.clipsToBounds = false
         table.refusesFirstResponder = true
         table.allowsEmptySelection = false
         table.columnAutoresizingStyle = .uniformColumnAutoresizingStyle

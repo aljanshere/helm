@@ -9,6 +9,7 @@ final class SectionHeaderView: NSTableRowView {
 
     init() {
         super.init(frame: .zero)
+        clipsToBounds = false
         title.translatesAutoresizingMaskIntoConstraints = false
         addSubview(title)
         NSLayoutConstraint.activate([
