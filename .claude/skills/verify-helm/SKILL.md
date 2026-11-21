@@ -13,6 +13,8 @@ Other agents share each VM, its keyboard, and its hotkey. Always take the lock b
 
 Two VMs exist: `helm-vm` (the default) and `helm-vm2`. Functional lanes may use either. To use `helm-vm2`, export `HELM_VM=helm-vm2` in the same shell command as every `vm`, `vmssh`, `lock.sh`, `grant-tcc.sh`, and `helmctl` call of the lane; each VM has its own lock, so `HELM_VM=helm-vm2 scripts/verify/lock.sh status` shows that VM's holder. If the `helm-vm` lock is busy and `helm-vm2`'s is free, use `helm-vm2`. Perf lanes run only in `helm-vm`.
 
+`HELM_VM=m1-desk` is Aljan's real M1 desktop, not a VM: its `scripts/verify/hosts` line gives the SSH host and the home folder, so commands run over plain `ssh aljans-macbook-pro` and the guest root is `/Users/aljanshere/helm-verify`. Use it only when a check needs real hardware. `vm` runs only `status`, `shot`, `tree` and `sh` there; `helmctl` refuses `perf`, any `--bundle-id` but Helm Verify, and any `--into` but Helm Verify or TextEdit; `launch` refuses while Aljan's own TextEdit is open, and `teardown` quits only the TextEdit that `launch` started. `grant-tcc.sh` only reports the rows there, because SIP keeps the TCC database read-only; Aljan grants them in System Settings. `pb get` prints the clipboard, so call it only after your lane wrote it. Never quit his apps, never change a setting you do not restore, and hold the lock at most 15 minutes.
+
 ## Doctor
 
 Run this first, and again whenever something looks off. All of it is read-only, so it needs no lock. If the lock names a lane but `snap` shows no Helm, that lane may be between runs; wait anyway, because `lock.sh acquire` clears a lock that no `helmctl` call (other than `snap`) renewed for 15 minutes.

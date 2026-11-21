@@ -59,6 +59,23 @@ fi
 # snap is the read-only doctor check other lanes run while they wait, so it must not keep the holder's lock alive.
 [ "${1:-}" = snap ] || "$dir/lock.sh" renew "$lane"
 source "$dir/guest-root.sh"
+# On a real Mac's desktop the driver may quit or type into only Helm Verify and the lane's TextEdit, never the
+# owner's other apps, and perf runs stay off a machine that also runs VMs and its owner's work.
+driver_env=""
+if [ -n "$desktop" ]; then
+  [ "${1:-}" = perf ] && { echo "helmctl: no perf runs on $vm, a real Mac's desktop" >&2; exit 1; }
+  previous=""
+  for arg in "$@"; do
+    case "$previous" in
+      --bundle-id) [[ "$arg" == com.aljan.helm.verify* ]] ||
+        { echo "helmctl: $vm allows only Helm Verify bundle ids" >&2; exit 1; } ;;
+      --into) [[ "$arg" == com.aljan.helm.verify* || "$arg" == com.apple.TextEdit ]] ||
+        { echo "helmctl: on $vm, --into takes only Helm Verify or com.apple.TextEdit" >&2; exit 1; } ;;
+    esac
+    previous=$arg
+  done
+  driver_env="HELM_VERIFY_DESKTOP=1 "
+fi
 bin=/tmp/helm-verify/bin
 guest_bin=$guest_root/bin
 sources=("$dir"/helmctl.swift "$dir"/Helmctl*.swift "$dir"/HelmctlKit/*.swift "$dir/../../Sources/HelmCore/KeyCombo.swift")
@@ -95,7 +112,7 @@ for arg in "$@"; do
   previous=$arg
 done
 status=0
-guest "$guest_bin/helmctl$quoted" || status=$?
+guest "$driver_env$guest_bin/helmctl$quoted" || status=$?
 # The guest root survives a reboot, so the lane's folder stays until its teardown deletes it.
 if [ "${1:-}" = "teardown" ]; then
   guest "rm -rf $(quote "$guest_root/lanes/$lane")" || status=$?

@@ -39,6 +39,7 @@ Aljan checks multi-screen behavior by hand on his own Mac.
 - A verifier that starts background processes (race tests, lock loops) must kill every one before it reports.
   Say so in the verifier brief. Afterwards run `pgrep -f <its scratch path>` and kill leftovers; stray
   `lock.sh acquire` loops once pushed host load to ~90 and stalled perf runs (PR #17).
+- `HELM_VM=m1-desk` drives Aljan's real M1 desktop over plain SSH. The verify-helm skill lists what it refuses there.
 - `scripts/verify/build-app.sh <sha> [--bundle-id <id>]` builds `/tmp/helm-verify/<sha>/Helm.app`
   with bundle identifier `com.aljan.helm.verify` by default.
 - Guest-side lane data lives in the VM under `/Users/admin/helm-verify/lanes/<lane>`, which survives a VM reboot;

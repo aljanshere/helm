@@ -138,6 +138,8 @@ func restorePasteboard() -> Bool {
 }
 
 func pasteboard(_ options: Options) {
+    // A write before any launch still leaves teardown the clipboard to put back.
+    if options.words.dropFirst().first != "get" { snapshotPasteboard() }
     switch (options.words.dropFirst().first, options.words.count) {
     case ("get", 2): break
     case ("set", 3): setPasteboardText(options.words[2], mark: options.thenType)
@@ -155,12 +157,6 @@ func run(_ path: String, _ arguments: [String]) {
     do { try process.run() } catch { fail("\(path) failed: \(error)") }
     process.waitUntilExit()
     guard process.terminationStatus == 0 else { fail("\(path) \(arguments) exited \(process.terminationStatus)") }
-}
-
-func openScratchDocument() {
-    FileManager.default.createFile(atPath: scratchPath, contents: Data())
-    run("/usr/bin/open", ["-a", "TextEdit", scratchPath])
-    _ = waitUntil(timeout: 5) { !helmProcesses("com.apple.TextEdit").isEmpty }
 }
 
 func readyLine(stream: Process, pipe: Pipe, timeout: TimeInterval) -> LogEntry? {
@@ -214,7 +210,7 @@ func launch(_ options: Options) {
 func teardown(_ options: Options) {
     let quitResult = quit(options.bundleID)
     let restored = restorePasteboard()
-    helmProcesses("com.apple.TextEdit").forEach { $0.forceTerminate() }
+    quitScratchTextEdit()
     resetScratchDocuments()
     emit(["quit": quitResult, "pasteboard_restored": restored, "appearance_restored": restoreAppearance()])
 }
