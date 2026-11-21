@@ -201,6 +201,11 @@ struct Parser {
         guard var lhs = quantity() else { return nil }
         while case .quantity = lhs.lastQuantity, case .number = next, unit(at: position + 1) != nil {
             guard let rhs = quantity() else { return nil }
+            // The first part takes the kind of the next one, so the `m` of `5m 30s` is a minute.
+            if case .quantity(let value, let units) = lhs, case .quantity(_, let next) = rhs,
+               let kind = next.first?.kind, units.contains(where: { $0.kind == kind }) {
+                lhs = .quantity(value, units.filter { $0.kind == kind })
+            }
             lhs = .binary(.add, lhs, rhs)
         }
         return lhs
@@ -295,6 +300,17 @@ extension Expression {
     fileprivate var lastQuantity: Expression {
         if case .binary(.add, _, let rhs) = self { return rhs }
         return self
+    }
+
+    /// The unit words written in the query, by their most likely unit: `100 ms + 50 ms` has one, `2h 30m` two.
+    var writtenUnits: Set<String> {
+        switch self {
+        case .quantity(_, let units): units.first.map { [$0.symbol] } ?? []
+        case .number, .literal: []
+        case .negate(let operand), .percent(let operand), .factorial(let operand), .call(_, let operand),
+             .convert(let operand, _): operand.writtenUnits
+        case .binary(_, let lhs, let rhs): lhs.writtenUnits.union(rhs.writtenUnits)
+        }
     }
 
     /// The base of the leftmost `0b`, `0o`, or `0x` literal, in which the answer is written.
