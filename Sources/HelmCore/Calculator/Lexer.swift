@@ -17,6 +17,10 @@ enum Token: Hashable, Sendable {
     /// `sq`/`square` and `cu`/`cubic` before a length.
     case squared, cubed
     case ppi
+    /// The words of a percent sentence: `5% on 30`, `6% off 40`, `10 is what % of 50`. `equals` is `is`.
+    case percentOn, percentOff, what, equals
+    /// The `ways` that ends `120 split 3 ways`.
+    case ways
     /// Every unit the word can name, most likely first.
     case unit([CalcUnit])
     case format(NumberFormat)
@@ -201,9 +205,13 @@ enum Lexer {
 
     private static let words: [String: Token] = [
         "x": .times, "times": .times, "mul": .times, "plus": .plus, "minus": .minus, "divide": .divide,
+        "with": .plus, "without": .minus, "subtract": .minus,
         "of": .percentOf, "mod": .modulo, "and": .plus, "xor": .bitXor, "at": .at,
-        "to": .convert, "as": .convert, "in": .keywordIn, "sq": .squared, "square": .squared, "cu": .cubed,
-        "cubic": .cubed, "cb": .cubed, "ppi": .ppi, "dpi": .ppi, "pi": .constant(.pi), "e": .constant(M_E),
+        "to": .convert, "as": .convert, "into": .convert, "in": .keywordIn,
+        "percent": .percent, "on": .percentOn, "off": .percentOff, "what": .what, "is": .equals,
+        "split": .divide, "ways": .ways,
+        "sq": .squared, "square": .squared, "cu": .cubed, "cubic": .cubed, "cb": .cubed, "ppi": .ppi, "dpi": .ppi,
+        "pi": .constant(.pi), "e": .constant(M_E),
         "sqrt": .function(.sqrt), "cbrt": .function(.cbrt), "root": .function(.root), "abs": .function(.abs),
         "round": .function(.round), "floor": .function(.floor), "ceil": .function(.ceil),
         "sin": .function(.sin), "cos": .function(.cos), "tan": .function(.tan),
@@ -219,6 +227,7 @@ enum Lexer {
         let fluidOunce = Units.named("floz").map(Token.unit)!
         return [
             "divided": ["by": .divide], "divide": ["by": .divide], "multiplied": ["by": .times],
+            "as": ["a": .convert], "tip": ["on": .percentOn], "split": ["between": .divide, "by": .divide],
             "nautical": ["mile": nautical, "miles": nautical], "fl": ["oz": fluidOunce],
             "fluid": ["ounce": fluidOunce, "ounces": fluidOunce]
         ]
