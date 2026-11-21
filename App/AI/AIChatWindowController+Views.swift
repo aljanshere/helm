@@ -36,9 +36,9 @@ extension AIChatWindowController: NSToolbarDelegate {
         sidebar.view.frame.size.width = Self.sidebarWidth
         split.splitViewItems = [sidebarItem, chatItem, inspector]
         // Behind-window blending replaces what draws under it in the window (the sidebar and inspector materials, the
-        // window background), so each pane shows the launcher panel's surface.
+        // window background), so each pane shows the launcher panel's surface. The chat draws nearly solid over it.
         for pane in [sidebar, windowPane, chatSettings] {
-            let surface = PanelSurface(cornerRadius: 0, content: NSView())
+            let surface = PanelSurface(cornerRadius: 0, content: pane === windowPane ? ChatPaneFill() : NSView())
             surface.frame = pane.view.bounds
             surface.autoresizingMask = [.width, .height]
             pane.view.addSubview(surface, positioned: .below, relativeTo: nil)
@@ -132,5 +132,22 @@ extension AIChatWindowController: NSToolbarDelegate {
         item.target = self
         item.action = action
         return item
+    }
+}
+
+/// `chatPaneFill` over the chat's panel surface, redrawn with the current appearance's color.
+private final class ChatPaneFill: NSView {
+    init() {
+        super.init(frame: .zero)
+        wantsLayer = true
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        layer?.backgroundColor = Tokens.chatPaneFill.cgColor
     }
 }
