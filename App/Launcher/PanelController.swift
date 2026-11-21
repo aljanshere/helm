@@ -293,10 +293,9 @@ extension PanelController {
         case (is FormScreenController, .escape): escape(searchHasText: false)
         case (let screen as PermissionScreen, .primaryAction): screen.openSettings()
         case (let screen as ClipboardHistoryScreen, .filterDropdown): screen.openFilter()
+        case (let screen as SearchFilesScreen, .filterDropdown): screen.openFilter()
         case (let list as ListScreenController, .primaryAction) where list.isShowingEmptyList,
-             (let list as ListScreenController, .create):
-            guard let create = list.emptyList?.create else { return false }
-            openCommand(create.command, byHotkey: false)
+             (let list as ListScreenController, .create): return openCreate(of: list)
         default: return false
         }
         return true

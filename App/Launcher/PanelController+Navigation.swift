@@ -125,6 +125,13 @@ extension PanelController {
         perfLog.notice("push_render_ms=\(elapsed, format: .fixed(precision: 2)) command=\(raw, privacy: .public)")
     }
 
+    /// The list's create command, such as Create Snippet from Search Snippets.
+    func openCreate(of list: ListScreenController) -> Bool {
+        guard let create = list.emptyList?.create else { return false }
+        openCommand(create.command, byHotkey: false)
+        return true
+    }
+
     func escape(searchHasText: Bool) {
         aboutPill.hideTooltip()
         guard !quickLook.isShowing else { return quickLook.close() }

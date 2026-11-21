@@ -31,10 +31,10 @@ final class EmptyStateView: NSView {
         image.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 64, weight: .ultraLight)
         image.imageScaling = .scaleProportionallyUpOrDown
         image.contentTintColor = Tokens.textTertiary
-        let noResultsTitle = NSTextField(labelWithAttributedString: NSAttributedString(string: "No Results", attributes: [
+        let label = NSAttributedString(string: "No Results", attributes: [
             .font: Tokens.inter(size: 13, weight: 400), .foregroundColor: Tokens.textSecondary, .kern: 0.1
-        ]))
-        noResults = NSStackView(views: [image, noResultsTitle])
+        ])
+        noResults = NSStackView(views: [image, NSTextField(labelWithAttributedString: label)])
         noResults.spacing = 24
         let art = EmptyListArt()
         list = NSStackView(views: [art, title, details, button])
