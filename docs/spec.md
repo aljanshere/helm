@@ -292,9 +292,9 @@ The app is `LSUIElement`, so it starts with the `.accessory` activation policy. 
 
 ### Material
 
-Every Helm panel (launcher, ⌘K, confirm alert, Notes and its ⌘K) sits on one `PanelSurface`: `NSVisualEffectView` with `material = .popover`, `blendingMode = .behindWindow`, and `state = .active`, under a tint of black at 40% in dark mode and white at 40% in light mode, with the 26-point continuous corner (18 for ⌘K). The window frame draws the 1-point edge, and the system draws the shadow. Every `PanelSurface` carries a rounded `maskImage` of its corner, so the window server shapes a borderless window's shadow to the corners instead of the rectangle; without it the ⌘K panel showed a square corner behind its rounded one [V live].
+Every Helm panel (launcher, ⌘K, confirm alert, Notes and its ⌘K) sits on one `PanelSurface`: `NSVisualEffectView` with `material = .popover`, `blendingMode = .behindWindow`, and `state = .active`, under a tint of black at 40% in dark mode and white at 40% in light mode (both ⌘K panels use the popover tint below), with the 26-point continuous corner (18 for ⌘K). The window frame draws the 1-point edge, and the system draws the shadow. Every `PanelSurface` carries a rounded `maskImage` of its corner, so the window server shapes a borderless window's shadow to the corners instead of the rectangle; without it the ⌘K panel showed a square corner behind its rounded one [V live].
 
-The Notes actions panel floats over the notes window, which has the same surface, so on that surface alone it would melt into the window. Its `PanelSurface` is the popover kind: a tint of white at 6% in dark mode and 85% in light mode, so it reads lighter than the window, and a 1-point inner edge of white at 14% (black at 12% in light mode).
+The Notes actions panel floats over the notes window, which has the same surface, so on that surface alone it would melt into the window. Its `PanelSurface` is the popover kind: a tint of white at 6% in dark mode and 60% in light mode, so it reads lighter than the window, and a 1-point inner edge of white at 14% (black at 12% in light mode).
 
 The target surface reads 76 over a white backdrop and 20 over a black one in dark mode, and 244 over white and 191 over black in light mode. Without a tint, `.popover` reads 127 and 34 in dark mode and 236 and 148 in light mode, so a 40% tint in both modes lands on the target over both backdrops, within 1 [V helm-vm2, 2026-11-20]. Over the desktop the launcher surface lands within 2 of the target in dark mode. The 35% dark tint read 2 to 3 too light, and the 60% light tint read 21 too light over black. Footer pills use `NSGlassEffectView`. When the panel is not key, the pills drop their glass and the pill content drops to 40% opacity.
 
@@ -357,10 +357,16 @@ The footer is two floating glass pills, not a bar. The footer area is 44 high, a
 | Radius | 18 |
 | Anchor | Its bottom-right corner sits 8 points inside the launcher panel's bottom-right corner [V live] |
 | Search field | Height 40, padding 16, placeholder "Search for actions…"; "Search…" inside a submenu [V]; it sits at the bottom of the panel, under a 1-point hairline; the field is 350x40 and its bottom edge is the visible panel's bottom edge [V, measured live 2026-11-18] |
-| Row height | 36, title on the left, shortcut keycaps on the right |
+| Row height | 36, a 16-point symbol on the left (`ActionIcons`, by action id, in the title color or red for a destructive action), the title 24 points from the row's left edge, shortcut keycaps on the right; while any shown row has a symbol, every title keeps that column |
+| Section title | 24 high (6 above the 11-point title, 6 below), so the first row starts 32 points below the panel's top |
+| Rows | Rows span the panel less 8 points each side; the scroller is always the overlay kind, so it never takes a column from the rows |
+| Surface | The popover tint of `PanelSurface`, a lighter fill than the launcher's, with the 1-point edge |
 | Destructive actions | Red title, confirmation alert before running |
 | Filtering | Fuzzy; while filtering, sections flatten into one list without titles |
-| Close | Esc clears its search first, then pops a submenu, then closes; a click outside, a resize, or deactivation closes it |
+| Pointer | Moving the pointer onto a row selects it, with the selection fill; there is no separate hover fill. Rows that scroll or open under a still pointer leave the selection alone. ↑ and ↓ go on from the selected row, and ↵ runs it |
+| Arrows | When a scroll moved the selected row out of view, ↑ starts from the last fully visible row and ↓ from the first, instead of scrolling back to the selection |
+| Scroll | The list opens, and starts each submenu and new filter, at its top; a trackpad or wheel scroll stops at its ends, with no bounce |
+| Close | Esc clears its search first, then pops a submenu, bringing back the search text and scroll it had and selecting the row that opened it, then closes; a click outside, a resize, or deactivation closes it |
 
 Opening ⌘K moves key focus to the child panel. The launcher's resign-key handler ignores a resign whose new key window is its own child, so the launcher stays visible.
 
