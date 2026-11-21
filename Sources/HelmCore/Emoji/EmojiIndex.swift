@@ -54,7 +54,17 @@ public struct EmojiIndex: Sendable {
         }
     }
 
-    /// An empty query lists Frequently Used, then every category; a query lists its matches in one section.
+    /// An empty query lists Frequently Used, then every category; a query lists its matches in one section. A
+    /// `category` keeps only its emoji in each section and drops the sections left empty.
+    public func sections(for query: String, frecency: [FrecencyRecord], category: EmojiCategory?) -> [EmojiSection] {
+        let all = sections(for: query, frecency: frecency)
+        guard let category else { return all }
+        return all.compactMap { section in
+            let records = section.records.filter { $0.category == category }
+            return records.isEmpty ? nil : EmojiSection(kind: section.kind, records: records)
+        }
+    }
+
     public func sections(for query: String, frecency: [FrecencyRecord]) -> [EmojiSection] {
         let folded = Self.fold(query).trimmingCharacters(in: .whitespaces)
         guard !folded.isEmpty else {
