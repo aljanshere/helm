@@ -8,13 +8,12 @@ final class ChatPaneController: NSViewController {
     enum Style {
         case window, launcher
 
-        var barInset: CGFloat { self == .window ? 12 : 8 }
         var inputMaxHeight: CGFloat { self == .window ? 132 : 96 }
     }
 
-    static let inputBarBottom = Style.window.barInset
+    static let inputBarBottom: CGFloat = 8
     private static let inputMinHeight: CGFloat = 36
-    private static let inputFont = Tokens.inter(size: 14, weight: 400)
+    private static let inputFont = Tokens.inter(size: 13, weight: 400)
 
     let style: Style
     let transcript: ChatTranscriptView
@@ -37,7 +36,7 @@ final class ChatPaneController: NSViewController {
 
     init(style: Style = .window) {
         self.style = style
-        transcript = ChatTranscriptView(style: style)
+        transcript = ChatTranscriptView()
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -64,45 +63,45 @@ final class ChatPaneController: NSViewController {
             emptyMark.centerYAnchor.constraint(equalTo: transcript.centerYAnchor),
             emptyMark.widthAnchor.constraint(equalToConstant: 56),
             emptyMark.heightAnchor.constraint(equalToConstant: 56),
-            bar.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: style.barInset),
-            bar.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -style.barInset),
-            bar.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -style.barInset),
+            bar.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: Self.inputBarBottom),
+            bar.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -Self.inputBarBottom),
+            bar.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -Self.inputBarBottom),
             toast.centerXAnchor.constraint(equalTo: content.centerXAnchor),
             toast.bottomAnchor.constraint(equalTo: bar.topAnchor, constant: -Tokens.footerInset)
         ])
         view = content
     }
 
-    /// The bar keeps its pill shape but draws as a `FieldBox`, so it shares the fields' fill, edge, and focus ring.
+    /// An edged pill with + inside it, bottom-aligned so the pill grows upward.
     private func makeInputBar() -> NSView {
-        let row = NSView()
         let plus = button(
             "plus", label: "Actions", toolTip: "Actions (⌘K)", id: "helm.ai.plus", action: #selector(plusPressed)
         )
+        // Draws the glyph 14 points wide.
+        plus.image = plus.image?.withSymbolConfiguration(.init(pointSize: 17, weight: .regular))
         configureInput()
+        let pill = ControlFill(radius: Self.inputMinHeight / 2)
+        pill.setAccessibilityIdentifier("helm.ai.inputBar")
         for subview in [plus, inputScroll, placeholder] as [NSView] {
             subview.translatesAutoresizingMaskIntoConstraints = false
-            row.addSubview(subview)
+            pill.addSubview(subview)
         }
-        // FieldBox insets the row by `fieldPadding` at the sides and the ring width at the top and bottom.
         NSLayoutConstraint.activate([
-            plus.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: 12 - Tokens.fieldPadding),
-            plus.bottomAnchor.constraint(equalTo: row.bottomAnchor, constant: -9 + Tokens.focusRingWidth),
+            plus.leadingAnchor.constraint(equalTo: pill.leadingAnchor, constant: 8),
+            plus.bottomAnchor.constraint(equalTo: pill.bottomAnchor, constant: -9),
             inputScroll.leadingAnchor.constraint(equalTo: plus.trailingAnchor, constant: 8),
-            inputScroll.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -16 + Tokens.fieldPadding),
-            inputScroll.topAnchor.constraint(equalTo: row.topAnchor),
-            inputScroll.bottomAnchor.constraint(equalTo: row.bottomAnchor),
+            inputScroll.trailingAnchor.constraint(equalTo: pill.trailingAnchor, constant: -16),
+            inputScroll.topAnchor.constraint(equalTo: pill.topAnchor, constant: Tokens.focusRingWidth),
+            inputScroll.bottomAnchor.constraint(equalTo: pill.bottomAnchor, constant: -Tokens.focusRingWidth),
             inputHeight,
             placeholder.leadingAnchor.constraint(equalTo: inputScroll.leadingAnchor),
             placeholder.centerYAnchor.constraint(equalTo: plus.centerYAnchor)
         ])
-        let bar = FieldBox(row, height: nil, radius: Self.inputMinHeight / 2)
-        bar.setAccessibilityIdentifier("helm.ai.inputBar")
-        return bar
+        return pill
     }
 
     /// A round + (New Chat), the input pill, and a round ⌘ (actions), bottom-aligned so the pill grows upward.
-    /// All three are filled with no edge, and focus does not change them.
+    /// All three are edged pills, and focus does not change them.
     private func makeLauncherBar() -> NSView {
         let row = NSView()
         // The point sizes draw both glyphs 15 points wide.
@@ -230,7 +229,8 @@ final class ChatPaneController: NSViewController {
     }
 }
 
-/// Quick AI's control look: a `controlFill` with no edge, unlike a `FieldBox`.
+/// The chat's control look: a field's `selection5` fill inside a 1-point `separator` edge, which focus does not change,
+/// unlike a `FieldBox`.
 private final class ControlFill: NSView {
     init(radius: CGFloat) {
         super.init(frame: .zero)
@@ -245,7 +245,9 @@ private final class ControlFill: NSView {
     override var wantsUpdateLayer: Bool { true }
 
     override func updateLayer() {
-        layer?.backgroundColor = Tokens.controlFill.cgColor
+        layer?.backgroundColor = Tokens.selection5.cgColor
+        layer?.borderColor = Tokens.separator.cgColor
+        layer?.borderWidth = 1
     }
 }
 
