@@ -88,9 +88,10 @@ enum Units {
             (unit(.dataRate, "bps", 1), ["bps", "bit/s"]),
             (unit(.dataRate, "kbps", 1e3), ["kbps", "Kbps", "kb/s", "Kb/s"]),
             (unit(.dataRate, "Mbps", 1e6), ["Mbps", "Mb/s"]), (unit(.dataRate, "Gbps", 1e9), ["Gbps", "Gb/s"]),
-            (unit(.dataRate, "Tbps", 1e12), ["Tbps", "Tb/s"]), (unit(.dataRate, "B/s", 8), ["B/s"]),
-            (unit(.dataRate, "kB/s", 8e3), ["kB/s", "KB/s"]), (unit(.dataRate, "MB/s", 8e6), ["MB/s"]),
-            (unit(.dataRate, "GB/s", 8e9), ["GB/s"]), (unit(.dataRate, "TB/s", 8e12), ["TB/s"]),
+            (unit(.dataRate, "Tbps", 1e12), ["Tbps", "Tb/s"]), (unit(.dataRate, "B/s", 8), ["B/s", "Bps"]),
+            (unit(.dataRate, "kB/s", 8e3), ["kB/s", "KB/s", "kBps", "KBps"]),
+            (unit(.dataRate, "MB/s", 8e6), ["MB/s", "MBps"]),
+            (unit(.dataRate, "GB/s", 8e9), ["GB/s", "GBps"]), (unit(.dataRate, "TB/s", 8e12), ["TB/s", "TBps"]),
             (unit(.scale, "", 1e6), ["M"])
         ]
         return Dictionary(uniqueKeysWithValues: named.flatMap { unit, names in names.map { ($0, [unit]) } })
