@@ -25,6 +25,8 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     /// A click on a row selects it, then runs this as ↵ would.
     var onClick: () -> Void = {}
     private var isReloading = false
+    /// The row a reload selected, which the next layout scrolls into view.
+    private var rowToReveal: Int?
     private var selection = ListSelection()
     /// The one row under the pointer. Rows never track the pointer themselves: a row that scrolls or hides away
     /// from under a still pointer gets no exit event, which left several rows lit at once.
@@ -71,6 +73,10 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
 
     override func layout() {
         super.layout()
+        if let row = rowToReveal {
+            rowToReveal = nil
+            reveal(row)
+        }
         fitFade()
     }
 
@@ -214,17 +220,6 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         hoveredRow = rows.indices.contains(row) && rows[row].item != nil ? row : nil
     }
 
-    func moveSection(by offset: Int) {
-        let sectionStarts = rows.indices.filter { rows[$0].item != nil && rows[$0 - 1].item == nil }
-        guard let current = sectionStarts.lastIndex(where: { $0 <= table.selectedRow }) else { return }
-        let target = current + offset
-        if sectionStarts.indices.contains(target) {
-            select(sectionStarts[target])
-        } else {
-            select(offset > 0 ? rows.lastIndex { $0.item != nil } : sectionStarts.first)
-        }
-    }
-
     /// Returns false when `item` is not among the rows.
     func select(_ item: ItemID) -> Bool {
         guard let row = rows.firstIndex(where: { $0.item?.id == item }) else { return false }
@@ -233,14 +228,21 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     }
 
     private func select(_ row: Int?) {
+        rowToReveal = nil
         guard let row else {
             table.deselectAll(nil)
             if !isReloading { onSelectionChange() }
             return
         }
         table.selectRowIndexes([row], byExtendingSelection: false)
-        table.scrollRowToVisible(rows[row - 1].item == nil ? row - 1 : row)
-        table.scrollRowToVisible(row)
+        guard !isReloading else {
+            // Until the next layout a reloaded list can still have its old height, or none before its first layout,
+            // and a scroll worked out against that height leaves the rows off the list's top once the height updates.
+            rowToReveal = row
+            needsLayout = true
+            return
+        }
+        reveal(row)
     }
 
     func numberOfRows(in tableView: NSTableView) -> Int {
@@ -316,6 +318,22 @@ extension ResultsTableView {
     func selectTopRow() {
         select(rows.firstIndex { $0.item != nil })
         selection.userMoved(to: nil)
+    }
+
+    func moveSection(by offset: Int) {
+        let sectionStarts = rows.indices.filter { rows[$0].item != nil && rows[$0 - 1].item == nil }
+        guard let current = sectionStarts.lastIndex(where: { $0 <= table.selectedRow }) else { return }
+        let target = current + offset
+        if sectionStarts.indices.contains(target) {
+            select(sectionStarts[target])
+        } else {
+            select(offset > 0 ? rows.lastIndex { $0.item != nil } : sectionStarts.first)
+        }
+    }
+
+    private func reveal(_ row: Int) {
+        table.scrollRowToVisible(rows[row - 1].item == nil ? row - 1 : row)
+        table.scrollRowToVisible(row)
     }
 
     /// The rows ⌘1 to ⌘9 run: the first nine results, counted from the top of the list, headers skipped.
