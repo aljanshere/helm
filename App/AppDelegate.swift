@@ -26,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var currencyTimer: Timer?
     private let eventTaps = EventTapThread()
     private lazy var hyperKey = HyperKeyController(thread: eventTaps)
+    lazy var mouseScroll = MouseScrollController(thread: eventTaps)
     private var keywordMonitor: KeywordMonitor?
     private(set) var clipboardHistory: ClipboardHistory?
 
@@ -81,8 +82,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         connectNotes()
         panelController?.onOpenSettings = { [unowned self] in openSettings($0) }
         panelController?.aiChat = { [unowned self] in aiChat() }
-        // A crash leaves the mapping set, so every launch puts it back in line with the setting.
-        hyperKey.apply(enabled: settings.value(.hyperKeyEnabled), includeShift: settings.value(.hyperKeyIncludeShift))
+        startEventTaps(settings, environment: environment)
         startKeywordMonitor(snippets, settings: settings)
         // With no working hotkey, the menu bar item is the way into Settings to pick another one.
         statusItem.isShown = !hotkeyRegistered || settings.value(.showMenuBarIcon)
@@ -190,6 +190,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// running Claude Code process, which would otherwise outlive Helm.
     func applicationWillTerminate(_ notification: Notification) {
         hyperKey.apply(enabled: false, includeShift: false)
+        mouseScroll.apply(ScrollSettings())
         aiChatWindow?.stopReply()
     }
 
@@ -310,6 +311,13 @@ extension AppDelegate {
         } catch {
             exitWithFault("font registration failed: \(error.localizedDescription)")
         }
+    }
+
+    private func startEventTaps(_ settings: SettingsStore, environment: [String: String]) {
+        // A crash leaves the mapping set, so every launch puts it back in line with the setting.
+        hyperKey.apply(enabled: settings.value(.hyperKeyEnabled), includeShift: settings.value(.hyperKeyIncludeShift))
+        mouseScroll.apply(settings.value(.mouseScrolling))
+        DebugHooks.install(environment: environment)
     }
 
     private func makeHyperKeyPage(_ settings: SettingsStore) -> HyperKeyPage {
