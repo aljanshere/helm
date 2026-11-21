@@ -32,6 +32,8 @@ public enum ItemKind: Sendable {
     case clipboard(ClipboardEntry)
     /// A Switch Windows row. Windows never enter root search.
     case window(WindowRecord)
+    /// A Kill Process row. Processes never enter root search.
+    case process(ProcessRecord)
 
     public var typeLabel: String {
         switch self {
@@ -41,6 +43,7 @@ public enum ItemKind: Sendable {
         case .calculator: "Calculator"
         case .color: "Color"
         case .file, .snippet, .menuItem, .clipboard, .window: ""
+        case .process(let record): record.usageLabel
         }
     }
 
@@ -49,7 +52,7 @@ public enum ItemKind: Sendable {
         case .application: 5
         case .command: 4
         case .quicklink: 3
-        case .calculator, .color, .file, .snippet, .menuItem, .clipboard, .window: 0
+        case .calculator, .color, .file, .snippet, .menuItem, .clipboard, .window, .process: 0
         }
     }
 }
@@ -141,6 +144,17 @@ public struct RootItem: Sendable {
         self.init(
             id: ItemID("window:\(window.windowNumber)"), title: window.title, subtitle: window.appName, keywords: [],
             icon: icon, kind: .window(window), bundleID: nil
+        )
+    }
+
+    /// The subtitle holds the pid and the enclosing app of a helper, so search finds a process by either.
+    public init(process: ProcessRecord) {
+        let subtitle = ["PID \(process.pid)", process.parentAppName].compactMap(\.self).joined(separator: " · ")
+        let icon: IconRef = (process.appURL ?? process.path.map(URL.init(fileURLWithPath:))).map(IconRef.file)
+            ?? .symbol("gearshape")
+        self.init(
+            id: ItemID("process:\(process.pid)"), title: process.name, subtitle: subtitle, keywords: [], icon: icon,
+            kind: .process(process), bundleID: nil
         )
     }
 
