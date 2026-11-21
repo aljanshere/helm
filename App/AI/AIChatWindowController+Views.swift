@@ -42,7 +42,10 @@ extension AIChatWindowController: NSToolbarDelegate {
         }
         window?.contentViewController = split
         layoutObservers = [sidebarItem, inspector].map { item in
-            item.observe(\.isCollapsed) { [unowned self] _, _ in saveLayout() }
+            item.observe(\.isCollapsed) { [unowned self] _, _ in
+                saveLayout()
+                placeTitles()
+            }
         }
         (window as? AIChatWindow)?.focusOrder = sidebar.keyViews + [windowPane.input] + chatSettings.keyViews
 
@@ -52,11 +55,53 @@ extension AIChatWindowController: NSToolbarDelegate {
         toolbar.allowsUserCustomization = false
         window?.toolbar = toolbar
         window?.toolbarStyle = .unified
+        // The chat draws the title over the model as Quick AI's header does; the window keeps its title for the
+        // Window menu and Accessibility.
+        window?.titleVisibility = .hidden
+        addTitles()
     }
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
         [.toggleSidebar, .flexibleSpace, .aiNewChat, .sidebarTrackingSeparator, .flexibleSpace, .aiActions,
          .aiChatSettings, .inspectorTrackingSeparator]
+    }
+
+    /// The chat's title (13 points) over its model (11 points, `textSecondary`), as in Quick AI's header, centered in
+    /// the toolbar band over the chat and in line with the transcript's text. A toolbar item would draw them on glass.
+    private func addTitles() {
+        let title = NSTextField(labelWithString: ChatThread.untitled)
+        title.font = Tokens.inter(size: 13, weight: 400)
+        title.textColor = Tokens.textPrimary
+        let model = NSTextField(labelWithString: "")
+        model.font = Tokens.inter(size: 11, weight: 400)
+        model.textColor = Tokens.textSecondary
+        for label in [title, model] { label.lineBreakMode = .byTruncatingTail }
+        title.setAccessibilityIdentifier("helm.ai.windowTitle")
+        windowPane.onChatShown = { title.stringValue = $0; model.stringValue = $1 }
+        windowPane.onChatShown(window?.title ?? ChatThread.untitled, modelTitle)
+        let titles = NSStackView(views: [title, model])
+        titles.orientation = .vertical
+        titles.alignment = .leading
+        titles.spacing = 1
+        titles.translatesAutoresizingMaskIntoConstraints = false
+        let pane = windowPane.view
+        pane.addSubview(titles)
+        titlesLeading = titles.leadingAnchor.constraint(equalTo: pane.leadingAnchor)
+        placeTitles()
+        NSLayoutConstraint.activate([
+            titlesLeading,
+            // Clear of the ⌘ and sliders buttons on the right.
+            titles.trailingAnchor.constraint(lessThanOrEqualTo: pane.trailingAnchor, constant: -100),
+            titles.centerYAnchor.constraint(equalTo: pane.safeAreaLayoutGuide.topAnchor, constant: -26)
+        ])
+    }
+
+    /// With the sidebar hidden, the window buttons, the sidebar button, and New Chat sit over the chat, so the titles
+    /// start after them.
+    func placeTitles() {
+        let sidebarShows = split.splitViewItems.first?.isCollapsed == false
+        // shortcut: the measured width of those buttons on macOS 27, not read from the toolbar; re-measure if it moves.
+        titlesLeading.constant = Tokens.headerPadding + (sidebarShows ? 0 : 180)
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {

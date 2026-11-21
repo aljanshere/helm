@@ -67,6 +67,7 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
     private(set) var messages: [ChatMessage] = []
     var active: ActiveReply?
     var layoutObservers: [NSKeyValueObservation] = []
+    var titlesLeading = NSLayoutConstraint()
 
     init(
         repository: ChatRepository, settings: SettingsStore, keychain: KeychainStore, environment: Environment,
@@ -198,7 +199,6 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
         sidebar.show(repository.chats, selected: chat)
         let thread = chat.flatMap { repository[$0] }
         window?.title = thread?.title ?? ChatThread.untitled
-        window?.subtitle = modelTitle
         chatSettings.show(thread, models: modelTitle, isClaudeCode: isClaudeCode)
         chatPane.onChatShown(thread?.title ?? ChatThread.untitled, modelTitle)
     }
@@ -238,7 +238,6 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
     /// Settings saved new providers, or the window opened.
     func reloadModels() {
         let thread = selected.flatMap { repository[$0] }
-        window?.subtitle = modelTitle
         chatSettings.show(thread, models: modelTitle, isClaudeCode: isClaudeCode)
         chatPane.onChatShown(thread?.title ?? ChatThread.untitled, modelTitle)
     }
