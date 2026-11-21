@@ -80,6 +80,17 @@ struct EmojiIndexTests {
         ])
     }
 
+    @Test func aCategoryKeepsOnlyItsEmojiInEverySection() {
+        let frecency = [used("🎉", frecencyDate: 300), used("😀", frecencyDate: 200)]
+        let browse = index.sections(for: "", frecency: frecency, category: .smileysAndEmotion)
+        #expect(browse.map(\.kind) == [.frequentlyUsed, .category(.smileysAndEmotion)])
+        #expect(browse.map { $0.records.map(\.value) } == [["😀"], ["😀", "🙂"]])
+        let search = index.sections(for: "smile", frecency: [], category: .smileysAndEmotion)
+        #expect(search.map { $0.records.map(\.value) } == [["😀", "🙂"]])
+        #expect(index.sections(for: "tada", frecency: [], category: .flags).isEmpty)
+        #expect(index.sections(for: "", frecency: [], category: nil) == index.sections(for: "", frecency: []))
+    }
+
     @Test func frequentlyUsedComesFirstOrderedByFrecency() {
         let frecency = [
             used("👍", frecencyDate: 100),
