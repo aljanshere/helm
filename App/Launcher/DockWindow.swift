@@ -155,6 +155,13 @@ private final class DockButton: NSView {
         }
     }
 
+    /// A button removed under the pointer gets no exit event, and its tooltip is a child of the dock window, so it
+    /// would stay on screen with the dock.
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+        if newWindow == nil { clearHover() }
+    }
+
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     override func accessibilityPerformPress() -> Bool {
