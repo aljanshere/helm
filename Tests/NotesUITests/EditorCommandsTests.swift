@@ -316,14 +316,48 @@ extension EditorCommandsTests {
         #expect(view.selectedRange() == NSRange(location: 5, length: 0))
     }
 
-    /// A swap must not leave an item more than one level below the one before it, nor a list starting nested.
-    @Test func moveListItemReclampsIndents() {
+    /// A first child stays under its parent, with its own nested items.
+    @Test func moveListItemKeepsFirstChildUnderItsParent() {
         let view = editor("- a\n  - b\n    - c", select: NSRange(location: 2, length: 0))
         let recorder = ChangeRecorder()
         view.delegate = recorder
         view.moveListItemUp()
-        #expect(markdown(view) == "- b\n- a\n  - c")
-        #expect(recorder.markdowns.count == 1)
+        #expect(markdown(view) == "- a\n  - b\n    - c")
+        #expect(recorder.markdowns.isEmpty)
+    }
+
+    @Test func moveListItemTakesNestedItemsAlongAsOneUndoStep() {
+        let view = editor("- a\n- b\n  - c\n    - d\n- e", select: NSRange(location: 2, length: 0))
+        let window = UndoWindow(UndoManager())
+        window.contentView = view
+        view.moveListItemUp()
+        #expect(markdown(view) == "- b\n  - c\n    - d\n- a\n- e")
+        #expect(view.selectedRange() == NSRange(location: 0, length: 0))
+        view.moveListItemDown()
+        view.moveListItemDown()
+        #expect(markdown(view) == "- a\n- e\n- b\n  - c\n    - d")
+        view.moveListItemDown()
+        #expect(markdown(view) == "- a\n- e\n- b\n  - c\n    - d")
+        window.undo.undo()
+        #expect(markdown(view) == "- a\n- b\n  - c\n    - d\n- e")
+    }
+
+    @Test func moveNestedListItemStaysUnderItsParent() {
+        let view = editor("- a\n  - b\n  - c\n- d", select: NSRange(location: 4, length: 0))
+        view.moveListItemUp()
+        #expect(markdown(view) == "- a\n  - c\n  - b\n- d")
+        view.moveListItemUp()
+        #expect(markdown(view) == "- a\n  - c\n  - b\n- d")
+        view.setSelectedRange(NSRange(location: 4, length: 0))
+        view.moveListItemDown()
+        #expect(markdown(view) == "- a\n  - c\n  - b\n- d")
+    }
+
+    @Test func movedOrderedItemsAreRenumbered() {
+        let view = editor("1. a\n2. b\n3. c", select: NSRange(location: 2, length: 0))
+        view.moveListItemUp()
+        #expect(markdown(view) == "1. b\n2. a\n3. c")
+        #expect(BlockLayoutFragment.orderedNumbers(in: view.textStorage!) == [0: 1, 2: 2, 4: 3])
     }
 
     @Test func moveListItemRefusesSelectionMixingListAndParagraphs() {

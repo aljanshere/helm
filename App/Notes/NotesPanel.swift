@@ -29,6 +29,7 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
     /// Created on first open.
     private var actionPanel: NotesActionPanelWindow?
     private lazy var autoSizer = WindowAutoSizer(window: self, settings: settings)
+    var onCreateQuicklink: (_ name: String, _ link: String) -> Void = { _, _ in }
 
     init(store: NoteStore, settings: NotesCore.Settings) {
         self.store = store
@@ -202,6 +203,10 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
             showSettings()
         } else if id == "toggle-auto-sizing" {
             autoSizer.toggle()
+        } else if id == "create-quicklink" {
+            store.commitEditorEdit()
+            guard let note = store.currentNote else { return }
+            onCreateQuicklink(Format.noteTitle(title: note.title, text: note.text), NoteLink.url(for: note.id))
         }
     }
 

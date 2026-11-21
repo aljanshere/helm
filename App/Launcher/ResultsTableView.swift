@@ -69,7 +69,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
 
     override func layout() {
         super.layout()
-        (layer?.mask as? ListFade)?.fit(bounds)
+        fitFade()
     }
 
     @available(*, unavailable)
@@ -181,6 +181,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     /// Smooth and momentum scrolling move the rows after the wheel event, so the hover follows each bounds change
     /// while the pointer hovers the list.
     @objc private func contentScrolled() {
+        fitFade()
         if hoveredRow != nil { updateHover() }
         if showsNumbers { updateNumbers() }
     }
