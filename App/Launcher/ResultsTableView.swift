@@ -3,13 +3,10 @@ import HelmCore
 
 final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
     private enum Row {
-        case header(String)
+        case header(String, isFallback: Bool)
         case item(RootItem)
 
-        var item: RootItem? {
-            guard case .item(let item) = self else { return nil }
-            return item
-        }
+        var item: RootItem? { if case .item(let item) = self { item } else { nil } }
     }
 
     private let table = NSTableView()
@@ -24,6 +21,8 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     var onSelectionChange: () -> Void = {}
     /// A click on a row selects it, then runs this as ↵ would.
     var onClick: () -> Void = {}
+    /// The gear on the `Use “<term>” with…` header.
+    var onFallbackSettings: () -> Void = {}
     private var isReloading = false
     /// The row a reload selected, which the next layout scrolls into view.
     private var rowToReveal: Int?
@@ -102,7 +101,10 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     /// Selects `kept` when it is listed, else the top row.
     func show(_ sections: [ResultSection], keeping kept: ItemID? = nil) {
         let before = selectedItem?.id
-        rows = sections.flatMap { [.header($0.title)] + $0.rows.map(Row.item) }
+        rows = sections.flatMap { section in
+            let isFallback = if case .fallback = section.kind { true } else { false }
+            return [.header(section.title, isFallback: isFallback)] + section.rows.map(Row.item)
+        }
         // reloadData can move the selection to the first row before the kept item is selected again, so the reload
         // reports one change at the end, and only for another item.
         isReloading = true
@@ -268,9 +270,9 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
 
     private func makeRowView(_ row: Int) -> NSTableRowView {
         switch rows[row] {
-        case .header(let title):
+        case .header(let title, let isFallback):
             let view = spareHeaders.popLast() ?? SectionHeaderView()
-            view.configure(title)
+            view.configure(title, onSettings: isFallback ? onFallbackSettings : nil)
             return view
         case .item(let item):
             if case .calculator(let result) = item.kind {
