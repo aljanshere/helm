@@ -103,7 +103,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     return
                 }
                 switch target {
-                case .launcher: panelController?.hotkeyPressed()
+                case .launcher:
+                    if let onboarding = onboardingWindow, onboarding.finishesOnHotkey {
+                        onboarding.finish()
+                    } else {
+                        panelController?.hotkeyPressed()
+                    }
                 case .popToRoot: panelController?.send(.popToRootRequested)
                 case .item(let item): panelController?.launch(item)
                 }

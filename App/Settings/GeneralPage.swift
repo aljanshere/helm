@@ -1,10 +1,7 @@
 import HelmCore
-import os
-import ServiceManagement
 import SwiftUI
 
 struct GeneralPage: View {
-    private static let log = Logger(subsystem: "com.aljan.helm", category: "settings")
     private static let timeoutLabels = [
         0: "Immediately", 5: "5 seconds", 15: "15 seconds", 30: "30 seconds", 60: "1 minute", 90: "90 seconds",
         120: "2 minutes", 180: "3 minutes"
@@ -70,8 +67,8 @@ struct GeneralPage: View {
                 .accessibilityIdentifier("helm.settings.showFavoritesInCompactMode")
         }
         .formStyle(.grouped)
-        .onAppear { launchAtLogin = SMAppService.mainApp.status == .enabled }
-        .onChange(of: launchAtLogin) { _, isOn in setLaunchAtLogin(isOn) }
+        .onAppear { launchAtLogin = LoginItem.isEnabled }
+        .onChange(of: launchAtLogin) { _, isOn in launchAtLogin = LoginItem.set(isOn) }
         .onChange(of: showMenuBarIcon) { _, isOn in setShowMenuBarIcon(isOn) }
         .onChange(of: popToRootTimeout) { _, seconds in setPopToRootTimeout(seconds) }
         .onChange(of: windowMode) { _, mode in setWindowMode(mode) }
@@ -85,30 +82,4 @@ struct GeneralPage: View {
         return refusal == nil
     }
 
-    /// The user can change the login item in System Settings, so the switch shows the status macOS reports.
-    private func setLaunchAtLogin(_ isOn: Bool) {
-        let service = SMAppService.mainApp
-        guard isOn != (service.status == .enabled) else { return }
-        do {
-            if isOn {
-                try service.register()
-            } else {
-                try service.unregister()
-            }
-        } catch {
-            Self.log.error("login_item \(isOn ? "register" : "unregister", privacy: .public) failed: \(error)")
-        }
-        Self.log.notice("login_item status=\(Self.name(of: service.status), privacy: .public)")
-        launchAtLogin = service.status == .enabled
-    }
-
-    private static func name(of status: SMAppService.Status) -> String {
-        switch status {
-        case .enabled: "enabled"
-        case .notRegistered: "notRegistered"
-        case .requiresApproval: "requiresApproval"
-        case .notFound: "notFound"
-        @unknown default: "unknown"
-        }
-    }
 }

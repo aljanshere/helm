@@ -28,6 +28,8 @@ public enum IconRef: Hashable, Sendable {
     case symbol(String)
     /// A built-in command's white symbol on a tile filled with its group's color.
     case tile(symbol: String, group: TileGroup)
+    /// A window command's tile, whose white glyph shows where the window goes.
+    case window(WindowCommand)
 }
 
 /// A command that takes the query can be a fallback, which opens it with the root search text.

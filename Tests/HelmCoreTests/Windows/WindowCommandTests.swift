@@ -60,6 +60,21 @@ struct WindowCommandTests {
         ], window: CGRect(x: 1600, y: 800, width: 700, height: 500), screen: visible)
     }
 
+    @Test func tileIsTheFractionOfTheScreenTheWindowTakes() {
+        let visible = CGRect(x: 0, y: 0, width: 1200, height: 600)
+        let tiles = WindowCommand.allCases.compactMap { command in command.tile.map { (command, $0) } }
+        #expect(tiles.count == 13)
+        for (command, tile) in tiles {
+            let expected = CGRect(
+                x: (tile.minX * 1200).rounded(), y: (tile.minY * 600).rounded(),
+                width: (tile.width * 1200).rounded(), height: (tile.height * 600).rounded()
+            )
+            #expect(command.frame(window: .zero, screens: [visible]) == expected, "\(command)")
+        }
+        #expect(WindowCommand.leftHalf.tile == CGRect(x: 0, y: 0, width: 0.5, height: 1))
+        #expect(WindowCommand.topRightQuarter.tile == CGRect(x: 0.5, y: 0.5, width: 0.5, height: 0.5))
+    }
+
     @Test func reasonableSizeCapsBothSides() {
         let visible = CGRect(x: 0, y: 0, width: 3000, height: 1600)
         let frame = WindowCommand.reasonableSize.frame(window: .zero, screens: [visible])

@@ -31,6 +31,9 @@ public enum WindowCommand: CaseIterable, Sendable {
         .bottomRightQuarter: CGRect(x: 0.5, y: 0, width: 0.5, height: 0.5)
     ]
 
+    /// The part of the visible frame a tiling command fills, in fractions of it, y up. Nil for the other commands.
+    public var tile: CGRect? { Self.tiles[self] }
+
     /// The frame `window` should take. Nil for `.restore`, whose frame the app remembers, and when `screens` is empty.
     public func frame(window: CGRect, screens: [CGRect]) -> CGRect? {
         guard let visible = Self.screen(of: window, in: screens) else { return nil }
