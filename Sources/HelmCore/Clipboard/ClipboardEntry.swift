@@ -2,7 +2,7 @@ import Foundation
 import UniformTypeIdentifiers
 
 public enum ClipboardKind: String, CaseIterable, Sendable {
-    case text, link, color, image, file
+    case text, link, email, color, image, file
 }
 
 /// The pasteboard types clipboard history stores or reads its skip marks from.
@@ -42,6 +42,8 @@ public struct ClipboardEntry: Equatable, Sendable {
     public let lastCopiedAt: Date
     public let copyCount: Int
     public let isPinned: Bool
+    /// The first copied file's path, for a file entry's icon.
+    public let filePath: String?
 }
 
 public struct ClipboardDetail: Sendable {

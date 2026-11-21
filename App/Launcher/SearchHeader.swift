@@ -11,6 +11,13 @@ final class SymbolImageView: NSImageView {
     }
 }
 
+/// A pushed screen with its own search placeholder and a control at the header's right end, such as a filter.
+@MainActor
+protocol HeaderCustomizing {
+    var searchPlaceholder: String { get }
+    var headerAccessory: NSView { get }
+}
+
 final class SearchHeader: NSView, NSTextFieldDelegate {
     static let rootPlaceholder = "Search for apps or commands…"
 
@@ -31,9 +38,13 @@ final class SearchHeader: NSView, NSTextFieldDelegate {
         didSet { if showsFavorites != oldValue { updateQuickAIHint() } }
     }
     private var placeholder = rootPlaceholder
-    private lazy var fillsHeader = field.trailingAnchor.constraint(
-        equalTo: trailingAnchor, constant: -Tokens.headerPadding
-    )
+    private var accessory: NSView?
+    /// Below required, so a header accessory's required edge stops the field short of it.
+    private lazy var fillsHeader = {
+        let constraint = field.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Tokens.headerPadding)
+        constraint.priority = .init(999)
+        return constraint
+    }()
     private lazy var fitsText = field.widthAnchor.constraint(equalToConstant: 0)
 
     /// The field editor turns keys like ↑, ⌃P, and ↵ into commands before the panel sees them, so a command is read
@@ -120,6 +131,20 @@ final class SearchHeader: NSView, NSTextFieldDelegate {
         self.placeholder = placeholder
         setPlaceholder(placeholder)
         updateQuickAIHint()
+    }
+
+    func setAccessory(_ view: NSView?) {
+        guard view !== accessory else { return }
+        accessory?.removeFromSuperview()
+        accessory = view
+        guard let view else { return }
+        view.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(view)
+        NSLayoutConstraint.activate([
+            view.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Tokens.headerPadding),
+            view.centerYAnchor.constraint(equalTo: centerYAnchor),
+            field.trailingAnchor.constraint(lessThanOrEqualTo: view.leadingAnchor, constant: -Tokens.headerGap)
+        ])
     }
 
     private func layoutQuickAIHint() {
