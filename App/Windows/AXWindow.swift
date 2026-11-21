@@ -31,6 +31,13 @@ struct AXWindow {
         return Self.flipped(CGRect(origin: origin, size: size))
     }
 
+    /// False for a window with a fixed size, such as Calculator's.
+    var isResizable: Bool {
+        var settable: DarwinBoolean = false
+        return AXUIElementIsAttributeSettable(element, kAXSizeAttribute as CFString, &settable) == .success
+            && settable.boolValue
+    }
+
     /// Enhanced user interface makes some apps animate the change and land on the wrong frame, so it is off while
     /// the frame is set. Size goes first and again last, because a window moving to a smaller screen is clamped to
     /// the screen it is on. False when the window refused the position, as a full-screen window does; a window

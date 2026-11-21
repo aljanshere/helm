@@ -145,6 +145,10 @@ extension PanelController {
             log.notice("window.command unchanged command=\(name, privacy: .public)")
             return
         }
+        guard frame.size == current.size || window.isResizable else {
+            log.notice("window.command unchanged fixed size command=\(name, privacy: .public)")
+            return
+        }
         guard window.setFrame(frame) else {
             log.error("window.command failed command=\(name, privacy: .public) pid=\(pid)")
             if let screen { hud.show("Could Not Move Window", on: screen) }
