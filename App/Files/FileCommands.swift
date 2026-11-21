@@ -21,7 +21,8 @@ enum FileActions {
         let apps = NSWorkspace.shared.urlsForApplications(toOpen: file.url).map { app in
             Action(
                 id: FileAction.openWithPrefix + app.path,
-                title: FileManager.default.displayName(atPath: app.path).replacingOccurrences(of: ".app", with: "")
+                title: FileManager.default.displayName(atPath: app.path).replacingOccurrences(of: ".app", with: ""),
+                icon: .file(app)
             )
         }
         return [
