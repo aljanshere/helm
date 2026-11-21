@@ -16,7 +16,8 @@ struct ClipboardClassifierTests {
 
     @Test(arguments: [
         ("alpha beta", ClipboardKind.text), ("https://example.com/a?b=1", .link), ("#4FA3F8", .color),
-        ("rgb(79, 163, 248)", .color), ("not a url", .text), ("example", .text), ("https://", .text)
+        ("rgb(79, 163, 248)", .color), ("not a url", .text), ("example", .text), ("https://", .text),
+        ("survey@example.com", .email), ("https://user@example.com/a", .link), ("a@b and c@d.com", .text)
     ])
     func picksTheKindOfText(_ text: String, _ kind: ClipboardKind) throws {
         #expect(try candidate(copy([(ClipboardType.plainText, text)])).kind == kind)

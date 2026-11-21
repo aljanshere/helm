@@ -62,7 +62,7 @@ public enum ClipboardClassifier {
             text = paths.joined(separator: "\n")
             primary = urls
         } else if let png = byType[ClipboardType.png] {
-            (kind, title, text, primary) = (.image, "Image", nil, png)
+            (kind, title, text, primary) = (.image, imageTitle(png), nil, png)
         } else if let data = byType[ClipboardType.plainText], let string = String(data: data, encoding: .utf8),
                   !string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             if skipSecrets, SecretDetector.detect(string) != nil { return .failure(.secret) }
@@ -80,11 +80,23 @@ public enum ClipboardClassifier {
         ))
     }
 
-    /// A link is one URL with a host; a color is short text that parses as one.
+    /// "Image (64x32)", read from the PNG header's width and height, or "Image" when the header does not parse.
+    static func imageTitle(_ png: Data) -> String {
+        let bytes = [UInt8](png.prefix(24))
+        guard bytes.count == 24, bytes[12..<16].elementsEqual("IHDR".utf8) else { return "Image" }
+        let number = { (start: Int) in bytes[start..<start + 4].reduce(0) { $0 << 8 | Int($1) } }
+        return "Image (\(number(16))x\(number(20)))"
+    }
+
+    /// No `:` or `/` before the `@`, so a URL with a user name stays a link.
+    nonisolated(unsafe) private static let emailPattern = #/[^\s@:/]+@[^\s@/]+\.[^\s@./]+/#
+
+    /// A link is one URL with a host; an email is one address; a color is short text that parses as one.
     static func textKind(_ string: String) -> ClipboardKind {
         guard string.utf8.count <= 2048 else { return .text }
         let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.utf8.count <= 64, ColorValue(trimmed) != nil { return .color }
+        if trimmed.utf8.count <= 254, trimmed.wholeMatch(of: emailPattern) != nil { return .email }
         guard !trimmed.contains(where: \.isWhitespace), let url = URL(string: trimmed), url.scheme != nil,
               url.host != nil else { return .text }
         return .link

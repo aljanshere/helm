@@ -21,6 +21,8 @@ public struct CommandID: Hashable, Sendable {
 /// The feature a built-in command belongs to. Its tile color comes from the group, through one table in the app.
 public enum TileGroup: Hashable, Sendable {
     case helm, system, aiChat, clipboard, files, snippets, notes, emoji, quicklinks, windows, menuBar, color
+    /// A gray tile under a glyph in the text color, for a row that shows content, such as a clipboard entry.
+    case content
 }
 
 public enum IconRef: Hashable, Sendable {
@@ -28,6 +30,10 @@ public enum IconRef: Hashable, Sendable {
     case symbol(String)
     /// A built-in command's white symbol on a tile filled with its group's color.
     case tile(symbol: String, group: TileGroup)
+    /// A rounded square filled with a color that `ColorValue` parses, such as a copied "#FF6363".
+    case swatch(String)
+    /// A picture file shown small, such as a copied image.
+    case thumbnail(URL)
     /// A window command's tile, whose white glyph shows where the window goes.
     case window(WindowCommand)
 }

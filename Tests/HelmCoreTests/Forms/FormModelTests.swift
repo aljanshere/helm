@@ -35,6 +35,8 @@ struct FormModelTests {
         #expect(model.errors == ["link": "Link is required"])
         model.set("  ", for: "name")
         #expect(model.errors["name"] == "Name is required")
+        model.set(" \n\t\n ", for: "name")
+        #expect(model.errors["name"] == "Name is required")
     }
 
     @Test func aValidSubmitPassesWithTheValues() {

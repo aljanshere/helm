@@ -97,6 +97,8 @@ final class ActionRowView: NSView {
         case .symbol(let name): NSImage(systemSymbolName: name, accessibilityDescription: nil) ?? NSImage()
         case .tile(let symbol, let group): TileIcon.image(symbol: symbol, group: group)
         case .window(let command): WindowIcon.image(command)
+        case .swatch(let color): ContentIcon.swatch(color)
+        case .thumbnail(let url): NSImage(contentsOf: url) ?? NSImage()
         }
     }
 

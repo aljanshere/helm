@@ -88,19 +88,15 @@ final class FormScreenController: NSViewController, PushedScreen, NSTextFieldDel
             text.delegate = self
             return text
         case .dropdown(let options):
-            let popUp = FormPopUpButton()
-            popUp.isBordered = false
-            popUp.font = Tokens.inter(size: 13, weight: 400)
-            for option in options {
-                // `addItem(withTitle:)` drops an earlier item with the same title, and two apps can share a name.
-                popUp.menu?.addItem(withTitle: option.title, action: nil, keyEquivalent: "")
-                popUp.lastItem?.representedObject = option.value
+            let picker = PickerButton(identifier: "helm.form.\(field.id)")
+            picker.takesKeyboardFocus = true
+            picker.options = options.map { PickerOption(value: $0.value, title: $0.title) }
+            picker.selected = options.contains { $0.value == field.value } ? field.value : options.first?.value ?? ""
+            picker.onPick = { [unowned self] value in
+                model.set(value, for: field.id)
+                restyleTextAreas()
             }
-            popUp.selectItem(at: options.firstIndex { $0.value == field.value } ?? 0)
-            popUp.target = self
-            popUp.action = #selector(popUpChanged(_:))
-            popUp.identifier = NSUserInterfaceItemIdentifier(field.id)
-            return popUp
+            return picker
         }
     }
 
@@ -118,12 +114,6 @@ final class FormScreenController: NSViewController, PushedScreen, NSTextFieldDel
     func showError(_ error: String, for id: String) {
         model.setError(error, for: id)
         showErrors()
-    }
-
-    @objc private func popUpChanged(_ popUp: NSPopUpButton) {
-        guard let id = popUp.identifier?.rawValue else { return }
-        model.set(popUp.selectedItem?.representedObject as? String ?? "", for: id)
-        restyleTextAreas()
     }
 
     func textDidChange(_ notification: Notification) {
@@ -181,9 +171,4 @@ final class FormScreenController: NSViewController, PushedScreen, NSTextFieldDel
             grid.row(at: index * 2 + 1).isHidden = error == nil
         }
     }
-}
-
-/// Tab reaches a dropdown even with Keyboard Navigation off, and Space opens its menu, where typing picks an item.
-private final class FormPopUpButton: NSPopUpButton {
-    override var canBecomeKeyView: Bool { true }
 }

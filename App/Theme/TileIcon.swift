@@ -18,22 +18,32 @@ enum TileIcon {
     static func image(symbol: String, group: TileGroup) -> NSImage {
         let key = "\(symbol)/\(group)"
         if let image = cache[key] { return image }
-        let configuration = NSImage.SymbolConfiguration(pointSize: 12, weight: .medium)
-            .applying(NSImage.SymbolConfiguration(paletteColors: [.white]))
+        let isContent = group == .content
+        // A content tile's glyph is 13 points, semibold, in the text color: 11 by 13 for a page [V helm-vm2].
+        let configuration = NSImage.SymbolConfiguration(
+            pointSize: isContent ? 13 : 12, weight: isContent ? .semibold : .medium
+        )
+            .applying(NSImage.SymbolConfiguration(paletteColors: [isContent ? Tokens.textPrimary : .white]))
         let glyph = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
             .withSymbolConfiguration(configuration)
         let fill = fill(for: group)
         let image = NSImage(size: size, flipped: false) { rect in
-            let bottom = fill.usingColorSpace(.sRGB) ?? fill
-            let top = bottom.blended(withFraction: 0.15, of: .white) ?? bottom
-            NSGradient(starting: top, ending: bottom)?
-                .draw(in: NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius), angle: -90)
+            let shape = NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius)
+            if isContent {
+                fill.setFill()
+                shape.fill()
+            } else {
+                let bottom = fill.usingColorSpace(.sRGB) ?? fill
+                let top = bottom.blended(withFraction: 0.15, of: .white) ?? bottom
+                NSGradient(starting: top, ending: bottom)?.draw(in: shape, angle: -90)
+            }
             if let glyph {
                 // A wide symbol shrinks to the glyph box, so it stays inside the tile.
                 let scale = min(1, glyphBox / max(glyph.size.width, glyph.size.height))
                 let drawn = NSSize(width: glyph.size.width * scale, height: glyph.size.height * scale)
                 let origin = NSPoint(x: rect.midX - drawn.width / 2, y: rect.midY - drawn.height / 2)
-                (glyphAppearance ?? NSAppearance.currentDrawing()).performAsCurrentDrawingAppearance {
+                let appearance = isContent ? NSAppearance.currentDrawing() : glyphAppearance
+                (appearance ?? NSAppearance.currentDrawing()).performAsCurrentDrawingAppearance {
                     glyph.draw(in: NSRect(origin: origin, size: drawn))
                 }
             }
@@ -55,6 +65,8 @@ enum TileIcon {
         case .quicklinks: Tokens.tileGreen
         case .windows: Tokens.tileIndigo
         case .color: Tokens.tilePurple
+        // The text color at 10%: reads #30302F on #191918 in dark mode and #DCDBDB on #F5F4F4 in light [V helm-vm2].
+        case .content: Tokens.separator
         }
     }
 }
@@ -69,6 +81,8 @@ extension HelmCore.IconRef {
         case .file(let url): NSWorkspace.shared.icon(forFile: url.path)
         case .symbol(let name): NSImage(systemSymbolName: name, accessibilityDescription: nil) ?? NSImage()
         case .tile(let symbol, let group): TileIcon.image(symbol: symbol, group: group)
+        case .swatch(let color): ContentIcon.swatch(color)
+        case .thumbnail(let url): NSImage(contentsOf: url) ?? NSImage()
         case .window(let command): WindowIcon.image(command)
         }
         if case .symbol = self { return source }
