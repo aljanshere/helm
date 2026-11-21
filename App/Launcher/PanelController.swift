@@ -203,6 +203,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         panel.removeChildWindow(actionPanel)
         actionPanel.orderOut(nil)
         actionList.closeEditor()
+        PickerWindow.close(over: panel)
         confirmAlert.dismiss()
         toast.dismiss()
         quickLook.close()

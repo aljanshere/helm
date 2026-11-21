@@ -96,6 +96,12 @@ final class PickerButton: NSView {
         return true
     }
 
+    /// A screen that goes away takes its open picker with it, so the picker never floats over the next screen.
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+        popover?.close(returningKey: false)
+    }
+
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
         showOpen(isOpen)
@@ -179,6 +185,11 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
     /// The launcher reads a resign to a showing picker as a resign to its own child window.
     static func isShown(over parent: NSWindow) -> Bool {
         parent.childWindows?.contains { $0 is PickerWindow && $0.isVisible } == true
+    }
+
+    /// A child window orders out with its parent and back in with it, so a parent that hides closes its picker first.
+    static func close(over parent: NSWindow) {
+        parent.childWindows?.compactMap { $0 as? PickerWindow }.forEach { $0.close(returningKey: false) }
     }
 
     static func image(for icon: HelmCore.IconRef) -> NSImage? {
