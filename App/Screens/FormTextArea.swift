@@ -12,7 +12,9 @@ final class FormTextArea: NSScrollView {
         textView.isRichText = false
         textView.allowsUndo = true
         textView.font = Tokens.inter(size: 13, weight: 400)
-        textView.textContainerInset = NSSize(width: 2, height: 4)
+        // With the box's 2-point edge inset, the first line starts where a one-line field's text does.
+        textView.textContainerInset = NSSize(width: 0, height: 7)
+        textView.textContainer?.lineFragmentPadding = 0
         textView.isAutomaticQuoteSubstitutionEnabled = false
         textView.isAutomaticDashSubstitutionEnabled = false
         textView.isAutomaticTextReplacementEnabled = false
