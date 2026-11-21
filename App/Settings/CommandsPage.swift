@@ -18,6 +18,7 @@ struct CommandsPage: View {
     let orderFallbacks: ([ItemID]) -> [ItemID: ItemPreferences]
     @State var preferences: [ItemID: ItemPreferences]
     @State private var filter = ""
+    @State private var hoveredFallback: String?
     @Environment(\.colorScheme) private var colorScheme
 
     private var rows: [Row] {
@@ -51,15 +52,15 @@ struct CommandsPage: View {
                             .resizable()
                             .frame(width: 16, height: 16)
                         Text(row.item.title)
+                        Spacer(minLength: 4)
+                        // The type sits at the end of the name cell, so the table fits beside the sidebar.
+                        Text(row.item.kind.typeLabel).foregroundStyle(Color(nsColor: Tokens.textSecondary))
                     }
+                    .lineLimit(1)
                     .frame(height: Tokens.rowHeight)
                     .opacity(isEnabled(row.item.id) ? 1 : 0.3)
                 }
-                .width(min: 80, ideal: 140)
-                TableColumn("Type") { row in
-                    Text(row.item.kind.typeLabel).foregroundStyle(Color(nsColor: Tokens.textSecondary))
-                }
-                .width(60)
+                .width(min: 120, ideal: 200)
                 TableColumn("Alias") { row in
                     AliasCell(alias: preferences[row.item.id]?.alias?.text ?? "", id: row.id) { text in
                         setAlias(text, row.item.id)
@@ -108,6 +109,10 @@ struct CommandsPage: View {
                         .font(.settingsBody)
                         .frame(height: Self.fallbackRowHeight)
                         .listRowInsets(EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 12))
+                        .listRowBackground(
+                            Color(nsColor: hoveredFallback == row.id ? Tokens.selection5 : .clear)
+                        )
+                        .onHover { hoveredFallback = $0 ? row.id : nil }
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("helm.commands.fallbackOrder.\(row.id)")
                     }
@@ -117,6 +122,7 @@ struct CommandsPage: View {
                         preferences = orderFallbacks(order)
                     }
                 }
+                .listStyle(.plain)
                 .scrollContentBackground(.hidden)
                 .contentMargins(.vertical, 0, for: .scrollContent)
                 // The card hugs up to four rows and scrolls past them.

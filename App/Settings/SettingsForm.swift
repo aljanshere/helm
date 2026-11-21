@@ -42,7 +42,7 @@ private struct SettingsHeader: View {
             Text(page.summary)
                 .font(.settingsBody)
                 .foregroundStyle(Color(nsColor: Tokens.textSecondary))
-                .padding(.top, 8)
+                .padding(.top, 5.5)
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 16)
@@ -106,8 +106,8 @@ struct SettingsRow<Control: View>: View {
             control.frame(height: Self.titleLine)
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 11)
-        .frame(minHeight: 46)
+        .padding(.vertical, 12.5)
+        .frame(minHeight: 48)
     }
 
     /// The line height of Inter 13.
@@ -138,14 +138,35 @@ struct SettingsButtonStyle: ButtonStyle {
     var isIconOnly = false
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.settingsBody)
-            .padding(.horizontal, isIconOnly ? 0 : 8)
-            .frame(minWidth: Tokens.compactFieldHeight, minHeight: Tokens.compactFieldHeight)
-            .background(
-                Color(nsColor: configuration.isPressed ? Tokens.border : Tokens.selection10),
-                in: RoundedRectangle(cornerRadius: Tokens.fieldRadius, style: .continuous)
-            )
+        Pill(configuration: configuration, isIconOnly: isIconOnly)
+    }
+
+    private struct Pill: View {
+        let configuration: Configuration
+        let isIconOnly: Bool
+        @State private var isHovered = false
+        @Environment(\.isEnabled) private var isEnabled
+
+        var body: some View {
+            configuration.label
+                .font(.settingsBody)
+                .padding(.horizontal, isIconOnly ? 0 : 8)
+                .frame(minWidth: Tokens.compactFieldHeight, minHeight: Tokens.compactFieldHeight)
+                .background(
+                    Color(nsColor: Tokens.pillFill(pressed: configuration.isPressed, hovered: isHovered && isEnabled)),
+                    in: RoundedRectangle(cornerRadius: Tokens.fieldRadius, style: .continuous)
+                )
+                .opacity(isEnabled ? 1 : 0.5)
+                .onHover { isHovered = $0 }
+        }
+    }
+}
+
+extension Tokens {
+    /// A Settings pill (button or hotkey recorder): `selection10` at rest, the `border` tone under the pointer or
+    /// pressed.
+    static func pillFill(pressed: Bool, hovered: Bool) -> NSColor {
+        pressed || hovered ? border : selection10
     }
 }
 

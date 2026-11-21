@@ -111,8 +111,24 @@ final class RecorderField: NSView {
         let color = conflict != nil ? Tokens.red : focused ? Tokens.focusRing : Tokens.border
         layer?.borderColor = color.cgColor
         layer?.borderWidth = focused ? Tokens.focusRingWidth : isFilled && conflict == nil ? 0 : 1
-        layer?.backgroundColor = (isFilled ? Tokens.selection10 : Tokens.selection5).cgColor
+        layer?.backgroundColor = (isFilled ? Tokens.pillFill(pressed: false, hovered: isHovered) : Tokens.selection5)
+            .cgColor
     }
+
+    private var isHovered = false {
+        didSet { needsDisplay = true }
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(
+            rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self
+        ))
+    }
+
+    override func mouseEntered(with event: NSEvent) { isHovered = true }
+    override func mouseExited(with event: NSEvent) { isHovered = false }
 
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
