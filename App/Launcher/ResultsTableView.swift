@@ -218,17 +218,6 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         hoveredRow = rows.indices.contains(row) && rows[row].item != nil ? row : nil
     }
 
-    func moveSection(by offset: Int) {
-        let sectionStarts = rows.indices.filter { rows[$0].item != nil && rows[$0 - 1].item == nil }
-        guard let current = sectionStarts.lastIndex(where: { $0 <= table.selectedRow }) else { return }
-        let target = current + offset
-        if sectionStarts.indices.contains(target) {
-            select(sectionStarts[target])
-        } else {
-            select(offset > 0 ? rows.lastIndex { $0.item != nil } : sectionStarts.first)
-        }
-    }
-
     /// Returns false when `item` is not among the rows.
     func select(_ item: ItemID) -> Bool {
         guard let row = rows.firstIndex(where: { $0.item?.id == item }) else { return false }
@@ -252,11 +241,6 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
             return
         }
         reveal(row)
-    }
-
-    private func reveal(_ row: Int) {
-        table.scrollRowToVisible(rows[row - 1].item == nil ? row - 1 : row)
-        table.scrollRowToVisible(row)
     }
 
     func numberOfRows(in tableView: NSTableView) -> Int {
@@ -332,6 +316,22 @@ extension ResultsTableView {
     func selectTopRow() {
         select(rows.firstIndex { $0.item != nil })
         selection.userMoved(to: nil)
+    }
+
+    func moveSection(by offset: Int) {
+        let sectionStarts = rows.indices.filter { rows[$0].item != nil && rows[$0 - 1].item == nil }
+        guard let current = sectionStarts.lastIndex(where: { $0 <= table.selectedRow }) else { return }
+        let target = current + offset
+        if sectionStarts.indices.contains(target) {
+            select(sectionStarts[target])
+        } else {
+            select(offset > 0 ? rows.lastIndex { $0.item != nil } : sectionStarts.first)
+        }
+    }
+
+    private func reveal(_ row: Int) {
+        table.scrollRowToVisible(rows[row - 1].item == nil ? row - 1 : row)
+        table.scrollRowToVisible(row)
     }
 
     /// The rows ⌘1 to ⌘9 run: the first nine results, counted from the top of the list, headers skipped.
