@@ -125,6 +125,7 @@ extension PanelController {
     }
 
     func escape(searchHasText: Bool) {
+        aboutPill.hideTooltip()
         guard !quickLook.isShowing else { return quickLook.close() }
         send(.escape(EscapeContext(searchHasText: searchHasText, navigation: navigation.context), at: Date()))
     }

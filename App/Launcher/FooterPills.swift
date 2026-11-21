@@ -280,6 +280,11 @@ final class AboutPill: NSView {
         tooltip.hide()
     }
 
+    /// ⌘K and Esc drop the tooltip but keep the hover fill, and the tooltip waits for the next hover.
+    func hideTooltip() {
+        tooltip.hide()
+    }
+
     func hoverIfUnderPointer() {
         button.hoverIfUnderPointer()
     }

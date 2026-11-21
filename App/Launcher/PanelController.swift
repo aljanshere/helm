@@ -334,6 +334,7 @@ extension PanelController {
         actionPanelItem = activeList?.selectedItem
         let sections = given ?? gridActionSections ?? quickAIActionSections ?? sections(for: actionPanelItem)
         guard !sections.isEmpty else { return }
+        aboutPill.hideTooltip()
         let height = actionList.show(sections)
         actionPanel.setFrame(ActionPanelWindow.frame(in: panel.frame, height: height), display: false)
         panel.addChildWindow(actionPanel, ordered: .above)
