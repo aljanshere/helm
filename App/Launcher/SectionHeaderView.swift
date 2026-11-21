@@ -15,7 +15,7 @@ final class SectionHeaderView: NSTableRowView {
         clipsToBounds = false
         settings.isBordered = false
         settings.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: "Fallback Commands Settings")
-        settings.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 10, weight: .regular)
+        settings.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 9.5, weight: .regular)
         settings.contentTintColor = Tokens.textSecondary
         settings.target = self
         settings.action = #selector(openSettings)
@@ -31,8 +31,8 @@ final class SectionHeaderView: NSTableRowView {
             title.centerYAnchor.constraint(
                 equalTo: bottomAnchor, constant: -(Self.gapBelow + Tokens.sectionTitleHeight / 2)
             ),
-            settings.leadingAnchor.constraint(equalTo: title.trailingAnchor, constant: 8),
-            settings.centerYAnchor.constraint(equalTo: title.centerYAnchor)
+            settings.leadingAnchor.constraint(equalTo: title.trailingAnchor, constant: 10),
+            settings.centerYAnchor.constraint(equalTo: title.centerYAnchor, constant: -0.5)
         ])
     }
 
