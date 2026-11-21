@@ -30,7 +30,7 @@ final class SearchHeader: NSView, NSTextFieldDelegate {
     let arguments = ArgumentFieldsView()
     private let quickAIHint = NSStackView(views: [NSTextField(labelWithString: "Quick AI"), Keycap("⇥")])
     private let logo = SymbolImageView()
-    private let backButton = NSButton()
+    private let backButton = HoverButton()
     private lazy var quickAIHintWidth = quickAIHint.fittingSize.width + Tokens.headerGap
     let favorites = HeaderFavorites()
     /// The compact search bar shows the favorites in place of the Quick AI hint.
