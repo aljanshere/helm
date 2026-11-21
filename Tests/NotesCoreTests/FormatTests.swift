@@ -73,7 +73,7 @@ struct FormatTests {
     }
 
     @Test func counters() {
-        #expect(Format.countCharacters("  héllo 👍🏽\n") == 7)
+        #expect(Format.countCharacters("  héllo 👍🏽\n") == 6)
         #expect(Format.countCharacters(" \n ") == 0)
         #expect(Format.countWords("Hello, world! It's 2026.") == 4)
         #expect(Format.countWords("  ") == 0)

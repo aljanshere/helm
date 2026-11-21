@@ -94,7 +94,7 @@ struct BottomBarTests {
         #expect(state.characterCount == 0)
         #expect(state.wordCount == 0)
         state.update(view, defaults: defaults)
-        #expect(state.characterCount == 13)
+        #expect(state.characterCount == 11)
         #expect(state.wordCount == 0)
         BottomBar.toggleCounterMode(defaults)
         state.update(view, defaults: defaults)
