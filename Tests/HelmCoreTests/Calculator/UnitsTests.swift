@@ -31,6 +31,8 @@ struct UnitsTests {
         ("1 GB / 10 MB/s", "100 s"), ("1 MB at 8 Mbps", "1 s"), ("1 TB at 100 Mbps", "22 h 13 min 20 s"),
         ("1 kB at 1 Mbps", "0.008 s"), ("1 GB at 10 MBps", "1 min 40 s"), ("10 MBps in Mbps", "80 Mbps"),
         ("1 GBps in Gbps", "8 Gbps"), ("1 GB at 1 mBps", "16 min 40 s"), ("1 GB at 1 gBps", "1 s"),
+        ("1 GB at 1 Mb/S", "2 h 13 min 20 s"), ("1 Mb/S in bps", "1000000 bps"), ("1 Gb/S in bps", "1000000000 bps"),
+        ("1 mb/s in bps", "8000000 bps"), ("1 mbps in bps", "1000000 bps"), ("1 Mb in kB", "125 kB"),
         ("2 GB at 50 Mbps in min", "5.33333333333 min"),
         ("1 kWh in J", "3600000 J"), ("100 kcal in kJ", "418.4 kJ"), ("1 atm in psi", "14.6959487755 psi"),
         ("100 kPa in bar", "1 bar"), ("100 kPa in psi", "14.503773773 psi"), ("1 hp in kW", "0.745699871582 kW"),

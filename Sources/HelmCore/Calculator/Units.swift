@@ -66,8 +66,24 @@ enum Units {
     /// Every unit a word can name, most likely first. `pt` is a pint next to volumes and a typographic point
     /// next to lengths, so a conversion takes the first pair of one kind.
     static func named(_ name: String) -> [CalcUnit]? {
-        exact[name] ?? caseless[name.lowercased()]
+        dataUnit(name) ?? exact[name] ?? caseless[name.lowercased()]
     }
+
+    /// A prefixed size or rate: a capital B is bytes and a small b is bits, whatever the case of the prefix and
+    /// of `ps` or `/s`. All lowercase, `mb` and `mb/s` are bytes as most people type them, while `mbps` is bits.
+    private static func dataUnit(_ name: String) -> [CalcUnit]? {
+        let letters = Array(name)
+        guard letters.count >= 2, let factor = dataPrefixes[Character(letters[0].lowercased())],
+              letters[1] == "b" || letters[1] == "B" else { return nil }
+        let rest = String(letters.dropFirst(2)).lowercased()
+        guard ["", "ps", "/s"].contains(rest) else { return nil }
+        let bytes = letters[1] == "B" || (name == name.lowercased() && rest != "ps")
+        let prefix = letters[0].lowercased() == "k" ? "k" : letters[0].uppercased()
+        let symbol = prefix + (bytes ? "B" : "b") + (rest.isEmpty ? "" : bytes ? "/s" : "ps")
+        return [unit(rest.isEmpty ? .data : .dataRate, symbol, factor * (bytes ? 8 : 1))]
+    }
+
+    private static let dataPrefixes: [Character: Double] = ["k": 1e3, "m": 1e6, "g": 1e9, "t": 1e12]
 
     static let inch = CalcUnit(symbol: "in", kind: .length, scale: .linear(0.0254))
 
@@ -77,22 +93,11 @@ enum Units {
         "sci": .scientific, "scientific": .scientific
     ]
 
-    /// Names that keep their case: `Mb` is megabits while `MB` and `mb` are megabytes, `M` is a million while
-    /// `m` is a meter.
+    /// Names that keep their case: `B` is a byte, `M` is a million while `m` is a meter.
     private static let exact: [String: [CalcUnit]] = {
         let named: [(CalcUnit, [String])] = prefixed + [
-            (unit(.data, "kb", 1e3), ["Kb"]), (unit(.data, "Mb", 1e6), ["Mb"]),
-            (unit(.data, "Gb", 1e9), ["Gb"]), (unit(.data, "Tb", 1e12), ["Tb"]),
-            (unit(.data, "B", 8), ["B"]), (unit(.data, "kB", 8e3), ["kB", "KB"]), (unit(.data, "MB", 8e6), ["MB"]),
-            (unit(.data, "GB", 8e9), ["GB"]), (unit(.data, "TB", 8e12), ["TB"]),
-            (unit(.dataRate, "bps", 1), ["bps", "bit/s"]),
-            (unit(.dataRate, "kbps", 1e3), ["kbps", "Kbps", "kb/s", "Kb/s"]),
-            (unit(.dataRate, "Mbps", 1e6), ["Mbps", "Mb/s"]), (unit(.dataRate, "Gbps", 1e9), ["Gbps", "Gb/s"]),
-            (unit(.dataRate, "Tbps", 1e12), ["Tbps", "Tb/s"]), (unit(.dataRate, "B/s", 8), ["B/s", "Bps"]),
-            (unit(.dataRate, "kB/s", 8e3), ["kB/s", "KB/s", "kBps", "KBps"]),
-            (unit(.dataRate, "MB/s", 8e6), ["MB/s", "MBps", "mBps"]),
-            (unit(.dataRate, "GB/s", 8e9), ["GB/s", "GBps", "gBps"]), (unit(.dataRate, "TB/s", 8e12), ["TB/s", "TBps"]),
-            (unit(.scale, "", 1e6), ["M"])
+            (unit(.data, "B", 8), ["B"]), (unit(.dataRate, "bps", 1), ["bps", "bit/s"]),
+            (unit(.dataRate, "B/s", 8), ["B/s", "Bps"]), (unit(.scale, "", 1e6), ["M"])
         ]
         return Dictionary(uniqueKeysWithValues: named.flatMap { unit, names in names.map { ($0, [unit]) } })
     }()
@@ -244,22 +249,16 @@ enum Units {
         (unit(.speed, "kn", 1852.0 / 3600), ["kn", "knot", "knots"]),
         (unit(.data, "bit", 1), ["bit", "bits"]),
         (unit(.data, "B", 8), ["byte", "bytes"]),
-        (unit(.data, "kB", 8e3), ["kb", "kilobyte", "kilobytes"]),
-        (unit(.data, "MB", 8e6), ["mb", "megabyte", "megabytes"]),
-        (unit(.data, "GB", 8e9), ["gb", "gigabyte", "gigabytes"]),
-        (unit(.data, "TB", 8e12), ["tb", "terabyte", "terabytes"]),
+        (unit(.data, "kB", 8e3), ["kilobyte", "kilobytes"]),
+        (unit(.data, "MB", 8e6), ["megabyte", "megabytes"]),
+        (unit(.data, "GB", 8e9), ["gigabyte", "gigabytes"]),
+        (unit(.data, "TB", 8e12), ["terabyte", "terabytes"]),
         (unit(.data, "KiB", 8 * 1024), ["kib"]),
         (unit(.data, "MiB", 8 * 1_048_576), ["mib"]),
         (unit(.data, "GiB", 8 * 1_073_741_824), ["gib"]),
         (unit(.data, "TiB", 8 * 1_099_511_627_776), ["tib"]),
         (unit(.data, "Mb", 1e6), ["mbit", "megabit", "megabits"]),
         (unit(.data, "Gb", 1e9), ["gbit", "gigabit", "gigabits"]),
-        (unit(.dataRate, "Mbps", 1e6), ["mbps"]),
-        (unit(.dataRate, "Gbps", 1e9), ["gbps"]),
-        (unit(.dataRate, "kbps", 1e3), ["kbps"]),
-        (unit(.dataRate, "kB/s", 8e3), ["kb/s"]),
-        (unit(.dataRate, "MB/s", 8e6), ["mb/s"]),
-        (unit(.dataRate, "GB/s", 8e9), ["gb/s"]),
         (unit(.power, "W", 1), ["w", "watt", "watts"]),
         (unit(.energy, "J", 1), ["j", "joule", "joules"]),
         (unit(.energy, "Wh", 3600), ["wh"]),
