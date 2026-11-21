@@ -229,14 +229,13 @@ final class ScreenPill: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    /// Dimmed while the screen shows its empty list.
+    /// Dimmed to `textSecondary`, which is `textPrimary` at 60 %, while the screen shows its empty list.
     var isDimmed = false {
-        didSet { title.textColor = isDimmed ? Tokens.textSecondary : Tokens.textPrimary }
+        didSet { title.alphaValue = isDimmed ? 0.6 : 1 }
     }
 
     func show(_ screen: any PushedScreen) {
         title.attributedStringValue = NSAttributedString(string: screen.navigationTitle, attributes: Tokens.actionText)
-        title.textColor = isDimmed ? Tokens.textSecondary : Tokens.textPrimary
         switch screen.icon {
         case .symbol(let name): icon.image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
         case .file(let url): icon.image = NSWorkspace.shared.icon(forFile: url.path)

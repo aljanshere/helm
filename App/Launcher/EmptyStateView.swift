@@ -102,11 +102,18 @@ private final class EmptyListArt: NSView {
         wantsLayer = true
         windowLayer.cornerRadius = 4
         windowLayer.frame = Self.window
-        // The title bar's bottom edge, 10 below the window's top.
+        // The title bar: its bottom edge 10 below the window's top, and three window buttons.
         let titleBarEdge = CALayer()
         titleBarEdge.frame = NSRect(x: 0, y: Self.window.height - 11, width: Self.window.width, height: 1)
         titleBarEdge.backgroundColor = NSColor.black.withAlphaComponent(0.35).cgColor
         windowLayer.addSublayer(titleBarEdge)
+        for index in 0..<3 {
+            let button = CALayer()
+            button.frame = NSRect(x: 3 + CGFloat(index) * 6, y: Self.window.height - 6.5, width: 3, height: 3)
+            button.cornerRadius = 1.5
+            button.backgroundColor = NSColor.white.withAlphaComponent(0.25).cgColor
+            windowLayer.addSublayer(button)
+        }
         lensLayer.cornerRadius = Self.lens.width / 2
         lensLayer.frame = Self.lens
         layer?.addSublayer(windowLayer)
