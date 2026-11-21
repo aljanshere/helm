@@ -1,0 +1,171 @@
+import HelmCore
+import NotesUI
+import SwiftUI
+
+extension Font {
+    static let settingsBody = Font(Tokens.inter(size: 14, weight: 400))
+    static let settingsDetail = Font(Tokens.inter(size: 12, weight: 400))
+    static let settingsSection = Font(Tokens.inter(size: 14, weight: 500))
+    static let settingsTitle = Font(Tokens.inter(size: 22, weight: 700))
+}
+
+/// A Settings page: cards on the content surface, scrolling as one. A feature page opens with its tile, title, and
+/// summary over the cards.
+struct SettingsForm<Content: View>: View {
+    var header: SettingsPage?
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                if let header { SettingsHeader(page: header) }
+                content
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
+            .padding(.bottom, 16)
+        }
+    }
+}
+
+private struct SettingsHeader: View {
+    let page: SettingsPage
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Image(nsImage: page.icon.image(in: colorScheme))
+                .resizable()
+                .frame(width: 54, height: 54)
+            Text(page.title)
+                .font(.settingsTitle)
+                .padding(.top, 14)
+            Text(page.summary)
+                .font(.settingsBody)
+                .foregroundStyle(Color(nsColor: Tokens.textSecondary))
+                .padding(.top, 8)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 4)
+        .padding(.bottom, 50)
+    }
+}
+
+/// Rows on one rounded fill, a hairline between each two, under an optional section title.
+struct SettingsCard<Content: View>: View {
+    var title: String?
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let title {
+                Text(title)
+                    .font(.settingsSection)
+                    .padding(.horizontal, 12)
+                    .padding(.top, 8)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            VStack(spacing: 0) {
+                Group(subviews: content) { rows in
+                    ForEach(rows) { row in
+                        if row.id != rows.first?.id {
+                            Rectangle()
+                                .fill(Color(nsColor: Tokens.selection5))
+                                .frame(height: 0.5)
+                                .padding(.horizontal, 12)
+                        }
+                        row
+                    }
+                }
+            }
+            .background(Color.primary.opacity(0.025), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+    }
+}
+
+/// A label, with an optional line under it, on the left and its control on the right. The control centers on the
+/// label's first line.
+struct SettingsRow<Control: View>: View {
+    let title: String
+    var subtitle: String?
+    @ViewBuilder let control: Control
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.settingsBody)
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.settingsDetail)
+                        .foregroundStyle(Color(nsColor: Tokens.textSecondary))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(minHeight: 17)
+            Spacer(minLength: 16)
+            control.alignmentGuide(.top) { $0[VerticalAlignment.center] - 8.5 }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 14.5)
+    }
+}
+
+/// A switch row. The switch keeps the title as its Accessibility label.
+struct SettingsToggleRow: View {
+    let title: String
+    var subtitle: String?
+    @Binding var isOn: Bool
+    let identifier: String
+
+    var body: some View {
+        SettingsRow(title: title, subtitle: subtitle) {
+            Toggle(title, isOn: $isOn)
+                .toggleStyle(.switch)
+                .labelsHidden()
+                .accessibilityIdentifier(identifier)
+        }
+    }
+}
+
+/// The filled pill of the hotkey recorder, for the buttons beside it and on the cards.
+struct SettingsButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.settingsBody)
+            .padding(.horizontal, 8)
+            .frame(minWidth: Tokens.compactFieldHeight, minHeight: Tokens.compactFieldHeight)
+            .background(
+                Color(nsColor: configuration.isPressed ? Tokens.border : Tokens.selection10),
+                in: RoundedRectangle(cornerRadius: Tokens.fieldRadius, style: .continuous)
+            )
+    }
+}
+
+/// The launcher panel's surface, as under each AI Chat pane; the content side adds the chat pane's fill over it.
+struct PanelSurfaceBackground: View {
+    var isContent = false
+
+    var body: some View {
+        ZStack {
+            Surface()
+            if isContent { Color(nsColor: Tokens.chatPaneFill) }
+        }
+        .ignoresSafeArea()
+    }
+
+    private struct Surface: NSViewRepresentable {
+        func makeNSView(context: Context) -> PanelSurface { PanelSurface(cornerRadius: 0, content: NSView()) }
+        func updateNSView(_ view: PanelSurface, context: Context) {}
+    }
+}
+
+private extension SettingsPage {
+    var summary: String {
+        switch self {
+        case .aiChat: "Chat with models from the providers you add."
+        case .clipboard: "Search what you copied before and paste it again."
+        case .snippets: "Type a keyword in any app to insert saved text."
+        case .general, .commands, .hyperKey, .permissions: ""
+        }
+    }
+}

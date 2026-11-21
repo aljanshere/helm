@@ -23,53 +23,61 @@ struct GeneralPage: View {
     @State private var refusal: String?
 
     var body: some View {
-        Form {
-            FieldRow(title: "Helm Hotkey") {
-                VStack(alignment: .trailing, spacing: 4) {
-                    HStack(spacing: 6) {
-                        HotkeyRecorderView(saved: hotkey, onSave: save) { refusal = $0 }
+        SettingsForm {
+            SettingsCard {
+                SettingsToggleRow(
+                    title: "Launch at Login", isOn: $launchAtLogin, identifier: "helm.settings.launchAtLogin"
+                )
+                SettingsToggleRow(
+                    title: "Show Menu Bar Icon", isOn: $showMenuBarIcon, identifier: "helm.settings.showMenuBarIcon"
+                )
+                SettingsRow(title: "Helm Hotkey") {
+                    VStack(alignment: .trailing, spacing: 4) {
+                        HStack(spacing: 8) {
+                            HotkeyRecorderView(
+                                saved: hotkey, height: Tokens.compactFieldHeight, isFilled: true, onSave: save
+                            ) { refusal = $0 }
                             .fixedSize()
-                        Button("Reset Hotkey", systemImage: "arrow.counterclockwise") {
-                            _ = save(Self.defaultHotkey)
+                            Button("Reset Hotkey", systemImage: "arrow.counterclockwise") {
+                                _ = save(Self.defaultHotkey)
+                            }
+                            .labelStyle(.iconOnly)
+                            .buttonStyle(SettingsButtonStyle())
+                            .help("Reset to \(Self.defaultHotkey?.description ?? "none")")
+                            .disabled(hotkey == Self.defaultHotkey)
+                            .accessibilityIdentifier("helm.settings.hotkey.reset")
                         }
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(.borderless)
-                        .help("Reset to \(Self.defaultHotkey?.description ?? "none")")
-                        .disabled(hotkey == Self.defaultHotkey)
-                        .accessibilityIdentifier("helm.settings.hotkey.reset")
+                        HotkeyRefusalText(text: refusal, id: "helm.settings.hotkey.message")
                     }
-                    // The Form aligns rows on text baselines and the AppKit recorder has none, so it centers on
-                    // the label's capitals instead of hanging from its baseline.
-                    .alignmentGuide(.firstTextBaseline) { dimensions in
-                        dimensions[VerticalAlignment.center]
-                            + NSFont.systemFont(ofSize: NSFont.systemFontSize).capHeight / 2
-                    }
-                    HotkeyRefusalText(text: refusal, id: "helm.settings.hotkey.message")
                 }
             }
-            Toggle("Launch at Login", isOn: $launchAtLogin)
-                .accessibilityIdentifier("helm.settings.launchAtLogin")
-            Toggle("Show Menu Bar Icon", isOn: $showMenuBarIcon)
-                .accessibilityIdentifier("helm.settings.showMenuBarIcon")
-            LabeledContent("Pop to Root Search") {
-                PickerField(
-                    options: SettingKey<Int>.popToRootTimeoutChoices.map { seconds in
-                        (seconds, Self.timeoutLabels[seconds] ?? "\(seconds) seconds")
-                    },
-                    selection: $popToRootTimeout, identifier: "helm.settings.popToRootTimeout"
-                )
+            SettingsCard {
+                SettingsRow(
+                    title: "Pop to Root Search",
+                    subtitle: "How long after the window closes Helm goes back to root search."
+                ) {
+                    PickerField(
+                        options: SettingKey<Int>.popToRootTimeoutChoices.map { seconds in
+                            (seconds, Self.timeoutLabels[seconds] ?? "\(seconds) seconds")
+                        },
+                        selection: $popToRootTimeout, identifier: "helm.settings.popToRootTimeout"
+                    )
+                }
             }
-            LabeledContent("Window Mode") {
-                PickerField(
-                    options: [(WindowMode.default, "Default"), (WindowMode.compact, "Compact")],
-                    selection: $windowMode, identifier: "helm.settings.windowMode"
+            SettingsCard(title: "Window Mode") {
+                SettingsRow(title: "Window Mode") {
+                    PickerField(
+                        options: [(WindowMode.default, "Default"), (WindowMode.compact, "Compact")],
+                        selection: $windowMode, identifier: "helm.settings.windowMode"
+                    )
+                }
+                SettingsToggleRow(
+                    title: "Show Favorites in Compact Mode", isOn: $showFavoritesInCompactMode,
+                    identifier: "helm.settings.showFavoritesInCompactMode"
                 )
-            }
-            Toggle("Show Favorites in Compact Mode", isOn: $showFavoritesInCompactMode)
                 .disabled(windowMode != .compact)
-                .accessibilityIdentifier("helm.settings.showFavoritesInCompactMode")
+            }
         }
-        .formStyle(.grouped)
         .onAppear { launchAtLogin = LoginItem.isEnabled }
         .onChange(of: launchAtLogin) { _, isOn in launchAtLogin = LoginItem.set(isOn) }
         .onChange(of: showMenuBarIcon) { _, isOn in setShowMenuBarIcon(isOn) }

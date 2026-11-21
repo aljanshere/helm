@@ -28,7 +28,7 @@ struct CommandsPage: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 16) {
             TextField("Search Commands", text: $filter)
                 .textFieldStyle(FieldBoxStyle(isSearch: true))
                 .accessibilityIdentifier("helm.commands.search")
@@ -37,20 +37,23 @@ struct CommandsPage: View {
                     HStack(spacing: 8) {
                         Image(nsImage: row.item.icon.image(in: colorScheme))
                             .resizable()
-                            .frame(width: 18, height: 18)
+                            .frame(width: 16, height: 16)
                         Text(row.item.title)
                     }
+                    .frame(height: Tokens.rowHeight)
                     .opacity(isEnabled(row.item.id) ? 1 : 0.3)
                 }
                 .width(min: 120, ideal: 140)
-                TableColumn("Type") { row in Text(row.item.kind.typeLabel).foregroundStyle(.secondary) }
-                    .width(80)
+                TableColumn("Type") { row in
+                    Text(row.item.kind.typeLabel).foregroundStyle(Color(nsColor: Tokens.textSecondary))
+                }
+                .width(70)
                 TableColumn("Alias") { row in
                     AliasCell(alias: preferences[row.item.id]?.alias?.text ?? "", id: row.id) { text in
                         setAlias(text, row.item.id)
                     }
                 }
-                .width(100)
+                .width(80)
                 TableColumn("Hotkey") { row in
                     HotkeyCell(saved: preferences[row.item.id]?.hotkey, id: row.id) { combo in
                         let refusal = setHotkey(combo, row.item.id)
@@ -60,13 +63,13 @@ struct CommandsPage: View {
                         return refusal
                     }
                 }
-                .width(150)
+                .width(120)
                 TableColumn("Enabled") { row in
                     Toggle("Enabled", isOn: enabledBinding(row.item.id))
                         .labelsHidden()
                         .accessibilityIdentifier("helm.commands.enabled.\(row.id)")
                 }
-                .width(60)
+                .width(56)
                 TableColumn("Fallback") { row in
                     if row.item.takesQuery {
                         Toggle("Fallback", isOn: fallbackBinding(row.item.id))
@@ -74,23 +77,42 @@ struct CommandsPage: View {
                             .accessibilityIdentifier("helm.commands.fallback.\(row.id)")
                     }
                 }
-                .width(60)
+                .width(56)
             }
-            Text("Fallback Commands").font(.headline)
-            List {
-                ForEach(fallbackRows) { row in
-                    Text(row.item.title).accessibilityIdentifier("helm.commands.fallbackOrder.\(row.id)")
+            .tableStyle(.inset(alternatesRowBackgrounds: false))
+            .scrollContentBackground(.hidden)
+            .background(Color.primary.opacity(0.025), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            SettingsCard(title: "Fallback Commands") {
+                List {
+                    ForEach(fallbackRows) { row in
+                        HStack(spacing: 8) {
+                            Image(nsImage: row.item.icon.image(in: colorScheme))
+                                .resizable()
+                                .frame(width: 16, height: 16)
+                            Text(row.item.title)
+                            Spacer()
+                            Text(row.item.kind.typeLabel).foregroundStyle(Color(nsColor: Tokens.textSecondary))
+                        }
+                        .font(.settingsBody)
+                        .frame(height: Tokens.rowHeight)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("helm.commands.fallbackOrder.\(row.id)")
+                    }
+                    .onMove { source, destination in
+                        var order = fallbackRows.map(\.item.id)
+                        order.move(fromOffsets: source, toOffset: destination)
+                        preferences = orderFallbacks(order)
+                    }
                 }
-                .onMove { source, destination in
-                    var order = fallbackRows.map(\.item.id)
-                    order.move(fromOffsets: source, toOffset: destination)
-                    preferences = orderFallbacks(order)
-                }
+                .scrollContentBackground(.hidden)
+                .frame(height: 140)
+                .accessibilityIdentifier("helm.commands.fallbacks")
             }
-            .frame(height: 120)
-            .accessibilityIdentifier("helm.commands.fallbacks")
         }
-        .padding(20)
+        .font(.settingsBody)
+        .padding(.horizontal, 16)
+        .padding(.top, 12)
+        .padding(.bottom, 16)
     }
 
     private func isEnabled(_ item: ItemID) -> Bool {
@@ -123,12 +145,13 @@ private struct HotkeyCell: View {
             HotkeyRecorderView(
                 saved: saved,
                 accessibilityIdentifier: "helm.commands.hotkey.\(id)",
-                height: Tokens.compactFieldHeight
+                height: Tokens.compactFieldHeight,
+                isFilled: true
             ) { combo in
                 refusal = save(combo)
                 return refusal == nil
             } onRefuse: { refusal = $0 }
-            .frame(width: 140, height: Tokens.compactFieldHeight)
+            .frame(width: 112, height: Tokens.compactFieldHeight)
             HotkeyRefusalText(text: refusal, id: "helm.commands.hotkey.\(id).message")
         }
     }

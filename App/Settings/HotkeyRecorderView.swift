@@ -7,13 +7,15 @@ struct HotkeyRecorderView: NSViewRepresentable {
     var accessibilityIdentifier = "helm.settings.hotkey"
     var focusesOnAppear = false
     var height = Tokens.fieldHeight
+    /// The Settings look: a filled pill with no edge until it records.
+    var isFilled = false
     /// Returns false when the keys were refused, so the field goes back to the saved keys.
     let onSave: (KeyCombo?) -> Bool
     /// Gets why the recorder stopped on keys it never takes, such as Spotlight's ⌘Space.
     let onRefuse: (String) -> Void
 
     func makeNSView(context: Context) -> RecorderField {
-        let field = RecorderField(saved: saved, height: height, onSave: onSave)
+        let field = RecorderField(saved: saved, height: height, isFilled: isFilled, onSave: onSave)
         field.onRefuse = { combo in
             onRefuse(HotkeyRefusal(recorderRefused: combo, systemShortcuts: SystemShortcuts.enabled()).message)
         }
@@ -53,6 +55,7 @@ final class RecorderField: NSView {
 
     private let onSave: (KeyCombo?) -> Bool
     private let height: CGFloat
+    private let isFilled: Bool
     private let caps = NSStackView()
     private let placeholder = NSTextField(
         labelWithAttributedString: NSAttributedString(string: "Record Hotkey", attributes: Tokens.secondaryText)
@@ -63,9 +66,13 @@ final class RecorderField: NSView {
     private var isRecording = false
     private var keyObservers: [NSObjectProtocol] = []
 
-    init(saved: KeyCombo?, height: CGFloat = Tokens.fieldHeight, onSave: @escaping (KeyCombo?) -> Bool) {
+    init(
+        saved: KeyCombo?, height: CGFloat = Tokens.fieldHeight, isFilled: Bool = false,
+        onSave: @escaping (KeyCombo?) -> Bool
+    ) {
         model = HotkeyRecorderModel(saved: saved)
         self.height = height
+        self.isFilled = isFilled
         self.onSave = onSave
         super.init(frame: .zero)
         wantsLayer = true
@@ -90,7 +97,12 @@ final class RecorderField: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    override var intrinsicContentSize: NSSize { NSSize(width: 140, height: height) }
+    /// A filled recorder is as wide as its keys, at least 80 points.
+    override var intrinsicContentSize: NSSize {
+        guard isFilled else { return NSSize(width: 140, height: height) }
+        let shown = placeholder.isHidden ? caps.fittingSize.width : placeholder.fittingSize.width
+        return NSSize(width: max(80, shown + 16), height: height)
+    }
 
     override var acceptsFirstResponder: Bool { true }
     override var wantsUpdateLayer: Bool { true }
@@ -99,8 +111,8 @@ final class RecorderField: NSView {
         let focused = window?.firstResponder === self
         let color = conflict != nil ? Tokens.red : focused ? Tokens.focusRing : Tokens.border
         layer?.borderColor = color.cgColor
-        layer?.borderWidth = focused ? Tokens.focusRingWidth : 1
-        layer?.backgroundColor = Tokens.selection5.cgColor
+        layer?.borderWidth = focused ? Tokens.focusRingWidth : isFilled && conflict == nil ? 0 : 1
+        layer?.backgroundColor = (isFilled ? Tokens.selection10 : Tokens.selection5).cgColor
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -254,6 +266,7 @@ final class RecorderField: NSView {
         if shown.1 == nil { views.removeLast() }
         caps.setViews(views, in: .center)
         placeholder.isHidden = !views.isEmpty
+        invalidateIntrinsicContentSize()
         needsDisplay = true
         setAccessibilityValue(
             conflict?.description ?? model.candidate?.description ?? model.saved?.description ?? ""
