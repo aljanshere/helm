@@ -16,6 +16,13 @@ struct DockListTests {
         #expect(DockList.toggling(known[known.count - 1], in: resolved)?.count == DockList.maximumCount)
     }
 
+    @Test func anAppThatComesBackPastAFullDockStaysHidden() {
+        let saved = (0...DockList.maximumCount).map { ItemID("\($0)") }
+        let resolved = DockList.resolved(saved, known: Set(saved))
+        #expect(resolved == Array(saved.prefix(DockList.maximumCount)))
+        #expect(DockList.toggling(ItemID("new"), in: resolved) == nil)
+    }
+
     @Test func savingAnEditKeepsIdsNoKnownItemNamesYet() {
         // Before the first app scan ends only commands are known, so a docked app must survive an edit.
         let saved = ["a", "app:calc", "b", "app:calc"].map(ItemID.init)
