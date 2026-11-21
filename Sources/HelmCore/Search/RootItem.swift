@@ -22,7 +22,7 @@ public enum ItemKind: Sendable {
     case calculator(CalcResult)
     /// The inline row for a query that parses as a color. It is never ranked, so it has no type priority.
     case color(ColorValue)
-    /// A Search Files row. Files never enter root search.
+    /// A Search Files row, or a child of a path typed into root search. Files never enter root search's Results.
     case file(FileResult)
     /// A Search Snippets row, by snippet id. Snippets never enter root search.
     case snippet(String)

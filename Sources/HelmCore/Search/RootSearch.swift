@@ -2,6 +2,8 @@ import Foundation
 
 public enum SectionKind: Equatable, Sendable {
     case calculator, color, favorites, suggestions, commands, applications, results
+    /// The children of a typed path's folder.
+    case files
     case fallback(term: String)
 }
 
@@ -29,13 +31,26 @@ public struct RootSearch: Sendable {
         self.rates = rates
     }
 
-    /// Empty sections are left out, disabled items never show, and no item shows twice.
+    /// Empty sections are left out, disabled items never show, and no item shows twice. `pathListing` returns a
+    /// folder's children for a typed path, or nil when they are not known.
     public func sections(
         for query: String, items: [RootItem], frecency: [ItemID: FrecencyRecord],
-        preferences: [ItemID: ItemPreferences] = [:], now: Date
+        preferences: [ItemID: ItemPreferences] = [:], now: Date,
+        pathListing: (URL) -> [PathEntry]? = { _ in nil },
+        home: URL = FileManager.default.homeDirectoryForCurrentUser
     ) -> [ResultSection] {
         let anyDisabled = preferences.values.contains { !$0.isEnabled }
         let enabled = anyDisabled ? items.filter { preferences[$0.id]?.isEnabled ?? true } : items
+        // A typed path shows its matching children on top; the other items and the inline rows stay out.
+        if let path = PathQuery(query, home: home) {
+            let rows = PathRanker.rank(pathListing(path.folder) ?? [], prefix: path.prefix).map { entry in
+                RootItem(file: FileResult(url: entry.url, lastUsed: entry.modified, home: home))
+            }
+            let term = query.trimmingCharacters(in: .whitespaces)
+            let fallbacks = Fallbacks.section(term: term, items: enabled, preferences: preferences, results: [])
+            return ([ResultSection(kind: .files, title: "Files", rows: rows), fallbacks].compactMap { $0 })
+                .filter { !$0.rows.isEmpty }
+        }
         return Matcher.normalize(query).isEmpty
             ? rootSections(items: enabled, frecency: frecency, preferences: preferences, now: now)
             : results(for: query, items: enabled, frecency: frecency, preferences: preferences, now: now)
