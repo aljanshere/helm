@@ -2,7 +2,7 @@
 # Usage: helmctl <command> [args]   Runs the verify driver inside helm-vm.
 #   launch <Helm.app> --data <dir> [--env NAME=value]...  copy the app into the lane's guest folder, start it with those variables (HELM_SKIP_ONBOARDING=1 unless given), wait for launcher.ready
 #   quit                             quit Helm Verify and report how long it took
-#   teardown <lane>                  release held modifiers, quit Helm Verify, restore the pasteboard and appearance, close the scratch TextEdit, delete the lane's guest folder, free the lock
+#   teardown <lane>                  release held modifiers, quit Helm Verify, restore the pasteboard and appearance, close the scratch TextEdit, delete the lane's guest folder and build leases, free the lock
 #   snap                             Helm's process, windows, panel placement, frontmost app, and pointer screen as JSON
 #   hotkey [--type <text>] [--gap-ms <n>]  press the launcher hotkey (ctrl+opt+cmd+f19), then type <text> after n ms
 #   key <combo> [--into <bundle id>] press keys such as esc or opt+e; into Helm's panel unless --into names the frontmost app
@@ -111,6 +111,8 @@ guest "$driver_env$(quote "$guest_bin/$driver")$quoted" || status=$?
 # The guest root survives a reboot, so the lane's folder stays until its teardown deletes it.
 if [ "${1:-}" = "teardown" ]; then
   guest "rm -rf $(quote "$lane_dir")" || status=$?
+  # The lane no longer uses its builds, so build-app.sh --gc may delete them.
+  rm -f /tmp/helm-verify/*/leases/"$lane"
 fi
 if [ "$status" = 0 ] && [ "${1:-}" = "shot" ]; then
   mkdir -p "$(dirname "$2")"
