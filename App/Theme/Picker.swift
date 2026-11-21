@@ -192,6 +192,7 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
         case .tile(let symbol, let group): TileIcon.image(symbol: symbol, group: group)
         case .swatch(let color): ContentIcon.swatch(color)
         case .thumbnail(let url): NSImage(contentsOf: url)
+        case .window(let command): WindowIcon.image(command)
         }
     }
 

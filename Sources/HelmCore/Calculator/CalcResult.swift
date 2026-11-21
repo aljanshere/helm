@@ -12,6 +12,12 @@ public enum CalcError: Error, Equatable, Sendable {
 public enum CalcResult: Equatable, Sendable {
     case number(Double)
     case quantity(Double, symbol: String)
+    /// `255 in hex`.
+    case based(Int64, NumberBase)
+    /// `123456 in sci`.
+    case scientific(Double)
+    /// Seconds, written in days, hours, minutes, and seconds: `2 GB at 50 Mbps` reads `5 min 20 s`.
+    case duration(Double)
     /// `staleRatesDate` is the provider's update time when the daily fetch has not succeeded for a day.
     case currency(Double, code: String, staleRatesDate: Date?)
     case error(CalcError)
@@ -19,7 +25,11 @@ public enum CalcResult: Equatable, Sendable {
     public var answer: String {
         switch self {
         case .number(let value): Self.format(value)
+        case .quantity(let value, let symbol) where Self.attachedSymbols.contains(symbol): Self.format(value) + symbol
         case .quantity(let value, let symbol), .currency(let value, let symbol, _): "\(Self.format(value)) \(symbol)"
+        case .based(let value, let base): Self.format(value, base)
+        case .scientific(let value): Self.scientific(value)
+        case .duration(let seconds): Self.duration(seconds)
         case .error(.divisionByZero), .error(.moduloByZero): "Division by zero"
         case .error(.domain): "Undefined"
         case .error(.overflow): "Too large"
@@ -46,5 +56,40 @@ public enum CalcResult: Equatable, Sendable {
         guard value == value.rounded() else { return String(format: "%.12g", value) }
         guard abs(value) <= 0x1p53 else { return String(format: "%.15g", value) }
         return String(Int64(value))
+    }
+
+    /// Screen units and the degree sign follow the number with no space: `16px`, `90°`.
+    private static let attachedSymbols: Set = ["px", "em", "rem", "dp", "°"]
+
+    /// Under a minute keeps the fraction (`0.5 s`); longer spans round to whole seconds.
+    private static func duration(_ seconds: Double) -> String {
+        guard seconds >= 60 else { return "\(format(seconds)) s" }
+        var remaining = seconds.rounded()
+        let parts: [(String, Double)] = [("d", 86_400), ("h", 3600), ("min", 60), ("s", 1)]
+        return parts.compactMap { symbol, length in
+            let count = (remaining / length).rounded(.down)
+            remaining -= count * length
+            return count > 0 ? "\(format(count)) \(symbol)" : nil
+        }.joined(separator: " ")
+    }
+
+    private static func format(_ value: Int64, _ base: NumberBase) -> String {
+        let (prefix, radix) = switch base {
+        case .binary: ("0b", 2)
+        case .octal: ("0o", 8)
+        case .hexadecimal: ("0x", 16)
+        }
+        let digits = String(value.magnitude, radix: radix, uppercase: true)
+        return (value < 0 ? "-" : "") + prefix + digits
+    }
+
+    /// `1.23456e5`: the mantissa keeps up to 12 significant digits, like other fractions.
+    private static func scientific(_ value: Double) -> String {
+        guard value != 0 else { return "0e0" }
+        let exponent = Int(log10(abs(value)).rounded(.down))
+        var mantissa = value / pow(10, Double(exponent))
+        var power = exponent
+        if abs(mantissa) >= 10 { mantissa /= 10; power += 1 }
+        return "\(String(format: "%.12g", mantissa))e\(power)"
     }
 }

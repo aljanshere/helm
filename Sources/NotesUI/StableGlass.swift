@@ -78,7 +78,7 @@ private final class PanelTint: NSView {
         case (true, false): NSColor.black.withAlphaComponent(0.4)
         case (false, false): NSColor.white.withAlphaComponent(0.4)
         case (true, true): NSColor.white.withAlphaComponent(0.06)
-        case (false, true): NSColor.white.withAlphaComponent(0.85)
+        case (false, true): NSColor.white.withAlphaComponent(0.6)
         }
         layer?.backgroundColor = tint.cgColor
         layer?.borderColor = (isDark ? NSColor.white.withAlphaComponent(0.14)

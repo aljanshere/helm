@@ -184,6 +184,9 @@ final class ResultRowView: ListRowView {
                 guard let self, iconURL == url else { return }
                 icon.image = image
             }
+        case .window(let command):
+            iconURL = nil
+            icon.image = WindowIcon.image(command)
         }
     }
 

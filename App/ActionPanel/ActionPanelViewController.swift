@@ -8,15 +8,24 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
     private static let rowHeight: CGFloat = 36
     private static let rowRadius: CGFloat = 8
     private static let separatorHeight: CGFloat = 17
+    private static let sectionHeight: CGFloat = 24
 
     var onRun: (Action) -> Void = { _ in }
     var onClose: () -> Void = {}
 
     private let field = InputField()
     private let list = NSStackView()
-    private let scroll = NSScrollView()
+    private let scroll = OverlayScrollView()
     private let hairline = NSBox()
-    private var stack: [[ActionSection]] = []
+    /// One level of sections, with the search text, submenu row, and scroll it had when a submenu opened from it.
+    private struct Level {
+        let sections: [ActionSection]
+        var query = ""
+        var openedRow: String?
+        var scrollOrigin = NSPoint.zero
+    }
+
+    private var stack: [Level] = []
     private var rows: [ActionRowView] = []
     private var selection = 0
     private var editor: NSView?
@@ -43,6 +52,7 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
         scroll.scrollerStyle = .overlay
         scroll.autohidesScrollers = true
         scroll.automaticallyAdjustsContentInsets = false
+        trackPointer()
 
         hairline.boxType = .custom
         hairline.borderWidth = 0
@@ -70,7 +80,15 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
             field.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -Self.fieldPadding),
             field.centerYAnchor.constraint(equalTo: surface.bottomAnchor, constant: -Self.fieldHeight / 2)
         ])
-        view = PanelSurface(cornerRadius: ActionPanelWindow.cornerRadius, content: surface)
+        view = PanelSurface(cornerRadius: ActionPanelWindow.cornerRadius, content: surface, popover: true)
+    }
+
+    private func trackPointer() {
+        // The list stops at its ends instead of bouncing past them.
+        scroll.verticalScrollElasticity = .none
+        scroll.addTrackingArea(NSTrackingArea(
+            rect: .zero, options: [.mouseMoved, .activeAlways, .inVisibleRect], owner: self
+        ))
     }
 
     private func configureField() {
@@ -95,7 +113,7 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
 
     func show(_ sections: [ActionSection]) -> CGFloat {
         closeEditor()
-        stack = [sections]
+        stack = [Level(sections: sections)]
         setPlaceholder("Search for actions…")
         field.stringValue = ""
         view.window?.makeFirstResponder(field)
@@ -133,7 +151,7 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
     }
 
     private func refilter() {
-        resize(to: render(ActionFilter.filter(stack.last ?? [], by: field.stringValue)))
+        resize(to: render(ActionFilter.filter(stack.last?.sections ?? [], by: field.stringValue)))
     }
 
     private func resize(to height: CGFloat) {
@@ -150,16 +168,20 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
                 refilter()
             } else if stack.count > 1 {
                 stack.removeLast()
+                let level = stack[stack.count - 1]
                 setPlaceholder(stack.count > 1 ? "Search…" : "Search for actions…")
+                field.stringValue = level.query
                 refilter()
+                scroll.contentView.scroll(to: level.scrollOrigin)
+                if let row = rows.firstIndex(where: { $0.action.id == level.openedRow }) { select(row) }
             } else {
                 onClose()
             }
             return true
         }
         switch SearchHeader.shortcut(in: textView, for: selector) {
-        case .previousRow: select(selection - 1)
-        case .nextRow: select(selection + 1)
+        case .previousRow: moveSelection(by: -1)
+        case .nextRow: moveSelection(by: 1)
         case .primaryAction: if rows.indices.contains(selection) { run(rows[selection].action) }
         default: return false
         }
@@ -171,7 +193,10 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
             onRun(action)
             return
         }
-        stack.append(sections)
+        stack[stack.count - 1].query = field.stringValue
+        stack[stack.count - 1].openedRow = action.id
+        stack[stack.count - 1].scrollOrigin = scroll.contentView.bounds.origin
+        stack.append(Level(sections: sections))
         field.stringValue = ""
         setPlaceholder("Search…")
         refilter()
@@ -182,11 +207,13 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
         rows = []
         var height = Tokens.listPadding * 2
         // One row's icon indents every title, so the titles stay in one column.
-        let hasIcons = visible.contains { $0.actions.contains { $0.icon != nil } }
+        let hasIcons = visible.contains { section in
+            section.actions.contains { $0.icon != nil || ActionIcons.symbol(for: $0.id) != nil }
+        }
         for (index, section) in visible.enumerated() {
             if let title = section.title {
-                add(SectionTitle(title), height: Tokens.sectionHeaderHeight)
-                height += Tokens.sectionHeaderHeight
+                add(SectionTitle(title), height: Self.sectionHeight)
+                height += Self.sectionHeight
             } else if index > 0 {
                 add(Separator(), height: Self.separatorHeight)
                 height += Self.separatorHeight
@@ -203,6 +230,7 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
                 height += Self.rowHeight
             }
         }
+        scroll.contentView.scroll(to: .zero)
         select(0)
         return min(height + 1 + Self.fieldHeight, ActionPanelWindow.maximumHeight)
     }
@@ -215,10 +243,32 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
         ])
     }
 
-    private func select(_ index: Int) {
+    /// An arrow press while a scroll has moved the selection out of view starts from a visible row, as in the root
+    /// list, instead of scrolling back to the selection first.
+    private func moveSelection(by offset: Int) {
+        guard rows.indices.contains(selection) else { return }
+        let shown = scroll.documentVisibleRect
+        let frame = { (row: Int) in self.rows[row].convert(self.rows[row].bounds, to: self.scroll.documentView) }
+        let start = ListSelection.arrowStart(
+            selectionShows: shown.intersects(frame(selection)),
+            visible: rows.indices.filter { ListSelection.showsFully(frame($0), in: shown) }, hovered: nil,
+            down: offset > 0
+        )
+        select(start ?? selection + offset)
+    }
+
+    /// Only a real pointer move selects the row under it; rows that scroll or open under a still pointer do not.
+    override func mouseMoved(with event: NSEvent) {
+        guard let hit = view.window?.contentView?.hitTest(event.locationInWindow),
+              let row = rows.firstIndex(where: { hit.isDescendant(of: $0) }), row != selection else { return }
+        select(row, scrolling: false)
+    }
+
+    private func select(_ index: Int, scrolling: Bool = true) {
         guard !rows.isEmpty else { return }
         selection = min(max(index, 0), rows.count - 1)
         for (rowIndex, row) in rows.enumerated() { row.isSelected = rowIndex == selection }
+        guard scrolling else { return }
         list.layoutSubtreeIfNeeded()
         rows[selection].scrollToVisible(rows[selection].bounds)
     }
@@ -228,87 +278,12 @@ private final class FlippedView: NSView {
     override var isFlipped: Bool { true }
 }
 
-private final class ActionRowView: NSView {
-    private static let iconSize: CGFloat = 16
-    private static let iconGap: CGFloat = 8
-
-    let action: Action
-    var onClick: () -> Void = {}
-
-    init(_ action: Action, hasIconColumn: Bool) {
-        self.action = action
-        super.init(frame: .zero)
-        wantsLayer = true
-        layer?.cornerRadius = 8
-        layer?.cornerCurve = .continuous
-        let title = NSTextField(
-            labelWithAttributedString: NSAttributedString(
-                string: action.title, attributes: action.style == .destructive ? Tokens.errorText : Tokens.bodyText
-            )
-        )
-        title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        let keys = NSStackView(views: action.shortcut.map(Keycap.caps(for:)) ?? [])
-        keys.spacing = 2
-        for subview in [title, keys] {
-            subview.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(subview)
-        }
-        let titleInset = Tokens.rowPadding + (hasIconColumn ? Self.iconSize + Self.iconGap : 0)
-        if let image = action.icon.map(Self.image(for:)) {
-            let icon = NSImageView(image: image)
-            icon.imageScaling = .scaleProportionallyUpOrDown
-            // The row's label already names the app.
-            icon.cell?.setAccessibilityElement(false)
-            icon.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(icon)
-            NSLayoutConstraint.activate([
-                icon.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Tokens.rowPadding),
-                icon.centerYAnchor.constraint(equalTo: centerYAnchor),
-                icon.widthAnchor.constraint(equalToConstant: Self.iconSize),
-                icon.heightAnchor.constraint(equalToConstant: Self.iconSize)
-            ])
-        }
-        NSLayoutConstraint.activate([
-            title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: titleInset),
-            title.centerYAnchor.constraint(equalTo: centerYAnchor),
-            keys.leadingAnchor.constraint(greaterThanOrEqualTo: title.trailingAnchor, constant: Tokens.rowIconGap),
-            keys.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Tokens.rowPadding),
-            keys.centerYAnchor.constraint(equalTo: centerYAnchor)
-        ])
-        setAccessibilityElement(true)
-        setAccessibilityRole(.row)
-        setAccessibilityLabel(action.title)
-        setAccessibilityIdentifier("helm.actionPanel.row")
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
-
-    private static func image(for icon: HelmCore.IconRef) -> NSImage {
-        switch icon {
-        case .file(let url): NSWorkspace.shared.icon(forFile: url.path)
-        case .symbol(let name): NSImage(systemSymbolName: name, accessibilityDescription: nil) ?? NSImage()
-        case .tile(let symbol, let group): TileIcon.image(symbol: symbol, group: group)
-        case .swatch(let color): ContentIcon.swatch(color)
-        case .thumbnail(let url): NSImage(contentsOf: url) ?? NSImage()
-        }
-    }
-
-    var isSelected = false {
-        didSet {
-            setAccessibilitySelected(isSelected)
-            needsDisplay = true
-        }
-    }
-
-    override var wantsUpdateLayer: Bool { true }
-
-    override func updateLayer() {
-        layer?.backgroundColor = isSelected ? Tokens.selection10.cgColor : nil
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        onClick()
+/// AppKit switches a scroll view to legacy scrollers while a mouse is attached, and a legacy scroller takes a column
+/// from the rows. The rows keep the panel's full width.
+private final class OverlayScrollView: NSScrollView {
+    override var scrollerStyle: NSScroller.Style {
+        get { .overlay }
+        set { _ = newValue }
     }
 }
 
@@ -323,7 +298,7 @@ private final class SectionTitle: NSView {
         addSubview(label)
         NSLayoutConstraint.activate([
             label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Tokens.rowPadding),
-            label.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Tokens.sectionGapBelow)
+            label.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -6)
         ])
     }
 
