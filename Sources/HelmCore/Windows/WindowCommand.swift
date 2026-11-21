@@ -22,7 +22,8 @@ public enum WindowCommand: CaseIterable, Sendable {
     private static let reasonableSizeCap = CGSize(width: 1025, height: 900)
     /// Almost Maximize fills this fraction of each side of the visible frame, centered.
     private static let almostMaximizeScale = 0.9
-    /// Make Larger and Make Smaller move each edge by this many points.
+    /// Make Larger and Make Smaller move each edge by this many points. Make Smaller stops at a quarter of each side
+    /// of the visible frame.
     private static let resizeStep: CGFloat = 16
 
     private static let third = 1.0 / 3
@@ -89,6 +90,13 @@ public enum WindowCommand: CaseIterable, Sendable {
         }
     }
 
+    /// `landed` shifted back inside the visible frame it mostly covers, keeping its size. For a window that refused
+    /// the size it was given, such as one with a minimum width placed in the last fourth.
+    public static func onScreen(_ landed: CGRect, screens: [CGRect]) -> CGRect {
+        guard let visible = screen(of: landed, in: screens) else { return landed }
+        return CGRect(origin: clamped(landed, in: visible).origin, size: landed.size)
+    }
+
     /// The edge each move command pushes the window to, as a unit direction, y up.
     private static let pushes: [Self: CGVector] = [
         .moveLeft: CGVector(dx: -1, dy: 0),
@@ -120,9 +128,16 @@ public enum WindowCommand: CaseIterable, Sendable {
             return CGRect(x: visible.minX, y: window.minY, width: visible.width, height: window.height)
         case .makeLarger: return Self.clamped(window.insetBy(dx: -Self.resizeStep, dy: -Self.resizeStep), in: visible)
         case .makeSmaller:
-            let shrinkX = window.width > 4 * Self.resizeStep ? Self.resizeStep : 0
-            let shrinkY = window.height > 4 * Self.resizeStep ? Self.resizeStep : 0
-            return window.insetBy(dx: shrinkX, dy: shrinkY)
+            let size = CGSize(
+                width: max(window.width - 2 * Self.resizeStep, (visible.width / 4).rounded()),
+                height: max(window.height - 2 * Self.resizeStep, (visible.height / 4).rounded())
+            )
+            return CGRect(
+                x: (window.midX - size.width / 2).rounded(),
+                y: (window.midY - size.height / 2).rounded(),
+                width: size.width,
+                height: size.height
+            )
         case .center:
             let size = CGSize(width: min(window.width, visible.width), height: min(window.height, visible.height))
             return Self.centered(size, in: visible)

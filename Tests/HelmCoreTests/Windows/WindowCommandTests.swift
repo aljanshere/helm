@@ -155,9 +155,33 @@ struct WindowCommandTests {
         #expect(WindowCommand.makeLarger.frame(window: large, screens: [visible]) == visible)
         let pushed = WindowCommand.moveRight.frame(window: large, screens: [visible])
         #expect(pushed == CGRect(x: 10, y: 0, width: 990, height: 800))
-        let tiny = CGRect(x: 100, y: 100, width: 60, height: 300)
-        let shrunk = WindowCommand.makeSmaller.frame(window: tiny, screens: [visible])
-        #expect(shrunk == CGRect(x: 100, y: 116, width: 60, height: 268))
+    }
+
+    /// Make Smaller stops at a quarter of each side of the visible frame, around the window's center, and grows a
+    /// side that is already smaller. Measured on TextEdit in a VM whose visible frame is 1600 by 887.
+    @Test func makeSmallerStopsAtAQuarterOfTheScreen() {
+        let visible = CGRect(x: 0, y: 0, width: 1600, height: 887)
+        let titleBarOnly = CGRect(x: 688, y: 417, width: 224, height: 53)
+        let floor = CGRect(x: 600, y: 333, width: 400, height: 222)
+        #expect(WindowCommand.makeSmaller.frame(window: titleBarOnly, screens: [visible]) == floor)
+        #expect(WindowCommand.makeSmaller.frame(window: floor, screens: [visible]) == floor)
+        var window = CGRect(x: 320, y: 177, width: 960, height: 533)
+        for _ in 0..<30 {
+            window = WindowCommand.makeSmaller.frame(window: window, screens: [visible]) ?? .null
+        }
+        #expect(window.size == floor.size)
+        let wideAndShort = CGRect(x: 0, y: 0, width: 1600, height: 222)
+        let shrunk = WindowCommand.makeSmaller.frame(window: wideAndShort, screens: [visible])
+        #expect(shrunk == CGRect(x: 16, y: 0, width: 1568, height: 222))
+    }
+
+    @Test func onScreenShiftsAWindowThatKeptItsSizeBackInside() {
+        let visible = CGRect(x: 0, y: 30, width: 1600, height: 887)
+        let lastFourth = CGRect(x: 1200, y: 30, width: 574, height: 887)
+        let shifted = CGRect(x: 1026, y: 30, width: 574, height: 887)
+        #expect(WindowCommand.onScreen(lastFourth, screens: [visible]) == shifted)
+        let inside = CGRect(x: 16, y: 46, width: 574, height: 412)
+        #expect(WindowCommand.onScreen(inside, screens: [visible]) == inside)
     }
 
     @Test func reasonableSizeCapsBothSides() {
