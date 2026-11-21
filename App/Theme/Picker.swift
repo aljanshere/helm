@@ -12,7 +12,6 @@ final class PickerButton: NSView {
         didSet { showSelection() }
     }
     var onPick: (String) -> Void = { _ in }
-    /// Replaces the shared size and weight of the trigger's symbol, as the emoji filter's larger grid glyph needs.
     var iconConfiguration: NSImage.SymbolConfiguration? {
         didSet { showSelection() }
     }
