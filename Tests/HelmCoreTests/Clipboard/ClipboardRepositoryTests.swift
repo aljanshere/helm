@@ -268,6 +268,21 @@ extension ClipboardRepositoryTests {
         #expect(try repository.entries(matching: "beta").map(\.id) == [alpha.id])
     }
 
+    @Test func editToAPinnedEntrysTextKeepsThePinAndEveryCopy() throws {
+        let pinned = try save("beta", at: 1)
+        _ = try save("beta", at: 3)
+        let edited = try save("alpha", at: 2)
+        _ = try save("gamma", at: 4)
+        #expect(try repository.togglePin(pinned.id))
+        let merged = try #require(try repository.update(edited.id, text: "beta"))
+        #expect(merged.id == edited.id)
+        #expect(merged.isPinned)
+        #expect(merged.copyCount == 3)
+        #expect(merged.firstCopiedAt == Date(timeIntervalSince1970: 1))
+        #expect(merged.lastCopiedAt == Date(timeIntervalSince1970: 3))
+        #expect(try repository.entries().map(\.title) == ["beta", "gamma"])
+    }
+
     @Test func editSkipsImagesAndMissingEntries() throws {
         let png = Data([0x89, 0x50, 0x4E, 0x47])
         let image = try repository.save(ClipboardClassifier.classify(ClipboardCopy(

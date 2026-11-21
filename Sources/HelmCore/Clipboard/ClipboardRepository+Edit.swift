@@ -5,7 +5,8 @@ extension ClipboardRepository {
     public static let editableKinds: Set<ClipboardKind> = [.text, .link, .email, .color]
 
     /// Edit replaces an entry's text in place: it keeps its source, times, count, and pin, takes the kind and title
-    /// the new text gets, and stores it as plain text only. An entry that already holds the new text merges into it.
+    /// the new text gets, and stores it as plain text only. An entry that already holds the new text merges into it, and
+    /// the edited entry takes its pin, its copies, and the widest span of copy times.
     /// Returns nil when the entry is gone or holds no text.
     @discardableResult
     public func update(_ id: String, text: String) throws -> ClipboardEntry? {
@@ -19,6 +20,16 @@ extension ClipboardRepository {
                 return nil
             }
             let rowid: Int64 = old["rowid"]
+            // A duplicate's pin and copies move into the edited entry before the duplicate goes.
+            try db.execute(
+                sql: """
+                    UPDATE clipboard_entries SET (pinned_position, copy_count, first_copied_at, last_copied_at) = (
+                        SELECT MAX(pinned_position), SUM(copy_count), MIN(first_copied_at), MAX(last_copied_at)
+                        FROM clipboard_entries WHERE id = ?1 OR content_hash = ?2
+                    ) WHERE id = ?1
+                    """,
+                arguments: [id, hash]
+            )
             try db.execute(
                 sql: "DELETE FROM clipboard_entries WHERE content_hash = ? AND id != ?", arguments: [hash, id]
             )
