@@ -26,11 +26,11 @@ enum ItemAction: String {
         return action(title: title)
     }
 
-    private func action(title: String) -> Action {
+    private func action(title: String, icon: IconRef? = nil) -> Action {
         let shortcut = Self.shortcuts[self].map(ShortcutTable.keys(for:))
         return Action(
             id: rawValue, title: title, shortcut: shortcut, style: self == .delete ? .destructive : .regular,
-            kind: kind
+            kind: kind, icon: icon
         )
     }
 
@@ -67,7 +67,8 @@ enum ItemAction: String {
         case .snippet:
             return [ActionSection(title: item.title, actions: SnippetActions.actions(pastingTo: destination))]
         case .menuItem:
-            return [ActionSection(title: item.title, actions: [open.action(title: "Run Menu Item")])]
+            let run = open.action(title: "Run Menu Item", icon: .symbol("filemenu.and.cursorarrow"))
+            return [ActionSection(title: item.title, actions: [run])]
         case .clipboard(let entry):
             let actions = ClipboardAction.actions(for: entry, pastingTo: destination)
             return [ActionSection(title: item.title, actions: actions)]
@@ -75,7 +76,8 @@ enum ItemAction: String {
             return [ActionSection(title: item.title, actions: WindowActions.actions)]
         case .color:
             // A typed color is no saved item, so it has nothing to configure or rank.
-            return [ActionSection(title: item.title, actions: [open.action(title: "Copy Hex")])]
+            let copy = open.action(title: "Copy Hex", icon: .symbol("clipboard"))
+            return [ActionSection(title: item.title, actions: [copy])]
         }
         let configure: [ItemAction] = [.toggleFavorite] + (isFavorite ? [.moveFavoriteUp, .moveFavoriteDown] : [])
             + [.configure, .disable]
