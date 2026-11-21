@@ -32,6 +32,17 @@ final class SearchHeader: NSView, NSTextFieldDelegate {
     private let logo = SymbolImageView()
     private let backButton = NSButton()
     private lazy var quickAIHintWidth = quickAIHint.fittingSize.width + Tokens.headerGap
+    /// Tab completes a typed path while its row is selected, so the hint names that in place of Quick AI.
+    var tabCompletes = false {
+        didSet {
+            guard tabCompletes != oldValue else { return }
+            let title = tabCompletes ? "Complete" : "Quick AI"
+            (quickAIHint.views.first as? NSTextField)?.stringValue = title
+            quickAIHint.setAccessibilityLabel("\(title) ⇥")
+            quickAIHintWidth = quickAIHint.fittingSize.width + Tokens.headerGap
+            updateQuickAIHint()
+        }
+    }
     let favorites = HeaderFavorites()
     /// The compact search bar shows the favorites in place of the Quick AI hint.
     var showsFavorites = false {
