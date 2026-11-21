@@ -28,6 +28,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     let frecencyStore: FrecencyRepository
     let preferences: PreferencesRepository
     let quicklinks: QuicklinksRepository
+    let windowLayouts: WindowLayoutsRepository
     let snippets: SnippetsRepository
     var onSnippetsChange: () -> Void = {}
     let hotkeys: HotkeyCenter
@@ -55,9 +56,10 @@ final class PanelController: NSObject, NSWindowDelegate {
 
     init(
         frecencyStore: FrecencyRepository, frecency: [ItemID: FrecencyRecord], preferences: PreferencesRepository,
-        quicklinks: QuicklinksRepository, snippets: SnippetsRepository, hotkeys: HotkeyCenter, settings: SettingsStore,
-        policy: ActivationPolicy, clipboard: ClipboardRepository?
+        quicklinks: QuicklinksRepository, windowLayouts: WindowLayoutsRepository, snippets: SnippetsRepository,
+        hotkeys: HotkeyCenter, settings: SettingsStore, policy: ActivationPolicy, clipboard: ClipboardRepository?
     ) {
+        self.windowLayouts = windowLayouts
         self.clipboard = clipboard
         self.frecencyStore = frecencyStore
         self.preferences = preferences
@@ -223,7 +225,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 
     func rebuildItems() {
-        items = commands + apps + quicklinkRootItems
+        items = commands + apps + quicklinkRootItems + windowLayoutRootItems
     }
 
     private func runningAppsChanged() {
@@ -359,6 +361,7 @@ extension PanelController {
         if case .menuItem = item.kind { return runMenuItem(item) }
         if case .clipboard(let entry) = item.kind { return runClipboardAction(action, on: entry) }
         if case .window = item.kind { return runWindowAction(action, on: item) }
+        if case .windowLayout(let id) = item.kind { return runWindowLayoutAction(action, on: item, id: id) }
         guard case .file(let file) = item.kind else { return runItemAction(action, on: item) }
         runFileAction(action, on: file)
     }

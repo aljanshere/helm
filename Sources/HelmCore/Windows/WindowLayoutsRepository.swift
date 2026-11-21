@@ -1,8 +1,8 @@
 import Foundation
 import GRDB
 
-/// The `window_layouts` table, one row per layout with its entries as JSON. Read once at launch and written through
-/// on every change.
+/// The `window_layouts` table, one row per layout with its entries as a JSON blob. Read once at launch and written
+/// through on every change.
 @MainActor
 public final class WindowLayoutsRepository {
     private let writer: any DatabaseWriter
@@ -14,10 +14,10 @@ public final class WindowLayoutsRepository {
             try Row.fetchAll(db, sql: "SELECT * FROM window_layouts ORDER BY created_at")
         }
         all = try rows.map { row in
-            let entries: String = row["entries"]
+            let entries: Data = row["entries"]
             return WindowLayout(
                 id: WindowLayoutID(row["id"]), name: row["name"],
-                entries: try JSONDecoder().decode([WindowLayout.Entry].self, from: Data(entries.utf8))
+                entries: try JSONDecoder().decode([WindowLayout.Entry].self, from: entries)
             )
         }
     }
@@ -27,7 +27,7 @@ public final class WindowLayoutsRepository {
             CREATE TABLE window_layouts (
                 id TEXT NOT NULL PRIMARY KEY,
                 name TEXT NOT NULL,
-                entries TEXT NOT NULL,
+                entries BLOB NOT NULL,
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             ) STRICT, WITHOUT ROWID
@@ -41,7 +41,7 @@ public final class WindowLayoutsRepository {
     @discardableResult
     public func insert(name: String, entries: [WindowLayout.Entry], at now: Date = Date()) throws -> WindowLayout {
         let layout = WindowLayout(id: .make(at: now), name: name, entries: entries)
-        let json = try Self.json(entries)
+        let json = try JSONEncoder().encode(entries)
         try writer.write { db in
             try db.execute(
                 sql: "INSERT INTO window_layouts (id, name, entries, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
@@ -54,7 +54,7 @@ public final class WindowLayoutsRepository {
 
     public func update(_ layout: WindowLayout, at now: Date = Date()) throws {
         guard let index = all.firstIndex(where: { $0.id == layout.id }) else { return }
-        let json = try Self.json(layout.entries)
+        let json = try JSONEncoder().encode(layout.entries)
         try writer.write { db in
             try db.execute(
                 sql: "UPDATE window_layouts SET name = ?, entries = ?, updated_at = ? WHERE id = ?",
@@ -69,9 +69,5 @@ public final class WindowLayoutsRepository {
             try db.execute(sql: "DELETE FROM window_layouts WHERE id = ?", arguments: [id.raw])
         }
         all.removeAll { $0.id == id }
-    }
-
-    private static func json(_ entries: [WindowLayout.Entry]) throws -> String {
-        String(decoding: try JSONEncoder().encode(entries), as: UTF8.self)
     }
 }

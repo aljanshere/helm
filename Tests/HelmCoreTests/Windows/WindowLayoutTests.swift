@@ -55,21 +55,24 @@ struct WindowLayoutTests {
 
     @Test func anEntryRoundTripsThroughJSONAndRefusesARegionThatIsNoTile() throws {
         let saved = entry(.topLeftQuarter, on: builtIn)
-        let json = try JSONEncoder().encode(saved)
-        #expect(try JSONDecoder().decode(WindowLayout.Entry.self, from: json) == saved)
-        let restore = Data(String(decoding: json, as: UTF8.self)
-            .replacingOccurrences(of: "topLeftQuarter", with: "restore").utf8)
-        #expect(throws: DecodingError.self) { try JSONDecoder().decode(WindowLayout.Entry.self, from: restore) }
+        #expect(try JSONDecoder().decode(WindowLayout.Entry.self, from: JSONEncoder().encode(saved)) == saved)
+        var restore = saved
+        restore.region = .restore
+        let json = try JSONEncoder().encode(restore)
+        #expect(throws: DecodingError.self) { try JSONDecoder().decode(WindowLayout.Entry.self, from: json) }
     }
 
     @Test func layoutsPersistThroughANewRepository() throws {
         let database = try DatabaseQueue()
         try Migrations.migrator.migrate(database)
         let repository = try WindowLayoutsRepository(database)
+        let notes = entry(.rightHalf, on: dell, app: "com.apple.Notes")
         var coding = try repository.insert(
-            name: "Coding", entries: [entry(.leftHalf, on: builtIn), entry(.rightHalf, on: dell, app: "com.apple.Notes")]
+            name: "Coding", entries: [entry(.leftHalf, on: builtIn), notes], at: Date(timeIntervalSince1970: 1)
         )
-        let reading = try repository.insert(name: "Reading", entries: [entry(.maximize, on: builtIn)])
+        let reading = try repository.insert(
+            name: "Reading", entries: [entry(.maximize, on: builtIn)], at: Date(timeIntervalSince1970: 2)
+        )
         #expect(try WindowLayoutsRepository(database).all == [coding, reading])
         coding.name = "Code"
         coding.entries.removeLast()

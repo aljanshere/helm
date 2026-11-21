@@ -95,12 +95,14 @@ public enum LayoutProblem: Equatable, Sendable {
     case appNotInstalled(String)
     case displayNotConnected(String)
     case noWindow(String)
+    case couldNotMove(String)
 
     public var message: String {
         switch self {
         case .appNotInstalled(let app): "\(app) Is Not Installed"
         case .displayNotConnected(let display): "\(display) Is Not Connected"
         case .noWindow(let app): "\(app) Has No Window"
+        case .couldNotMove(let app): "Could Not Move \(app)"
         }
     }
 
