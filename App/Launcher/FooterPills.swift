@@ -170,6 +170,7 @@ final class ScreenPill: NSView {
         case .symbol(let name): icon.image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
         case .file(let url): icon.image = NSWorkspace.shared.icon(forFile: url.path)
         case .tile(let symbol, let group): icon.image = TileIcon.image(symbol: symbol, group: group)
+        case .window(let command): icon.image = WindowIcon.image(command)
         }
     }
 }
