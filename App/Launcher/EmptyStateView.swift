@@ -1,32 +1,186 @@
 import AppKit
+import HelmCore
+
+/// What a list screen shows while it holds no items at all, such as "No Snippets Found" with a Create Snippet button.
+/// A search that matches nothing still shows "No Results".
+struct EmptyList {
+    struct Create {
+        let title: String
+        let command: CommandID
+        /// The key the footer names; ↵ also creates while the list is empty.
+        let shortcut: Shortcut
+    }
+
+    let title: String
+    /// Line breaks are kept, so each line ends where the text says.
+    let description: String
+    let create: Create?
+}
 
 final class EmptyStateView: NSView {
+    var onCreate: () -> Void = {}
+    private let noResults: NSStackView
+    private let list: NSStackView
+    private let title = NSTextField(labelWithString: "")
+    private let details = NSTextField(labelWithString: "")
+    private let button = EmptyStateButton()
+
     init() {
-        super.init(frame: .zero)
         let image = SymbolImageView()
         image.image = NSImage(systemSymbolName: "rectangle.and.text.magnifyingglass", accessibilityDescription: nil)
         image.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 64, weight: .ultraLight)
         image.imageScaling = .scaleProportionallyUpOrDown
         image.contentTintColor = Tokens.textTertiary
-
-        let title = NSTextField(labelWithAttributedString: NSAttributedString(string: "No Results", attributes: [
+        let noResultsTitle = NSTextField(labelWithAttributedString: NSAttributedString(string: "No Results", attributes: [
             .font: Tokens.inter(size: 13, weight: 400), .foregroundColor: Tokens.textSecondary, .kern: 0.1
         ]))
-
-        let stack = NSStackView(views: [image, title])
-        stack.orientation = .vertical
-        stack.alignment = .centerX
-        stack.spacing = 24
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(stack)
+        noResults = NSStackView(views: [image, noResultsTitle])
+        noResults.spacing = 24
+        let art = EmptyListArt()
+        list = NSStackView(views: [art, title, details, button])
+        list.setCustomSpacing(36, after: art)
+        list.setCustomSpacing(8, after: title)
+        list.setCustomSpacing(23, after: details)
+        super.init(frame: .zero)
+        details.alignment = .center
+        details.maximumNumberOfLines = 0
+        button.onClick = { [unowned self] in onCreate() }
+        for stack in [noResults, list] {
+            stack.orientation = .vertical
+            stack.alignment = .centerX
+            stack.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(stack)
+        }
         NSLayoutConstraint.activate([
             image.widthAnchor.constraint(equalToConstant: 100),
             image.heightAnchor.constraint(equalToConstant: 78),
-            stack.centerXAnchor.constraint(equalTo: centerXAnchor),
-            stack.centerYAnchor.constraint(equalTo: centerYAnchor)
+            noResults.centerXAnchor.constraint(equalTo: centerXAnchor),
+            noResults.centerYAnchor.constraint(equalTo: centerYAnchor),
+            list.centerXAnchor.constraint(equalTo: centerXAnchor),
+            // Centered on the whole panel, header included, so it sits half a header above this view's middle.
+            list.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -Tokens.headerHeight / 2 + 1)
+        ])
+        show(nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    var createButton: NSView { button }
+
+    /// Nil shows "No Results".
+    func show(_ empty: EmptyList?) {
+        noResults.isHidden = empty != nil
+        list.isHidden = empty == nil
+        guard let empty else { return }
+        title.attributedStringValue = NSAttributedString(string: empty.title, attributes: [
+            .font: Tokens.inter(size: 13, weight: 500), .foregroundColor: Tokens.textSecondary, .kern: 0.1
+        ])
+        let lines = NSMutableParagraphStyle()
+        lines.alignment = .center
+        lines.minimumLineHeight = 16
+        lines.maximumLineHeight = 16
+        details.attributedStringValue = NSAttributedString(string: empty.description, attributes: [
+            .font: Tokens.inter(size: 13, weight: 400), .foregroundColor: Tokens.textTertiary, .kern: 0.1,
+            .paragraphStyle: lines
+        ])
+        button.title = empty.create?.title ?? ""
+        button.isHidden = empty.create == nil
+    }
+}
+
+/// A window with a magnifying glass over its top left corner.
+private final class EmptyListArt: NSView {
+    /// The window fills the art's bottom right; the glass covers its top left corner.
+    private static let window = NSRect(x: 10, y: 0, width: 80, height: 52)
+    private let windowLayer = CALayer()
+
+    init() {
+        super.init(frame: .zero)
+        wantsLayer = true
+        windowLayer.cornerRadius = 4
+        windowLayer.frame = Self.window
+        layer?.addSublayer(windowLayer)
+        let glass = SymbolImageView()
+        glass.image = NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: nil)
+        glass.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 40, weight: .medium)
+        glass.imageScaling = .scaleProportionallyUpOrDown
+        glass.contentTintColor = Tokens.textSecondary
+        glass.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(glass)
+        NSLayoutConstraint.activate([
+            widthAnchor.constraint(equalToConstant: 90),
+            heightAnchor.constraint(equalToConstant: 65),
+            glass.leadingAnchor.constraint(equalTo: leadingAnchor),
+            glass.topAnchor.constraint(equalTo: topAnchor),
+            glass.widthAnchor.constraint(equalToConstant: 46),
+            glass.heightAnchor.constraint(equalToConstant: 46)
         ])
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        windowLayer.backgroundColor = Tokens.surface.cgColor
+    }
+}
+
+/// The empty list's create button, drawn as a focused field: a 2 point ring around the surface fill.
+private final class EmptyStateButton: NSControl {
+    var onClick: () -> Void = {}
+    private let label = NSTextField(labelWithString: "")
+
+    var title = "" {
+        didSet {
+            label.attributedStringValue = NSAttributedString(string: title, attributes: [
+                .font: Tokens.inter(size: 13, weight: 500), .foregroundColor: Tokens.textPrimary, .kern: 0.1
+            ])
+            setAccessibilityLabel(title)
+        }
+    }
+
+    init() {
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.cornerRadius = 10
+        layer?.borderWidth = Tokens.focusRingWidth
+        label.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(label)
+        NSLayoutConstraint.activate([
+            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 18),
+            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -18),
+            label.centerYAnchor.constraint(equalTo: centerYAnchor),
+            heightAnchor.constraint(equalToConstant: 36)
+        ])
+        setAccessibilityElement(true)
+        setAccessibilityRole(.button)
+        setAccessibilityIdentifier("helm.emptyState.create")
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        layer?.backgroundColor = Tokens.surface.cgColor
+        layer?.borderColor = Tokens.focusRing.cgColor
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        frame.contains(point) ? self : nil
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        guard bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
+        onClick()
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        onClick()
+        return true
+    }
 }

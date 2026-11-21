@@ -114,6 +114,7 @@ extension PanelController {
         ])
         if let list = screen as? ListScreenController {
             list.results.onClick = { [unowned self] in _ = handle(.primaryAction) }
+            list.emptyState.onCreate = { [unowned self] in _ = handle(.primaryAction) }
             list.filter("")
         }
         showTop()
@@ -225,6 +226,15 @@ extension PanelController {
         if let form = navigation.top?.content as? FormScreenController {
             footer.primaryTitle = form.submitTitle
             footer.primaryKeys = ShortcutTable.keys(for: .secondaryAction)
+            return
+        }
+        // An empty list offers only its create command, and its header shows no field.
+        let emptyList = (navigation.top?.content as? ListScreenController).flatMap { $0.isShowingEmptyList ? $0 : nil }
+        header.field.isHidden = emptyList != nil
+        footer.showsActions = emptyList == nil
+        if let create = emptyList?.emptyList?.create {
+            footer.primaryTitle = create.title
+            footer.primaryKeys = ShortcutTable.keys(for: create.shortcut)
             return
         }
         let isPermission = navigation.top?.content is PermissionScreen

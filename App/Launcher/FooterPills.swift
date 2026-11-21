@@ -60,6 +60,11 @@ final class FooterPills: NSView {
         }
     }
 
+    var showsActions: Bool {
+        get { !actionsButton.isHidden }
+        set { actionsButton.isHidden = !newValue }
+    }
+
     /// ↵ for a row's primary action, ⌘↵ for a form's submit.
     var primaryKeys = ShortcutTable.keys(for: .primaryAction) {
         didSet {

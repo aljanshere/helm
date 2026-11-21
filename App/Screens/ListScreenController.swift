@@ -20,11 +20,16 @@ class ListScreenController: NSViewController, PushedScreen {
     let icon: HelmCore.IconRef
     let results = ResultsTableView()
     let emptyState = EmptyStateView()
+    /// Shown instead of "No Results" while the screen holds no items at all.
+    var emptyList: EmptyList?
     private let sectionTitle: String
     private let sortsByTitle: Bool
     private let matcher = Matcher()
     private var items: [RootItem] = []
     private var searchText = ""
+
+    /// The header hides its field then, and ↵ runs the empty list's create command.
+    var isShowingEmptyList: Bool { emptyList != nil && items.isEmpty }
 
     /// Without `sortsByTitle`, an empty search keeps the items in the order `setItems` gave them.
     init(title: String, icon: HelmCore.IconRef, sectionTitle: String, sortsByTitle: Bool = true) {
@@ -86,5 +91,6 @@ class ListScreenController: NSViewController, PushedScreen {
         results.show(sections, keeping: kept)
         results.isHidden = rows.isEmpty
         emptyState.isHidden = !rows.isEmpty
+        emptyState.show(isShowingEmptyList ? emptyList : nil)
     }
 }

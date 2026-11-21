@@ -36,6 +36,10 @@ extension PanelController {
         let list = ListScreenController(
             title: "Search Quicklinks", icon: QuicklinkCommands.icon, sectionTitle: "Quicklinks"
         )
+        list.emptyList = EmptyList(
+            title: "No Quicklinks Found", description: "Save frequently used links for quick access.",
+            create: .init(title: "Create Quicklink", command: QuicklinkCommands.create, shortcut: .create)
+        )
         list.results.onSelectionChange = { [unowned self] in selectionChanged() }
         list.setItems(quicklinkListItems)
         return list
