@@ -161,8 +161,12 @@ final class ResultRowView: ListRowView {
         subtitle.isHidden = item.subtitle == nil
         kindLabel = item.kind.typeLabel
         showTypeLabel()
-        iconSize.constant = if case .file = item.icon { Tokens.fileIconSize } else { Tokens.rowIconSize }
-        switch item.icon {
+        showIcon(item.icon)
+    }
+
+    private func showIcon(_ itemIcon: HelmCore.IconRef) {
+        iconSize.constant = if case .file = itemIcon { Tokens.fileIconSize } else { Tokens.rowIconSize }
+        switch itemIcon {
         case .file(let url):
             iconURL = url
             icon.image = IconCache.shared.icon(for: url) { [weak self] image in

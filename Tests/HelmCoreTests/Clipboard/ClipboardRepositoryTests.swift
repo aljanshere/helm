@@ -312,7 +312,9 @@ extension ClipboardRepositoryTests {
         let old = try DatabaseQueue()
         try Migrations.migrator.migrate(old, upTo: "ai_v4")
         let rowid = { (id: String) in
-            try old.read { try Int64.fetchOne($0, sql: "SELECT rowid FROM clipboard_entries WHERE id = ?", arguments: [id]) }
+            try old.read {
+                try Int64.fetchOne($0, sql: "SELECT rowid FROM clipboard_entries WHERE id = ?", arguments: [id])
+            }
         }
         // Before clipboard_v2 the classifier had no email kind, so such text was stored as text.
         let address = "survey@example.com"

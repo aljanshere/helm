@@ -5,9 +5,9 @@ extension ClipboardRepository {
     public static let editableKinds: Set<ClipboardKind> = [.text, .link, .email, .color]
 
     /// Edit replaces an entry's text in place: it keeps its source, times, count, and pin, takes the kind and title
-    /// the new text gets, and stores it as plain text only. An entry that already holds the new text merges into it, and
-    /// the edited entry takes its pin, its copies, and the widest span of copy times.
-    /// Returns nil when the entry is gone or holds no text.
+    /// the new text gets, and stores it as plain text only. An entry that already holds the new text merges into it:
+    /// the edited entry takes its pin, its copies, and the widest span of copy times. Returns nil when the entry is
+    /// gone or holds no text.
     @discardableResult
     public func update(_ id: String, text: String) throws -> ClipboardEntry? {
         let kind = ClipboardClassifier.textKind(text)
