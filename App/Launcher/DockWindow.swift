@@ -73,7 +73,7 @@ final class DockWindow: NSPanel {
     /// App and window icons draw in their own colors; a tile shows only its symbol, as a glyph.
     private static func isPicture(_ icon: HelmCore.IconRef) -> Bool {
         switch icon {
-        case .file, .window: true
+        case .file, .window, .swatch, .thumbnail: true
         case .symbol, .tile: false
         }
     }
@@ -88,6 +88,8 @@ final class DockWindow: NSPanel {
             NSImage(systemSymbolName: name.replacingOccurrences(of: ".fill", with: ""), accessibilityDescription: nil)
                 ?? NSImage(systemSymbolName: name, accessibilityDescription: nil)
         case .window(let command): WindowIcon.image(command)
+        case .swatch(let color): ContentIcon.swatch(color)
+        case .thumbnail(let url): ContentIcon.thumbnail(url, loaded: loaded)
         }
     }
 }
