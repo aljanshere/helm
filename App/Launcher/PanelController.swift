@@ -39,7 +39,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     var frecency: [ItemID: FrecencyRecord]
     private(set) var apps: [RootItem] = []
     /// Commands, apps, and quicklinks, rebuilt when one of them changes rather than on every keystroke.
-    private(set) var items: [RootItem] = [] { didSet { refreshDock() } }
+    private(set) var items: [RootItem] = []
     /// The rows of root search's `Use "<term>" with…` section.
     var fallbackIDs: Set<ItemID> = []
     private(set) var shownQuery = ""
@@ -49,7 +49,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     /// ↑ or ↓ showed root search's list in the compact panel, until the query changes or the panel shows again.
     var listRevealed = false
     private var popToRootTimer: Timer?
-    private(set) var actionPanelItem: RootItem?
+    private var actionPanelItem: RootItem?
     private(set) var pasteTarget: PasteService.Target? { didSet { updateFooter() } }
     let clipboard: ClipboardRepository?
 
@@ -79,7 +79,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         actionPanel.onKeys = { [unowned self] keys in handleActionPanelKeys(keys) }
         confirmAlert.delegate = self
         actionList.onRun = { [unowned self] in
-            if !runAbout($0), !runOnScreen($0), !runOnDock($0), let item = actionPanelItem { run($0, on: item) }
+            if !runAbout($0), !runOnScreen($0), let item = actionPanelItem { run($0, on: item) }
         }
         actionList.onClose = { [unowned self] in closeActionPanel() }
         header.onEscape = { [unowned self] in escape(searchHasText: !header.field.stringValue.isEmpty) }
@@ -187,7 +187,6 @@ final class PanelController: NSObject, NSWindowDelegate {
         panel.ignoresMouseEvents = false
         panel.alphaValue = 1
         panel.makeKeyAndOrderFront(nil)
-        showDock()
         hotkeys.holdPopToRoot(true)
         (navigation.top?.content as? PanelShowObserver)?.panelWillShow()
         focusTop()
@@ -205,7 +204,6 @@ final class PanelController: NSObject, NSWindowDelegate {
         confirmAlert.dismiss()
         toast.dismiss()
         clearFooterHover()
-        hideDock()
         quickLook.close()
         (navigation.top?.content as? SearchFilesScreen)?.stop()
         panel.ignoresMouseEvents = true
@@ -295,7 +293,7 @@ extension PanelController {
         case (is FormScreenController, .escape): escape(searchHasText: false)
         case (let screen as PermissionScreen, .primaryAction): screen.openSettings()
         case (let screen as ClipboardHistoryScreen, .filterDropdown): screen.openFilter()
-        default: return handleOnDockEditor(shortcut)
+        default: return false
         }
         return true
     }
@@ -317,11 +315,25 @@ extension PanelController {
         return true
     }
 
+    /// An inline editor gets every key first, and its recorder refuses the reserved combos itself.
+    private func handleActionPanelKeys(_ keys: KeyCombo) -> Bool {
+        guard !actionList.isEditing else { return false }
+        switch ShortcutTable.shortcut(for: keys) {
+        case .toggleActionPanel, .toggleAboutMenu:
+            closeActionPanel()
+            return true
+        case .closeWindow:
+            send(.close(.default, at: Date()))
+            return true
+        default: break
+        }
+        return runAbout(keys) || runOnGrid(keys) || runOnQuickAI(keys) || run(keys, on: actionPanelItem)
+    }
+
     /// ⌘K keeps the item it opened on, because an app rescan while it shows resets the launcher's selection.
     func openActionPanel(_ given: [ActionSection]? = nil) {
         actionPanelItem = activeList?.selectedItem
-        let sections = given ?? gridActionSections ?? quickAIActionSections ?? dockEdits
-            ?? sections(for: actionPanelItem)
+        let sections = given ?? gridActionSections ?? quickAIActionSections ?? sections(for: actionPanelItem)
         guard !sections.isEmpty else { return }
         aboutPill.hideTooltip()
         let height = actionList.show(sections)

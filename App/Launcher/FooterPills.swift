@@ -293,33 +293,30 @@ final class AboutPill: NSView {
     }
 }
 
-/// A label with optional keycaps above a footer or dock button, in a child window of the button's window so it can
-/// reach past the panel's edge. It shows 266 ms after the hover starts and fades in over 150 ms on the default curve,
-/// fitted to 60 fps recordings of the reference.
+/// A label with keycaps above a footer button, in a child window of the launcher so it can reach past the panel's edge.
+/// It shows 266 ms after the hover starts and fades in over 150 ms on the default curve, fitted to
+/// 60 fps recordings of the reference.
 @MainActor
-final class FooterTooltip {
+private final class FooterTooltip {
     private static let delay: TimeInterval = 0.266
     private static let fadeIn: TimeInterval = 0.15
+    private static let gap: CGFloat = 2
 
     private let window: NSPanel
     private let size: NSSize
-    /// From the button's top edge to the tooltip's bottom edge.
-    private let lift: CGFloat
     private var pending: DispatchWorkItem?
 
-    /// The default `lift` puts the bottom 2 points above the footer pill, which reaches `pillPadding` above the button.
-    init(title: String, keys: KeyCombo? = nil, lift: CGFloat = Tokens.pillPadding + 2) {
-        self.lift = lift
+    init(title: String, keys: KeyCombo) {
         var text = Tokens.actionText
         text[.font] = Tokens.inter(size: 11, weight: 400)
         let label = NSTextField(labelWithAttributedString: NSAttributedString(string: title, attributes: text))
-        let caps = keys.map(Keycap.caps) ?? []
+        let caps = Keycap.caps(for: keys)
         caps.forEach { $0.isFilled = true }
         let content = NSStackView(views: [label] + caps)
         content.spacing = Keycap.gap
         content.setCustomSpacing(8, after: label)
-        // 30 high with the 18-point keycaps centered; without keycaps the label sets the height.
-        content.edgeInsets = NSEdgeInsets(top: 6, left: 10, bottom: 6, right: caps.isEmpty ? 10 : 5)
+        // 30 high with the 18-point keycaps centered.
+        content.edgeInsets = NSEdgeInsets(top: 6, left: 10, bottom: 6, right: 5)
         size = content.fittingSize
         window = NSPanel(
             contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel],
@@ -356,11 +353,11 @@ final class FooterTooltip {
         window.orderOut(nil)
     }
 
-    /// Centered over the button, its bottom `lift` above the button.
+    /// Centered over the button, its bottom `gap` above the pill, which reaches `pillPadding` above the button.
     private func present(over buttonRect: NSRect, in parent: NSWindow) {
         let anchor = parent.convertToScreen(buttonRect)
         window.setFrame(NSRect(
-            x: (anchor.midX - size.width / 2).rounded(.down), y: anchor.maxY + lift,
+            x: (anchor.midX - size.width / 2).rounded(.down), y: anchor.maxY + Tokens.pillPadding + Self.gap,
             width: size.width, height: size.height
         ), display: true)
         window.alphaValue = 0
