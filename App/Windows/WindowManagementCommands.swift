@@ -7,21 +7,65 @@ enum WindowManagementCommands {
         .rightHalf: "Right Half",
         .topHalf: "Top Half",
         .bottomHalf: "Bottom Half",
+        .centerHalf: "Center Half",
         .firstThird: "First Third",
         .centerThird: "Center Third",
         .lastThird: "Last Third",
         .firstTwoThirds: "First Two Thirds",
         .lastTwoThirds: "Last Two Thirds",
+        .topThird: "Top Third",
+        .middleThird: "Middle Third",
+        .bottomThird: "Bottom Third",
+        .topTwoThirds: "Top Two Thirds",
+        .bottomTwoThirds: "Bottom Two Thirds",
+        .centerTwoThirds: "Center Two Thirds",
+        .topCenterTwoThirds: "Top Center Two Thirds",
+        .bottomCenterTwoThirds: "Bottom Center Two Thirds",
+        .firstFourth: "First Fourth",
+        .secondFourth: "Second Fourth",
+        .thirdFourth: "Third Fourth",
+        .lastFourth: "Last Fourth",
+        .firstThreeFourths: "First Three Fourths",
+        .centerThreeFourths: "Center Three Fourths",
+        .lastThreeFourths: "Last Three Fourths",
+        .topFirstFourth: "Top First Fourth",
+        .topSecondFourth: "Top Second Fourth",
+        .topThirdFourth: "Top Third Fourth",
+        .topLastFourth: "Top Last Fourth",
+        .topThreeFourths: "Top Three Fourths",
+        .bottomThreeFourths: "Bottom Three Fourths",
         .topLeftQuarter: "Top Left Quarter",
         .topRightQuarter: "Top Right Quarter",
         .bottomLeftQuarter: "Bottom Left Quarter",
         .bottomRightQuarter: "Bottom Right Quarter",
+        .topLeftSixth: "Top Left Sixth",
+        .topCenterSixth: "Top Center Sixth",
+        .topRightSixth: "Top Right Sixth",
+        .bottomLeftSixth: "Bottom Left Sixth",
+        .bottomCenterSixth: "Bottom Center Sixth",
+        .bottomRightSixth: "Bottom Right Sixth",
         .maximize: "Maximize",
+        .almostMaximize: "Almost Maximize",
+        .maximizeHeight: "Maximize Height",
+        .maximizeWidth: "Maximize Width",
         .center: "Center",
         .reasonableSize: "Reasonable Size",
+        .makeLarger: "Make Larger",
+        .makeSmaller: "Make Smaller",
+        .moveLeft: "Move Left",
+        .moveRight: "Move Right",
+        .moveUp: "Move Up",
+        .moveDown: "Move Down",
         .nextDisplay: "Next Display",
         .previousDisplay: "Previous Display",
+        .toggleFullscreen: "Toggle Fullscreen",
         .restore: "Restore"
+    ]
+
+    /// Other names people search for.
+    private static let keywords: [WindowCommand: [String]] = [
+        .moveUp: ["move top"],
+        .moveDown: ["move bottom"]
     ]
 
     private static let commands = Dictionary(uniqueKeysWithValues: titles.map { command, title in
@@ -30,7 +74,10 @@ enum WindowManagementCommands {
 
     static let table = commands.compactMap { id, command in
         titles[command].map { title in
-            Command(id: id, title: title, subtitle: "Window Management", icon: .window(command))
+            Command(
+                id: id, title: title, subtitle: "Window Management", icon: .window(command),
+                keywords: keywords[command] ?? []
+            )
         }
     }
 
@@ -81,6 +128,15 @@ extension PanelController {
             if let screen { hud.show("No Focused Window", on: screen) }
             return
         }
+        if command == .toggleFullscreen {
+            guard window.toggleFullScreen() else {
+                log.error("window.command failed command=\(name, privacy: .public) pid=\(pid)")
+                if let screen { hud.show("Could Not Change Fullscreen", on: screen) }
+                return
+            }
+            logElapsed(since: start, command: name)
+            return
+        }
         // Only after the target answered, so a hung app costs at most the one timeout of the lookup above.
         restoreFrames.forget(windowsOf: { AXWindow.pid(of: $0) == pid }, where: AXWindow.isClosed)
         let screens = NSScreen.screens.map(\.visibleFrame)
@@ -89,12 +145,21 @@ extension PanelController {
             log.notice("window.command unchanged command=\(name, privacy: .public)")
             return
         }
+        guard frame.size == current.size || window.isResizable else {
+            log.notice("window.command unchanged fixed size command=\(name, privacy: .public)")
+            return
+        }
         guard window.setFrame(frame) else {
             log.error("window.command failed command=\(name, privacy: .public) pid=\(pid)")
             if let screen { hud.show("Could Not Move Window", on: screen) }
             return
         }
+        window.place(given: frame, screens: screens)
         restoreFrames.moved(window.element, by: command, from: current)
+        logElapsed(since: start, command: name)
+    }
+
+    private func logElapsed(since start: TimeInterval, command name: String) {
         let elapsed = (ProcessInfo.processInfo.systemUptime - start) * 1000
         perfLog.notice("window_command_ms=\(elapsed, format: .fixed(precision: 2)) command=\(name, privacy: .public)")
     }

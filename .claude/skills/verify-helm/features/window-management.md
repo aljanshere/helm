@@ -1,6 +1,6 @@
 # Window management
 
-Root search lists the Window Management commands (halves, thirds, two thirds, quarters, Maximize, Center, Reasonable Size, Next Display, Previous Display, Restore). ↵ on one hides the panel and moves the focused window of the frontmost app, here the scratch TextEdit window, inside its screen's visible frame. A command's own hotkey runs it with the panel hidden. Without Accessibility, the command pushes a permission screen instead and runs once trust arrives.
+Root search lists the Window Management commands (halves, thirds, fourths, quarters, sixths, the Maximize family, Center, Reasonable Size, Make Larger and Smaller, the four moves, Toggle Fullscreen, Next Display, Previous Display, Restore). ↵ on one hides the panel and moves the focused window of the frontmost app, here the scratch TextEdit window, inside its screen's visible frame. A command's own hotkey runs it with the panel hidden. Without Accessibility, the command pushes a permission screen instead and runs once trust arrives.
 
 ## Sub-features
 

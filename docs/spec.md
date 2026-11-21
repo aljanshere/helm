@@ -25,7 +25,7 @@ Each row lists the plan PR that builds it.
 | System commands | Lock, sleep, restart, shut down, log out, screen saver, empty trash, appearance, mute | H09 |
 | Floating notes | The standalone notes app's window, absorbed as a module | H10 |
 | Calculator | Arithmetic, percentages, functions, unit conversion, time zones, and dates inline in root search | H11 |
-| Window management | Halves, thirds, quarters, maximize, center, reasonable size, displays, restore | H12 |
+| Window management | Halves, thirds, fourths, quarters, sixths, maximize (also almost, height, width), center, reasonable size, larger and smaller, move to an edge, fullscreen, displays, restore; layouts with a preview | H12, window-layouts |
 | Window switcher | Switch Windows list of open windows | H13 |
 | Menu bar search | Search Menu Items of the frontmost app | H14 |
 | Emoji and symbols | Grid picker that pastes into the previous app | H15 |
@@ -43,7 +43,7 @@ Each row lists the plan PR that builds it.
 - The "screen with active window" and "primary screen" presentation modes. Helm always opens on the screen under the mouse.
 - Search history on ↑ at the list edge, number hints beside the rows, and auto-switching the input source.
 - File results inside root search. Files live in the Search Files command.
-- Clipboard OCR, window layouts, snippet and quicklink import, and a quicklink library.
+- Clipboard OCR, snippet and quicklink import, and a quicklink library.
 
 ## Core data shapes
 
@@ -341,7 +341,7 @@ The footer is two floating glass pills, not a bar. The footer area is 44 high, a
 | Left pill at root | A 28-point round button inside the 36-point pill. A click or ⇧⌘K opens the About menu: the ⌘K panel anchored 8 points inside the launcher's bottom-left corner, over the pill, with the header **Helm v<version>**, **Settings** (⌘,), and, after a separator, **Quit Helm**, which has no keys. ⇧⌘K or ⌘K closes it |
 | Tooltip | Hovering the left button shows **About Menu** in Inter 11, then filled ⇧⌘K keycaps (`fg10`, no border, 2 apart) centered in a 147 by 30 popover-surface child window of the launcher with radius 10: text from x 10, keycaps from x 83 at y 6 to 24. It sits centered over the button with its bottom 2 points above the pill. It shows 266 ms after the hover starts and fades in over 150 ms on the default curve (0.25, 0.1, 0.25, 1), visibly from its first frame to 95% in about 100 ms; leaving or clicking hides it at once [V reference, 60 fps] |
 | Left pill on a pushed screen | The screen's icon and navigation title |
-| Right pill | The primary action's title and an ↵ keycap, then **Actions** and a ⌘K keycap. A click on either half runs its keys: the primary action, or ⌘K. The open action list covers the pill, and a click outside the list closes it. The later clicks of a double click run nothing. Each half is an accessibility button named by its title |
+| Right pill | The primary action's title and an ↵ keycap, then **Actions** and a ⌘K keycap. A form shows only its submit title and ⌘↵ keycaps, because ⌘K has no actions there. A click on either half runs its keys: the primary action, or ⌘K. The open action list covers the pill, and a click outside the list closes it. The later clicks of a double click run nothing. Each half is an accessibility button named by its title |
 | Action button | Height 28, minimum width 28, padding 6, gap 4 (2 between keycaps), title Inter 12, icon 18 by 18, fully rounded; hover `fg5` and pressed `fg10`, each switched within one frame with no fade. A launcher that opens under a resting pointer hovers the button under it at once, and the left button then shows its tooltip |
 | Toast | Replaces the left pill with the same pill shape; styles pending (spinner), success (green glow), and failure (red glow) |
 | Toast timing | Success and failure are gone 3 s after they show, the last 200 ms a fade; pending stays until replaced |
@@ -389,7 +389,9 @@ Helm follows the system appearance. Opacity tokens are the foreground color at t
 
 `textPrimary` is fg 100%. `textSecondary` is fg 60%. `textTertiary` is fg 40%. `textPlaceholder` is fg 40%. `separator` is fg 10%. `borderToken` is fg 20%. `surfaceToken` is fg 10%. `selection5` is fg 5%. `selection10` is fg 10%. The focus ring is 2 points at fg 30%.
 
-Every editable field on every screen (form fields, text areas, dropdowns, argument fields, the alias field, the hotkey recorder, AI Chat's search, folder and instructions, and the Settings text fields) uses one field look, `FieldBox`: a `selection5` fill, a 1-point `borderToken` edge, radius 8, and height 34 for one line (30 for argument fields in the search bar). While the focus is inside a field, its edge becomes the 2-point fg 30% focus ring. No field shows the system accent focus ring [V, measured on the target's chat settings fields: fill fg 5%, edge fg 20%, focused edge 2 points at fg 30%, radius 8, height 34]. Search fields (AI Chat's **Search chats**, Settings' **Search settings...** and **Search Commands**) are 34-point pills with a magnifier; they share the same fill, edge, and focus ring. AI Chat's input bar is a pill with the same fill and a fainter `separator` edge, which focus does not change (see AI chat). SwiftUI fields in Settings draw the look with `FieldBoxStyle`. The Settings hotkey recorders (General and Commands pages) are the one exception: a filled pill, `selection10` with no edge until it records, 24 points tall (`compactFieldHeight`), spelling its keys as one line of text (such as ⌥ ␣) instead of keycaps and as wide as that text (at least 80), beside 24-point buttons of the same fill. Switches in Settings stay native; their dropdowns are the shared picker (`PickerField`). Under the pointer a Settings button or recorder pill takes the `border` fill, and a sidebar or fallback row the launcher's `selection5` row fill; the target shows a hover fill only on its dropdown triggers, but every Helm control answers the pointer.
+Every editable field on every screen but the launcher's forms (argument fields, the alias field, the hotkey recorder, AI Chat's search, folder and instructions, and the Settings text fields) uses one field look, `FieldBox`: a `selection5` fill, a 1-point `borderToken` edge, radius 8, and height 34 for one line (30 for argument fields in the search bar). While the focus is inside a field, its edge becomes the 2-point fg 30% focus ring. No field shows the system accent focus ring [V, measured on the target's chat settings fields: fill fg 5%, edge fg 20%, focused edge 2 points at fg 30%, radius 8, height 34]. Search fields (AI Chat's **Search chats**, Settings' **Search settings...** and **Search Commands**) are 34-point pills with a magnifier; they share the same fill, edge, and focus ring. AI Chat's input bar is a pill with the same fill and a fainter `separator` edge, which focus does not change (see AI chat). SwiftUI fields in Settings draw the look with `FieldBoxStyle`. The Settings hotkey recorders (General and Commands pages) are the one exception: a filled pill, `selection10` with no edge until it records, 24 points tall (`compactFieldHeight`), spelling its keys as one line of text (such as ⌥ ␣) instead of keycaps and as wide as that text (at least 80), beside 24-point buttons of the same fill. Switches in Settings stay native; their dropdowns are the shared picker (`PickerField`). Under the pointer a Settings button or recorder pill takes the `border` fill, and a sidebar or fallback row the launcher's `selection5` row fill; the target shows a hover fill only on its dropdown triggers, but every Helm control answers the pointer.
+
+A launcher form (Create and Edit Quicklink, Create and Edit Snippet, Edit Entry) uses the form look, `FieldBox.Style.form` [V helm-vm2, 2026-11-21, measured on the target's Create Quicklink]. Its fields are white at 5% in both appearances, with radius 13 and their text 14 points in from the edge. The fill sits inside the edge, so the 1-point edge reads fg 20% over the panel and the focused ring reads fg 30%. The ring is 2 points, half inside the field and half outside. The field column is 362 points wide and centers in the panel. Labels are Inter 11 `textSecondary`, end 23 points left of the fields, and center on the field's first line. The first field starts 7 points under the header, and one-line fields sit 56 points apart. A field can carry a hint under it, in Inter 11 `textSecondary` with its `{placeholders}` in the link color, 7 points under the field. A long-text field, such as a quicklink's **Link**, is 102 points tall and wraps one value. ↵ never adds a line there, and its text starts where a one-line field's does. A text area's first line starts there too. A form's dropdown fills its field. It shows the value in `textPrimary` and a small bold chevron 14 points from the right edge, and it has no fill of its own while open. The footer shows only the submit button.
 
 ### Typography and icons
 
@@ -595,7 +597,7 @@ With a typed query, the sections are the inline results (**Calculator**, then **
 ### Quicklinks
 
 - Commands: **Create Quicklink** (form) and **Search Quicklinks** (list).
-- The form has **Name**, **Link**, and **Open With** (a dropdown of the default browser and installed browsers). ⌘↵ saves. A missing name or link shows an error under the field on submit.
+- The form has **Link** (a long-text field that takes the focus, with a hint that names `{argument}` and `{clipboard}`), **Name**, and **Open With** (a dropdown of the default browser and installed browsers). ⌘↵ or **Save Quicklink** saves, on Create and on Edit. A missing name or link shows an error under the field on submit. Line breaks at either end of a link are trimmed on save.
 - Each quicklink is a root item with the type label "Quicklink". ↵ opens it.
 - A link is a URL, a file or folder path, or a deeplink. Placeholders: `{argument name="query"}` (also `{argument}`, up to 3 per link, with an optional `default="…"`), `{clipboard}`, `{date}`, `{time}`, `{datetime}`, `{day}`, and `{uuid}`. Argument values are percent-encoded in URL links.
 - A quicklink with arguments shows inline argument fields in the search bar when it is selected. Tab and ⇧Tab move between fields. ↵ with an empty required field shakes the panel.
@@ -713,11 +715,37 @@ Commands act on the focused window of the frontmost app (the app that was frontm
 | First Third, Center Third, Last Third | One third of the width |
 | First Two Thirds, Last Two Thirds | Two thirds of the width |
 | Top Left, Top Right, Bottom Left, Bottom Right Quarter | Half by half |
+| Center Half | Half the width, in the middle |
+| Top Third, Middle Third, Bottom Third | One third of the height, full width |
+| Top Two Thirds, Bottom Two Thirds | Two thirds of the height |
+| Center Two Thirds | Two thirds of the width, in the middle (from 1/6 to 5/6) |
+| Top Center Two Thirds, Bottom Center Two Thirds | Two thirds by two thirds, in the middle column, top or bottom |
+| First, Second, Third, Last Fourth | One fourth of the width |
+| First, Center, Last Three Fourths | Three fourths of the width; Center runs from 1/8 to 7/8 |
+| Top First, Top Second, Top Third, Top Last Fourth | One fourth of the height, counted from the top |
+| Top Three Fourths, Bottom Three Fourths | Three fourths of the height |
+| Top Left, Top Center, Top Right, Bottom Left, Bottom Center, Bottom Right Sixth | One third of the width by half the height |
 | Maximize | `V` |
+| Almost Maximize | 90% of each side of `V`, centered |
+| Maximize Height, Maximize Width | The full height (or width) of `V`; the other side and its position stay |
 | Center | Current size, at most `V`, centered in `V` |
 | Reasonable Size | 60% of `V`, at most 1025 by 900, centered |
+| Make Larger, Make Smaller | Each edge moves out (or in) by 16 points around the same center. Larger stays inside `V`; Smaller leaves a side alone once it is 64 points or less |
+| Move Left, Move Right, Move Up, Move Down | Same size, pushed to that edge of `V`; the other axis stays |
 | Next Display, Previous Display | Same relative frame on the next or previous screen |
+| Toggle Fullscreen | Flips the window's `AXFullScreen`; no frame, and Restore does not remember it |
 | Restore | The frame before Helm's first change to this window |
+
+Edges are rounded as offsets from the screen's origin, so tiles in one family share their edges with no gap and no overlap. There is no gap between windows or at the screen edge; the frames measured from the other launcher at its default settings show none either.
+
+The frames of the commands added in the window-layouts work were measured live from the other launcher on a TextEdit window in a 1600 by 1000 VM, and `WindowCommandTests.newCommandsMatchFramesMeasuredLive` holds each one. Two differ by one point: TextEdit stops at 887 for a full 888 height, and a center sixth read 533 wide where Helm keeps shared edges and gives 534.
+
+Window commands Helm does not have yet, each a follow-up because it needs more than a frame:
+
+- Move to Next Space and Move to Previous Space. macOS has no public API to move a window to another Space.
+- Toggle Grid Overlay, an on-screen grid to drag a region. It is its own interactive window.
+- Move Window and Resize Window, which take typed points as arguments.
+- Minimize on This Display, and the window gap and screen gap settings.
 
 Each command hides the panel, then sets position and size through `AXUIElement`. Helm turns off the app's `AXEnhancedUserInterface` around the change and restores it, because that attribute makes some apps animate and land on the wrong frame. `Restore` frames live in memory and are lost when Helm quits. The frame math is a pure function in `HelmCore`.
 
@@ -731,6 +759,43 @@ H12 ships these choices, each [U], not measured live:
 - When the window refuses the move, as a full-screen window does, the command shows the HUD "Could Not Move Window" and Restore keeps its earlier frame. Restore forgets the frame of a window that closed.
 - The permission screen reads "Helm Needs Accessibility Access", and ↵ runs **Open System Settings**. On macOS 27 the button opens Privacy & Security at the "Device Control and Data Access" list.
 - Settings has a Permissions tab with Accessibility's status, read again each time Helm becomes active rather than polled.
+- The tiles of the added commands draw their region like the others. Almost Maximize draws Maximize's diagonal arrows 1.5 points shorter at each end. Maximize Height and Width draw a vertical or horizontal two-headed arrow, the moves a plain arrow, Make Larger and Smaller a plus and a minus, and Toggle Fullscreen two corner arrows.
+
+### Window layouts (planned)
+
+A layout places several apps at once. Its data shape is a name and an ordered list of entries, and each entry is an app and a region:
+
+```swift
+public struct WindowLayout: Codable, Hashable, Sendable {
+    public struct Entry: Codable, Hashable, Sendable {
+        public let bundleID: String
+        public let region: WindowCommand   // a tiling command: its `tile` is the region
+    }
+    public let id: UUID
+    public var name: String
+    public var entries: [Entry]
+}
+```
+
+A region reuses `WindowCommand.tile`, so a layout entry lands on exactly the frame the matching command gives. A region that is not a tile cannot be stored: the editor offers only tiling commands and Maximize.
+
+What the other launcher does, from its manual and changelog (its layout feature needs its paid plan, so it was not run live):
+
+- **Create Layout** arranges up to eight app windows per display, each with its own size, offset, and position, in an editor whose Windows panel lists the entries. **Save Current Layout** fills a draft from the windows on screen.
+- An entry can also carry what the app opens: a quicklink, a file or folder, a URL, or command-line arguments.
+- **Other Windows**: None, Minimize Others, or Close Others.
+- Layouts span several displays (each entry names its display) and get a hotkey like any command. Applying moves the windows to the current Space.
+- In root search, it lists Create Layout and Save Current Layout with the subtitle "Window Management", and each saved layout as a command of its own (inferred from the manual's hotkey advice).
+
+Helm's plan, in its own PR after the commands:
+
+1. **Root search.** **Create Window Layout** opens the editor. Each saved layout is a root item with its name, the subtitle "Window Layout", the blue window tile, and its own hotkey and alias through Configure Command.
+2. **Editor.** A form with the name, then one row per entry: an app picker (running apps first, then installed apps) and a region picker over the tiling commands, each shown with its tile glyph. At most eight entries.
+3. **Preview.** While the editor is open, a borderless click-through overlay covers the visible frame of the screen under the pointer, below the editor. It draws each entry's region as a rounded rectangle, 8 points inset, in the system accent color at 25% with a 2 point border, with the app's icon and name in the middle. The entry whose row has focus draws at 45%. It redraws on every change without animation and orders out when the editor closes, saves, or loses focus, so no window stays behind.
+4. **Apply.** On the screen under the pointer. Helm first launches every app that is not running, without activating it, and waits up to 5 seconds for each to report a window. Then it places the entries in list order, each through the same `AXWindow.setFrame` path as a command, and raises them in reverse order so the first entry ends frontmost. An app with no window in time is skipped, and the HUD names it. The HUD reads "Layout Applied" otherwise.
+5. **Storage.** Layouts live in a `window_layouts` table in the data folder, one JSON row per layout.
+
+Left out of the first layout PR: per-display entries, what each app opens, Other Windows, and Save Current Layout. Each can follow once the base is in use.
 
 ### Window switcher
 

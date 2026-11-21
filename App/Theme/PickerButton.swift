@@ -17,7 +17,12 @@ final class PickerButton: NSView {
     /// Made on first open, so a screen with a dropdown opens without building a window.
     private var popover: PickerWindow?
 
-    init(identifier: String) {
+    /// In a form the trigger fills its field: the title in `textPrimary`, a small chevron at the field's right edge,
+    /// and no fill of its own while open.
+    private let fillsField: Bool
+
+    init(identifier: String, fillsField: Bool = false) {
+        self.fillsField = fillsField
         super.init(frame: .zero)
         wantsLayer = true
         layer?.cornerRadius = 10
@@ -27,7 +32,8 @@ final class PickerButton: NSView {
         // Measured on the target trigger: the icon's glyph 13 from the left, the text 9.5 after it, a 10 by 6 chevron
         // glyph 12 after the text and 11 from the right, so "All Types" makes it 125 wide [V helm-vm2]. The symbol
         // images pad their glyphs, so the gaps here are between images.
-        let stack = NSStackView(views: [icon, title, chevron])
+        let stack = NSStackView(views: [icon, title])
+        stack.addView(chevron, in: fillsField ? .trailing : .leading)
         stack.spacing = 6
         stack.setCustomSpacing(8, after: title)
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -38,8 +44,9 @@ final class PickerButton: NSView {
         }
         NSLayoutConstraint.activate([
             heightAnchor.constraint(equalToConstant: 32),
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 11),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -9),
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: fillsField ? 0 : 11),
+            // The chevron image pads its glyph, so in a field it reaches past the edge to end the glyph 14 from it.
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: fillsField ? 2.5 : -9),
             stack.centerYAnchor.constraint(equalTo: centerYAnchor)
         ])
         setAccessibilityElement(true)
@@ -109,7 +116,7 @@ final class PickerButton: NSView {
     private func showSelection() {
         let option = options.first { $0.value == selected }
         title.attributedStringValue = NSAttributedString(
-            string: option?.title ?? "", attributes: Tokens.secondaryText
+            string: option?.title ?? "", attributes: fillsField ? Tokens.bodyText : Tokens.secondaryText
         )
         icon.image = option?.icon.flatMap(PickerWindow.image)
         icon.isHidden = icon.image == nil
@@ -134,9 +141,10 @@ final class PickerButton: NSView {
 
     private func showOpen(_ open: Bool) {
         chevron.image = NSImage(systemSymbolName: open ? "chevron.up" : "chevron.down", accessibilityDescription: nil)?
-            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 12, weight: .bold))
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: fillsField ? 7 : 12, weight: .bold))
+        let fill = fillsField ? NSColor.clear : isHovered ? Tokens.selection10 : open ? Tokens.selection5 : .clear
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            layer?.backgroundColor = (isHovered ? Tokens.selection10 : open ? Tokens.selection5 : .clear).cgColor
+            layer?.backgroundColor = fill.cgColor
         }
     }
 }
