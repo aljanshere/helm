@@ -20,9 +20,51 @@ struct UnitsTests {
         ("1e5 m in km", "100 km"), ("2.5E-3 km in m", "2.5 m"), ("1e3m in km", "1 km")
     ]
 
-    static let unknownUnits = ["10 parsecs in m", "10 km in furlongs", "10 apples to oranges", "10 km into mi"]
+    /// Screen units, data rates, the newer families, sq/cu and SI prefixes, and mixed units.
+    static let families: [(String, String)] = [
+        ("16px in rem", "1rem"), ("2 rem in px", "32px"), ("1.5 em in px", "24px"), ("12 pt in px", "16px"),
+        ("12pt in px", "16px"), ("100 px in pt", "75 pt"), ("1 pint in ml", "473.176473 mL"),
+        ("2 pt in ml", "946.352946 mL"),
+        ("10 cm in px", "377.952755906px"), ("2 inch in px at 326 ppi", "652px"), ("48 dp in px", "28.8px"),
+        ("48 dp in px at 480 ppi", "144px"), ("100 px @2x", "200px"), ("50 px @3x in rem", "9.375rem"),
+        ("100 Mbps in MB/s", "12.5 MB/s"), ("1 Gbps in Mbps", "1000 Mbps"), ("2 GB at 50 Mbps", "5 min 20 s"),
+        ("1 GB / 10 MB/s", "100 s"), ("1 MB at 8 Mbps", "1 s"), ("1 TB at 100 Mbps", "22 h 13 min 20 s"),
+        ("1 kB at 1 Mbps", "0.008 s"), ("2 GB at 50 Mbps in min", "5.33333333333 min"),
+        ("1 kWh in J", "3600000 J"), ("100 kcal in kJ", "418.4 kJ"), ("1 atm in psi", "14.6959487755 psi"),
+        ("100 kPa in bar", "1 bar"), ("100 kPa in psi", "14.503773773 psi"), ("1 hp in kW", "0.745699871582 kW"),
+        ("1 GHz in MHz", "1000 MHz"), ("3 MHz in kHz", "3000 kHz"), ("1 kilowatt in watts", "1000 W"),
+        ("5 GW in MW", "5000 MW"), ("90 deg in rad", "1.57079632679 rad"), ("1 rad in deg", "57.2957795131°"),
+        ("200 grad in deg", "180°"), ("1 mile in furlong", "8 fur"), ("1 league in km", "4.828032 km"),
+        ("10 mil in mm", "0.254 mm"), ("10 mils in mm", "0.254 mm"), ("1 nautical mile in km", "1.852 km"),
+        ("1 chain in ft", "66 ft"), ("1 rod in ft", "16.5 ft"), ("1 hand in in", "4 in"), ("12 lines in in", "1 in"),
+        ("10 cables in nmi", "1 nmi"), ("1 tonne in lb", "2204.62262185 lb"), ("5 carat in g", "1 g"),
+        ("1 carat in g", "0.2 g"), ("1 centner in kg", "100 kg"), ("1 mm in um", "1000 µm"), ("1 µm in nm", "1000 nm"),
+        ("1 cubic meter in liters", "1000 L"), ("1 cu ft in l", "28.316846592 L"), ("1 m3 in l", "1000 L"),
+        ("100 cc in ml", "100 mL"), ("1 sq mi in km2", "2.58998811034 km²"), ("3 sq ft in sq m", "0.27870912 m²"),
+        ("1 meter 20 cm", "1.2 m"), ("1 meter 20 cm in cm", "120 cm"), ("5 ft 3 in in cm", "160.02 cm"),
+        ("5 km + 300 m", "5.3 km"), ("5 km - 300 m in m", "4700 m"), ("2 km * 3", "6 km"), ("10 km / 4", "2.5 km"),
+        ("1 km / 250 m", "4"), ("12 cm in in", "4.72440944882 in"), ("20% of 50 km", "10 km"), ("50 km + 10%", "55 km"),
+        ("100 °F in °C", "37.7777777778 °C"), ("300k in c", "26.85 °C"), ("0 c to k", "273.15 K"), ("100 in m", "100 m")
+    ]
 
-    static let mismatchedFamilies = ["10 km in kg", "5 c to mph", "1 gb in s", "3 l in m2"]
+    static let unknownUnits = [
+        "10 parsecs in m", "10 km in smoots", "10 apples to oranges", "10 km into mi", "12 mw in w", "5 zorks + 1"
+    ]
+
+    static let mismatchedFamilies = [
+        "10 km in kg", "5 c to mph", "1 gb in s", "3 l in m2", "5 km + 3 kg", "1 m 20 kg", "2 km * 3 km",
+        "2 GB at 5 km", "sqrt(4 km)", "5 km ^ 2", "5 km in hex", "2 at 3"
+    ]
+
+    static let divisionsByZero = ["2 GB at 0 Mbps", "1 km / 0 m", "10 km / 0"]
+
+    @Test(arguments: families) func convertsFamily(query: String, answer: String) {
+        #expect(Calculator.evaluate(query)?.answer == answer)
+    }
+
+    @Test(arguments: divisionsByZero) func divisionByZeroWithUnits(query: String) {
+        #expect(Calculator.evaluate(query) == .error(.divisionByZero))
+    }
 
     @Test(arguments: conversions) func converts(query: String, answer: String) {
         #expect(Calculator.evaluate(query)?.answer == answer)
