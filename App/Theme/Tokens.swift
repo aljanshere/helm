@@ -142,7 +142,7 @@ enum Tokens {
         }
     }
 
-    private static func appearanceColor(dark: Int, light: Int) -> NSColor {
+    static func appearanceColor(dark: Int, light: Int) -> NSColor {
         NSColor(name: nil) { appearance in
             let hex = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
             return NSColor(

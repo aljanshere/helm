@@ -7,6 +7,9 @@ enum EmojiCommands {
         icon: .tile(symbol: "face.smiling", group: .emoji)
     )
     static let table = [search]
+    /// A category's value is its title, which no "all" can match.
+    static let filters = [PickerOption(value: "all", title: "All Categories", icon: .symbol("square.grid.3x3.square"))]
+        + EmojiCategory.allCases.map { PickerOption(value: $0.rawValue, title: $0.rawValue, group: 1) }
 
     static func item(_ value: String) -> ItemID {
         ItemID("emoji:\(value)")
@@ -60,8 +63,13 @@ extension PanelController {
             guard let cell, frecency[EmojiCommands.item(cell.value)] != nil else { return [main] }
             return [main, ActionSection(title: nil, actions: [ItemAction.resetRanking.action()])]
         }
-        let screen = GridScreenController(command: EmojiCommands.search, actions: actions) { [unowned self] in
-            EmojiCommands.index.sections(for: $0, frecency: Array(frecency.values)).map(GridSection.init)
+        let screen = GridScreenController(
+            command: EmojiCommands.search, placeholder: "Search Emoji & Symbols…", filters: EmojiCommands.filters,
+            actions: actions
+        ) { [unowned self] query, filter in
+            EmojiCommands.index.sections(
+                for: query, frecency: Array(frecency.values), category: EmojiCategory(rawValue: filter)
+            ).map(GridSection.init)
         }
         screen.onAction = { [unowned self] cell, action in runEmojiAction(action, on: cell.value) }
         push(screen, command: EmojiCommands.search.id, byHotkey: byHotkey)

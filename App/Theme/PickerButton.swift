@@ -11,6 +11,9 @@ final class PickerButton: NSView {
         didSet { showSelection() }
     }
     var onPick: (String) -> Void = { _ in }
+    var iconConfiguration: NSImage.SymbolConfiguration? {
+        didSet { showSelection() }
+    }
     private let icon = SymbolImageView()
     private let title = NSTextField(labelWithString: "")
     private let chevron = SymbolImageView()
@@ -118,7 +121,8 @@ final class PickerButton: NSView {
         title.attributedStringValue = NSAttributedString(
             string: option?.title ?? "", attributes: fillsField ? Tokens.bodyText : Tokens.secondaryText
         )
-        icon.image = option?.icon.flatMap(PickerWindow.image)
+        let image = option?.icon.flatMap(PickerWindow.image)
+        icon.image = iconConfiguration.flatMap { image?.withSymbolConfiguration($0) } ?? image
         icon.isHidden = icon.image == nil
         setAccessibilityLabel(option?.title)
     }
