@@ -42,10 +42,11 @@ final class ModelPickerController: NSViewController, NSTableViewDataSource, NSTa
         search.placeholderString = "Search…"
         search.delegate = self
         search.setAccessibilityIdentifier("helm.ai.modelPicker.search")
+        search.focusRingType = .none
         table.addTableColumn(NSTableColumn(identifier: .init("model")))
         table.headerView = nil
         table.style = .plain
-        table.rowHeight = 32
+        table.rowHeight = 36
         table.backgroundColor = .clear
         table.dataSource = self
         table.delegate = self
