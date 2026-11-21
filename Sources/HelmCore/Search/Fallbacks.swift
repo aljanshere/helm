@@ -1,6 +1,6 @@
 import Foundation
 
-/// The `Use "<term>" with…` section of a typed query.
+/// The `Use “<term>” with…` section of a typed query.
 public enum Fallbacks {
     /// Every enabled item that takes the query and is marked as a fallback, by fallback order, then title.
     public static func ordered(items: [RootItem], preferences: [ItemID: ItemPreferences]) -> [RootItem] {
@@ -24,6 +24,6 @@ public enum Fallbacks {
         let shown = Set(results.map(\.id))
         let rows = fallbacks.filter { !shown.contains($0.id) }
         guard !rows.isEmpty else { return nil }
-        return ResultSection(kind: .fallback(term: term), title: "Use \"\(term)\" with…", rows: rows)
+        return ResultSection(kind: .fallback(term: term), title: "Use “\(term)” with…", rows: rows)
     }
 }

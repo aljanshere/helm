@@ -40,7 +40,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     private(set) var apps: [RootItem] = []
     /// Commands, apps, and quicklinks, rebuilt when one of them changes rather than on every keystroke.
     private(set) var items: [RootItem] = []
-    /// The rows of root search's `Use "<term>" with…` section.
+    /// The rows of root search's `Use “<term>” with…` section.
     var fallbackIDs: Set<ItemID> = []
     private(set) var shownQuery = ""
     var navigation = NavigationStack<any PushedScreen>()
