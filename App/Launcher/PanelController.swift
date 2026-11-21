@@ -294,6 +294,7 @@ extension PanelController {
         case (let screen as PermissionScreen, .primaryAction): screen.openSettings()
         case (let screen as ClipboardHistoryScreen, .filterDropdown): screen.openFilter()
         case (let screen as GridScreenController, .filterDropdown): screen.openFilter()
+        case (let screen as KillProcessScreen, .filterDropdown): screen.openSort()
         default: return false
         }
         return true
@@ -360,6 +361,7 @@ extension PanelController {
         if case .menuItem = item.kind { return runMenuItem(item) }
         if case .clipboard(let entry) = item.kind { return runClipboardAction(action, on: entry) }
         if case .window = item.kind { return runWindowAction(action, on: item) }
+        if case .process(let record) = item.kind { return runProcessAction(action, on: record) }
         guard case .file(let file) = item.kind else { return runItemAction(action, on: item) }
         runFileAction(action, on: file)
     }
