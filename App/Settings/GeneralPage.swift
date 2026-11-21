@@ -42,7 +42,7 @@ struct GeneralPage: View {
                                 _ = save(Self.defaultHotkey)
                             }
                             .labelStyle(.iconOnly)
-                            .buttonStyle(SettingsButtonStyle())
+                            .buttonStyle(SettingsButtonStyle(isIconOnly: true))
                             .help("Reset to \(Self.defaultHotkey?.description ?? "none")")
                             .disabled(hotkey == Self.defaultHotkey)
                             .accessibilityIdentifier("helm.settings.hotkey.reset")

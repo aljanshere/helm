@@ -43,17 +43,17 @@ struct CommandsPage: View {
                     .frame(height: Tokens.rowHeight)
                     .opacity(isEnabled(row.item.id) ? 1 : 0.3)
                 }
-                .width(min: 120, ideal: 140)
+                .width(min: 100, ideal: 140)
                 TableColumn("Type") { row in
                     Text(row.item.kind.typeLabel).foregroundStyle(Color(nsColor: Tokens.textSecondary))
                 }
-                .width(70)
+                .width(64)
                 TableColumn("Alias") { row in
                     AliasCell(alias: preferences[row.item.id]?.alias?.text ?? "", id: row.id) { text in
                         setAlias(text, row.item.id)
                     }
                 }
-                .width(80)
+                .width(72)
                 TableColumn("Hotkey") { row in
                     HotkeyCell(saved: preferences[row.item.id]?.hotkey, id: row.id) { combo in
                         let refusal = setHotkey(combo, row.item.id)
@@ -63,13 +63,13 @@ struct CommandsPage: View {
                         return refusal
                     }
                 }
-                .width(120)
+                .width(112)
                 TableColumn("Enabled") { row in
                     Toggle("Enabled", isOn: enabledBinding(row.item.id))
                         .labelsHidden()
                         .accessibilityIdentifier("helm.commands.enabled.\(row.id)")
                 }
-                .width(56)
+                .width(52)
                 TableColumn("Fallback") { row in
                     if row.item.takesQuery {
                         Toggle("Fallback", isOn: fallbackBinding(row.item.id))
@@ -151,7 +151,7 @@ private struct HotkeyCell: View {
                 refusal = save(combo)
                 return refusal == nil
             } onRefuse: { refusal = $0 }
-            .frame(width: 112, height: Tokens.compactFieldHeight)
+            .frame(width: 104, height: Tokens.compactFieldHeight)
             HotkeyRefusalText(text: refusal, id: "helm.commands.hotkey.\(id).message")
         }
     }

@@ -3,9 +3,8 @@ import NotesUI
 import SwiftUI
 
 extension Font {
-    static let settingsBody = Font(Tokens.inter(size: 14, weight: 400))
-    static let settingsDetail = Font(Tokens.inter(size: 12, weight: 400))
-    static let settingsSection = Font(Tokens.inter(size: 14, weight: 500))
+    static let settingsBody = Font(Tokens.inter(size: 13, weight: 400))
+    static let settingsDetail = Font(Tokens.inter(size: 11, weight: 400))
     static let settingsTitle = Font(Tokens.inter(size: 22, weight: 700))
 }
 
@@ -46,7 +45,7 @@ private struct SettingsHeader: View {
                 .padding(.top, 8)
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, 4)
+        .padding(.top, 16)
         .padding(.bottom, 50)
     }
 }
@@ -55,12 +54,13 @@ private struct SettingsHeader: View {
 struct SettingsCard<Content: View>: View {
     var title: String?
     @ViewBuilder let content: Content
+    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let title {
                 Text(title)
-                    .font(.settingsSection)
+                    .font(.settingsBody)
                     .padding(.horizontal, 12)
                     .padding(.top, 8)
                     .accessibilityAddTraits(.isHeader)
@@ -71,7 +71,7 @@ struct SettingsCard<Content: View>: View {
                         if row.id != rows.first?.id {
                             Rectangle()
                                 .fill(Color(nsColor: Tokens.selection5))
-                                .frame(height: 0.5)
+                                .frame(height: 1 / displayScale)
                                 .padding(.horizontal, 12)
                         }
                         row
@@ -92,7 +92,7 @@ struct SettingsRow<Control: View>: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.settingsBody)
                 if let subtitle {
                     Text(subtitle)
@@ -101,13 +101,16 @@ struct SettingsRow<Control: View>: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .frame(minHeight: 17)
             Spacer(minLength: 16)
-            control.alignmentGuide(.top) { $0[VerticalAlignment.center] - 8.5 }
+            control.alignmentGuide(.top) { $0[VerticalAlignment.center] - Self.titleLine / 2 }
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 14.5)
+        .padding(.vertical, 12)
+        .frame(minHeight: 46)
     }
+
+    /// The line height of Inter 13.
+    private static var titleLine: CGFloat { 16 }
 }
 
 /// A switch row. The switch keeps the title as its Accessibility label.
@@ -121,18 +124,22 @@ struct SettingsToggleRow: View {
         SettingsRow(title: title, subtitle: subtitle) {
             Toggle(title, isOn: $isOn)
                 .toggleStyle(.switch)
+                .controlSize(.small)
                 .labelsHidden()
                 .accessibilityIdentifier(identifier)
         }
     }
 }
 
-/// The filled pill of the hotkey recorder, for the buttons beside it and on the cards.
+/// The filled pill of the hotkey recorder, for the buttons beside it and on the cards. An icon-only button is a
+/// 24-point square.
 struct SettingsButtonStyle: ButtonStyle {
+    var isIconOnly = false
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.settingsBody)
-            .padding(.horizontal, 8)
+            .padding(.horizontal, isIconOnly ? 0 : 8)
             .frame(minWidth: Tokens.compactFieldHeight, minHeight: Tokens.compactFieldHeight)
             .background(
                 Color(nsColor: configuration.isPressed ? Tokens.border : Tokens.selection10),

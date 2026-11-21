@@ -91,6 +91,8 @@ private struct SettingsView: View {
                 .id(navigation.history.current)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .background(PanelSurfaceBackground(isContent: true))
+                // A page without a scroll view at the top, such as Commands, would get the toolbar's own fill.
+                .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
                 .toolbar {
                     ToolbarItemGroup(placement: .navigation) {
                         Button("Back", systemImage: "chevron.left") { navigation.history.goBack() }

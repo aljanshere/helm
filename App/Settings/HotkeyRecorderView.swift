@@ -7,7 +7,7 @@ struct HotkeyRecorderView: NSViewRepresentable {
     var accessibilityIdentifier = "helm.settings.hotkey"
     var focusesOnAppear = false
     var height = Tokens.fieldHeight
-    /// The Settings look: a filled pill with no edge until it records.
+    /// The Settings look: a filled pill with no edge until it records, spelling its keys as text.
     var isFilled = false
     /// Returns false when the keys were refused, so the field goes back to the saved keys.
     let onSave: (KeyCombo?) -> Bool
@@ -100,8 +100,7 @@ final class RecorderField: NSView {
     /// A filled recorder is as wide as its keys, at least 80 points.
     override var intrinsicContentSize: NSSize {
         guard isFilled else { return NSSize(width: 140, height: height) }
-        let shown = placeholder.isHidden ? caps.fittingSize.width : placeholder.fittingSize.width
-        return NSSize(width: max(80, shown + 16), height: height)
+        return NSSize(width: max(80, placeholder.fittingSize.width + 16), height: height)
     }
 
     override var acceptsFirstResponder: Bool { true }
@@ -262,10 +261,23 @@ final class RecorderField: NSView {
 
     private func render() {
         let shown = conflict.map { ($0.modifiers, Optional($0.keyCode)) } ?? model.shown
-        var views = Keycap.caps(for: KeyCombo(keyCode: shown.1 ?? 0, modifiers: shown.0))
-        if shown.1 == nil { views.removeLast() }
-        caps.setViews(views, in: .center)
-        placeholder.isHidden = !views.isEmpty
+        let combo = KeyCombo(keyCode: shown.1 ?? 0, modifiers: shown.0)
+        if isFilled {
+            // The filled pill spells the keys as one line of text rather than keycaps.
+            var keys = combo.description.split(separator: "+").map { Keycap.glyphs[String($0)] ?? $0.uppercased() }
+            if shown.1 == nil { keys.removeLast() }
+            placeholder.attributedStringValue = keys.isEmpty
+                ? NSAttributedString(string: "Record Hotkey", attributes: Tokens.secondaryText)
+                : NSAttributedString(
+                    string: keys.joined(separator: " "),
+                    attributes: conflict == nil ? Tokens.bodyText : Tokens.errorText
+                )
+        } else {
+            var views = Keycap.caps(for: combo)
+            if shown.1 == nil { views.removeLast() }
+            caps.setViews(views, in: .center)
+            placeholder.isHidden = !views.isEmpty
+        }
         invalidateIntrinsicContentSize()
         needsDisplay = true
         setAccessibilityValue(

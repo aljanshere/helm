@@ -29,7 +29,7 @@ struct ClipboardPage: View {
                 SettingsRow(title: "Ignored Applications", subtitle: "Helm does not save copies made in these apps.") {
                     Button("Add Application…", systemImage: "plus", action: addApp)
                         .labelStyle(.iconOnly)
-                        .buttonStyle(SettingsButtonStyle())
+                        .buttonStyle(SettingsButtonStyle(isIconOnly: true))
                         .accessibilityIdentifier("helm.settings.clipboard.addApp")
                 }
                 ForEach(ignoredApps, id: \.self) { bundleID in
