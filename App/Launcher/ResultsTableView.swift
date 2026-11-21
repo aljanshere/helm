@@ -237,6 +237,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
             return
         }
         table.selectRowIndexes([row], byExtendingSelection: false)
+        guard row > 1 else { return scrollToTop() }
         table.scrollRowToVisible(rows[row - 1].item == nil ? row - 1 : row)
         table.scrollRowToVisible(row)
     }
@@ -314,6 +315,13 @@ extension ResultsTableView {
     func selectTopRow() {
         select(rows.firstIndex { $0.item != nil })
         selection.userMoved(to: nil)
+    }
+
+    /// A list is often filled before its first layout, while it is too short to show its top row, and scrolling that
+    /// row into view then left the list scrolled past its first section title once it grew.
+    private func scrollToTop() {
+        contentView.scroll(to: NSPoint(x: 0, y: -contentInsets.top))
+        reflectScrolledClipView(contentView)
     }
 
     /// The rows ⌘1 to ⌘9 run: the first nine results, counted from the top of the list, headers skipped.
