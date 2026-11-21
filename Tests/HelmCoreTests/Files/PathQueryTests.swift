@@ -83,10 +83,12 @@ struct PathQueryTests {
         try manager.createSymbolicLink(
             at: folder.appending(path: "Link"), withDestinationURL: folder.appending(path: "Sub")
         )
+        try manager.createSymbolicLink(atPath: folder.appending(path: "Relative").path, withDestinationPath: "Sub")
+        try manager.createSymbolicLink(atPath: folder.appending(path: "Tmp").path, withDestinationPath: "/private/tmp")
 
         let entries = try #require(PathLister.entries(in: folder)).sorted { $0.name < $1.name }
-        #expect(entries.map(\.name) == [".hidden", "Link", "Sub", "Tool.app", "notes.md"])
-        #expect(entries.map(\.isDirectory) == [false, true, true, false, false])
+        #expect(entries.map(\.name) == [".hidden", "Link", "Relative", "Sub", "Tmp", "Tool.app", "notes.md"])
+        #expect(entries.map(\.isDirectory) == [false, true, true, true, true, false, false])
         #expect(entries.allSatisfy { $0.modified != nil })
         #expect(entries.first { $0.name == "Sub" }?.url.hasDirectoryPath == true)
         #expect(PathLister.entries(in: folder.appending(path: "missing")) == nil)

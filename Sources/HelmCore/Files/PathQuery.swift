@@ -4,7 +4,7 @@ import Foundation
 public struct PathQuery: Equatable, Sendable {
     /// The folder whose children match, standardized, with `~` expanded.
     public let folder: URL
-    /// The query through its last `/`, as typed, so Tab keeps the user's `~`.
+    /// The query through its last `/`, as typed, so Tab keeps the user's `~`. A bare `~` gives its parent's full path.
     public let typedFolder: String
     /// The text after the last `/`. A lone `.` names the folder itself, so it reads as "".
     public let prefix: String
@@ -53,6 +53,13 @@ public enum PathLister {
         .isDirectoryKey, .isPackageKey, .isSymbolicLinkKey, .contentModificationDateKey
     ]
 
+    private static func linkTarget(of link: URL) -> URLResourceValues? {
+        let manager = FileManager.default
+        guard let destination = try? manager.destinationOfSymbolicLink(atPath: link.path) else { return nil }
+        let target = URL(fileURLWithPath: destination, relativeTo: link.deletingLastPathComponent())
+        return try? target.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
+    }
+
     /// Every child, hidden ones included. Nil when the folder is missing or unreadable.
     public static func entries(in folder: URL) -> [PathEntry]? {
         guard let urls = try? FileManager.default.contentsOfDirectory(
@@ -60,10 +67,9 @@ public enum PathLister {
         ) else { return nil }
         return urls.map { url in
             let values = try? url.resourceValues(forKeys: Set(keys))
-            // A link such as /tmp reports on itself, so the folder it points to is read to complete it with `/`.
-            let target = values?.isSymbolicLink == true
-                ? try? url.resolvingSymlinksInPath().resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
-                : values
+            // A link reports on itself, so its target is read. `resolvingSymlinksInPath` maps /private/tmp back to
+            // /tmp, which is the link again.
+            let target = values?.isSymbolicLink == true ? linkTarget(of: url) : values
             let isDirectory = target?.isDirectory == true && target?.isPackage != true
             let name = url.lastPathComponent
             return PathEntry(
