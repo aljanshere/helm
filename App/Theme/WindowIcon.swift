@@ -37,11 +37,15 @@ enum WindowIcon {
         return image
     }
 
-    /// Center and Reasonable Size keep or pick a size, so their glyphs show a typical window in the middle.
+    /// Center and Reasonable Size keep or pick a size, so their glyphs show a typical window in the middle. A
+    /// one-third glyph is drawn 39.5% wide, not 33.3%, so the narrow bar reads at 22 points.
     private static func region(of command: WindowCommand) -> CGRect? {
         switch command {
         case .center: CGRect(x: 0.25, y: 0.25, width: 0.5, height: 0.5)
         case .reasonableSize: CGRect(x: 0.13, y: 0.13, width: 0.74, height: 0.74)
+        case .firstThird: CGRect(x: 0, y: 0, width: 0.395, height: 1)
+        case .centerThird: CGRect(x: 0.3025, y: 0, width: 0.395, height: 1)
+        case .lastThird: CGRect(x: 0.605, y: 0, width: 0.395, height: 1)
         default: command.tile
         }
     }
