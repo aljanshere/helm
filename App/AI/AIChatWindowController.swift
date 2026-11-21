@@ -94,8 +94,11 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
         actionPanel.delegate = self
         window.onKeys = { [unowned self] keys in runShortcut(keys) }
         makeContent()
-        // A content view controller sizes the window to its fitting size, which is the minimum.
-        window.setContentSize(NSSize(width: max(860, split.view.fittingSize.width), height: 600))
+        // A content view controller sizes the window to its fitting width: each open pane's width, at least its
+        // minimum. Summing them skips the full layout solve that `fittingSize` runs as the window opens.
+        let fitting = split.splitViewItems.filter { !$0.isCollapsed }
+            .map { max($0.minimumThickness, $0.viewController.view.frame.width) }.reduce(0, +)
+        window.setContentSize(NSSize(width: max(860, fitting), height: 600))
         window.center()
     }
 
