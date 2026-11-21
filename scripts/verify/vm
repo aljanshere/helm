@@ -20,6 +20,7 @@ dir=$(cd "$(dirname "$0")" && pwd)
 vm=${HELM_VM:-helm-vm}
 if [ "${1:-}" = "--vm" ]; then vm=$2; shift 2; fi
 command=${1:-}; [ $# -gt 0 ] && shift
+source "$dir/vm-host.sh"
 guest() { "$dir/vmssh" "$vm" -- "$@"; }
 ax() {
   guest 'cat > /tmp/ax.js' < "$dir/ax.js" || exit 1
@@ -28,23 +29,33 @@ ax() {
   guest "osascript -l JavaScript /tmp/ax.js$quoted"
 }
 
-running() { tart list 2>/dev/null | grep -E "^local +$vm " | grep -q running; }
+running() { tart_vm list 2>/dev/null | grep -E "^local +$vm " | grep -q running; }
+start() {
+  if [ -z "$vm_host" ]; then
+    nohup tart run --no-graphics --no-clipboard "$vm" > /dev/null 2>&1 &
+    return
+  fi
+  # The VM must outlive this SSH session, so the remote shell detaches it.
+  ssh -T -o BatchMode=yes "$vm_host" "nohup ~/bin/tart run --no-graphics --no-clipboard $(remote_args "$vm")> /dev/null 2>&1 &"
+}
 boot() {
-  running || { nohup tart run --no-graphics --no-clipboard "$vm" > /dev/null 2>&1 & }
+  running || start
   # The guest agent answers once the VM is up; the VM's IP is not used (a VPN on this Mac can hide its route).
-  for attempt in $(seq 1 36); do tart exec "$vm" true 2> /dev/null && return 0; sleep 5; done
+  for attempt in $(seq 1 36); do tart_vm exec "$vm" true 2> /dev/null && return 0; sleep 5; done
   echo "vm: $vm did not boot" >&2; exit 1
 }
 
 case "$command" in
   create)
-    tart list 2>/dev/null | grep -qE "^local +$vm " && { echo "vm: $vm already exists" >&2; exit 1; }
-    tart clone mac-test-base "$vm" && tart set "$vm" --display 1600x1000 --memory 6144 --cpu 4 || exit 1
+    tart_vm list 2>/dev/null | grep -qE "^local +$vm " && { echo "vm: $vm already exists" >&2; exit 1; }
+    # A 16 GB remote host runs two VMs beside its own desktop session.
+    memory=6144; [ -n "$vm_host" ] && memory=5120
+    tart_vm clone mac-test-base "$vm" && tart_vm set "$vm" --display 1600x1000 --memory "$memory" --cpu 4 || exit 1
     boot
     # The guest agent needs no consent for a plain shell command; UI work goes over SSH afterwards.
-    for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do tart exec "$vm" true 2> /dev/null && break; sleep 5; done
+    for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do tart_vm exec "$vm" true 2> /dev/null && break; sleep 5; done
     # A key the guest uses to reach its own sshd over loopback (see vmssh).
-    tart exec "$vm" sh -c 'mkdir -p ~/.ssh && chmod 700 ~/.ssh && ssh-keygen -q -t ed25519 -N "" -C loopback -f ~/.ssh/id_local && cat ~/.ssh/id_local.pub >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys' || exit 1
+    tart_vm exec "$vm" sh -c 'mkdir -p ~/.ssh && chmod 700 ~/.ssh && ssh-keygen -q -t ed25519 -N "" -C loopback -f ~/.ssh/id_local && cat ~/.ssh/id_local.pub >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys' || exit 1
     for attempt in 1 2 3 4 5 6 7 8 9 10; do guest true 2> /dev/null && break; sleep 3; done
     guest 'echo "created, macOS $(sw_vers -productVersion)"' ;;
   up)
