@@ -175,13 +175,15 @@ struct WindowCommandTests {
         #expect(shrunk == CGRect(x: 16, y: 0, width: 1568, height: 222))
     }
 
-    @Test func onScreenShiftsAWindowThatKeptItsSizeBackInside() {
+    @Test func aWindowThatKeptAWiderSizeStaysOnAnEdgeTilesEdge() {
         let visible = CGRect(x: 0, y: 30, width: 1600, height: 887)
-        let lastFourth = CGRect(x: 1200, y: 30, width: 574, height: 887)
+        let lastFourth = CGRect(x: 1200, y: 30, width: 400, height: 887)
+        let landed = CGRect(x: 1200, y: 30, width: 574, height: 887)
         let shifted = CGRect(x: 1026, y: 30, width: 574, height: 887)
-        #expect(WindowCommand.onScreen(lastFourth, screens: [visible]) == shifted)
-        let inside = CGRect(x: 16, y: 46, width: 574, height: 412)
-        #expect(WindowCommand.onScreen(inside, screens: [visible]) == inside)
+        #expect(WindowCommand.placed(landed, given: lastFourth, screens: [visible]) == shifted)
+        let firstFourth = CGRect(x: 0, y: 30, width: 400, height: 887)
+        let atStart = CGRect(x: 0, y: 30, width: 574, height: 887)
+        #expect(WindowCommand.placed(atStart, given: firstFourth, screens: [visible]) == atStart)
     }
 
     @Test func reasonableSizeCapsBothSides() {

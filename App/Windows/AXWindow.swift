@@ -61,10 +61,10 @@ struct AXWindow {
         return moved
     }
 
-    /// A window that kept a larger size than `given` can stick out past the screen's edge, so it shifts back inside.
-    func keepOnScreen(given: CGRect, screens: [CGRect]) {
+    /// A window that kept a larger size than `given` shifts so it sits where `given` sits on its screen.
+    func place(given: CGRect, screens: [CGRect]) {
         guard let landed = frame, landed.size != given.size else { return }
-        let fitted = WindowCommand.onScreen(landed, screens: screens)
+        let fitted = WindowCommand.placed(landed, given: given, screens: screens)
         if fitted != landed { _ = setFrame(fitted) }
     }
 

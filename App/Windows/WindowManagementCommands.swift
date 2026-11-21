@@ -154,7 +154,7 @@ extension PanelController {
             if let screen { hud.show("Could Not Move Window", on: screen) }
             return
         }
-        window.keepOnScreen(given: frame, screens: screens)
+        window.place(given: frame, screens: screens)
         restoreFrames.moved(window.element, by: command, from: current)
         logElapsed(since: start, command: name)
     }
