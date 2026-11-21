@@ -1,9 +1,11 @@
 import AppKit
 
-/// The dropdown's open and close. Placeholder timings until the reference's open and close are measured.
+/// The dropdown's open and close. The target's Settings dropdown shows and hides in one frame, and a native menu opens
+/// in one frame and fades out over about 150 ms [V helm-vm2, 60 fps screen recordings]. The close is the native
+/// menu's fade; the open adds a short fade and grow so the dropdown does not pop in.
 extension PickerWindow {
     private static let openDuration: TimeInterval = 0.15
-    private static let closeDuration: TimeInterval = 0.1
+    private static let closeDuration: TimeInterval = 0.15
     private static let openScale: CGFloat = 0.96
 
     /// Fades in and grows from `openScale` toward the trigger above it; with Reduce Motion it only fades.

@@ -116,7 +116,7 @@ final class PickerButton: NSView {
         setAccessibilityLabel(option?.title)
     }
 
-    /// The pointer over the trigger gives it the fill it has while open, as a launcher row's hover.
+    /// The pointer over the trigger gives it a `selection10` fill, as on the target's dropdowns [V helm-vm2].
     private var isHovered = false {
         didSet { showOpen(isOpen) }
     }
@@ -136,7 +136,7 @@ final class PickerButton: NSView {
         chevron.image = NSImage(systemSymbolName: open ? "chevron.up" : "chevron.down", accessibilityDescription: nil)?
             .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 12, weight: .bold))
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            layer?.backgroundColor = (open || isHovered ? Tokens.selection5 : .clear).cgColor
+            layer?.backgroundColor = (isHovered ? Tokens.selection10 : open ? Tokens.selection5 : .clear).cgColor
         }
     }
 }
