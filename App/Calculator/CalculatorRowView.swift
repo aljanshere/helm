@@ -56,13 +56,9 @@ final class CalculatorRowView: ListRowView {
     func configure(expression text: String, result: CalcResult) {
         expression.stringValue = text
         answer.stringValue = result.answer
-        guard case .currency = result else {
-            note.stringValue = ""
-            note.isHidden = true
-            return
-        }
         // ExchangeRate-API's terms for the open endpoint require this attribution wherever its rates show.
-        note.stringValue = [result.note, "Rates by ExchangeRate-API"].compactMap(\.self).joined(separator: " · ")
-        note.isHidden = false
+        let attribution: String? = if case .currency = result { "Rates by ExchangeRate-API" } else { nil }
+        note.stringValue = [result.note, attribution].compactMap(\.self).joined(separator: " · ")
+        note.isHidden = note.stringValue.isEmpty
     }
 }

@@ -20,6 +20,9 @@ public enum CalcResult: Equatable, Sendable {
     case duration(Double)
     /// `staleRatesDate` is the provider's update time when the daily fetch has not succeeded for a day.
     case currency(Double, code: String, staleRatesDate: Date?)
+    /// A time, a date, or a span of days, already written in the user's locale, with the line under it:
+    /// `time in Tokyo` reads `3:14 PM` over `GMT+9`, `days until 1 Jan` reads `41 days` over the date.
+    case dateTime(String, note: String)
     case error(CalcError)
 
     public var answer: String {
@@ -30,6 +33,7 @@ public enum CalcResult: Equatable, Sendable {
         case .based(let value, let base): Self.format(value, base)
         case .scientific(let value): Self.scientific(value)
         case .duration(let seconds): Self.duration(seconds)
+        case .dateTime(let text, _): text
         case .error(.divisionByZero), .error(.moduloByZero): "Division by zero"
         case .error(.domain): "Undefined"
         case .error(.overflow): "Too large"
@@ -45,8 +49,11 @@ public enum CalcResult: Equatable, Sendable {
 
     /// The row's secondary text, such as "rates from 2026-11-17" for currency read from an old cache.
     public var note: String? {
-        guard case .currency(_, _, let date?) = self else { return nil }
-        return "rates from \(date.formatted(.iso8601.year().month().day()))"
+        switch self {
+        case .currency(_, _, let date?): "rates from \(date.formatted(.iso8601.year().month().day()))"
+        case .dateTime(_, let note): note
+        default: nil
+        }
     }
 
     /// Whole numbers up to 2^53 are exact, so Copy Answer copies every digit. Larger ones are never exact,

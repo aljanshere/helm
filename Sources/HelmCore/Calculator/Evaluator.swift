@@ -2,10 +2,17 @@ import Foundation
 
 public enum Calculator {
     /// Returns nil when the query is not a calculation: a lone number or quantity, a non-expression, or incomplete
-    /// input. Without `rates` a currency query shows no row.
-    public static func evaluate(_ query: String, rates: CurrencyRates? = nil, now: Date = Date()) -> CalcResult? {
+    /// input. Without `rates` a currency query shows no row. Dates and times read `now` in `timeZone` and are
+    /// written for `locale`, which decides 12- or 24-hour clocks.
+    public static func evaluate(
+        _ query: String, rates: CurrencyRates? = nil, now: Date = Date(), timeZone: TimeZone = .current,
+        locale: Locale = .current
+    ) -> CalcResult? {
+        let date = { DateCalculator.evaluate(query, now: now, timeZone: timeZone, locale: locale) }
+        // `2026-12-25` is a date rather than a subtraction.
+        if DateToken.containsISODate(query), let result = date() { return result }
         guard let tokens = Lexer.tokens(query), let parsed = Parser.parse(tokens) else {
-            return rates?.convert(query, at: now)
+            return date() ?? rates?.convert(query, at: now)
         }
         switch parsed.expression {
         case .number, .quantity, .negate(.number), .negate(.quantity): return nil
