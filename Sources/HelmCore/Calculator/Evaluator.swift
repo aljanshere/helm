@@ -64,11 +64,13 @@ struct Evaluator {
         }
         guard quantity.value.isFinite else { throw quantity.value.isNaN ? .domain : .overflow }
         let unit = quantity.units[0]
-        // `2 GB at 50 Mbps` reads `5 min 20 s`, and a sum of durations such as `2h 30m + 45m` reads `3 hours 15 min`.
+        // `2 GB at 50 Mbps` reads `5 min 20 s`, and a sum of mixed durations such as `2h 30m + 45m` reads
+        // `3 hours 15 min`, while `100 ms + 50 ms` stays `150 ms`.
         switch expression {
         case .binary(.at, _, _): return .duration(quantity.value)
         case .binary(let operation, _, _)
-            where [.add, .subtract].contains(operation) && unit.kind == .duration && quantity.value >= 0:
+            where [.add, .subtract].contains(operation) && unit.kind == .duration && quantity.value >= 0
+            && expression.writtenUnits.count > 1:
             return .duration(unit.base(quantity.value, ppi: ppi))
         default: return .quantity(quantity.value, symbol: unit.symbol)
         }
@@ -153,8 +155,22 @@ struct Evaluator {
             guard divisor != 0 else { throw .divisionByZero }
             return Quantity(value: unit.base(lhs.value, ppi: ppi) / divisor)
         }
+        if let speed = try Self.speed(lhs, rhs) { return speed }
         return try transferTime(lhs, rhs)
     }
+
+    /// `100 m / 10 s` reads `10 m/s`, `100 km / 2 h` reads `50 km/h`.
+    private static func speed(_ distance: Quantity, _ time: Quantity) throws(CalcError) -> Quantity? {
+        guard let length = distance.units.first, length.kind == .length, case .linear(let meters) = length.scale,
+              let duration = time.units.first(where: { $0.kind == .duration }),
+              case .linear(let seconds) = duration.scale else { return nil }
+        guard time.value != 0 else { throw .divisionByZero }
+        let symbol = "\(length.symbol)/\(shortDurations[duration.symbol] ?? duration.symbol)"
+        let unit = CalcUnit(symbol: symbol, kind: .speed, scale: .linear(meters / seconds))
+        return Quantity(value: distance.value / time.value, units: [unit])
+    }
+
+    private static let shortDurations = ["hours": "h", "days": "d", "weeks": "wk"]
 
     /// `2 GB at 50 Mbps` and `2 GB / 50 Mbps`: the time a transfer of that size takes at that rate.
     private func transferTime(_ size: Quantity, _ rate: Quantity) throws(CalcError) -> Quantity {
@@ -214,9 +230,10 @@ struct Evaluator {
         }
     }
 
-    /// The first pair of units of one kind, most likely first on both sides.
+    /// The first pair of units of one kind, most likely first on both sides. On the left `m` is only a meter, so
+    /// `100 m / 10 s` is a speed and `10 m in s` an error, while `10 min + 20 m` adds minutes.
     private static func match(_ lhs: [CalcUnit], _ rhs: [CalcUnit]) -> (CalcUnit, CalcUnit)? {
-        for left in lhs where left.kind != .scale {
+        for left in lhs where left.kind != .scale && !(left.kind == .duration && lhs.first?.kind == .length) {
             if let right = rhs.first(where: { $0.kind == left.kind }) { return (left, right) }
         }
         return nil

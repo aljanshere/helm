@@ -23,7 +23,11 @@ struct UnitsTests {
         ("1 day 3 hours in minutes", "1620 min"), ("1h 30m in min", "90 min"),
         ("2 hours + 30 minutes", "2 hours 30 min"), ("3 days in hours", "72 hours"), ("1 week in days", "7 days"),
         ("2h 30m", "2 hours 30 min"), ("1 day 3 hours", "1 day 3 hours"), ("24 h in days", "1 day"),
-        ("30 min * 2", "60 min"), ("1 m 20 cm in cm", "120 cm"), ("5 m + 30 m", "35 m")
+        ("30 min * 2", "60 min"), ("1 m 20 cm in cm", "120 cm"), ("5 m + 30 m", "35 m"),
+        ("1h 30m", "1 hour 30 min"), ("5m 30s", "5 min 30 s"), ("1m 30s", "1 min 30 s"), ("10 min + 20 m", "30 min"),
+        ("2h 30m in min", "150 min"), ("100 m / 10 s", "10 m/s"), ("100 m / 10 min", "10 m/min"),
+        ("100 km / 2 h", "50 km/h"), ("100 m / 10 s in km/h", "36 km/h"),
+        ("100 ms + 50 ms", "150 ms"), ("500 ms - 100 ms", "400 ms"), ("30 s + 30 s", "60 s"), ("1 h + 1 h", "2 hours")
     ]
 
     /// Screen units, data rates, the newer families, sq/cu and SI prefixes, and mixed units.
@@ -64,10 +68,11 @@ struct UnitsTests {
 
     static let mismatchedFamilies = [
         "10 km in kg", "5 c to mph", "1 gb in s", "3 l in m2", "5 km + 3 kg", "1 m 20 kg", "2 km * 3 km",
-        "2 GB at 5 km", "sqrt(4 km)", "5 km ^ 2", "5 km in hex", "2 at 3"
+        "2 GB at 5 km", "sqrt(4 km)", "5 km ^ 2", "5 km in hex", "2 at 3", "1 m + 1 s", "1 m + 1 h", "10 m in s",
+        "5 m in min"
     ]
 
-    static let divisionsByZero = ["2 GB at 0 Mbps", "1 km / 0 m", "10 km / 0"]
+    static let divisionsByZero = ["2 GB at 0 Mbps", "1 km / 0 m", "10 km / 0", "100 m / 0 s"]
 
     @Test(arguments: families) func convertsFamily(query: String, answer: String) {
         #expect(Calculator.evaluate(query)?.answer == answer)
