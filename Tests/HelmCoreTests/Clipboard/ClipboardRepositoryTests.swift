@@ -307,4 +307,31 @@ extension ClipboardRepositoryTests {
         #expect(try after.entries(matching: "alpha").isEmpty)
         #expect(try after.representations(of: alpha.id).isEmpty)
     }
+
+    @Test func emailsMigrationMakesEmailTextAnEmailAndKeepsItsRow() throws {
+        let old = try DatabaseQueue()
+        try Migrations.migrator.migrate(old, upTo: "ai_v4")
+        let rowid = { (id: String) in
+            try old.read { try Int64.fetchOne($0, sql: "SELECT rowid FROM clipboard_entries WHERE id = ?", arguments: [id]) }
+        }
+        // Before clipboard_v2 the classifier had no email kind, so such text was stored as text.
+        let address = "survey@example.com"
+        let stored = ClipboardCandidate(
+            kind: .text, title: address, text: address, sourceBundleID: nil,
+            contentHash: ClipboardClassifier.hash(kind: .text, Data(address.utf8)),
+            representations: [ClipboardRepresentation(uti: ClipboardType.plainText, data: Data(address.utf8))]
+        )
+        let before = ClipboardRepository(old, imagesDirectory: images)
+        let email = try before.save(stored, at: Date(timeIntervalSince1970: 1))
+        let words = try before.save(candidate("write to survey@example.com"), at: Date(timeIntervalSince1970: 2))
+        let emailRow = try rowid(email.id)
+        try Migrations.migrator.migrate(old)
+        let after = ClipboardRepository(old, imagesDirectory: images)
+        #expect(try after.entries(kind: .email).map(\.id) == [email.id])
+        #expect(try after.entries(kind: .text).map(\.id) == [words.id])
+        #expect(try rowid(email.id) == emailRow)
+        #expect(try after.entries(matching: "survey").count == 2)
+        let again = try after.save(candidate(address), at: Date(timeIntervalSince1970: 3))
+        #expect(again.id == email.id && again.copyCount == 2)
+    }
 }

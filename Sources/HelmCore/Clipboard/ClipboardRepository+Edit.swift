@@ -53,7 +53,8 @@ extension ClipboardRepository {
     }
 
     /// Email entries. SQLite cannot change a CHECK, so the table is copied into a new one with the same rowids, which
-    /// the search index points at. Runs once, as `clipboard_v2`.
+    /// the search index points at. Text the classifier now reads as an email becomes one in place, with the hash a new
+    /// copy of it gets. Runs once, as `clipboard_v2`.
     static func allowEmails(_ db: Database) throws {
         try db.execute(sql: """
             CREATE TABLE clipboard_entries_v2 (
@@ -82,5 +83,16 @@ extension ClipboardRepository {
                 INSERT INTO clipboard_fts(clipboard_fts, rowid, text) VALUES ('delete', old.rowid, old.text);
             END;
             """)
+        let candidates = try Row.fetchAll(
+            db, sql: "SELECT id, text FROM clipboard_entries WHERE kind = 'text' AND instr(text, '@') > 0"
+        )
+        for row in candidates {
+            let text: String = row["text"]
+            guard ClipboardClassifier.textKind(text) == .email else { continue }
+            try db.execute(
+                sql: "UPDATE clipboard_entries SET kind = 'email', content_hash = ? WHERE id = ?",
+                arguments: [ClipboardClassifier.hash(kind: .email, Data(text.utf8)), row["id"] as String]
+            )
+        }
     }
 }
