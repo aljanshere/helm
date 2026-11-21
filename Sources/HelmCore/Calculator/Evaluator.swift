@@ -12,7 +12,7 @@ public enum Calculator {
         // `2026-12-25` is a date rather than a subtraction.
         if DateToken.containsISODate(query), let result = date() { return result }
         guard let tokens = Lexer.tokens(query), let parsed = Parser.parse(tokens) else {
-            return date() ?? rates?.convert(query, at: now)
+            return date() ?? ColorFormat.conversion(query) ?? rates?.convert(query, at: now)
         }
         switch parsed.expression {
         case .number, .quantity, .negate(.number), .negate(.quantity): return nil
@@ -170,7 +170,7 @@ struct Evaluator {
         return Quantity(value: distance.value / time.value, units: [unit])
     }
 
-    private static let shortDurations = ["hours": "h", "days": "d", "weeks": "wk"]
+    private static let shortDurations = ["hours": "h", "days": "d", "weeks": "wk", "months": "mo", "years": "yr"]
 
     /// `2 GB at 50 Mbps` and `2 GB / 50 Mbps`: the time a transfer of that size takes at that rate.
     private func transferTime(_ size: Quantity, _ rate: Quantity) throws(CalcError) -> Quantity {
@@ -223,6 +223,7 @@ struct Evaluator {
         switch format {
         case .decimal: return .number(value)
         case .scientific: return .scientific(value)
+        case .percent: return .quantity(value * 100, symbol: "%")
         case .base(let base):
             guard value == value.rounded() else { throw .domain }
             guard let integer = Int64(exactly: value) else { throw .overflow }

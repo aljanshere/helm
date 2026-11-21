@@ -23,6 +23,8 @@ public enum CalcResult: Equatable, Sendable {
     /// A time, a date, or a span of days, already written in the user's locale, with the line under it:
     /// `time in Tokyo` reads `3:14 PM` over `GMT+9`, `days until 1 Jan` reads `41 days` over the date.
     case dateTime(String, note: String)
+    /// `#ff6363 in rgb` reads `rgb(255, 99, 99)`.
+    case color(ColorValue, ColorFormat)
     case error(CalcError)
 
     public var answer: String {
@@ -34,6 +36,7 @@ public enum CalcResult: Equatable, Sendable {
         case .scientific(let value): Self.scientific(value)
         case .duration(let seconds): Self.duration(seconds)
         case .dateTime(let text, _): text
+        case .color(let color, let format): format.text(of: color)
         case .error(.divisionByZero), .error(.moduloByZero): "Division by zero"
         case .error(.domain): "Undefined"
         case .error(.overflow): "Too large"
@@ -65,11 +68,11 @@ public enum CalcResult: Equatable, Sendable {
         return String(Int64(value))
     }
 
-    /// Screen units and the degree sign follow the number with no space: `16px`, `90°`.
-    private static let attachedSymbols: Set = ["px", "em", "rem", "dp", "°"]
+    /// Screen units, the degree sign, and the percent sign follow the number with no space: `16px`, `90°`, `50%`.
+    private static let attachedSymbols: Set = ["px", "em", "rem", "dp", "°", "%"]
 
     /// Duration units written as words: `1.5 hours`, `1 day`.
-    private static let wordSymbols: Set = ["hours", "days", "weeks"]
+    private static let wordSymbols: Set = ["hours", "days", "weeks", "months", "years"]
 
     private static func quantity(_ value: Double, _ symbol: String) -> String {
         if attachedSymbols.contains(symbol) { return format(value) + symbol }

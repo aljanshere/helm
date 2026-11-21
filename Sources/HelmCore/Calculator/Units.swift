@@ -60,6 +60,8 @@ enum NumberFormat: Hashable, Sendable {
     case base(NumberBase)
     case decimal
     case scientific
+    /// A ratio written as a percent, the answer of `50 as a % of 100`.
+    case percent
 }
 
 enum Units {
@@ -232,7 +234,10 @@ enum Units {
         (unit(.duration, "min", 60), ["min", "mins", "minute", "minutes", "m"]),
         (unit(.duration, "hours", 3600), ["h", "hr", "hrs", "hour", "hours"]),
         (unit(.duration, "days", 86_400), ["d", "day", "days"]),
-        (unit(.duration, "weeks", 604_800), ["w", "wk", "week", "weeks"])
+        (unit(.duration, "weeks", 604_800), ["w", "wk", "week", "weeks"]),
+        // A year is the mean Gregorian year of 365.2425 days, and a month is a twelfth of it.
+        (unit(.duration, "months", 2_629_746), ["month", "months"]),
+        (unit(.duration, "years", 31_556_952), ["yr", "yrs", "year", "years"])
     ]
 
     private static let other: [(CalcUnit, [String])] = [
@@ -254,10 +259,10 @@ enum Units {
         (unit(.data, "MB", 8e6), ["megabyte", "megabytes"]),
         (unit(.data, "GB", 8e9), ["gigabyte", "gigabytes"]),
         (unit(.data, "TB", 8e12), ["terabyte", "terabytes"]),
-        (unit(.data, "KiB", 8 * 1024), ["kib"]),
-        (unit(.data, "MiB", 8 * 1_048_576), ["mib"]),
-        (unit(.data, "GiB", 8 * 1_073_741_824), ["gib"]),
-        (unit(.data, "TiB", 8 * 1_099_511_627_776), ["tib"]),
+        (unit(.data, "KiB", 8 * 1024), ["kib", "kibibyte", "kibibytes"]),
+        (unit(.data, "MiB", 8 * 1_048_576), ["mib", "mebibyte", "mebibytes"]),
+        (unit(.data, "GiB", 8 * 1_073_741_824), ["gib", "gibibyte", "gibibytes"]),
+        (unit(.data, "TiB", 8 * 1_099_511_627_776), ["tib", "tebibyte", "tebibytes"]),
         (unit(.data, "Mb", 1e6), ["mbit", "megabit", "megabits"]),
         (unit(.data, "Gb", 1e9), ["gbit", "gigabit", "gigabits"]),
         (unit(.power, "W", 1), ["w", "watt", "watts"]),

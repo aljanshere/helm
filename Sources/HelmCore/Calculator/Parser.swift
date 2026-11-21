@@ -30,7 +30,8 @@ struct ParsedQuery: Equatable, Sendable {
     let ppi: Double
 }
 
-/// query          := bitOr (("in" | "to" | "as") target)? ("at" number "ppi")?
+/// query          := sentence | bitOr "ways"? (("in" | "to" | "as") target)? ("at" number "ppi")?
+///                   sentence is a percent sentence (see the extension below); "ways" ends a split
 /// bitOr          := bitXor ("|" bitXor)*
 /// bitXor         := bitAnd ("xor" bitAnd)*
 /// bitAnd         := shift ("&" shift)*
@@ -44,6 +45,7 @@ struct ParsedQuery: Equatable, Sendable {
 /// power          := factorial ("^" unary)?
 /// factorial      := primary "!"*
 /// primary        := quantity quantity* | literal | constant | "(" bitOr ")" | function number? "(" bitOr ")"
+///                 | function power      `sqrt 16`, `sin 45°`; `log 100` reads its number as the argument
 ///                 | "root" number "of" unary
 ///                   further quantities only after a quantity: `1 m 20 cm`
 /// quantity       := number unit?     unit is a unit word, "sq"/"cu" and a length, or "in" when not a conversion
@@ -54,7 +56,10 @@ struct Parser {
 
     static func parse(_ tokens: [Token]) -> ParsedQuery? {
         var parser = Parser(tokens: tokens)
+        if let sentence = parser.percentSentence() { return ParsedQuery(expression: sentence, ppi: 96) }
+        parser.position = 0
         guard var expression = parser.bitOr() else { return nil }
+        if parser.next == .ways, case .binary(.divide, _, _) = expression { parser.position += 1 }
         if let next = parser.next, next == .convert || next == .keywordIn {
             guard let (target, end) = parser.target(at: parser.position + 1) else { return nil }
             expression = .convert(expression, target)
@@ -123,6 +128,8 @@ struct Parser {
             }
             if token == .percentOf {
                 guard case .percent = lhs else { return nil }
+                // `5% of what is 6` is a percent sentence.
+                if self.token(at: position + 1) == .what { break }
             }
             if token == .at, ppiClause(at: position) != nil { break }
             if hasOperatorToken { position += 1 }
@@ -230,7 +237,12 @@ struct Parser {
             position += 1
             return nested { $0.unary() }.map { .binary(.root, index, $0) }
         }
-        guard next == .leftParen else { return nil }
+        // `sqrt 16`, `sin 45°`, and `log 100` take one operand without parentheses.
+        guard next == .leftParen else {
+            if function == .log, let index { return .call(.log, index) }
+            guard function != .root else { return nil }
+            return nested { $0.power() }.map { .call(function, $0) }
+        }
         position += 1
         guard let argument = parenthesized() else { return nil }
         switch (function, index) {
@@ -292,6 +304,51 @@ struct Parser {
         depth += 1
         defer { depth -= 1 }
         return rule(&self)
+    }
+}
+
+/// Percent sentences, each read to the end of the query:
+/// `5% on 30`, `6% off 40`, `15% tip on 80`         the result
+/// `5% of what is 6`, `10 is 20% of what`        the base
+/// `50 as a % of 100`, `10 is what % of 50`       the rate
+extension Parser {
+    fileprivate mutating func percentSentence() -> Expression? {
+        guard PercentRelation.mayStart(tokens), let lhs = additive() else { return nil }
+        if case .percent = lhs { return sentence(rate: lhs) }
+        switch (next, token(at: position + 1), token(at: position + 2)) {
+        case (.convert, .percent, _), (.equals, .what, .percent):
+            // `as a % of` is three tokens, `is what % of` four.
+            position += next == .convert ? 2 : 3
+            guard let relation = PercentRelation(next) else { return nil }
+            position += 1
+            return rest().map { relation.rate(result: lhs, base: $0) }
+        case (.equals, _, _):
+            position += 1
+            guard let rate = postfix(), case .percent = rate, let relation = PercentRelation(next),
+                  token(at: position + 1) == .what, position + 2 == tokens.count else { return nil }
+            return relation.base(rate: rate, result: lhs)
+        default:
+            return nil
+        }
+    }
+
+    /// `5% on 30` and `5% on what is 6`. `5% of 30` is already a product.
+    private mutating func sentence(rate: Expression) -> Expression? {
+        guard let relation = PercentRelation(next) else { return nil }
+        guard token(at: position + 1) == .what else {
+            guard relation != .part else { return nil }
+            position += 1
+            return rest().map { relation.result(rate: rate, base: $0) }
+        }
+        guard token(at: position + 2) == .equals else { return nil }
+        position += 3
+        return rest().map { relation.base(rate: rate, result: $0) }
+    }
+
+    /// The last part of a sentence, which must end the query.
+    private mutating func rest() -> Expression? {
+        guard let expression = additive(), position == tokens.count else { return nil }
+        return expression
     }
 }
 
