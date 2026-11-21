@@ -7,7 +7,7 @@ struct MouseScrollingPage: View {
     /// Returns what was applied: mouse scrolling stays off without Accessibility.
     let apply: (ScrollSettings) -> ScrollSettings
     @State var settings: ScrollSettings
-    @State private var needsAccessibility = false
+    @State private var needsAccessibility = !PermissionCenter.isGranted(.accessibility)
 
     private static let keyChoices: [(value: Modifiers?, title: String)] = [
         (.ctrl, "Control"), (.opt, "Option"), (.shift, "Shift"), (.cmd, "Command"), (nil, "None")

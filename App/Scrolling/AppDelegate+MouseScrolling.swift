@@ -2,7 +2,8 @@ import AppKit
 import HelmCore
 
 extension AppDelegate {
-    /// Saves what turned on: without Accessibility, mouse scrolling stays off, as the Hyper key does.
+    /// Saves what turned on, so the stored setting, and the page that reads it, always match the tap: without
+    /// Accessibility, mouse scrolling stays off, at launch too.
     func applyMouseScrolling(_ next: ScrollSettings) -> ScrollSettings {
         var applied = next
         applied.isEnabled = mouseScroll.apply(next)
@@ -10,10 +11,12 @@ extension AppDelegate {
         return applied
     }
 
+    /// A toggle macOS refuses changes nothing, so its flag is not saved either.
     func toggleScrolling(_ toggle: ScrollToggle, settings: SettingsStore) -> String {
         let next = toggle.toggled(settings.value(.mouseScrolling))
-        let applied = applyMouseScrolling(next)
-        return applied.isEnabled == next.isEnabled ? toggle.message(applied) : "Helm Needs Accessibility Access"
+        guard mouseScroll.apply(next) || !next.isEnabled else { return "Helm Needs Accessibility Access" }
+        save(next, for: .mouseScrolling)
+        return toggle.message(next)
     }
 
     func makeMouseScrollingPage(_ settings: SettingsStore) -> MouseScrollingPage {

@@ -317,7 +317,7 @@ extension AppDelegate {
     private func startEventTaps(_ settings: SettingsStore, environment: [String: String]) {
         // A crash leaves the mapping set, so every launch puts it back in line with the setting.
         hyperKey.apply(enabled: settings.value(.hyperKeyEnabled), includeShift: settings.value(.hyperKeyIncludeShift))
-        mouseScroll.apply(settings.value(.mouseScrolling))
+        _ = applyMouseScrolling(settings.value(.mouseScrolling))
         panelController?.onScrollToggle = { [unowned self] in toggleScrolling($0, settings: settings) }
         DebugHooks.install(environment: environment)
     }
