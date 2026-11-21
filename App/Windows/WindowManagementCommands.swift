@@ -62,13 +62,22 @@ enum WindowManagementCommands {
         .restore: "Restore"
     ]
 
+    /// Other names people search for.
+    private static let keywords: [WindowCommand: [String]] = [
+        .moveUp: ["move top"],
+        .moveDown: ["move bottom"]
+    ]
+
     private static let commands = Dictionary(uniqueKeysWithValues: titles.map { command, title in
         (CommandID("helm.window." + title.lowercased().replacingOccurrences(of: " ", with: "-")), command)
     })
 
     static let table = commands.compactMap { id, command in
         titles[command].map { title in
-            Command(id: id, title: title, subtitle: "Window Management", icon: .window(command))
+            Command(
+                id: id, title: title, subtitle: "Window Management", icon: .window(command),
+                keywords: keywords[command] ?? []
+            )
         }
     }
 
