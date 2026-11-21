@@ -239,6 +239,7 @@ extension PanelController {
         let emptyList = (navigation.top?.content as? ListScreenController).flatMap { $0.isShowingEmptyList ? $0 : nil }
         header.field.isHidden = emptyList != nil
         footer.showsActions = emptyList == nil
+        screenPill.isDimmed = emptyList != nil
         if let create = emptyList?.emptyList?.create {
             footer.primaryTitle = create.title
             footer.primaryKeys = ShortcutTable.keys(for: create.shortcut)

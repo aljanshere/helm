@@ -38,9 +38,9 @@ final class EmptyStateView: NSView {
         noResults.spacing = 24
         let art = EmptyListArt()
         list = NSStackView(views: [art, title, details, button])
-        list.setCustomSpacing(36, after: art)
+        list.setCustomSpacing(36.5, after: art)
         list.setCustomSpacing(8, after: title)
-        list.setCustomSpacing(23, after: details)
+        list.setCustomSpacing(22.5, after: details)
         super.init(frame: .zero)
         details.alignment = .center
         details.maximumNumberOfLines = 0
@@ -66,15 +66,13 @@ final class EmptyStateView: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    var createButton: NSView { button }
-
     /// Nil shows "No Results".
     func show(_ empty: EmptyList?) {
         noResults.isHidden = empty != nil
         list.isHidden = empty == nil
         guard let empty else { return }
         title.attributedStringValue = NSAttributedString(string: empty.title, attributes: [
-            .font: Tokens.inter(size: 13, weight: 500), .foregroundColor: Tokens.textSecondary, .kern: 0.1
+            .font: Tokens.inter(size: 13, weight: 400), .foregroundColor: Tokens.textSecondary, .kern: 0.1
         ])
         let lines = NSMutableParagraphStyle()
         lines.alignment = .center
@@ -95,7 +93,7 @@ private final class EmptyListArt: NSView {
     private static let size = NSSize(width: 100, height: 65)
     /// The window fills the bottom right; the glass's 40-point ring covers its top left corner.
     private static let window = NSRect(x: 10, y: 0, width: 80, height: 52)
-    private static let lens = NSRect(x: 4, y: 29, width: 32, height: 32)
+    private static let lens = NSRect(x: 3.5, y: 29, width: 32.5, height: 32.5)
     private let windowLayer = CALayer()
     private let lensLayer = CALayer()
 
@@ -104,6 +102,11 @@ private final class EmptyListArt: NSView {
         wantsLayer = true
         windowLayer.cornerRadius = 4
         windowLayer.frame = Self.window
+        // The title bar's bottom edge, 10 below the window's top.
+        let titleBarEdge = CALayer()
+        titleBarEdge.frame = NSRect(x: 0, y: Self.window.height - 11, width: Self.window.width, height: 1)
+        titleBarEdge.backgroundColor = NSColor.black.withAlphaComponent(0.35).cgColor
+        windowLayer.addSublayer(titleBarEdge)
         lensLayer.cornerRadius = Self.lens.width / 2
         lensLayer.frame = Self.lens
         layer?.addSublayer(windowLayer)
@@ -120,7 +123,7 @@ private final class EmptyListArt: NSView {
             widthAnchor.constraint(equalToConstant: Self.size.width),
             heightAnchor.constraint(equalToConstant: Self.size.height),
             glass.leadingAnchor.constraint(equalTo: leadingAnchor, constant: -6),
-            glass.topAnchor.constraint(equalTo: topAnchor, constant: -5),
+            glass.topAnchor.constraint(equalTo: topAnchor, constant: -6),
             glass.widthAnchor.constraint(equalToConstant: 61),
             glass.heightAnchor.constraint(equalToConstant: 61)
         ])
@@ -146,7 +149,7 @@ private final class EmptyStateButton: NSControl {
     var title = "" {
         didSet {
             label.attributedStringValue = NSAttributedString(string: title, attributes: [
-                .font: Tokens.inter(size: 13, weight: 500), .foregroundColor: Tokens.textPrimary, .kern: 0.1
+                .font: Tokens.inter(size: 13, weight: 400), .foregroundColor: Tokens.textPrimary, .kern: 0.1
             ])
             setAccessibilityLabel(title)
         }
