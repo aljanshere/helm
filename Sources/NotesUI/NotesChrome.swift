@@ -7,18 +7,23 @@ enum NotesChrome {
     static let size: CGFloat = 32
     static let inset: CGFloat = 14
     /// Fade in and out with the pointer.
-    static let fade = Animation.easeOut(duration: 0.15)
+    static let fade = Animation.easeOut(duration: 0.12)
 
     /// A borderless 32-point button with an SF Symbol, filled with the accent colour when `isOn`.
     static func button(
         _ icon: String, _ help: String, isOn: Bool = false, action: @escaping () -> Void
     ) -> some View {
+        button(Image(systemName: icon).font(.system(size: 14)), help, isOn: isOn, action: action)
+    }
+
+    static func button(
+        _ label: some View, _ help: String, isOn: Bool = false, action: @escaping () -> Void
+    ) -> some View {
         Button(action: action) {
-            Image(systemName: icon)
-                .font(.system(size: 14))
-                .foregroundStyle(isOn ? Color.white : Theme.foreground)
+            label
+                .foregroundStyle(isOn ? Color.white : Theme.foreground.opacity(0.85))
                 .frame(width: size - 4, height: size - 4)
-                .background(isOn ? Theme.accent : .clear, in: .circle)
+                .background(isOn ? Theme.accent.opacity(0.55) : .clear, in: .circle)
                 .frame(width: size, height: size)
                 .contentShape(Rectangle())
         }

@@ -115,7 +115,8 @@ struct BottomBar: View {
                         }
                     }
                     NotesChrome.button(
-                        "textformat", Self.help("Toggle Format Bar", .toggleFormatBar), isOn: isFormatBarVisible
+                        Text("Aa").font(.system(size: 13)), Self.help("Toggle Format Bar", .toggleFormatBar),
+                        isOn: isFormatBarVisible
                     ) {
                         Self.toggleFormatBar()
                         focusEditor()
@@ -139,7 +140,7 @@ struct BottomBar: View {
         Text(counterMode.label(characters: state.characterCount, words: state.wordCount))
             .font(.system(size: 12))
             .monospacedDigit()
-            .foregroundStyle(Theme.secondary)
+            .foregroundStyle(Theme.foreground.opacity(0.45))
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
             .contentShape(Rectangle())

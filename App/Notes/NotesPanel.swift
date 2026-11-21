@@ -71,10 +71,11 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
         glass.cornerRadius = Theme.windowRadius
         glass.tintColor = NSColor(name: nil) { appearance in
             appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-                ? .black.withAlphaComponent(0.45) : .white.withAlphaComponent(0.45)
+                ? .black.withAlphaComponent(0.27) : .white.withAlphaComponent(0.27)
         }
         glass.contentView = host
-        contentView = glass
+        // The surface's rounded mask shapes the window and its shadow; the glass alone leaves them square.
+        contentView = PanelSurface(cornerRadius: Theme.windowRadius, content: glass)
 
         // The saved position is the window's top-left corner. At first use: centred, 20 pt below the menu bar.
         if let origin = settings.windowOrigin {

@@ -42,7 +42,7 @@ public struct NotesView: View {
             .overlay(alignment: .top) {
                 Text(Format.untitled((preview ?? store.currentNote)?.title))
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Theme.foreground)
+                    .foregroundStyle(Theme.foreground.opacity(0.85))
                     .lineLimit(1)
                     .padding(.horizontal, 124)
                     .frame(maxWidth: .infinity)
@@ -90,6 +90,7 @@ public struct NotesView: View {
             }
             .overlay(alignment: .top) { ToastHost() }
             .background(Theme.windowShade)
+            .clipShape(.rect(cornerRadius: Theme.windowRadius, style: .continuous))
             .ignoresSafeArea()
             .onHover { hovering in withAnimation(NotesChrome.fade) { isHovered = hovering } }
             .environment(\.notesZoom, settings.zoom)

@@ -9,7 +9,7 @@ public enum Theme {
     public static let windowShade = LinearGradient(
         colors: [Color(nsColor: NSColor(name: nil) { appearance in
             appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-                ? .black.withAlphaComponent(0.3) : .white.withAlphaComponent(0.3)
+                ? .black.withAlphaComponent(0.45) : .white.withAlphaComponent(0.45)
         }), .clear],
         startPoint: .top, endPoint: .center
     )
@@ -18,9 +18,9 @@ public enum Theme {
 
     // Editor sizes at zoom 1, measured from rendered text widths.
     public static let bodySize: CGFloat = 14.5
-    public static let h1Size: CGFloat = 24.5
-    public static let h2Size: CGFloat = 20
-    public static let h3Size: CGFloat = 16
+    public static let h1Size: CGFloat = 25.2
+    public static let h2Size: CGFloat = 20.5
+    public static let h3Size: CGFloat = 16.25
     public static let codeSize: CGFloat = 12.5
     /// Body line height: 1.4 × the body size, the space between wrapped lines of one paragraph.
     public static let bodyLineHeight: CGFloat = 20.3

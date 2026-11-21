@@ -278,7 +278,7 @@ public extension NoteStore {
 /// Hosts `NotesTextView` and syncs it with `NoteStore`: markdown in on note change, markdown out on edit.
 struct NotesEditor: NSViewRepresentable {
     /// Title area above, bottom bar below; the text scrolls underneath both.
-    static let chromeInsets = NSEdgeInsets(top: 78, left: 0, bottom: 74, right: 0)
+    static let chromeInsets = NSEdgeInsets(top: 80, left: 0, bottom: 72, right: 0)
 
     let store: NoteStore
 
