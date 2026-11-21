@@ -270,11 +270,12 @@ final class AboutPill: NSView {
 }
 
 /// A label with keycaps above a footer button, in a child window of the launcher so it can reach past the panel's edge.
-/// It shows 266 ms after the pointer rests on the button and fades in over 117 ms, as measured on the reference.
+/// It shows 266 ms after the first pointer move on the button and fades in over 150 ms on the default curve, fitted to
+/// 60 fps recordings of the reference.
 @MainActor
 private final class FooterTooltip {
     private static let delay: TimeInterval = 0.266
-    private static let fadeIn: TimeInterval = 0.117
+    private static let fadeIn: TimeInterval = 0.15
     private static let gap: CGFloat = 2
 
     private let window: NSPanel
@@ -334,7 +335,7 @@ private final class FooterTooltip {
         parent.addChildWindow(window, ordered: .above)
         NSAnimationContext.runAnimationGroup { context in
             context.duration = Self.fadeIn
-            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            context.timingFunction = CAMediaTimingFunction(name: .default)
             window.animator().alphaValue = 1
         }
     }
