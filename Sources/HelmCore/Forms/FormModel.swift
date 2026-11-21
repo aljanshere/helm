@@ -67,7 +67,7 @@ public struct FormModel: Equatable, Sendable {
     }
 
     private static func error(in field: Field) -> String? {
-        guard field.isRequired, field.value.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        guard field.isRequired, field.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         return "\(field.title) is required"
     }
 }

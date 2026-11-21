@@ -51,17 +51,20 @@ struct GeneralPage: View {
                 .accessibilityIdentifier("helm.settings.launchAtLogin")
             Toggle("Show Menu Bar Icon", isOn: $showMenuBarIcon)
                 .accessibilityIdentifier("helm.settings.showMenuBarIcon")
-            Picker("Pop to Root Search", selection: $popToRootTimeout) {
-                ForEach(SettingKey<Int>.popToRootTimeoutChoices, id: \.self) { seconds in
-                    Text(Self.timeoutLabels[seconds] ?? "\(seconds) seconds").tag(seconds)
-                }
+            LabeledContent("Pop to Root Search") {
+                PickerField(
+                    options: SettingKey<Int>.popToRootTimeoutChoices.map { seconds in
+                        (seconds, Self.timeoutLabels[seconds] ?? "\(seconds) seconds")
+                    },
+                    selection: $popToRootTimeout, identifier: "helm.settings.popToRootTimeout"
+                )
             }
-            .accessibilityIdentifier("helm.settings.popToRootTimeout")
-            Picker("Window Mode", selection: $windowMode) {
-                Text("Default").tag(WindowMode.default)
-                Text("Compact").tag(WindowMode.compact)
+            LabeledContent("Window Mode") {
+                PickerField(
+                    options: [(WindowMode.default, "Default"), (WindowMode.compact, "Compact")],
+                    selection: $windowMode, identifier: "helm.settings.windowMode"
+                )
             }
-            .accessibilityIdentifier("helm.settings.windowMode")
             Toggle("Show Favorites in Compact Mode", isOn: $showFavoritesInCompactMode)
                 .disabled(windowMode != .compact)
                 .accessibilityIdentifier("helm.settings.showFavoritesInCompactMode")
