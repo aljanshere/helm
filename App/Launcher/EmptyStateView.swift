@@ -91,30 +91,38 @@ final class EmptyStateView: NSView {
 
 /// A window with a magnifying glass over its top left corner.
 private final class EmptyListArt: NSView {
-    /// The window fills the art's bottom right; the glass covers its top left corner.
+    /// 100 wide with 10 empty on the right, so the art sits 5 left of the text's center line.
+    private static let size = NSSize(width: 100, height: 65)
+    /// The window fills the bottom right; the glass's 40-point ring covers its top left corner.
     private static let window = NSRect(x: 10, y: 0, width: 80, height: 52)
+    private static let lens = NSRect(x: 4, y: 29, width: 32, height: 32)
     private let windowLayer = CALayer()
+    private let lensLayer = CALayer()
 
     init() {
         super.init(frame: .zero)
         wantsLayer = true
         windowLayer.cornerRadius = 4
         windowLayer.frame = Self.window
+        lensLayer.cornerRadius = Self.lens.width / 2
+        lensLayer.frame = Self.lens
         layer?.addSublayer(windowLayer)
+        layer?.addSublayer(lensLayer)
         let glass = SymbolImageView()
         glass.image = NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: nil)
-        glass.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 40, weight: .medium)
+        glass.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 52, weight: .regular)
         glass.imageScaling = .scaleProportionallyUpOrDown
         glass.contentTintColor = Tokens.textSecondary
         glass.translatesAutoresizingMaskIntoConstraints = false
         addSubview(glass)
+        // The symbol image pads its glyph by about 6 points, so the image starts that far outside the art.
         NSLayoutConstraint.activate([
-            widthAnchor.constraint(equalToConstant: 90),
-            heightAnchor.constraint(equalToConstant: 65),
-            glass.leadingAnchor.constraint(equalTo: leadingAnchor),
-            glass.topAnchor.constraint(equalTo: topAnchor),
-            glass.widthAnchor.constraint(equalToConstant: 46),
-            glass.heightAnchor.constraint(equalToConstant: 46)
+            widthAnchor.constraint(equalToConstant: Self.size.width),
+            heightAnchor.constraint(equalToConstant: Self.size.height),
+            glass.leadingAnchor.constraint(equalTo: leadingAnchor, constant: -6),
+            glass.topAnchor.constraint(equalTo: topAnchor, constant: -5),
+            glass.widthAnchor.constraint(equalToConstant: 61),
+            glass.heightAnchor.constraint(equalToConstant: 61)
         ])
     }
 
@@ -125,6 +133,8 @@ private final class EmptyListArt: NSView {
 
     override func updateLayer() {
         windowLayer.backgroundColor = Tokens.surface.cgColor
+        // The lens tints what lies under it, as `border` does.
+        lensLayer.backgroundColor = Tokens.border.cgColor
     }
 }
 
@@ -150,8 +160,8 @@ private final class EmptyStateButton: NSControl {
         label.translatesAutoresizingMaskIntoConstraints = false
         addSubview(label)
         NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 18),
-            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -18),
+            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 17.5),
+            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -17.5),
             label.centerYAnchor.constraint(equalTo: centerYAnchor),
             heightAnchor.constraint(equalToConstant: 36)
         ])

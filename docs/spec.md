@@ -765,7 +765,7 @@ H12 ships these choices, each [U], not measured live:
 - **Search Files** is its own command, not part of root search. It is also a fallback command.
 - Each keystroke stops the running query and starts `MDQueryCreate` with `kMDItemFSName == "*<query>*"cd`, `MDQuerySetMaxCount(200)`, scoped to the home folder and `/Applications`. The query runs off the main thread.
 - Helm reranks the candidates with FuzzyMatch on the file name, then by `kMDItemLastUsedDate`.
-- With an empty query the list shows up to 50 files used in the last 7 days.
+- With an empty query the list shows up to 50 files used in the last 7 days (`kMDItemLastUsedDate`) under **Recently Used**. The placeholder is "Search files…".
 - Row: file icon, name, the parent path with `~` for the home folder.
 - Actions: ↵ **Open**, ⌘↵ **Show in Finder**, **Open With…**, ⇧⌘C **Copy Path**, ⌘Y **Quick Look**, ⌃X **Move to Trash** (with confirmation).
 - Measured on 2026-11-17 on 27.2.1 (M4 Pro) with the synchronous C API [V]: 13 to 35 ms for 1 or 2 letter queries, 100 to 250 ms for rarer names such as "read" or "package.json", and 1.6 s for the first cold query. `NSMetadataQuery` took 5.1 s for "re" and has no maximum count.
