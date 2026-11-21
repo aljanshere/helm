@@ -1,4 +1,5 @@
 import AppKit
+import HelmCore
 import os
 
 /// The focused window of an app, read and moved through Accessibility. Frames are Cocoa frames (origin at the bottom
@@ -58,6 +59,13 @@ struct AXWindow {
         let moved = set(kAXPositionAttribute as CFString, origin, on: element)
         set(kAXSizeAttribute as CFString, size, on: element)
         return moved
+    }
+
+    /// A window that kept a larger size than `given` can stick out past the screen's edge, so it shifts back inside.
+    func keepOnScreen(given: CGRect, screens: [CGRect]) {
+        guard let landed = frame, landed.size != given.size else { return }
+        let fitted = WindowCommand.onScreen(landed, screens: screens)
+        if fitted != landed { _ = setFrame(fitted) }
     }
 
     /// Flips the window into or out of full screen. False when the window has no full-screen attribute or refused.
