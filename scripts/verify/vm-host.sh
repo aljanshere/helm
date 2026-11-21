@@ -2,8 +2,9 @@
 # m1-vm1, runs on that host, and tart runs there over SSH. Other VMs run on this Mac.
 # A hosts line with a home folder, such as m1-desk, names a real Mac's desktop: commands run there over plain SSH as
 # that user, and $desktop is set.
+# The home folder is the rest of the line, so it may hold spaces.
 read -r vm_host guest_home < <(awk -v vm="$vm" -v alias="${vm%%-*}" '
-  $1 == vm && NF == 3 { print $2, $3; found = 1; exit }
+  $1 == vm && NF >= 3 { home = $0; sub(/^[ \t]*[^ \t]+[ \t]+[^ \t]+[ \t]+/, "", home); print $2, home; found = 1; exit }
   $1 == alias && NF == 2 { host = $2 }
   END { if (!found && host != "") print host }' "$(dirname "${BASH_SOURCE[0]}")/hosts" 2> /dev/null) || true
 desktop=${guest_home:+1}
