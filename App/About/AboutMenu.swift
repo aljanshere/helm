@@ -10,15 +10,13 @@ enum AboutMenu {
         NSMenuItem(title: "Quit Helm", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
     }
 
-    /// ⇧⌘K opens the menu, and a hidden item with the same keys closes it, because a tracking menu eats the keys.
-    static func make() -> NSMenu {
-        let menu = NSMenu()
-        let toggle = item("Close", #selector(NSMenu.cancelTracking), ShortcutTable.keys(for: .toggleAboutMenu))
-        toggle.target = menu
-        toggle.isHidden = true
-        toggle.allowsKeyEquivalentWhenHidden = true
-        menu.items = [settingsItem(), quitItem(), toggle]
-        return menu
+    /// The left pill's menu, shown in the ⌘K panel under a header with Helm's name and version.
+    static func sections() -> [ActionSection] {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        return [
+            ActionSection(title: "Helm v\(version)", actions: [AboutAction.settings.action]),
+            ActionSection(title: nil, actions: [AboutAction.quit.action])
+        ]
     }
 
     private static func item(_ title: String, _ action: Selector, _ keys: KeyCombo) -> NSMenuItem {
@@ -29,5 +27,20 @@ enum AboutMenu {
         item.keyEquivalentModifierMask = pairs.filter { keys.modifiers.contains($0.0) }
             .reduce(into: []) { $0.insert($1.1) }
         return item
+    }
+}
+
+/// A row of the About menu. The ids carry a prefix, because `ItemAction` already has a `quit` for apps.
+enum AboutAction: String {
+    case settings = "about.settings"
+    case quit = "about.quit"
+
+    var action: Action {
+        switch self {
+        case .settings:
+            Action(id: rawValue, title: "Settings", shortcut: ShortcutTable.keys(for: .openSettings),
+                   icon: .symbol("gearshape"))
+        case .quit: Action(id: rawValue, title: "Quit Helm", icon: .symbol("power"))
+        }
     }
 }
