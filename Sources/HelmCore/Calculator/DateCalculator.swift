@@ -56,7 +56,10 @@ struct DateCalculator {
     /// `3pm London in Baku`, `10:30 PST to CET`: a clock time read in one zone and shown in another. `3pm Tokyo` and
     /// `3pm in Tokyo` read 3 pm in Tokyo and show it here; `5pm` alone is 5 pm here.
     private mutating func clockConversion() -> DateAnswer? {
-        guard let (hour, minute) = clockTime() else { return nil }
+        // `noon` and `midnight` alone are searches; `midnight in Tokyo` is a time.
+        guard tokens != [.word("noon")], tokens != [.word("midnight")], let (hour, minute) = clockTime() else {
+            return nil
+        }
         _ = take("in")
         let source = place() ?? calendar.timeZone
         _ = take("time")
@@ -87,7 +90,7 @@ struct DateCalculator {
             guard !parenthesized || take(.rightParen) else { return nil }
             return timestamp(seconds)
         }
-        if case .number(let seconds)? = peek() {
+        if case .number(let seconds)? = peek(), tokens.last == .word("date") {
             position += 1
             guard take("to") || take("in") || take("as"), take("date") else { return nil }
             return timestamp(seconds)
@@ -114,16 +117,17 @@ struct DateCalculator {
     }
 
     /// `workdays until Dec 25`, `workdays between 1 Dec and 25 Dec`: Monday to Friday from the first day up to,
-    /// not including, the last.
+    /// not including, the last. Like `days until`, a past date counts down: `-232 workdays`.
     private mutating func workdays() -> DateAnswer? {
         guard take("workdays") || take("weekdays") || (take("business") || take("working")) && take("days") else {
             return nil
         }
         let start: Date
         let end: Date
+        var sign = 1
         if take("until") || take("till") || take("to") {
             guard let date = date(rolling: .forward) else { return nil }
-            (start, end) = (today, date)
+            (start, end, sign) = (today, date, date < today ? -1 : 1)
         } else if take("between") || take("from") {
             guard let first = date(rolling: .none), take("and") || take("to"), let last = date(rolling: .none) else {
                 return nil
@@ -140,7 +144,7 @@ struct DateCalculator {
             guard let day = calendar.date(byAdding: .day, value: offset, to: from) else { return nil }
             if !calendar.isDateInWeekend(day) { count += 1 }
         }
-        return .count(count, "workday", end)
+        return .count(sign * count, "workday", end)
     }
 
     /// `in 3 weeks` and `3 weeks from now` keep the time of day; `3 days ago` is a date.
@@ -168,6 +172,11 @@ struct DateCalculator {
     /// `today`, `next Friday`, `Dec 25 2026 + 10 days`, and `Jan 5 - Dec 25`, the span between two dates.
     private mutating func dateArithmetic() -> DateAnswer? {
         guard var (date, hasTime) = moment() else { return nil }
+        // `Christmas`, `May 5`, and `December 25` alone read as searches; `Christmas Day` and `Dec 25` are dates.
+        if position == tokens.count, case .word(let first) = tokens[0],
+           tokens == [.word("christmas")] || Self.monthNames.contains(first) {
+            return nil
+        }
         if peek() == .minus {
             let start = position
             position += 1
@@ -226,7 +235,9 @@ extension DateCalculator {
         case "today": return today
         case "tomorrow": return calendar.date(byAdding: .day, value: 1, to: today)
         case "yesterday": return calendar.date(byAdding: .day, value: -1, to: today)
-        case "christmas": return calendarDate(month: 12, day: 25, year: year(), rolling: rolling)
+        case "christmas":
+            _ = take("day")
+            return calendarDate(month: 12, day: 25, year: year(), rolling: rolling)
         case "next" where take("week"): return calendar.date(byAdding: .day, value: 7, to: today)
         case "next", "last", "this":
             guard case .word(let day)? = next(), let weekday = Self.weekdays[day] else { return nil }
@@ -248,13 +259,23 @@ extension DateCalculator {
 
     private mutating func calendarDate(month: Int, day: Double, year: Int?, rolling: Rolling) -> Date? {
         guard day == day.rounded(), day >= 1, day <= 31 else { return nil }
-        let components = DateComponents(year: year ?? calendar.component(.year, from: now), month: month, day: Int(day))
-        // Reject `Feb 31` instead of letting the calendar move it into March.
-        guard components.isValidDate(in: calendar), var date = calendar.date(from: components) else { return nil }
-        guard year == nil else { return date }
-        if rolling == .forward, date < today { date = calendar.date(byAdding: .year, value: 1, to: date) ?? date }
-        if rolling == .backward, date > today { date = calendar.date(byAdding: .year, value: -1, to: date) ?? date }
-        return date
+        let thisYear = calendar.component(.year, from: now)
+        // With no year, `until` takes the next such date and `since` the last one; the next `Feb 29` can be 4 years
+        // away, and 8 years covers the gap across 2100.
+        let years: [Int] = switch (year, rolling) {
+        case (let year?, _): [year]
+        case (nil, .none): [thisYear]
+        case (nil, .forward): Array(thisYear...thisYear + 8)
+        case (nil, .backward): Array((thisYear - 8...thisYear).reversed())
+        }
+        for candidate in years {
+            let components = DateComponents(year: candidate, month: month, day: Int(day))
+            // Reject `Feb 31` instead of letting the calendar move it into March.
+            guard components.isValidDate(in: calendar), let date = calendar.date(from: components) else { continue }
+            if year == nil, rolling == .forward && date < today || rolling == .backward && date > today { continue }
+            return date
+        }
+        return nil
     }
 
     /// `3pm`, `3 pm`, `10:30`, `10:30 am`, `noon`. A bare number is no clock.
@@ -353,6 +374,11 @@ extension DateCalculator {
 
     static func isMonth(_ word: String) -> Bool { months[word] != nil }
 
+    private static let monthNames: Set = [
+        "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november",
+        "december"
+    ]
+
     private static let months: [String: Int] = [
         "january": 1, "jan": 1, "february": 2, "feb": 2, "march": 3, "mar": 3, "april": 4, "apr": 4, "may": 5,
         "june": 6, "jun": 6, "july": 7, "jul": 7, "august": 8, "aug": 8, "september": 9, "sep": 9, "sept": 9,
@@ -371,26 +397,4 @@ extension DateCalculator {
 
 extension DateComponents {
     fileprivate var hasTimeOfDay: Bool { hour != nil || minute != nil || second != nil }
-}
-
-extension DateToken {
-    /// Every sentence but `in 3 weeks` holds one of these, so unit and arithmetic queries skip the date forms.
-    fileprivate var isAnchor: Bool {
-        switch self {
-        case .clock, .isoDate: true
-        case .word(let word): Self.anchors.contains(word) || DateCalculator.isMonth(word)
-        default: false
-        }
-    }
-
-    private static let anchors: Set = [
-        "time", "now", "today", "tomorrow", "yesterday", "next", "last", "this", "unix", "fromunix", "date", "days",
-        "workdays", "weekdays", "business", "working", "ago", "later", "christmas", "noon", "midnight", "am",
-        "pm"
-    ]
-
-    fileprivate var word: String? {
-        guard case .word(let text) = self else { return nil }
-        return text
-    }
 }

@@ -58,20 +58,31 @@ struct DateTimeTests {
         ("in 2 hours 30 min", ("November 21, 2026 at 8:45 AM", "Saturday")),
         ("1700000000 to date", ("November 14, 2023 at 10:13 PM", "Tuesday")),
         ("1700000000 in date", ("November 14, 2023 at 10:13 PM", "Tuesday")),
-        ("fromunix(1700000000)", ("November 14, 2023 at 10:13 PM", "Tuesday"))
+        ("fromunix(1700000000)", ("November 14, 2023 at 10:13 PM", "Tuesday")),
+        ("time in Kolkata", ("11:45 AM", "GMT+5:30")), ("Kolkata time", ("11:45 AM", "GMT+5:30")),
+        ("Regina time", ("12:15 AM", "CST")), ("midnight in Tokyo", ("3:00 PM", "Your time")),
+        ("Christmas Day", ("December 25", "Friday")), ("Jan 5", ("January 5", "Monday")),
+        ("5 May", ("May 5", "Tuesday")),
+        ("workdays until 1 Jan 2026", ("-232 workdays", "Thursday, January 1")),
+        ("days until 1 Jan 2026", ("-324 days", "Thursday, January 1")),
+        ("days until Feb 29", ("465 days", "Tuesday, February 29, 2028")),
+        ("days until 29 Feb", ("465 days", "Tuesday, February 29, 2028")),
+        ("days since Feb 29", ("996 days", "Thursday, February 29, 2024"))
     ]
 
     static let numbers: [(String, String)] = [
         ("unix", "1795241700"), ("unix time", "1795241700"), ("now to unix", "1795241700"),
         ("now in unix", "1795241700"), ("now to timestamp", "1795241700"), ("Dec 25 to unix", "1798156800"),
-        ("2026-12-25 in unix", "1798156800")
+        ("2026-12-25 in unix", "1798156800"), ("25 Dec to unix", "1798156800"), ("25 Dec to timestamp", "1798156800")
     ]
 
     static let searches = [
         "Tokyo", "London", "Baku", "New York", "PST", "Paris photos", "Tokyo Drift.mp4", "London Bridge", "time",
         "friday", "1700000000", "Time Machine", "Clock", "World Clock", "next", "May", "March 2024 report",
         "Unix Executable", "Christmas playlist", "3 days", "in 3", "3pm London in", "time in Atlantis", "Feb 30",
-        "13pm", "25:00 GMT to JST", "days until", "workdays", "Notes 2026-12", "Final Cut Pro", "Day One"
+        "13pm", "25:00 GMT to JST", "days until", "workdays", "Notes 2026-12", "Final Cut Pro", "Day One",
+        "Christmas time", "Easter time", "Christmas", "Noon", "Midnight", "May 5", "June 5", "December 25",
+        "Center time", "Troll time", "Nome time", "Jersey time", "Casey time", "Calcutta time"
     ]
 
     @Test(arguments: answers) func answersWithNote(query: String, expected: (answer: String, note: String)) {
@@ -103,6 +114,8 @@ struct DateTimeTests {
         let british = Locale(identifier: "en_GB")
         #expect(Self.evaluate("time in Tokyo", locale: british)?.answer == "15:15")
         #expect(Self.evaluate("Dec 25", locale: british)?.answer == "25 December")
+        #expect(Self.evaluate("in 3 weeks", locale: british)?.answer == "12 December 2026 at 06:15")
+        #expect(Self.evaluate("now", locale: british)?.answer == "06:15")
     }
 
     @Test func readsTheGivenTimeZone() {
@@ -110,6 +123,9 @@ struct DateTimeTests {
         #expect(Self.evaluate("now", in: baku)?.answer == "10:15 AM")
         #expect(Self.evaluate("time in Baku", in: baku)?.note == "Your time")
         #expect(Self.evaluate("5pm London", in: baku)?.answer == "9:00 PM")
+        // London kept summer time all through 1970, so its midnight on January 1 was an hour before the epoch.
+        #expect(Self.evaluate("1 Jan 1970 to unix", in: TimeZone(identifier: "UTC")!)?.answer == "0")
+        #expect(Self.evaluate("1 Jan 1970 to unix")?.answer == "-3600")
     }
 
     @Test func copyAnswerCopiesTheAnswerWithoutItsNote() {

@@ -99,3 +99,25 @@ enum DateToken: Equatable, Sendable {
     private static func isDigit(_ byte: UInt8) -> Bool { byte >= 48 && byte <= 57 }
     private static func isLetter(_ byte: UInt8) -> Bool { (byte | 0x20) >= 97 && (byte | 0x20) <= 122 }
 }
+
+extension DateToken {
+    /// Every sentence but `in 3 weeks` holds one of these, so unit and arithmetic queries skip the date forms.
+    var isAnchor: Bool {
+        switch self {
+        case .clock, .isoDate: true
+        case .word(let word): Self.anchors.contains(word) || DateCalculator.isMonth(word)
+        default: false
+        }
+    }
+
+    private static let anchors: Set = [
+        "time", "now", "today", "tomorrow", "yesterday", "next", "last", "this", "unix", "fromunix", "date", "days",
+        "workdays", "weekdays", "business", "working", "ago", "later", "christmas", "noon", "midnight", "am",
+        "pm"
+    ]
+
+    var word: String? {
+        guard case .word(let text) = self else { return nil }
+        return text
+    }
+}

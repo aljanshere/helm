@@ -88,12 +88,9 @@ struct DateWriter {
         return date.formatted(isThisYear(date) ? format : format.year())
     }
 
-    /// `December 12, 2026 at 6:15 AM`.
+    /// `December 12, 2026 at 6:15 AM`, with the hour written as `clock` writes it (`06:15` in en_GB).
     private func dateAndTime(_ date: Date) -> String {
-        let format = Date.FormatStyle(
-            date: .long, time: .shortened, locale: locale, calendar: calendar, timeZone: calendar.timeZone
-        )
-        return Self.plain(date.formatted(format))
+        Self.plain(date.formatted(style().year().month(.wide).day().hour().minute()))
     }
 
     private func weekday(_ date: Date) -> String { date.formatted(style().weekday(.wide)) }
