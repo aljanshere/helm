@@ -20,6 +20,8 @@ public enum Theme {
     public static let secondary = Color.secondary
     /// Selected menu row fill.
     public static let selection = Color.primary.opacity(0.1)
+    /// A button's fill under the pointer, as the launcher's `selection5`.
+    public static let hover = Color.primary.opacity(0.05)
     /// Follows the macOS accent colour (System Settings › Appearance).
     public static let accent = Color(nsColor: .controlAccentColor)
 }

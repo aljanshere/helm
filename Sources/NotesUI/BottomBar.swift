@@ -201,9 +201,7 @@ struct BottomBar: View {
         Button(action: action) {
             label().frame(height: 24).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .foregroundStyle(active ? Theme.foreground : Theme.secondary)
-        .background(active ? Theme.selection : .clear, in: .rect(cornerRadius: 8, style: .continuous))
+        .buttonStyle(FormatButtonStyle(active: active))
         .focusable(false)
         .help(help)
     }
@@ -234,5 +232,30 @@ struct BottomBar: View {
 
     private static func help(_ label: String, _ shortcut: Shortcut) -> String {
         "\(label) \(shortcut.displayString)"
+    }
+}
+
+/// A format pill button: primary and filled when the caret has its format, and lit in one frame under the pointer.
+private struct FormatButtonStyle: ButtonStyle {
+    let active: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        Hoverable(label: configuration.label, active: active)
+    }
+
+    private struct Hoverable: View {
+        let label: ButtonStyleConfiguration.Label
+        let active: Bool
+        @State private var isHovered = false
+
+        var body: some View {
+            label
+                .foregroundStyle(active || isHovered ? Theme.foreground : Theme.secondary)
+                .background(
+                    active ? Theme.selection : isHovered ? Theme.hover : .clear,
+                    in: .rect(cornerRadius: 8, style: .continuous)
+                )
+                .onHover { isHovered = $0 }
+        }
     }
 }
