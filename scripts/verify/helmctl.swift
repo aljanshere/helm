@@ -9,7 +9,7 @@ let launcherHotkey = "ctrl+opt+cmd+f19"
 let panelLayer = 8
 let hudLayer = 101
 let actionPanelTitle = "Actions"
-let alertTitle = "Confirm"
+let notLauncherTitles = [actionPanelTitle, "Confirm", "Tooltip"]
 let notesTitle = "Notes"
 let notesLayer = 3
 
@@ -271,7 +271,7 @@ func helmPID(_ options: Options) -> Int? {
 
 func panel(of pid: Int) -> WindowRecord? {
     windowRecords().first { window in
-        window.ownerPID == pid && window.layer == panelLayer && ![actionPanelTitle, alertTitle].contains(window.name)
+        window.ownerPID == pid && window.layer == panelLayer && !notLauncherTitles.contains(window.name)
     }
 }
 

@@ -125,6 +125,7 @@ extension PanelController {
     }
 
     func escape(searchHasText: Bool) {
+        aboutPill.hideTooltip()
         guard !quickLook.isShowing else { return quickLook.close() }
         send(.escape(EscapeContext(searchHasText: searchHasText, navigation: navigation.context), at: Date()))
     }
@@ -210,6 +211,12 @@ extension PanelController {
 
     /// What the paste actions name: where the keyboard was when the panel last showed.
     var pasteDestination: PasteDestination? { PasteService.destination(of: pasteTarget) }
+
+    func focus(_ target: PasteService.Target?, as event: String) {
+        guard let target else { return }
+        PasteService.focus(target)
+        log.notice("panel.\(event, privacy: .public) target=\(PasteService.name(of: target), privacy: .public)")
+    }
 
     /// Also runs when the paste target changes, because the paste title names it.
     func updateFooter() {
