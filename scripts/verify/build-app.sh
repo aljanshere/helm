@@ -114,6 +114,10 @@ signed() {
     echo "$signature" >&2
     return 1
   fi
+  if ! grep -qx "Identifier=$bundle_id" <<< "$signature"; then
+    echo "build-app: $app is not signed as $bundle_id" >&2
+    return 1
+  fi
   grep -E "^(Identifier|Authority|TeamIdentifier)=" <<< "$signature"
 }
 
