@@ -60,6 +60,11 @@ final class FooterPills: NSView {
         }
     }
 
+    /// A form's footer shows only its submit button.
+    var showsActions = true {
+        didSet { actionsButton.isHidden = !showsActions }
+    }
+
     /// ↵ for a row's primary action, ⌘↵ for a form's submit.
     var primaryKeys = ShortcutTable.keys(for: .primaryAction) {
         didSet {

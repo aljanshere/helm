@@ -1,8 +1,29 @@
 import AppKit
 
-/// The one field look on every screen: a `selection5` fill, a 1-point `border` edge, and radius 8. While the focus is
-/// inside it, the edge becomes the 2-point `focusRing`, so no field shows the system accent ring.
+/// The field look on every screen but forms: a `selection5` fill, a 1-point `border` edge, and radius 8. While the
+/// focus is inside it, the edge becomes the 2-point `focusRing`, so no field shows the system accent ring.
 final class FieldBox: NSView {
+    struct Style {
+        let fill: NSColor
+        let border: NSColor
+        let focusRing: NSColor
+        /// With this color, focus keeps the edge 1 point wide in `focusRing` and adds 1 point outside the box, so the
+        /// 2-point ring sits half outside, as a form's does on the target.
+        let outerRing: NSColor?
+        let padding: CGFloat
+
+        static let standard = Style(
+            fill: Tokens.selection5, border: Tokens.border, focusRing: Tokens.focusRing, outerRing: nil,
+            padding: Tokens.fieldPadding
+        )
+        static let form = Style(
+            fill: Tokens.formFieldFill, border: Tokens.formFieldBorder, focusRing: Tokens.formFocusRing,
+            outerRing: Tokens.focusRing, padding: Tokens.formFieldPadding
+        )
+    }
+
+    private let style: Style
+    private let outerRingLayer = CALayer()
     private var focusObservation: NSKeyValueObservation?
     private var isFocused = false {
         didSet { if isFocused != oldValue { needsDisplay = true } }
@@ -10,16 +31,27 @@ final class FieldBox: NSView {
 
     /// With a height, `content` is one line centered in the box; without one, it fills the box, as a text area does.
     /// Search fields and the AI Chat input bar pass a radius of half their height, so they draw as pills.
-    init(_ content: NSView, height: CGFloat? = Tokens.fieldHeight, radius: CGFloat = Tokens.fieldRadius) {
+    init(
+        _ content: NSView, height: CGFloat? = Tokens.fieldHeight, radius: CGFloat = Tokens.fieldRadius,
+        style: Style = .standard
+    ) {
+        self.style = style
+        let padding = style.padding
         super.init(frame: .zero)
         wantsLayer = true
         layer?.cornerRadius = radius
         layer?.cornerCurve = .continuous
+        layer?.borderWidth = 1
+        if style.outerRing != nil {
+            outerRingLayer.borderWidth = 1
+            outerRingLayer.cornerCurve = .continuous
+            outerRingLayer.isHidden = true
+            layer?.addSublayer(outerRingLayer)
+        }
         translatesAutoresizingMaskIntoConstraints = false
         content.translatesAutoresizingMaskIntoConstraints = false
         (content as? NSControl)?.focusRingType = .none
         addSubview(content)
-        let padding = Tokens.fieldPadding
         NSLayoutConstraint.activate([
             content.leadingAnchor.constraint(equalTo: leadingAnchor, constant: padding),
             content.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -padding)
@@ -43,9 +75,29 @@ final class FieldBox: NSView {
     override var wantsUpdateLayer: Bool { true }
 
     override func updateLayer() {
-        layer?.backgroundColor = Tokens.selection5.cgColor
-        layer?.borderColor = (isFocused ? Tokens.focusRing : Tokens.border).cgColor
-        layer?.borderWidth = isFocused ? Tokens.focusRingWidth : 1
+        layer?.backgroundColor = style.fill.cgColor
+        layer?.borderColor = (isFocused ? style.focusRing : style.border).cgColor
+        guard let outerRing = style.outerRing else {
+            layer?.borderWidth = isFocused ? Tokens.focusRingWidth : 1
+            return
+        }
+        layer?.masksToBounds = false
+        // A layer AppKit does not own fades on change; the ring switches in one frame, as the edge does.
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        outerRingLayer.isHidden = !isFocused
+        outerRingLayer.borderColor = outerRing.cgColor
+        CATransaction.commit()
+    }
+
+    override func layout() {
+        super.layout()
+        guard let layer, style.outerRing != nil else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        outerRingLayer.frame = layer.bounds.insetBy(dx: -1, dy: -1)
+        outerRingLayer.cornerRadius = layer.cornerRadius + 1
     }
 
     /// A text field edits through the window's field editor, which AppKit places inside the field while it edits.
