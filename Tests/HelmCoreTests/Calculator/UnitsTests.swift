@@ -63,7 +63,7 @@ struct UnitsTests {
     ]
 
     static let unknownUnits = [
-        "10 parsecs in m", "10 km in smoots", "10 apples to oranges", "10 km into mi", "12 mw in w", "5 zorks + 1"
+        "10 parsecs in m", "10 km in smoots", "10 apples to oranges", "10 km onto mi", "12 mw in w", "5 zorks + 1"
     ]
 
     static let mismatchedFamilies = [

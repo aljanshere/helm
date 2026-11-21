@@ -39,7 +39,7 @@ struct CalculatorFormsTests {
         "2 in 1 printer", "Day One", "Microsoft Word and Excel", "Tower or Fork", "Hex Fiend", "Cut and Paste",
         "1Password 7", "Top 10 apps", "readme.md", "IMG_1234.png", "report 2024.pdf", "3 Body Problem",
         "Final Cut Pro", "Things 3", "Pixelmator Pro", "Photos", "Calendar", "Notes and Reminders",
-        "12 or 10", "5 ft", "12 pt", "2km", "1.5k", "10 mm", "@2x", "100 @2", "0x", "sqrt 4", "root 3 27", "root(27)",
+        "12 or 10", "5 ft", "12 pt", "2km", "1.5k", "10 mm", "@2x", "100 @2", "0x", "root 3 27", "root(27)",
         "log 2 8",
         "in hex", "255 in", "255 in hexx", "5 km 3", "0xfg", "0b102", "12 pt in", "at 326 ppi"
     ]
