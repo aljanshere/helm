@@ -96,9 +96,6 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
         makeContent()
         // A content view controller sizes the window to its fitting size, which is the minimum.
         window.setContentSize(NSSize(width: max(860, split.view.fittingSize.width), height: 600))
-        if split.splitViewItems.first?.isCollapsed == false {
-            split.splitView.setPosition(Self.sidebarWidth, ofDividerAt: 0)
-        }
         window.center()
     }
 

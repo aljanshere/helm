@@ -31,6 +31,9 @@ extension AIChatWindowController: NSToolbarDelegate {
         let layout = settings.value(.aiChatLayout)
         sidebarItem.isCollapsed = !layout.showsSidebar
         inspector.isCollapsed = !layout.showsChatSettings
+        // The split takes the sidebar's width from its frame; moving the divider after the first layout costs a second
+        // layout pass as the window opens.
+        sidebar.view.frame.size.width = Self.sidebarWidth
         split.splitViewItems = [sidebarItem, chatItem, inspector]
         // Behind-window blending replaces what draws under it in the window (the sidebar and inspector materials, the
         // window background), so each pane shows the launcher panel's surface.
