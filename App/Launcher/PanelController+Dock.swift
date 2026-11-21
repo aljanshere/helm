@@ -61,8 +61,12 @@ extension PanelController {
     private var dock: DockWindow { panel.dock }
     private var dockEditor: DockEditorScreen? { navigation.top?.content as? DockEditorScreen }
 
+    private var dockIDs: [ItemID] {
+        DockList.resolved(settings.value(.dockItems), known: Set(items.map(\.id)))
+    }
+
     private var dockItems: [RootItem] {
-        settings.value(.dockItems).compactMap { id in items.first { $0.id == id } }
+        dockIDs.compactMap { id in items.first { $0.id == id } }
     }
 
     /// Redraws a shown dock after an edit, or after an app rescan found an app it lists.
@@ -78,7 +82,7 @@ extension PanelController {
         dock.onEdit = { [unowned self] in
             guard dockEditor == nil else { return }
             if navigation.top != nil { popToRoot() }
-            let editor = DockEditorScreen { [unowned self] in settings.value(.dockItems) }
+            let editor = DockEditorScreen { [unowned self] in dockIDs }
             editor.results.onSelectionChange = { [unowned self] in selectionChanged() }
             push(editor, command: DockEditorScreen.command)
             // Rows set before the push are laid out in a zero-height list, which scrolls the first header away.
@@ -145,7 +149,7 @@ extension PanelController {
     private func runDockEdit(_ edit: DockEdit) -> Bool {
         guard let editor = dockEditor, let item = editor.results.selectedItem else { return false }
         closeActionPanel()
-        let ids = settings.value(.dockItems)
+        let ids = dockIDs
         let edited = switch edit {
         case .toggle: DockList.toggling(item.id, in: ids)
         case .moveUp: DockList.moving(item.id, by: -1, in: ids)

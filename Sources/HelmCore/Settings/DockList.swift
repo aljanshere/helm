@@ -3,6 +3,13 @@ public enum DockList {
     /// 11 buttons with one magnified are 705 points wide, inside the 750-point launcher; the editor button is the 11th.
     public static let maximumCount = 10
 
+    /// The saved ids that name a `known` item, each once, in order. An uninstalled app or a deleted command or
+    /// quicklink drops out here, so it neither draws a button nor counts toward `maximumCount`.
+    public static func resolved(_ ids: [ItemID], known: Set<ItemID>) -> [ItemID] {
+        var seen = Set<ItemID>()
+        return ids.filter { known.contains($0) && seen.insert($0).inserted }
+    }
+
     /// Removes `id`, or adds it at the end. Nil when the dock is full.
     public static func toggling(_ id: ItemID, in ids: [ItemID]) -> [ItemID]? {
         if ids.contains(id) { return ids.filter { $0 != id } }

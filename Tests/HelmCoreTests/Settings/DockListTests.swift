@@ -4,6 +4,18 @@ import Testing
 struct DockListTests {
     private let ids = ["a", "b", "c"].map(ItemID.init)
 
+    @Test func resolvingDropsUnknownAndRepeatedIdsAndKeepsTheOrder() {
+        let saved = ["c", "gone", "a", "c", "a"].map(ItemID.init)
+        #expect(DockList.resolved(saved, known: Set(ids)) == ["c", "a"].map(ItemID.init))
+    }
+
+    @Test func unknownIdsDoNotCountTowardAFullDock() {
+        let known = (0..<DockList.maximumCount).map { ItemID("\($0)") }
+        let saved = known.dropLast() + ["gone"].map(ItemID.init)
+        let resolved = DockList.resolved(Array(saved), known: Set(known))
+        #expect(DockList.toggling(known[known.count - 1], in: resolved)?.count == DockList.maximumCount)
+    }
+
     @Test func togglingRemovesAnItemInTheDockAndAddsAnotherAtTheEnd() {
         #expect(DockList.toggling(ItemID("b"), in: ids) == ["a", "c"].map(ItemID.init))
         #expect(DockList.toggling(ItemID("d"), in: ids) == ["a", "b", "c", "d"].map(ItemID.init))
