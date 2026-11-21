@@ -4,6 +4,7 @@ import NotesUI
 
 final class LauncherPanel: NSPanel {
     let surface = NSView()
+    let dock = DockWindow()
     var onShortcut: (Shortcut) -> Bool = { _ in false }
     var onNumber: (Int) -> Bool = { _ in false }
     var onNumberHints: (Bool) -> Void = { _ in }

@@ -49,6 +49,23 @@ extension SettingKey where Value == [String: CGPoint] {
     }
 }
 
+extension SettingKey where Value == [ItemID] {
+    /// The dock's items in order (docs/spec.md, Dock).
+    public static var dockItems: Self {
+        Self(
+            name: "dock_items",
+            defaultValue: ["cmd:helm.clipboard-history", "cmd:helm.ai-chat", "cmd:helm.search-emoji",
+                           "app:com.apple.calculator"].map(ItemID.init),
+            parse: { text in
+                (try? JSONDecoder().decode([String].self, from: Data(text.utf8))).map { $0.map(ItemID.init) }
+            },
+            format: { ids in
+                (try? JSONEncoder().encode(ids.map(\.raw))).flatMap { String(bytes: $0, encoding: .utf8) } ?? "[]"
+            }
+        )
+    }
+}
+
 extension SettingKey where Value == WindowMode {
     public static var windowMode: Self {
         Self(name: "window_mode", defaultValue: .default, parse: { WindowMode(rawValue: $0) }, format: \.rawValue)

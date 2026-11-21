@@ -20,6 +20,9 @@ struct SettingKeyTests {
         #expect(store.value(.windowMode) == .default)
         #expect(store.value(.showFavoritesInCompactMode) == true)
         #expect(store.value(.aiChatLayout) == AIChatLayout(showsSidebar: true, showsChatSettings: false))
+        #expect(store.value(.dockItems).map(\.raw) == [
+            "cmd:helm.clipboard-history", "cmd:helm.ai-chat", "cmd:helm.search-emoji", "app:com.apple.calculator"
+        ])
     }
 
     @Test func eachTypeRoundTripsThroughANewStore() throws {
@@ -30,8 +33,10 @@ struct SettingKeyTests {
         try store.set(.compact, for: .windowMode)
         try store.set(["display-a": CGPoint(x: 12, y: 40.5)], for: .panelPositions)
         try store.set(AIChatLayout(showsSidebar: false, showsChatSettings: true), for: .aiChatLayout)
+        try store.set([ItemID("app:com.apple.TextEdit"), ItemID("cmd:helm.ai-chat")], for: .dockItems)
 
         let reopened = try SettingsStore(database)
+        #expect(reopened.value(.dockItems) == [ItemID("app:com.apple.TextEdit"), ItemID("cmd:helm.ai-chat")])
         #expect(reopened.value(.launcherHotkey) == KeyCombo("ctrl+opt+cmd+f18"))
         #expect(reopened.value(.showMenuBarIcon) == false)
         #expect(reopened.value(.popToRootTimeout) == 5)
