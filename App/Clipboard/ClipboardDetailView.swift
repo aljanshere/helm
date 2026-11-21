@@ -85,7 +85,7 @@ struct ClipboardDetailView: View {
             Image(decorative: thumbnail, scale: 1)
                 .resizable()
                 .scaledToFit()
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .frame(maxWidth: size.width, maxHeight: size.height)
                 .padding(24)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
