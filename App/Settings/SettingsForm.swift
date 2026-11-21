@@ -24,6 +24,7 @@ struct SettingsForm<Content: View>: View {
             .padding(.top, 12)
             .padding(.bottom, 16)
         }
+        .scrollIndicators(.never)
     }
 }
 
@@ -107,7 +108,7 @@ struct SettingsRow<Control: View>: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 12.5)
-        .frame(minHeight: 48)
+        .frame(minHeight: 46)
     }
 
     /// The line height of Inter 13.

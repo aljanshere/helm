@@ -7,15 +7,14 @@ struct HotkeyRecorderView: NSViewRepresentable {
     var accessibilityIdentifier = "helm.settings.hotkey"
     var focusesOnAppear = false
     var height = Tokens.fieldHeight
-    /// The Settings look: a filled pill with no edge until it records, spelling its keys as text.
-    var isFilled = false
+    var look = RecorderField.Look.keycaps
     /// Returns false when the keys were refused, so the field goes back to the saved keys.
     let onSave: (KeyCombo?) -> Bool
     /// Gets why the recorder stopped on keys it never takes, such as Spotlight's ⌘Space.
     let onRefuse: (String) -> Void
 
     func makeNSView(context: Context) -> RecorderField {
-        let field = RecorderField(saved: saved, height: height, isFilled: isFilled, onSave: onSave)
+        let field = RecorderField(saved: saved, height: height, look: look, onSave: onSave)
         field.onRefuse = { combo in
             onRefuse(HotkeyRefusal(recorderRefused: combo, systemShortcuts: SystemShortcuts.enabled()).message)
         }
@@ -45,6 +44,15 @@ struct HotkeyRefusalText: View {
 }
 
 final class RecorderField: NSView {
+    enum Look {
+        /// A bordered field of keycaps, as in the action panel.
+        case keycaps
+        /// A filled pill with no edge until it records, spelling its keys as text, as on the Settings cards.
+        case pill
+        /// Bare text in a table cell, filled under the pointer and while it records.
+        case cell
+    }
+
     static var onRecordingChange: (Bool) -> Void = { _ in }
 
     var onEscape: (() -> Void)?
@@ -55,11 +63,9 @@ final class RecorderField: NSView {
 
     private let onSave: (KeyCombo?) -> Bool
     private let height: CGFloat
-    private let isFilled: Bool
+    private let look: Look
     private let caps = NSStackView()
-    private let placeholder = NSTextField(
-        labelWithAttributedString: NSAttributedString(string: "Record Hotkey", attributes: Tokens.secondaryText)
-    )
+    private let placeholder = NSTextField(labelWithString: "")
     private var model: HotkeyRecorderModel
     private var saveTimer: Timer?
     private var conflict: KeyCombo?
@@ -67,16 +73,16 @@ final class RecorderField: NSView {
     private var keyObservers: [NSObjectProtocol] = []
 
     init(
-        saved: KeyCombo?, height: CGFloat = Tokens.fieldHeight, isFilled: Bool = false,
+        saved: KeyCombo?, height: CGFloat = Tokens.fieldHeight, look: Look = .keycaps,
         onSave: @escaping (KeyCombo?) -> Bool
     ) {
         model = HotkeyRecorderModel(saved: saved)
         self.height = height
-        self.isFilled = isFilled
+        self.look = look
         self.onSave = onSave
         super.init(frame: .zero)
         wantsLayer = true
-        layer?.cornerRadius = Tokens.fieldRadius
+        layer?.cornerRadius = look == .cell ? Tokens.cellRadius : Tokens.fieldRadius
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
         setAccessibilityLabel("Helm Hotkey")
@@ -86,7 +92,9 @@ final class RecorderField: NSView {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
             NSLayoutConstraint.activate([
-                view.centerXAnchor.constraint(equalTo: centerXAnchor),
+                look == .cell
+                    ? view.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Tokens.cellPadding)
+                    : view.centerXAnchor.constraint(equalTo: centerXAnchor),
                 view.centerYAnchor.constraint(equalTo: centerYAnchor),
                 view.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -12)
             ])
@@ -97,10 +105,14 @@ final class RecorderField: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    /// A filled recorder is as wide as its keys, at least 80 points.
+    /// A pill is as wide as its keys, at least 80 points.
     override var intrinsicContentSize: NSSize {
-        guard isFilled else { return NSSize(width: 140, height: height) }
-        return NSSize(width: max(80, placeholder.fittingSize.width + 16), height: height)
+        switch look {
+        case .keycaps: NSSize(width: 140, height: height)
+        case .pill: NSSize(width: max(80, placeholder.fittingSize.width + 16), height: height)
+        // A cell takes its column's width.
+        case .cell: NSSize(width: NSView.noIntrinsicMetric, height: height)
+        }
     }
 
     override var acceptsFirstResponder: Bool { true }
@@ -110,9 +122,13 @@ final class RecorderField: NSView {
         let focused = window?.firstResponder === self
         let color = conflict != nil ? Tokens.red : focused ? Tokens.focusRing : Tokens.border
         layer?.borderColor = color.cgColor
-        layer?.borderWidth = focused ? Tokens.focusRingWidth : isFilled && conflict == nil ? 0 : 1
-        layer?.backgroundColor = (isFilled ? Tokens.pillFill(pressed: false, hovered: isHovered) : Tokens.selection5)
-            .cgColor
+        layer?.borderWidth = focused ? Tokens.focusRingWidth : look != .keycaps && conflict == nil ? 0 : 1
+        let fill = switch look {
+        case .keycaps: Tokens.selection5
+        case .pill: Tokens.pillFill(pressed: false, hovered: isHovered)
+        case .cell: isHovered || focused ? Tokens.selection5 : .clear
+        }
+        layer?.backgroundColor = fill.cgColor
     }
 
     private var isHovered = false {
@@ -278,17 +294,21 @@ final class RecorderField: NSView {
     private func render() {
         let shown = conflict.map { ($0.modifiers, Optional($0.keyCode)) } ?? model.shown
         let combo = KeyCombo(keyCode: shown.1 ?? 0, modifiers: shown.0)
-        if isFilled {
-            // The filled pill spells the keys as one line of text rather than keycaps.
+        let prompt = look == .cell
+            ? NSAttributedString(string: "Add Hotkey", attributes: Tokens.placeholderText)
+            : NSAttributedString(string: "Record Hotkey", attributes: Tokens.secondaryText)
+        if look != .keycaps {
+            // The pill and the cell spell the keys as one line of text rather than keycaps.
             var keys = combo.description.split(separator: "+").map { Keycap.glyphs[String($0)] ?? $0.uppercased() }
             if shown.1 == nil { keys.removeLast() }
             placeholder.attributedStringValue = keys.isEmpty
-                ? NSAttributedString(string: "Record Hotkey", attributes: Tokens.secondaryText)
+                ? prompt
                 : NSAttributedString(
                     string: keys.joined(separator: " "),
                     attributes: conflict == nil ? Tokens.bodyText : Tokens.errorText
                 )
         } else {
+            placeholder.attributedStringValue = prompt
             var views = Keycap.caps(for: combo)
             if shown.1 == nil { views.removeLast() }
             caps.setViews(views, in: .center)

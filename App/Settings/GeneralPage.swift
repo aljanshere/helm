@@ -35,7 +35,7 @@ struct GeneralPage: View {
                     VStack(alignment: .trailing, spacing: 4) {
                         HStack(spacing: 8) {
                             HotkeyRecorderView(
-                                saved: hotkey, height: Tokens.compactFieldHeight, isFilled: true, onSave: save
+                                saved: hotkey, height: Tokens.compactFieldHeight, look: .pill, onSave: save
                             ) { refusal = $0 }
                             .fixedSize()
                             Button("Reset Hotkey", systemImage: "arrow.counterclockwise") {
