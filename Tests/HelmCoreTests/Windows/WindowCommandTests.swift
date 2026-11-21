@@ -8,9 +8,12 @@ struct WindowCommandTests {
     private let aboveLeft = CGRect(x: -408, y: 982, width: 1920, height: 1080)
     private var threeScreens: [CGRect] { [builtIn, aboveLeft, right] }
 
+    /// `expected` covers every command that is not a tile, a display move, Restore, or Toggle Fullscreen. Tiles are
+    /// covered by `everyTileIsTheFractionOfTheScreenItNames`.
     private func expectFrames(_ expected: [WindowCommand: CGRect], window: CGRect, screen: CGRect) {
-        let placed = WindowCommand.allCases.filter { ![.nextDisplay, .previousDisplay, .restore].contains($0) }
-        #expect(Set(expected.keys) == Set(placed))
+        let unplaced: Set<WindowCommand> = [.nextDisplay, .previousDisplay, .restore, .toggleFullscreen]
+        let shaped = WindowCommand.allCases.filter { $0.tile == nil && !unplaced.contains($0) }
+        #expect(Set(shaped).isSubset(of: expected.keys))
         for (command, frame) in expected {
             #expect(command.frame(window: window, screens: [screen]) == frame, "\(command)")
         }
@@ -34,7 +37,16 @@ struct WindowCommandTests {
             .bottomRightQuarter: CGRect(x: 756, y: 0, width: 756, height: 475),
             .maximize: visible,
             .center: CGRect(x: 356, y: 175, width: 800, height: 600),
-            .reasonableSize: CGRect(x: 303, y: 190, width: 907, height: 570)
+            .reasonableSize: CGRect(x: 303, y: 190, width: 907, height: 570),
+            .almostMaximize: CGRect(x: 76, y: 48, width: 1361, height: 855),
+            .maximizeHeight: CGRect(x: 100, y: 0, width: 800, height: 950),
+            .maximizeWidth: CGRect(x: 0, y: 100, width: 1512, height: 600),
+            .makeLarger: CGRect(x: 84, y: 84, width: 832, height: 632),
+            .makeSmaller: CGRect(x: 116, y: 116, width: 768, height: 568),
+            .moveLeft: CGRect(x: 0, y: 100, width: 800, height: 600),
+            .moveRight: CGRect(x: 712, y: 100, width: 800, height: 600),
+            .moveUp: CGRect(x: 100, y: 350, width: 800, height: 600),
+            .moveDown: CGRect(x: 100, y: 0, width: 800, height: 600)
         ], window: CGRect(x: 100, y: 100, width: 800, height: 600), screen: visible)
     }
 
@@ -56,14 +68,57 @@ struct WindowCommandTests {
             .bottomRightQuarter: CGRect(x: 2472, y: 738, width: 960, height: 528),
             .maximize: visible,
             .center: CGRect(x: 2122, y: 1016, width: 700, height: 500),
-            .reasonableSize: CGRect(x: 1960, y: 949, width: 1025, height: 633)
+            .reasonableSize: CGRect(x: 1960, y: 949, width: 1025, height: 633),
+            .almostMaximize: CGRect(x: 1608, y: 791, width: 1728, height: 950),
+            .maximizeHeight: CGRect(x: 1600, y: 738, width: 700, height: 1055),
+            .maximizeWidth: CGRect(x: 1512, y: 800, width: 1920, height: 500),
+            .makeLarger: CGRect(x: 1584, y: 784, width: 732, height: 532),
+            .makeSmaller: CGRect(x: 1616, y: 816, width: 668, height: 468),
+            .moveLeft: CGRect(x: 1512, y: 800, width: 700, height: 500),
+            .moveRight: CGRect(x: 2732, y: 800, width: 700, height: 500),
+            .moveUp: CGRect(x: 1600, y: 1293, width: 700, height: 500),
+            .moveDown: CGRect(x: 1600, y: 738, width: 700, height: 500)
         ], window: CGRect(x: 1600, y: 800, width: 700, height: 500), screen: visible)
     }
 
-    @Test func tileIsTheFractionOfTheScreenTheWindowTakes() {
+    /// The frames each command gave a TextEdit window in a 1600 by 1000 VM whose visible frame is (0, 82, 1600, 888),
+    /// read through Accessibility and flipped to Cocoa. Each started from Reasonable Size,
+    /// (320, 260, 960, 532). Two readings differ by one point: TextEdit lands at 887 for a full 888 height, and a
+    /// center sixth read 533 wide where Helm keeps shared edges and gives it 534.
+    @Test func newCommandsMatchFramesMeasuredLive() {
+        let visible = CGRect(x: 0, y: 82, width: 1600, height: 888)
+        let reasonable = CGRect(x: 320, y: 260, width: 960, height: 532)
+        let measured: [WindowCommand: CGRect] = [
+            .centerHalf: CGRect(x: 400, y: 82, width: 800, height: 888),
+            .topThird: CGRect(x: 0, y: 674, width: 1600, height: 296),
+            .middleThird: CGRect(x: 0, y: 378, width: 1600, height: 296),
+            .centerTwoThirds: CGRect(x: 267, y: 82, width: 1066, height: 888),
+            .topCenterTwoThirds: CGRect(x: 267, y: 378, width: 1066, height: 592),
+            .bottomCenterTwoThirds: CGRect(x: 267, y: 82, width: 1066, height: 592),
+            .secondFourth: CGRect(x: 400, y: 82, width: 400, height: 888),
+            .firstThreeFourths: CGRect(x: 0, y: 82, width: 1200, height: 888),
+            .centerThreeFourths: CGRect(x: 200, y: 82, width: 1200, height: 888),
+            .topFirstFourth: CGRect(x: 0, y: 748, width: 1600, height: 222),
+            .topThreeFourths: CGRect(x: 0, y: 304, width: 1600, height: 666),
+            .topCenterSixth: CGRect(x: 533, y: 526, width: 534, height: 444),
+            .bottomRightSixth: CGRect(x: 1067, y: 82, width: 533, height: 444),
+            .almostMaximize: CGRect(x: 80, y: 127, width: 1440, height: 799),
+            .maximizeHeight: CGRect(x: 320, y: 82, width: 960, height: 888),
+            .maximizeWidth: CGRect(x: 0, y: 260, width: 1600, height: 532),
+            .makeLarger: CGRect(x: 304, y: 244, width: 992, height: 564),
+            .makeSmaller: CGRect(x: 336, y: 276, width: 928, height: 500),
+            .moveLeft: CGRect(x: 0, y: 260, width: 960, height: 532),
+            .moveDown: CGRect(x: 320, y: 82, width: 960, height: 532)
+        ]
+        for (command, frame) in measured {
+            #expect(command.frame(window: reasonable, screens: [visible]) == frame, "\(command)")
+        }
+    }
+
+    @Test func everyTileIsTheFractionOfTheScreenItNames() {
         let visible = CGRect(x: 0, y: 0, width: 1200, height: 600)
         let tiles = WindowCommand.allCases.compactMap { command in command.tile.map { (command, $0) } }
-        #expect(tiles.count == 13)
+        #expect(tiles.count == 41)
         for (command, tile) in tiles {
             let expected = CGRect(
                 x: (tile.minX * 1200).rounded(), y: (tile.minY * 600).rounded(),
@@ -73,6 +128,36 @@ struct WindowCommandTests {
         }
         #expect(WindowCommand.leftHalf.tile == CGRect(x: 0, y: 0, width: 0.5, height: 1))
         #expect(WindowCommand.topRightQuarter.tile == CGRect(x: 0.5, y: 0.5, width: 0.5, height: 0.5))
+    }
+
+    @Test func eachFamilyCoversTheScreenOnceInReadingOrder() throws {
+        let visible = CGRect(x: 0, y: 0, width: 1511, height: 1001)
+        let families: [[WindowCommand]] = [
+            [.topThird, .middleThird, .bottomThird],
+            [.firstFourth, .secondFourth, .thirdFourth, .lastFourth],
+            [.topFirstFourth, .topSecondFourth, .topThirdFourth, .topLastFourth],
+            [.topLeftSixth, .topCenterSixth, .topRightSixth, .bottomLeftSixth, .bottomCenterSixth, .bottomRightSixth]
+        ]
+        for family in families {
+            let frames = try family.map { try #require($0.frame(window: .zero, screens: [visible])) }
+            #expect(frames.map { $0.width * $0.height }.reduce(0, +) == visible.width * visible.height, "\(family)")
+            for (index, frame) in frames.enumerated() {
+                for other in frames[(index + 1)...] { #expect(!frame.intersects(other), "\(family)") }
+            }
+            let readingOrder = frames.sorted { ($0.maxY, -$0.minX) > ($1.maxY, -$1.minX) }
+            #expect(frames == readingOrder, "\(family)")
+        }
+    }
+
+    @Test func moveAndResizeStayInsideTheVisibleFrame() {
+        let visible = CGRect(x: 0, y: 0, width: 1000, height: 800)
+        let large = CGRect(x: -50, y: 10, width: 990, height: 900)
+        #expect(WindowCommand.makeLarger.frame(window: large, screens: [visible]) == visible)
+        let pushed = WindowCommand.moveRight.frame(window: large, screens: [visible])
+        #expect(pushed == CGRect(x: 10, y: 0, width: 990, height: 800))
+        let tiny = CGRect(x: 100, y: 100, width: 60, height: 300)
+        let shrunk = WindowCommand.makeSmaller.frame(window: tiny, screens: [visible])
+        #expect(shrunk == CGRect(x: 100, y: 116, width: 60, height: 268))
     }
 
     @Test func reasonableSizeCapsBothSides() {
@@ -102,7 +187,7 @@ struct WindowCommandTests {
     @Test func negativeOriginRoundsLikeOriginAtZero() throws {
         let shifted = CGRect(x: -1409, y: -1301, width: 1511, height: 1001)
         let atZero = CGRect(x: 0, y: 0, width: 1511, height: 1001)
-        for command in WindowCommand.allCases where command != .restore {
+        for command in WindowCommand.allCases where ![.restore, .toggleFullscreen].contains(command) {
             let window = CGRect(x: 10, y: 10, width: 333, height: 211)
             let moved = try #require(command.frame(window: window.offsetBy(dx: -1409, dy: -1301), screens: [shifted]))
             let reference = try #require(command.frame(window: window, screens: [atZero]))

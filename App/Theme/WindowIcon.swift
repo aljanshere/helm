@@ -50,12 +50,29 @@ enum WindowIcon {
         }
     }
 
+    /// Commands whose glyph is one SF Symbol in the middle of the tile, with its point size.
+    private static let symbols: [WindowCommand: (String, CGFloat)] = [
+        .maximizeHeight: ("arrow.up.and.down", 12),
+        .maximizeWidth: ("arrow.left.and.right", 12),
+        .makeLarger: ("plus", 12),
+        .makeSmaller: ("minus", 12),
+        .moveLeft: ("arrow.left.circle", 13),
+        .moveRight: ("arrow.right.circle", 13),
+        .moveUp: ("arrow.up.circle", 13),
+        .moveDown: ("arrow.down.circle", 13),
+        .toggleFullscreen: ("arrow.up.left.and.arrow.down.right", 11)
+    ]
+
     private static func drawSymbol(of command: WindowCommand, in rect: CGRect) {
         let middle = CGPoint(x: rect.midX, y: rect.midY)
         // A display move's arrow sits in the middle of the display's screen, above the stand.
         let screenMiddle = CGPoint(x: rect.midX, y: 12.5)
+        if let (symbol, size) = symbols[command] {
+            draw(symbol, size: size, at: middle)
+            return
+        }
         switch command {
-        case .maximize: drawDiagonalArrows()
+        case .maximize, .almostMaximize: drawDiagonalArrows()
         // The symbol pads its box below the circle, so it moves up to look centered.
         case .restore: draw("arrow.counterclockwise", size: 13, at: CGPoint(x: middle.x, y: middle.y + 1))
         case .nextDisplay:

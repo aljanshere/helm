@@ -53,6 +53,15 @@ struct AXWindow {
         return moved
     }
 
+    /// Flips the window into or out of full screen. False when the window has no full-screen attribute or refused.
+    func toggleFullScreen() -> Bool {
+        let attribute = "AXFullScreen" as CFString
+        var current: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, attribute, &current) == .success,
+              let isFullScreen = current as? Bool else { return false }
+        return set(attribute, isFullScreen ? kCFBooleanFalse : kCFBooleanTrue, on: element)
+    }
+
     /// True once the window closed or its app quit.
     static func isClosed(_ element: AXUIElement) -> Bool {
         var role: CFTypeRef?

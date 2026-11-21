@@ -25,7 +25,7 @@ Each row lists the plan PR that builds it.
 | System commands | Lock, sleep, restart, shut down, log out, screen saver, empty trash, appearance, mute | H09 |
 | Floating notes | The standalone notes app's window, absorbed as a module | H10 |
 | Calculator | Arithmetic, percentages, functions, unit conversion inline in root search | H11 |
-| Window management | Halves, thirds, quarters, maximize, center, reasonable size, displays, restore | H12 |
+| Window management | Halves, thirds, fourths, quarters, sixths, maximize (also almost, height, width), center, reasonable size, larger and smaller, move to an edge, fullscreen, displays, restore; layouts with a preview | H12, window-layouts |
 | Window switcher | Switch Windows list of open windows | H13 |
 | Menu bar search | Search Menu Items of the frontmost app | H14 |
 | Emoji and symbols | Grid picker that pastes into the previous app | H15 |
@@ -43,7 +43,7 @@ Each row lists the plan PR that builds it.
 - The "screen with active window" and "primary screen" presentation modes. Helm always opens on the screen under the mouse.
 - Search history on ↑ at the list edge, number hints beside the rows, and auto-switching the input source.
 - File results inside root search. Files live in the Search Files command.
-- Clipboard OCR, window layouts, snippet and quicklink import, and a quicklink library.
+- Clipboard OCR, snippet and quicklink import, and a quicklink library.
 
 ## Core data shapes
 
@@ -707,11 +707,37 @@ Commands act on the focused window of the frontmost app (the app that was frontm
 | First Third, Center Third, Last Third | One third of the width |
 | First Two Thirds, Last Two Thirds | Two thirds of the width |
 | Top Left, Top Right, Bottom Left, Bottom Right Quarter | Half by half |
+| Center Half | Half the width, in the middle |
+| Top Third, Middle Third, Bottom Third | One third of the height, full width |
+| Top Two Thirds, Bottom Two Thirds | Two thirds of the height |
+| Center Two Thirds | Two thirds of the width, in the middle (from 1/6 to 5/6) |
+| Top Center Two Thirds, Bottom Center Two Thirds | Two thirds by two thirds, in the middle column, top or bottom |
+| First, Second, Third, Last Fourth | One fourth of the width |
+| First, Center, Last Three Fourths | Three fourths of the width; Center runs from 1/8 to 7/8 |
+| Top First, Top Second, Top Third, Top Last Fourth | One fourth of the height, counted from the top |
+| Top Three Fourths, Bottom Three Fourths | Three fourths of the height |
+| Top Left, Top Center, Top Right, Bottom Left, Bottom Center, Bottom Right Sixth | One third of the width by half the height |
 | Maximize | `V` |
+| Almost Maximize | 90% of each side of `V`, centered |
+| Maximize Height, Maximize Width | The full height (or width) of `V`; the other side and its position stay |
 | Center | Current size, at most `V`, centered in `V` |
 | Reasonable Size | 60% of `V`, at most 1025 by 900, centered |
+| Make Larger, Make Smaller | Each edge moves out (or in) by 16 points around the same center. Larger stays inside `V`; Smaller leaves a side alone once it is 64 points or less |
+| Move Left, Move Right, Move Up, Move Down | Same size, pushed to that edge of `V`; the other axis stays |
 | Next Display, Previous Display | Same relative frame on the next or previous screen |
+| Toggle Fullscreen | Flips the window's `AXFullScreen`; no frame, and Restore does not remember it |
 | Restore | The frame before Helm's first change to this window |
+
+Edges are rounded as offsets from the screen's origin, so tiles in one family share their edges with no gap and no overlap. There is no gap between windows or at the screen edge; the frames measured from the other launcher at its default settings show none either.
+
+The frames of the commands added in the window-layouts work were measured live from the other launcher on a TextEdit window in a 1600 by 1000 VM, and `WindowCommandTests.newCommandsMatchFramesMeasuredLive` holds each one. Two differ by one point: TextEdit stops at 887 for a full 888 height, and a center sixth read 533 wide where Helm keeps shared edges and gives 534.
+
+Window commands Helm does not have yet, each a follow-up because it needs more than a frame:
+
+- Move to Next Space and Move to Previous Space. macOS has no public API to move a window to another Space.
+- Toggle Grid Overlay, an on-screen grid to drag a region. It is its own interactive window.
+- Move Window and Resize Window, which take typed points as arguments.
+- Minimize on This Display, and the window gap and screen gap settings.
 
 Each command hides the panel, then sets position and size through `AXUIElement`. Helm turns off the app's `AXEnhancedUserInterface` around the change and restores it, because that attribute makes some apps animate and land on the wrong frame. `Restore` frames live in memory and are lost when Helm quits. The frame math is a pure function in `HelmCore`.
 
@@ -725,6 +751,43 @@ H12 ships these choices, each [U], not measured live:
 - When the window refuses the move, as a full-screen window does, the command shows the HUD "Could Not Move Window" and Restore keeps its earlier frame. Restore forgets the frame of a window that closed.
 - The permission screen reads "Helm Needs Accessibility Access", and ↵ runs **Open System Settings**. On macOS 27 the button opens Privacy & Security at the "Device Control and Data Access" list.
 - Settings has a Permissions tab with Accessibility's status, read again each time Helm becomes active rather than polled.
+- The tiles of the added commands draw their region like the others. Almost Maximize shares Maximize's diagonal arrows, as the other launcher does. Maximize Height and Width draw a vertical or horizontal two-headed arrow, the moves an arrow in a ring, Make Larger and Smaller a plus and a minus, and Toggle Fullscreen two corner arrows.
+
+### Window layouts (planned)
+
+A layout places several apps at once. Its data shape is a name and an ordered list of entries, and each entry is an app and a region:
+
+```swift
+public struct WindowLayout: Codable, Hashable, Sendable {
+    public struct Entry: Codable, Hashable, Sendable {
+        public let bundleID: String
+        public let region: WindowCommand   // a tiling command: its `tile` is the region
+    }
+    public let id: UUID
+    public var name: String
+    public var entries: [Entry]
+}
+```
+
+A region reuses `WindowCommand.tile`, so a layout entry lands on exactly the frame the matching command gives. A region that is not a tile cannot be stored: the editor offers only tiling commands and Maximize.
+
+What the other launcher does, from its manual and changelog (its layout feature needs its paid plan, so it was not run live):
+
+- **Create Layout** arranges up to eight app windows per display, each with its own size, offset, and position, in an editor whose Windows panel lists the entries. **Save Current Layout** fills a draft from the windows on screen.
+- An entry can also carry what the app opens: a quicklink, a file or folder, a URL, or command-line arguments.
+- **Other Windows**: None, Minimize Others, or Close Others.
+- Layouts span several displays (each entry names its display) and get a hotkey like any command. Applying moves the windows to the current Space.
+- In root search, it lists Create Layout and Save Current Layout with the subtitle "Window Management", and each saved layout as a command of its own (inferred from the manual's hotkey advice).
+
+Helm's plan, in its own PR after the commands:
+
+1. **Root search.** **Create Window Layout** opens the editor. Each saved layout is a root item with its name, the subtitle "Window Layout", the blue window tile, and its own hotkey and alias through Configure Command.
+2. **Editor.** A form with the name, then one row per entry: an app picker (running apps first, then installed apps) and a region picker over the tiling commands, each shown with its tile glyph. At most eight entries.
+3. **Preview.** While the editor is open, a borderless click-through overlay covers the visible frame of the screen under the pointer, below the editor. It draws each entry's region as a rounded rectangle, 8 points inset, in the system accent color at 25% with a 2 point border, with the app's icon and name in the middle. The entry whose row has focus draws at 45%. It redraws on every change without animation and orders out when the editor closes, saves, or loses focus, so no window stays behind.
+4. **Apply.** On the screen under the pointer. Helm first launches every app that is not running, without activating it, and waits up to 5 seconds for each to report a window. Then it places the entries in list order, each through the same `AXWindow.setFrame` path as a command, and raises them in reverse order so the first entry ends frontmost. An app with no window in time is skipped, and the HUD names it. The HUD reads "Layout Applied" otherwise.
+5. **Storage.** Layouts live in a `window_layouts` table in the data folder, one JSON row per layout.
+
+Left out of the first layout PR: per-display entries, what each app opens, Other Windows, and Save Current Layout. Each can follow once the base is in use.
 
 ### Window switcher
 
