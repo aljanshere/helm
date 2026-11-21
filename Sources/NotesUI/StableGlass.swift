@@ -14,10 +14,10 @@ public final class StableGlass: NSGlassEffectView {
 
 /// The rounded behind-window surface under Helm's panels, with `content` filling it: the `.popover` material under a
 /// tint that darkens it in dark mode and lightens it in light mode (see docs/spec.md, Material). A `popover` surface
-/// floats over another Helm window: a lighter tint and a 1-point edge. Every surface carries a rounded mask the
-/// window's shadow follows.
+/// floats over another Helm window: a lighter tint and a 1-point edge. `lightTint` replaces the light-mode tint.
+/// Every surface carries a rounded mask the window's shadow follows.
 public final class PanelSurface: NSVisualEffectView {
-    public init(cornerRadius: CGFloat, content: NSView, popover: Bool = false) {
+    public init(cornerRadius: CGFloat, content: NSView, popover: Bool = false, lightTint: NSColor? = nil) {
         super.init(frame: .zero)
         material = .popover
         blendingMode = .behindWindow
@@ -28,7 +28,7 @@ public final class PanelSurface: NSVisualEffectView {
         layer?.masksToBounds = true
         // The layer's rounding does not reach the window server, which shapes a borderless window's shadow from this.
         maskImage = Self.mask(cornerRadius: cornerRadius)
-        for view in [PanelTint(cornerRadius: cornerRadius, popover: popover), content] {
+        for view in [PanelTint(cornerRadius: cornerRadius, popover: popover, lightTint: lightTint), content] {
             view.frame = bounds
             view.autoresizingMask = [.width, .height]
             addSubview(view)
@@ -55,9 +55,11 @@ public final class PanelSurface: NSVisualEffectView {
 
 private final class PanelTint: NSView {
     private let popover: Bool
+    private let lightTint: NSColor?
 
-    init(cornerRadius: CGFloat, popover: Bool) {
+    init(cornerRadius: CGFloat, popover: Bool, lightTint: NSColor?) {
         self.popover = popover
+        self.lightTint = lightTint
         super.init(frame: .zero)
         wantsLayer = true
         layer?.cornerRadius = cornerRadius
@@ -74,11 +76,12 @@ private final class PanelTint: NSView {
 
     override func updateLayer() {
         let isDark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        let tint = switch (isDark, popover) {
-        case (true, false): NSColor.black.withAlphaComponent(0.4)
-        case (false, false): NSColor.white.withAlphaComponent(0.4)
-        case (true, true): NSColor.white.withAlphaComponent(0.06)
-        case (false, true): NSColor.white.withAlphaComponent(0.85)
+        let tint = switch (isDark, popover, lightTint) {
+        case (true, false, _): NSColor.black.withAlphaComponent(0.4)
+        case (true, true, _): NSColor.white.withAlphaComponent(0.06)
+        case let (false, _, light?): light
+        case (false, false, nil): NSColor.white.withAlphaComponent(0.4)
+        case (false, true, nil): NSColor.white.withAlphaComponent(0.85)
         }
         layer?.backgroundColor = tint.cgColor
         layer?.borderColor = (isDark ? NSColor.white.withAlphaComponent(0.14)
