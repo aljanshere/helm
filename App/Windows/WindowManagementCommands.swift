@@ -2,38 +2,35 @@ import AppKit
 import HelmCore
 
 enum WindowManagementCommands {
-    private static let entries: [WindowCommand: (title: String, symbol: String)] = [
-        .leftHalf: ("Left Half", "rectangle.lefthalf.filled"),
-        .rightHalf: ("Right Half", "rectangle.righthalf.filled"),
-        .topHalf: ("Top Half", "rectangle.tophalf.filled"),
-        .bottomHalf: ("Bottom Half", "rectangle.bottomhalf.filled"),
-        .firstThird: ("First Third", "rectangle.leadingthird.inset.filled"),
-        .centerThird: ("Center Third", "rectangle.split.3x1"),
-        .lastThird: ("Last Third", "rectangle.trailingthird.inset.filled"),
-        .firstTwoThirds: ("First Two Thirds", "rectangle.leadinghalf.inset.filled"),
-        .lastTwoThirds: ("Last Two Thirds", "rectangle.trailinghalf.inset.filled"),
-        .topLeftQuarter: ("Top Left Quarter", "rectangle.inset.topleft.filled"),
-        .topRightQuarter: ("Top Right Quarter", "rectangle.inset.topright.filled"),
-        .bottomLeftQuarter: ("Bottom Left Quarter", "rectangle.inset.bottomleft.filled"),
-        .bottomRightQuarter: ("Bottom Right Quarter", "rectangle.inset.bottomright.filled"),
-        .maximize: ("Maximize", "rectangle.inset.filled"),
-        .center: ("Center", "rectangle.center.inset.filled"),
-        .reasonableSize: ("Reasonable Size", "rectangle.arrowtriangle.2.inward"),
-        .nextDisplay: ("Next Display", "rectangle.righthalf.inset.filled.arrow.right"),
-        .previousDisplay: ("Previous Display", "rectangle.lefthalf.inset.filled.arrow.left"),
-        .restore: ("Restore", "arrow.uturn.backward")
+    private static let titles: [WindowCommand: String] = [
+        .leftHalf: "Left Half",
+        .rightHalf: "Right Half",
+        .topHalf: "Top Half",
+        .bottomHalf: "Bottom Half",
+        .firstThird: "First Third",
+        .centerThird: "Center Third",
+        .lastThird: "Last Third",
+        .firstTwoThirds: "First Two Thirds",
+        .lastTwoThirds: "Last Two Thirds",
+        .topLeftQuarter: "Top Left Quarter",
+        .topRightQuarter: "Top Right Quarter",
+        .bottomLeftQuarter: "Bottom Left Quarter",
+        .bottomRightQuarter: "Bottom Right Quarter",
+        .maximize: "Maximize",
+        .center: "Center",
+        .reasonableSize: "Reasonable Size",
+        .nextDisplay: "Next Display",
+        .previousDisplay: "Previous Display",
+        .restore: "Restore"
     ]
 
-    private static let commands = Dictionary(uniqueKeysWithValues: entries.map { command, entry in
-        (CommandID("helm.window." + entry.title.lowercased().replacingOccurrences(of: " ", with: "-")), command)
+    private static let commands = Dictionary(uniqueKeysWithValues: titles.map { command, title in
+        (CommandID("helm.window." + title.lowercased().replacingOccurrences(of: " ", with: "-")), command)
     })
 
     static let table = commands.compactMap { id, command in
-        entries[command].map { entry in
-            Command(
-                id: id, title: entry.title, subtitle: "Window Management",
-                icon: .tile(symbol: entry.symbol, group: .windows)
-            )
+        titles[command].map { title in
+            Command(id: id, title: title, subtitle: "Window Management", icon: .window(command))
         }
     }
 

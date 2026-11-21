@@ -175,6 +175,9 @@ final class ResultRowView: ListRowView {
         case .tile(let symbol, let group):
             iconURL = nil
             icon.image = TileIcon.image(symbol: symbol, group: group)
+        case .window(let command):
+            iconURL = nil
+            icon.image = WindowIcon.image(command)
         }
     }
 
