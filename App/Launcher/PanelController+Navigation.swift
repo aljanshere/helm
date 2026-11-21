@@ -233,4 +233,20 @@ extension PanelController {
             ?? selectedActions.first?.title
         footer.primaryKeys = ShortcutTable.keys(for: .primaryAction)
     }
+
+    /// An inline editor gets every key first, and its recorder refuses the reserved combos itself.
+    func handleActionPanelKeys(_ keys: KeyCombo) -> Bool {
+        guard !actionList.isEditing else { return false }
+        switch ShortcutTable.shortcut(for: keys) {
+        case .toggleActionPanel, .toggleAboutMenu:
+            closeActionPanel()
+            return true
+        case .closeWindow:
+            send(.close(.default, at: Date()))
+            return true
+        default: break
+        }
+        return runAbout(keys) || runOnGrid(keys) || runOnQuickAI(keys) || runOnDock(keys)
+            || run(keys, on: actionPanelItem)
+    }
 }

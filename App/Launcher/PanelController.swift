@@ -49,7 +49,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     /// ↑ or ↓ showed root search's list in the compact panel, until the query changes or the panel shows again.
     var listRevealed = false
     private var popToRootTimer: Timer?
-    private var actionPanelItem: RootItem?
+    private(set) var actionPanelItem: RootItem?
     private(set) var pasteTarget: PasteService.Target? { didSet { updateFooter() } }
     let clipboard: ClipboardRepository?
 
@@ -315,22 +315,6 @@ extension PanelController {
         default: return run(ShortcutTable.keys(for: shortcut), on: activeList?.selectedItem)
         }
         return true
-    }
-
-    /// An inline editor gets every key first, and its recorder refuses the reserved combos itself.
-    private func handleActionPanelKeys(_ keys: KeyCombo) -> Bool {
-        guard !actionList.isEditing else { return false }
-        switch ShortcutTable.shortcut(for: keys) {
-        case .toggleActionPanel, .toggleAboutMenu:
-            closeActionPanel()
-            return true
-        case .closeWindow:
-            send(.close(.default, at: Date()))
-            return true
-        default: break
-        }
-        return runAbout(keys) || runOnGrid(keys) || runOnQuickAI(keys) || runOnDock(keys)
-            || run(keys, on: actionPanelItem)
     }
 
     /// ⌘K keeps the item it opened on, because an app rescan while it shows resets the launcher's selection.
