@@ -20,7 +20,9 @@ func axFrame(_ element: AXUIElement) -> [String: Double]? {
     guard let position = axValue(element, kAXPositionAttribute), let size = axValue(element, kAXSizeAttribute),
           CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID(),
           AXValueGetValue(unsafeBitCast(position, to: AXValue.self), .cgPoint, &origin),
-          AXValueGetValue(unsafeBitCast(size, to: AXValue.self), .cgSize, &extent) else { return nil }
+          AXValueGetValue(unsafeBitCast(size, to: AXValue.self), .cgSize, &extent),
+          // A SwiftUI lazy stack reports rows it has not laid out at an infinite position, which JSON cannot hold.
+          [origin.x, origin.y, extent.width, extent.height].allSatisfy(\.isFinite) else { return nil }
     return frame(CGRect(origin: origin, size: extent))
 }
 
