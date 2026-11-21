@@ -35,8 +35,10 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
     }
 
     static let retryDelay = Duration.seconds(1)
-    /// The chat keeps this width while the side panes show; opening Chat Settings widens the window for it.
-    static let chatMinWidth: CGFloat = 440
+    /// The chat keeps this width beside the side panes: a pane that opens hides the other one rather than widen the
+    /// window. The narrowest window still fits the chat beside Chat Settings.
+    static let chatMinWidth: CGFloat = 340
+    static let chatSettingsWidth: CGFloat = 300
     /// The sidebar's width as the window opens, as the target's 280.
     static let sidebarWidth: CGFloat = 280
 
@@ -54,7 +56,7 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
     /// last takes it, and a streaming reply follows it there.
     private(set) var chatPane: ChatPaneController
     let chatSettings = ChatSettingsPane()
-    let split = NSSplitViewController()
+    let split = ChatSplitViewController()
     let actionPanel = ActionPanelWindow()
     let actionList = ActionPanelViewController()
     var actionPanelClickMonitor: Any?
@@ -274,6 +276,15 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
         window?.contentViewController = nil
         onClose()
         log.notice("ai_chat.closed")
+    }
+}
+
+/// Hands the sidebar button to the window controller, which keeps the window's frame as the sidebar shows.
+final class ChatSplitViewController: NSSplitViewController {
+    var onToggleSidebar: () -> Void = {}
+
+    override func toggleSidebar(_ sender: Any?) {
+        onToggleSidebar()
     }
 }
 

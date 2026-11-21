@@ -113,19 +113,55 @@ func axNodes(of pid: Int) -> [[String: Any]] {
     return nodes
 }
 
+/// The first Helm element whose identifier, title, or description is `name`.
+func axElement(named name: String, in pid: Int) -> AXUIElement? {
+    func find(_ element: AXUIElement, depth: Int) -> AXUIElement? {
+        let names = ["AXIdentifier", kAXTitleAttribute, kAXDescriptionAttribute].compactMap { axText(element, $0) }
+        if names.contains(name) { return element }
+        guard depth < 16 else { return nil }
+        return (axValue(element, kAXChildrenAttribute) as? [AXUIElement] ?? []).lazy
+            .compactMap { find($0, depth: depth + 1) }.first
+    }
+    return axRoots(of: pid).lazy.compactMap { find($0, depth: 0) }.first
+}
+
+/// Posts the key, then reads the element's frame every 5 ms, so an animation shows as the frames it draws. Only
+/// changes are kept, each with its time since the key.
+func frames(_ options: Options) {
+    guard options.words.count == 2 else { fail("usage: helmctl frames <ax id> --key <combo> [--seconds <n>]") }
+    guard let pid = helmPID(options) else { fail("\(options.bundleID) is not running") }
+    guard let element = axElement(named: options.words[1], in: pid) else {
+        fail("no Helm element named \(options.words[1])")
+    }
+    AXUIElementSetMessagingTimeout(element, 0.5)
+    let first = axFrame(element)
+    if let keys = options.keys {
+        requireKeyTarget(options, helm: pid)
+        post(combo(keys))
+    }
+    let start = DispatchTime.now().uptimeNanoseconds
+    var samples: [[String: Any]] = []
+    var last = first
+    var reads = 0
+    while elapsedMS(since: start) < min(options.seconds, 3) * 1000 {
+        let current = axFrame(element)
+        reads += 1
+        if let current, current != last {
+            samples.append(["ms": (elapsedMS(since: start) * 10).rounded() / 10, "frame": current])
+            last = current
+        }
+        usleep(5000)
+    }
+    emit(["id": options.words[1], "key": options.keys ?? NSNull(), "start": first ?? NSNull(), "reads": reads,
+          "changes": samples])
+}
+
 /// A press that opens a menu returns only when the menu closes, so a timeout after the press is reported, not
 /// treated as a failure.
 func press(_ options: Options) {
     guard options.words.count == 2 else { fail("usage: helmctl press <ax id or title>") }
     guard let pid = helmPID(options) else { fail("\(options.bundleID) is not running") }
-    func find(_ element: AXUIElement, depth: Int) -> AXUIElement? {
-        let names = ["AXIdentifier", kAXTitleAttribute, kAXDescriptionAttribute].compactMap { axText(element, $0) }
-        if names.contains(options.words[1]) { return element }
-        guard depth < 16 else { return nil }
-        return (axValue(element, kAXChildrenAttribute) as? [AXUIElement] ?? []).lazy
-            .compactMap { find($0, depth: depth + 1) }.first
-    }
-    guard let target = axRoots(of: pid).lazy.compactMap({ find($0, depth: 0) }).first else {
+    guard let target = axElement(named: options.words[1], in: pid) else {
         fail("no Helm element named \(options.words[1])")
     }
     AXUIElementSetMessagingTimeout(target, 1)

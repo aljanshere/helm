@@ -26,8 +26,9 @@ extension AIChatWindowController: NSToolbarDelegate {
         let chatItem = NSSplitViewItem(viewController: windowPane)
         chatItem.minimumThickness = Self.chatMinWidth
         let inspector = NSSplitViewItem(inspectorWithViewController: chatSettings)
-        inspector.minimumThickness = 280
-        inspector.maximumThickness = 340
+        inspector.minimumThickness = Self.chatSettingsWidth
+        inspector.maximumThickness = Self.chatSettingsWidth
+        split.onToggleSidebar = { [unowned self] in setPane(sidebarItem, shown: sidebarItem.isCollapsed) }
         let layout = settings.value(.aiChatLayout)
         sidebarItem.isCollapsed = !layout.showsSidebar
         inspector.isCollapsed = !layout.showsChatSettings

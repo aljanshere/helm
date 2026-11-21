@@ -379,13 +379,13 @@ enum Helmctl {
         let commands: [String: (Options) -> Void] = [
             "launch": launch, "quit": { emit(quit($0.bundleID)) }, "teardown": teardown, "snap": snap,
             "hotkey": hotkey, "key": key, "type": type, "click": click, "warp": warp, "activate": activate,
-            "ax": ax, "shot": shot, "pb": pasteboard, "watch": watch, "perf idle": perfIdle, "caret": caret,
+            "ax": ax, "shot": shot, "pb": pasteboard, "watch": watch, "frames": frames, "perf idle": perfIdle,
             "perf hotkey": perfHotkey, "perf keystroke": perfKeystroke, "perf cmdk": perfCmdK, "open-docs": openDocs,
             "perf settings": perfSettings, "appearance": appearance, "press": press, "seed prefs": seedPreferences,
             "seed quicklinks": seedQuicklinks, "perf push": perfPush, "perf argfocus": perfArgFocus, "drag": drag,
             "swatch": swatch, "perf sampler": perfSampler, "windows": windows, "perf window": perfWindow,
             "hid mapping": hidMapping, "capslock": capsLock, "tap listen": tapListen, "perf ai": perfAI,
-            "seed clipboard": seedClipboard, "move": move, "scroll": scroll, "dclick": click
+            "seed clipboard": seedClipboard, "move": move, "scroll": scroll, "dclick": click, "caret": caret
         ]
         let argv = UnsafeBufferPointer(start: CommandLine.unsafeArgv, count: Int(CommandLine.argc)).dropFirst()
         guard let arguments = utf8Arguments(argv) else { fail("an argument is not valid UTF-8 text") }

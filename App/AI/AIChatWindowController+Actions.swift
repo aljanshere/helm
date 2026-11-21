@@ -238,32 +238,40 @@ extension AIChatWindowController {
     /// Showing the pane focuses its first field, and hiding it focuses the input bar.
     @objc func toggleChatSettings(_ sender: Any?) {
         guard let item = split.splitViewItems.last else { return }
-        guard item.isCollapsed else {
-            item.animator().isCollapsed = true
-            window?.makeFirstResponder(input)
-            log.notice("ai.settings.shown=false")
-            return
-        }
-        showChatSettings()
-        window?.makeFirstResponder(chatSettings.firstField)
-        log.notice("ai.settings.shown=true")
+        let shown = item.isCollapsed
+        setPane(item, shown: shown)
+        window?.makeFirstResponder(shown ? chatSettings.firstField : input)
+        log.notice("ai.settings.shown=\(shown)")
     }
 
-    /// The window grows, within its screen, so the chat keeps `chatMinWidth` beside the pane.
-    private func showChatSettings() {
-        guard let window, let item = split.splitViewItems.last, item.isCollapsed else { return }
-        let others = split.splitViewItems.dropLast().filter { !$0.isCollapsed && $0.viewController !== windowPane }
-        let needed = others.reduce(Self.chatMinWidth + item.minimumThickness) {
-            $0 + $1.viewController.view.frame.width
+    /// Shows or hides a side pane inside the window's frame, which never changes. A pane that opens hides the other
+    /// side pane when the chat would be narrower than `chatMinWidth` beside both.
+    func setPane(_ item: NSSplitViewItem, shown: Bool, animated: Bool = true) {
+        guard item.isCollapsed == shown, let window else { return }
+        let others = split.splitViewItems.filter { $0 !== item && $0.viewController !== windowPane && !$0.isCollapsed }
+        let width = { (pane: NSSplitViewItem) in max(pane.minimumThickness, pane.viewController.view.frame.width) }
+        let room = window.contentLayoutRect.width - width(item) - others.map(width).reduce(0, +)
+        guard shown, room < Self.chatMinWidth else {
+            (animated ? item.animator() : item).isCollapsed = !shown
+            return
         }
-        let missing = needed - window.contentLayoutRect.width
-        if missing > 0, let screen = window.screen?.visibleFrame {
-            var frame = window.frame
-            frame.size.width = min(frame.width + missing, screen.width)
-            frame.origin.x = max(screen.minX, min(frame.minX, screen.maxX - frame.width))
-            window.setFrame(frame, display: true)
+        guard animated else {
+            for pane in others { pane.isCollapsed = true }
+            item.isCollapsed = false
+            return
         }
-        item.isCollapsed = false
+        // One pane closing while the other opens in the same animation widens the window by their difference
+        // (measured in the verify VM), so the other pane slides out first.
+        let index = split.splitViewItems.firstIndex { $0 === item }
+        NSAnimationContext.runAnimationGroup { _ in
+            for pane in others { pane.animator().isCollapsed = true }
+        } completionHandler: { [weak self] in
+            // AppKit runs the completion on the main thread.
+            MainActor.assumeIsolated {
+                guard let self, let index else { return }
+                self.split.splitViewItems[index].animator().isCollapsed = false
+            }
+        }
     }
 
     func saveLayout() {
@@ -279,7 +287,8 @@ extension AIChatWindowController {
     }
 
     func showModelPicker() {
-        showChatSettings()
+        // At once, so the popover's arrow lands on the Model button where it ends up.
+        if let item = split.splitViewItems.last { setPane(item, shown: true, animated: false) }
         let picker = ModelPickerController(providers: providers, current: currentChoice) { [unowned self] choice in
             pick(choice)
         }
