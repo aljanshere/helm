@@ -43,6 +43,17 @@ extension AIChatWindowController: NSToolbarDelegate {
             surface.autoresizingMask = [.width, .height]
             pane.view.addSubview(surface, positioned: .below, relativeTo: nil)
         }
+        // The title bar takes its style and the toolbar before the content: set after it, they rework the content's
+        // title bar area and add about 3 ms to each open in helm-vm.
+        window?.toolbarStyle = .unified
+        // The chat draws the title over the model as Quick AI's header does; the window keeps its title for the
+        // Window menu and Accessibility.
+        window?.titleVisibility = .hidden
+        let toolbar = NSToolbar(identifier: "helm.ai")
+        toolbar.delegate = self
+        toolbar.displayMode = .iconOnly
+        toolbar.allowsUserCustomization = false
+        window?.toolbar = toolbar
         window?.contentViewController = split
         layoutObservers = [sidebarItem, inspector].map { item in
             item.observe(\.isCollapsed) { [unowned self] _, _ in
@@ -51,16 +62,6 @@ extension AIChatWindowController: NSToolbarDelegate {
             }
         }
         (window as? AIChatWindow)?.focusOrder = sidebar.keyViews + [windowPane.input] + chatSettings.keyViews
-
-        let toolbar = NSToolbar(identifier: "helm.ai")
-        toolbar.delegate = self
-        toolbar.displayMode = .iconOnly
-        toolbar.allowsUserCustomization = false
-        window?.toolbar = toolbar
-        window?.toolbarStyle = .unified
-        // The chat draws the title over the model as Quick AI's header does; the window keeps its title for the
-        // Window menu and Accessibility.
-        window?.titleVisibility = .hidden
         addTitles()
     }
 
