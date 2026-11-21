@@ -90,24 +90,19 @@ public enum WindowCommand: CaseIterable, Sendable {
         }
     }
 
-    /// Where a window that kept a larger size than `given` goes, keeping its size. Along each axis where it is
-    /// larger, it takes the same place in the room its screen leaves as `given` takes, so a window in a middle tile
-    /// stays centered on it and one in an edge tile stays on that edge. Its top stays put when `given` spans the
-    /// screen's height. An axis where it fits keeps where it landed.
+    /// Where a window that kept another size than `given` goes, keeping its size. Along each axis it takes the same
+    /// place in the room its screen leaves as `given` takes, so a window in a middle tile stays centered on it and
+    /// one in an edge tile stays on that edge, whether it is larger or smaller than the tile. It starts at `given`'s
+    /// left or top edge when `given` spans that axis of the screen.
     public static func placed(_ landed: CGRect, given: CGRect, screens: [CGRect]) -> CGRect {
         guard let visible = screen(of: given, in: screens) else { return landed }
-        var placed = landed
         let roomX = visible.width - given.width
-        if landed.width > given.width, roomX > 0 {
-            let share = (given.minX - visible.minX) / roomX
-            placed.origin.x = (given.minX - (landed.width - given.width) * share).rounded()
-        }
+        let shareX = roomX > 0 ? (given.minX - visible.minX) / roomX : 0
         let roomY = visible.height - given.height
-        if landed.height > given.height {
-            let share = roomY > 0 ? (visible.maxY - given.maxY) / roomY : 0
-            placed.origin.y = (given.maxY + (landed.height - given.height) * share).rounded() - landed.height
-        }
-        return placed
+        let shareY = roomY > 0 ? (visible.maxY - given.maxY) / roomY : 0
+        let left = (given.minX - (landed.width - given.width) * shareX).rounded()
+        let top = (given.maxY + (landed.height - given.height) * shareY).rounded()
+        return CGRect(origin: CGPoint(x: left, y: top - landed.height), size: landed.size)
     }
 
     /// The edge each move command pushes the window to, as a unit direction, y up.
