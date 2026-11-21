@@ -6,7 +6,9 @@ Personal macOS launcher. Spec: `docs/spec.md`. Plan: `docs/plan.md`.
 
 `scripts/check.sh` is the check command. It runs `scripts/lint.sh` (`swiftlint --strict`), `scripts/test.sh`
 (`swift test`), and `scripts/build.sh` (XcodeGen, then a Release build signed with `Helm Dev`), and prints
-`lint ok`, `test ok`, and `build ok`. Helm has no CI, so run it at the exact head before every PR-facing push.
+`lint ok`, `test ok`, and `build ok`. GitHub Actions runs the same three steps on every push to main and every PR.
+It runs on a self-hosted runner on Aljan's M1 (`.github/workflows/check.yml`). The runner holds no key, so it
+signs ad hoc. That check is the merge gate. If you need the result before a push, run `scripts/check.sh` locally.
 
 ## Layout
 

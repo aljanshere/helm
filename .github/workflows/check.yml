@@ -1,0 +1,23 @@
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: [self-hosted, macOS, ARM64, m1]
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/lint.sh
+      - run: scripts/test.sh
+      # The runner holds no signing key, so CI signs ad hoc; test builds for the VMs are still made on my Mac.
+      - run: scripts/build.sh CODE_SIGN_IDENTITY=-
