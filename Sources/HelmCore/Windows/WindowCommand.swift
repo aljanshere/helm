@@ -3,16 +3,31 @@ import CoreGraphics
 /// A move or resize of the frontmost window. Frames are in Cocoa screen coordinates (origin at the bottom left
 /// of the primary screen, y up), and each screen is given as its `visibleFrame`.
 public enum WindowCommand: CaseIterable, Sendable {
-    case leftHalf, rightHalf, topHalf, bottomHalf
+    case leftHalf, rightHalf, topHalf, bottomHalf, centerHalf
     case firstThird, centerThird, lastThird, firstTwoThirds, lastTwoThirds
+    case topThird, middleThird, bottomThird, topTwoThirds, bottomTwoThirds
+    case centerTwoThirds, topCenterTwoThirds, bottomCenterTwoThirds
+    case firstFourth, secondFourth, thirdFourth, lastFourth
+    case firstThreeFourths, centerThreeFourths, lastThreeFourths
+    case topFirstFourth, topSecondFourth, topThirdFourth, topLastFourth, topThreeFourths, bottomThreeFourths
     case topLeftQuarter, topRightQuarter, bottomLeftQuarter, bottomRightQuarter
-    case maximize, center, reasonableSize
+    case topLeftSixth, topCenterSixth, topRightSixth, bottomLeftSixth, bottomCenterSixth, bottomRightSixth
+    case maximize, almostMaximize, maximizeHeight, maximizeWidth, center, reasonableSize
+    case makeLarger, makeSmaller
+    case moveLeft, moveRight, moveUp, moveDown
     case nextDisplay, previousDisplay
+    case toggleFullscreen
     case restore
 
     private static let reasonableSizeCap = CGSize(width: 1025, height: 900)
+    /// Almost Maximize fills this fraction of each side of the visible frame, centered.
+    private static let almostMaximizeScale = 0.9
+    /// Make Larger and Make Smaller move each edge by this many points. Make Smaller stops at a quarter of each side
+    /// of the visible frame.
+    private static let resizeStep: CGFloat = 16
 
     private static let third = 1.0 / 3
+    private static let sixth = 1.0 / 6
 
     /// Each tiling command's frame in fractions of the visible frame, y up.
     private static let tiles: [Self: CGRect] = [
@@ -20,26 +35,117 @@ public enum WindowCommand: CaseIterable, Sendable {
         .rightHalf: CGRect(x: 0.5, y: 0, width: 0.5, height: 1),
         .topHalf: CGRect(x: 0, y: 0.5, width: 1, height: 0.5),
         .bottomHalf: CGRect(x: 0, y: 0, width: 1, height: 0.5),
+        .centerHalf: CGRect(x: 0.25, y: 0, width: 0.5, height: 1),
         .firstThird: CGRect(x: 0, y: 0, width: third, height: 1),
         .centerThird: CGRect(x: third, y: 0, width: third, height: 1),
         .lastThird: CGRect(x: 2 * third, y: 0, width: third, height: 1),
         .firstTwoThirds: CGRect(x: 0, y: 0, width: 2 * third, height: 1),
         .lastTwoThirds: CGRect(x: third, y: 0, width: 2 * third, height: 1),
+        .topThird: CGRect(x: 0, y: 2 * third, width: 1, height: third),
+        .middleThird: CGRect(x: 0, y: third, width: 1, height: third),
+        .bottomThird: CGRect(x: 0, y: 0, width: 1, height: third),
+        .topTwoThirds: CGRect(x: 0, y: third, width: 1, height: 2 * third),
+        .bottomTwoThirds: CGRect(x: 0, y: 0, width: 1, height: 2 * third),
+        .centerTwoThirds: CGRect(x: sixth, y: 0, width: 2 * third, height: 1),
+        .topCenterTwoThirds: CGRect(x: sixth, y: third, width: 2 * third, height: 2 * third),
+        .bottomCenterTwoThirds: CGRect(x: sixth, y: 0, width: 2 * third, height: 2 * third),
+        .firstFourth: CGRect(x: 0, y: 0, width: 0.25, height: 1),
+        .secondFourth: CGRect(x: 0.25, y: 0, width: 0.25, height: 1),
+        .thirdFourth: CGRect(x: 0.5, y: 0, width: 0.25, height: 1),
+        .lastFourth: CGRect(x: 0.75, y: 0, width: 0.25, height: 1),
+        .firstThreeFourths: CGRect(x: 0, y: 0, width: 0.75, height: 1),
+        .centerThreeFourths: CGRect(x: 0.125, y: 0, width: 0.75, height: 1),
+        .lastThreeFourths: CGRect(x: 0.25, y: 0, width: 0.75, height: 1),
+        .topFirstFourth: CGRect(x: 0, y: 0.75, width: 1, height: 0.25),
+        .topSecondFourth: CGRect(x: 0, y: 0.5, width: 1, height: 0.25),
+        .topThirdFourth: CGRect(x: 0, y: 0.25, width: 1, height: 0.25),
+        .topLastFourth: CGRect(x: 0, y: 0, width: 1, height: 0.25),
+        .topThreeFourths: CGRect(x: 0, y: 0.25, width: 1, height: 0.75),
+        .bottomThreeFourths: CGRect(x: 0, y: 0, width: 1, height: 0.75),
         .topLeftQuarter: CGRect(x: 0, y: 0.5, width: 0.5, height: 0.5),
         .topRightQuarter: CGRect(x: 0.5, y: 0.5, width: 0.5, height: 0.5),
         .bottomLeftQuarter: CGRect(x: 0, y: 0, width: 0.5, height: 0.5),
-        .bottomRightQuarter: CGRect(x: 0.5, y: 0, width: 0.5, height: 0.5)
+        .bottomRightQuarter: CGRect(x: 0.5, y: 0, width: 0.5, height: 0.5),
+        .topLeftSixth: CGRect(x: 0, y: 0.5, width: third, height: 0.5),
+        .topCenterSixth: CGRect(x: third, y: 0.5, width: third, height: 0.5),
+        .topRightSixth: CGRect(x: 2 * third, y: 0.5, width: third, height: 0.5),
+        .bottomLeftSixth: CGRect(x: 0, y: 0, width: third, height: 0.5),
+        .bottomCenterSixth: CGRect(x: third, y: 0, width: third, height: 0.5),
+        .bottomRightSixth: CGRect(x: 2 * third, y: 0, width: third, height: 0.5)
     ]
 
     /// The part of the visible frame a tiling command fills, in fractions of it, y up. Nil for the other commands.
     public var tile: CGRect? { Self.tiles[self] }
 
-    /// The frame `window` should take. Nil for `.restore`, whose frame the app remembers, and when `screens` is empty.
+    /// The frame `window` should take. Nil for `.restore`, whose frame the app remembers, for `.toggleFullscreen`,
+    /// which the app toggles instead, and when `screens` is empty.
     public func frame(window: CGRect, screens: [CGRect]) -> CGRect? {
         guard let visible = Self.screen(of: window, in: screens) else { return nil }
         if let tile = Self.tiles[self] { return Self.place(tile, in: visible) }
+        if let edge = Self.pushes[self] { return Self.push(window, to: edge, in: visible) }
+        switch self {
+        case .nextDisplay: return Self.move(window, from: visible, by: 1, among: screens)
+        case .previousDisplay: return Self.move(window, from: visible, by: -1, among: screens)
+        default: return sized(window, in: visible)
+        }
+    }
+
+    /// Where a window that kept another size than `given` goes, keeping its size. Along each axis it takes the same
+    /// place in the room its screen leaves as `given` takes, so a window in a middle tile stays centered on it and
+    /// one in an edge tile stays on that edge, whether it is larger or smaller than the tile. It starts at `given`'s
+    /// left or top edge when `given` spans that axis of the screen.
+    public static func placed(_ landed: CGRect, given: CGRect, screens: [CGRect]) -> CGRect {
+        guard let visible = screen(of: given, in: screens) else { return landed }
+        let roomX = visible.width - given.width
+        let shareX = roomX > 0 ? (given.minX - visible.minX) / roomX : 0
+        let roomY = visible.height - given.height
+        let shareY = roomY > 0 ? (visible.maxY - given.maxY) / roomY : 0
+        let left = (given.minX - (landed.width - given.width) * shareX).rounded()
+        let top = (given.maxY + (landed.height - given.height) * shareY).rounded()
+        return CGRect(origin: CGPoint(x: left, y: top - landed.height), size: landed.size)
+    }
+
+    /// The edge each move command pushes the window to, as a unit direction, y up.
+    private static let pushes: [Self: CGVector] = [
+        .moveLeft: CGVector(dx: -1, dy: 0),
+        .moveRight: CGVector(dx: 1, dy: 0),
+        .moveUp: CGVector(dx: 0, dy: 1),
+        .moveDown: CGVector(dx: 0, dy: -1)
+    ]
+
+    private static func push(_ window: CGRect, to edge: CGVector, in visible: CGRect) -> CGRect {
+        let fitted = clamped(window, in: visible)
+        let shiftX = edge.dx < 0 ? visible.minX - fitted.minX : edge.dx > 0 ? visible.maxX - fitted.maxX : 0
+        let shiftY = edge.dy < 0 ? visible.minY - fitted.minY : edge.dy > 0 ? visible.maxY - fitted.maxY : 0
+        return fitted.offsetBy(dx: shiftX, dy: shiftY)
+    }
+
+    /// The frame of a command that picks a size, or nil for one that does not.
+    private func sized(_ window: CGRect, in visible: CGRect) -> CGRect? {
         switch self {
         case .maximize: return visible
+        case .almostMaximize:
+            let size = CGSize(
+                width: (visible.width * Self.almostMaximizeScale).rounded(),
+                height: (visible.height * Self.almostMaximizeScale).rounded()
+            )
+            return Self.centered(size, in: visible)
+        case .maximizeHeight:
+            return CGRect(x: window.minX, y: visible.minY, width: window.width, height: visible.height)
+        case .maximizeWidth:
+            return CGRect(x: visible.minX, y: window.minY, width: visible.width, height: window.height)
+        case .makeLarger: return Self.clamped(window.insetBy(dx: -Self.resizeStep, dy: -Self.resizeStep), in: visible)
+        case .makeSmaller:
+            let size = CGSize(
+                width: max(window.width - 2 * Self.resizeStep, (visible.width / 4).rounded()),
+                height: max(window.height - 2 * Self.resizeStep, (visible.height / 4).rounded())
+            )
+            return CGRect(
+                x: (window.midX - size.width / 2).rounded(),
+                y: (window.midY - size.height / 2).rounded(),
+                width: size.width,
+                height: size.height
+            )
         case .center:
             let size = CGSize(width: min(window.width, visible.width), height: min(window.height, visible.height))
             return Self.centered(size, in: visible)
@@ -49,8 +155,6 @@ public enum WindowCommand: CaseIterable, Sendable {
                 height: min((visible.height * 0.6).rounded(), Self.reasonableSizeCap.height)
             )
             return Self.centered(size, in: visible)
-        case .nextDisplay: return Self.move(window, from: visible, by: 1, among: screens)
-        case .previousDisplay: return Self.move(window, from: visible, by: -1, among: screens)
         default: return nil
         }
     }
@@ -73,6 +177,18 @@ public enum WindowCommand: CaseIterable, Sendable {
         let minY = (unit.minY * visible.height).rounded()
         let maxY = (unit.maxY * visible.height).rounded()
         return CGRect(x: visible.minX + minX, y: visible.minY + minY, width: maxX - minX, height: maxY - minY)
+    }
+
+    /// Shrinks `frame` to fit `visible`, then shifts it inside.
+    private static func clamped(_ frame: CGRect, in visible: CGRect) -> CGRect {
+        let width = min(frame.width, visible.width)
+        let height = min(frame.height, visible.height)
+        return CGRect(
+            x: min(max(frame.minX, visible.minX), visible.maxX - width),
+            y: min(max(frame.minY, visible.minY), visible.maxY - height),
+            width: width,
+            height: height
+        )
     }
 
     private static func centered(_ size: CGSize, in visible: CGRect) -> CGRect {

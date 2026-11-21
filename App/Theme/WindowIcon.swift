@@ -50,12 +50,30 @@ enum WindowIcon {
         }
     }
 
+    /// Commands whose glyph is one SF Symbol in the middle of the tile, with its point size.
+    private static let symbols: [WindowCommand: (String, CGFloat)] = [
+        .maximizeHeight: ("arrow.up.and.down", 12),
+        .maximizeWidth: ("arrow.left.and.right", 12),
+        .makeLarger: ("plus", 12),
+        .makeSmaller: ("minus", 12),
+        .moveLeft: ("arrow.left", 12),
+        .moveRight: ("arrow.right", 12),
+        .moveUp: ("arrow.up", 12),
+        .moveDown: ("arrow.down", 12),
+        .toggleFullscreen: ("arrow.up.left.and.arrow.down.right", 11)
+    ]
+
     private static func drawSymbol(of command: WindowCommand, in rect: CGRect) {
         let middle = CGPoint(x: rect.midX, y: rect.midY)
         // A display move's arrow sits in the middle of the display's screen, above the stand.
         let screenMiddle = CGPoint(x: rect.midX, y: 12.5)
+        if let (symbol, size) = symbols[command] {
+            draw(symbol, size: size, at: middle)
+            return
+        }
         switch command {
         case .maximize: drawDiagonalArrows()
+        case .almostMaximize: drawDiagonalArrows(inset: 1.5)
         // The symbol pads its box below the circle, so it moves up to look centered.
         case .restore: draw("arrow.counterclockwise", size: 13, at: CGPoint(x: middle.x, y: middle.y + 1))
         case .nextDisplay:
@@ -80,16 +98,19 @@ enum WindowIcon {
         }
     }
 
-    /// One diagonal line with a head at each end, in the tile's points, y up. The symbol with this shape leaves a
-    /// gap in the middle.
-    private static func drawDiagonalArrows() {
+    /// One diagonal line with a head at each end, in the tile's points, y up, `inset` points shorter at each end.
+    /// The symbol with this shape leaves a gap in the middle.
+    private static func drawDiagonalArrows(inset: CGFloat = 0) {
+        let low = 6.1 + inset
+        let high = 15.9 - inset
+        let head = 4.8 - inset / 2
         let arrows = NSBezierPath()
-        arrows.move(to: CGPoint(x: 6.1, y: 6.1))
-        arrows.line(to: CGPoint(x: 15.9, y: 15.9))
-        for (corner, sign) in [(CGPoint(x: 15.9, y: 15.9), -1.0), (CGPoint(x: 6.1, y: 6.1), 1.0)] {
-            arrows.move(to: CGPoint(x: corner.x + sign * 4.8, y: corner.y))
+        arrows.move(to: CGPoint(x: low, y: low))
+        arrows.line(to: CGPoint(x: high, y: high))
+        for (corner, sign) in [(CGPoint(x: high, y: high), -1.0), (CGPoint(x: low, y: low), 1.0)] {
+            arrows.move(to: CGPoint(x: corner.x + sign * head, y: corner.y))
             arrows.line(to: corner)
-            arrows.line(to: CGPoint(x: corner.x, y: corner.y + sign * 4.8))
+            arrows.line(to: CGPoint(x: corner.x, y: corner.y + sign * head))
         }
         arrows.lineWidth = 1.5
         arrows.lineCapStyle = .round
