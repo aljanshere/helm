@@ -16,6 +16,13 @@ struct DockListTests {
         #expect(DockList.toggling(known[known.count - 1], in: resolved)?.count == DockList.maximumCount)
     }
 
+    @Test func savingAnEditKeepsIdsNoKnownItemNamesYet() {
+        // Before the first app scan ends only commands are known, so a docked app must survive an edit.
+        let saved = ["a", "app:calc", "b", "app:calc"].map(ItemID.init)
+        let edited = DockList.toggling(ItemID("b"), in: DockList.resolved(saved, known: Set(ids)))!
+        #expect(DockList.saving(edited, over: saved, known: Set(ids)) == ["a", "app:calc"].map(ItemID.init))
+    }
+
     @Test func togglingRemovesAnItemInTheDockAndAddsAnotherAtTheEnd() {
         #expect(DockList.toggling(ItemID("b"), in: ids) == ["a", "c"].map(ItemID.init))
         #expect(DockList.toggling(ItemID("d"), in: ids) == ["a", "b", "c", "d"].map(ItemID.init))

@@ -160,7 +160,8 @@ extension PanelController {
             return true
         }
         do {
-            try settings.set(edited, for: .dockItems)
+            let saved = DockList.saving(edited, over: settings.value(.dockItems), known: Set(items.map(\.id)))
+            try settings.set(saved, for: .dockItems)
         } catch {
             log.error("dock.save failed: \(error.localizedDescription, privacy: .public)")
             panel.shake()

@@ -10,6 +10,13 @@ public enum DockList {
         return ids.filter { known.contains($0) && seen.insert($0).inserted }
     }
 
+    /// The list to save after an edit: the `edited` ids, then the saved ids no `known` item names yet. An app the first
+    /// scan has not found, or one that comes back after a reinstall, keeps its place in the saved list this way.
+    public static func saving(_ edited: [ItemID], over saved: [ItemID], known: Set<ItemID>) -> [ItemID] {
+        var seen = Set(edited)
+        return edited + saved.filter { !known.contains($0) && seen.insert($0).inserted }
+    }
+
     /// Removes `id`, or adds it at the end. Nil when the dock is full.
     public static func toggling(_ id: ItemID, in ids: [ItemID]) -> [ItemID]? {
         if ids.contains(id) { return ids.filter { $0 != id } }
