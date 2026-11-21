@@ -37,6 +37,23 @@ final class ActionPanelWindow: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 
+    /// From `present` until `dismiss`. The window stays on screen a moment longer while it fades out.
+    var isShown: Bool { parent != nil }
+
+    /// Fades in over `parent` and takes the keyboard at once.
+    func present(over parent: NSWindow) {
+        Motion.fadeIn(self) {
+            parent.addChildWindow(self, ordered: .above)
+            makeKeyAndOrderFront(nil)
+        }
+    }
+
+    /// Lets go of its parent at once, so the parent's keys and clicks act as closed, and fades out.
+    func dismiss() {
+        parent?.removeChildWindow(self)
+        Motion.fadeOut(self)
+    }
+
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let composing = (firstResponder as? NSTextView)?.hasMarkedText() == true
         guard !composing, onKeys(KeyCombo(event: event)) else { return super.performKeyEquivalent(with: event) }

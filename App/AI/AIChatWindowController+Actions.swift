@@ -112,7 +112,7 @@ extension AIChatWindowController {
     }
 
     @objc func openActionPanel() {
-        guard let window, !actionPanel.isVisible else { return }
+        guard let window, !actionPanel.isShown else { return }
         actionPanel.contentViewController = actionList
         actionList.onRun = { [unowned self] action in
             if let command = AIChatAction(rawValue: action.id) { run(command, on: selected) }
@@ -137,8 +137,7 @@ extension AIChatWindowController {
         actionPanel.setFrame(
             NSRect(origin: origin, size: NSSize(width: ActionPanelWindow.width, height: height)), display: false
         )
-        window.addChildWindow(actionPanel, ordered: .above)
-        actionPanel.makeKeyAndOrderFront(nil)
+        actionPanel.present(over: window)
         // A click in the chat window leaves the list key, so it would stay up. Like the model picker, a click outside
         // only closes the list, so a second click on ⌘ or + toggles it.
         actionPanelClickMonitor = NSEvent.addLocalMonitorForEvents(
@@ -152,7 +151,7 @@ extension AIChatWindowController {
     }
 
     func closeActionPanel() {
-        guard actionPanel.isVisible else { return }
+        guard actionPanel.isShown else { return }
         dismissActionPanel()
         window?.makeKeyAndOrderFront(nil)
     }
@@ -161,8 +160,7 @@ extension AIChatWindowController {
     func dismissActionPanel() {
         if let actionPanelClickMonitor { NSEvent.removeMonitor(actionPanelClickMonitor) }
         actionPanelClickMonitor = nil
-        window?.removeChildWindow(actionPanel)
-        actionPanel.orderOut(nil)
+        actionPanel.dismiss()
         log.notice("ai.actions.closed")
     }
 

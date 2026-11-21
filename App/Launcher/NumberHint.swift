@@ -2,7 +2,6 @@ import AppKit
 
 /// The ⌘1 to ⌘9 number a row or cell shows while ⌘ is held alone.
 final class NumberHint: NSView {
-    private static let duration = 0.12
     private static let hiddenScale: CGFloat = 0.9
 
     private(set) var number: Int?
@@ -22,7 +21,7 @@ final class NumberHint: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    /// Shows `number`, or hides for nil. Showing or hiding fades and scales over 0.12 s, at once under Reduce Motion.
+    /// Shows `number`, or hides for nil. Showing or hiding fades and scales, at once under Reduce Motion.
     func show(_ number: Int?, animated: Bool = true) {
         guard number != self.number else { return }
         let wasShown = self.number != nil
@@ -43,7 +42,7 @@ final class NumberHint: NSView {
         let shows = number != nil
         guard shows != wasShown else { return }
         onShownChange(shows)
-        fade(in: shows, animated: animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        fade(in: shows, animated: animated && !Motion.isReduced)
     }
 
     private func fade(in shows: Bool, animated: Bool) {
@@ -65,7 +64,7 @@ final class NumberHint: NSView {
         scale.toValue = shows ? CATransform3DIdentity : small
         let group = CAAnimationGroup()
         group.animations = [opacity, scale]
-        group.duration = Self.duration
+        group.duration = Motion.numberHint
         group.timingFunction = CAMediaTimingFunction(name: .easeOut)
         CATransaction.begin()
         CATransaction.setCompletionBlock { [weak self] in

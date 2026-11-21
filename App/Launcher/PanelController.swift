@@ -122,7 +122,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     /// may be to the preview.
     func windowDidResignKey(_ notification: Notification) {
         guard let child = notification.object as? NSWindow, child !== panel else {
-            let toOwnChildWindow = actionPanel.isVisible || confirmAlert.isVisible || PickerWindow.isShown(over: panel)
+            let toOwnChildWindow = actionPanel.isShown || confirmAlert.isVisible || PickerWindow.isShown(over: panel)
             if toOwnChildWindow {
                 quickLook.close()
             } else if quickLook.isShowing {
@@ -338,17 +338,14 @@ extension PanelController {
         aboutPill.hideTooltip()
         let height = actionList.show(sections)
         actionPanel.setFrame(ActionPanelWindow.frame(in: panel.frame, height: height), display: false)
-        panel.addChildWindow(actionPanel, ordered: .above)
-        actionPanel.orderFront(nil)
-        actionPanel.makeKey()
+        actionPanel.present(over: panel)
         log.notice("action_panel.shown actions=\(sections.flatMap(\.actions).count)")
     }
 
     func closeActionPanel() {
-        guard actionPanel.isVisible else { return }
+        guard actionPanel.isShown else { return }
         panel.makeKey()
-        panel.removeChildWindow(actionPanel)
-        actionPanel.orderOut(nil)
+        actionPanel.dismiss()
         // Dropping the editor stops its recorder's pending save, so hidden keys never save later.
         actionList.closeEditor()
     }

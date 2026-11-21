@@ -13,9 +13,6 @@ final class ToastPill: NSView {
         }
     }
 
-    private static let duration: TimeInterval = 3
-    private static let fade: TimeInterval = 0.2
-
     private let indicator = NSView()
     private let title = NSTextField(labelWithString: "")
     private var dismissal: DispatchWorkItem?
@@ -30,6 +27,7 @@ final class ToastPill: NSView {
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
         setAccessibilityIdentifier("helm.toast")
+        wantsLayer = true
         indicator.wantsLayer = true
         indicator.layer?.cornerRadius = 4
         indicator.layer?.shadowOpacity = 1
@@ -67,11 +65,12 @@ final class ToastPill: NSView {
         }
         title.attributedStringValue = NSAttributedString(string: text, attributes: Tokens.actionText)
         setAccessibilityLabel(text)
-        alphaValue = 1
+        let wasHidden = isHidden
         isHidden = false
+        if wasHidden { slideIn() } else { alphaValue = 1 }
         let work = DispatchWorkItem { [weak self] in self?.fadeOut() }
         dismissal = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.duration - Self.fade, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + Motion.toastStay - Motion.toastOut, execute: work)
     }
 
     func dismiss() {
@@ -79,15 +78,25 @@ final class ToastPill: NSView {
         isHidden = true
     }
 
+    /// Fades in while it slides down `Motion.toastRise` points into place; under Reduce Motion it shows at once.
+    private func slideIn() {
+        alphaValue = 1
+        guard !Motion.isReduced, let layer else { return }
+        let slide = CABasicAnimation(keyPath: "transform.translation.y")
+        slide.fromValue = Motion.toastRise
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 0
+        let group = CAAnimationGroup()
+        group.animations = [slide, fade]
+        group.duration = Motion.toastIn
+        group.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        layer.add(group, forKey: "slideIn")
+    }
+
     private func fadeOut() {
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = Self.fade
-            animator().alphaValue = 0
-        } completionHandler: { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self, self.alphaValue == 0 else { return }
-                self.isHidden = true
-            }
-        }
+        Motion.animate(Motion.toastOut, { animator().alphaValue = 0 }, completion: { [weak self] in
+            guard let self, self.alphaValue == 0 else { return }
+            self.isHidden = true
+        })
     }
 }
