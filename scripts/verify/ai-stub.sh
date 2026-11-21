@@ -7,6 +7,7 @@
 set -euo pipefail
 dir=$(cd "$(dirname "$0")" && pwd)
 source "$dir/guest-root.sh"
+[ -z "$desktop" ] || { echo "ai-stub: $vm is a real Mac's desktop; a stub server must not outlive the lane there" >&2; exit 1; }
 bin=/tmp/helm-verify/bin
 guest_bin=$guest_root/bin
 log=$guest_root/ai-stub.log

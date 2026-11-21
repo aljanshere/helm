@@ -1,8 +1,8 @@
 #!/bin/bash
 # Usage: helmctl <command> [args]   Runs the verify driver inside helm-vm.
-#   launch <Helm.app> --data <dir> [--env NAME=value]...  copy the app into the VM at the same path, start it with those variables (HELM_SKIP_ONBOARDING=1 unless given), wait for launcher.ready
+#   launch <Helm.app> --data <dir> [--env NAME=value]...  copy the app into the lane's guest folder, start it with those variables (HELM_SKIP_ONBOARDING=1 unless given), wait for launcher.ready
 #   quit                             quit Helm Verify and report how long it took
-#   teardown <lane>                  quit Helm Verify, restore the pasteboard and appearance, close the scratch TextEdit, delete the lane's guest folder, free the lock
+#   teardown <lane>                  release held modifiers, quit Helm Verify, restore the pasteboard and appearance, close the scratch TextEdit, delete the lane's guest folder, free the lock
 #   snap                             Helm's process, windows, panel placement, frontmost app, and pointer screen as JSON
 #   hotkey [--type <text>] [--gap-ms <n>]  press the launcher hotkey (ctrl+opt+cmd+f19), then type <text> after n ms
 #   key <combo> [--into <bundle id>] press keys such as esc or opt+e; into Helm's panel unless --into names the frontmost app
@@ -59,66 +59,61 @@ fi
 # snap is the read-only doctor check other lanes run while they wait, so it must not keep the holder's lock alive.
 [ "${1:-}" = snap ] || "$dir/lock.sh" renew "$lane"
 source "$dir/guest-root.sh"
-# On a real Mac's desktop the driver may quit or type into only Helm Verify and the lane's TextEdit, never the
-# owner's other apps, and perf runs stay off a machine that also runs VMs and its owner's work.
-driver_env=""
-if [ -n "$desktop" ]; then
-  [ "${1:-}" = perf ] && { echo "helmctl: no perf runs on $vm, a real Mac's desktop" >&2; exit 1; }
-  previous=""
-  for arg in "$@"; do
-    case "$previous" in
-      --bundle-id) [[ "$arg" == com.aljan.helm.verify* ]] ||
-        { echo "helmctl: $vm allows only Helm Verify bundle ids" >&2; exit 1; } ;;
-      --into) [[ "$arg" == com.aljan.helm.verify* || "$arg" == com.apple.TextEdit ]] ||
-        { echo "helmctl: on $vm, --into takes only Helm Verify or com.apple.TextEdit" >&2; exit 1; } ;;
-    esac
-    previous=$arg
-  done
-  driver_env="HELM_VERIFY_DESKTOP=1 "
-fi
-bin=/tmp/helm-verify/bin
-guest_bin=$guest_root/bin
-sources=("$dir"/helmctl.swift "$dir"/Helmctl*.swift "$dir"/HelmctlKit/*.swift "$dir/../../Sources/HelmCore/KeyCombo.swift")
-hash=$(cat "${sources[@]}" | shasum -a 256 | cut -d ' ' -f 1)
-if [ "$(cat "$bin/helmctl.hash" 2> /dev/null)" != "$hash" ]; then
-  mkdir -p "$bin"
-  swiftc -parse-as-library -O -o "$bin/helmctl" "${sources[@]}"
-  echo "$hash" > "$bin/helmctl.hash"
-fi
-guest() { "$dir/vmssh" -- "$@"; }
 # In a UTF-8 locale bash 3.2's %q escapes only part of a multibyte character, and tart exec turns the invalid UTF-8
 # left behind into U+FFFD. In the C locale %q escapes every non-ASCII byte, so the command crosses as plain ASCII.
 quote() (
   LC_ALL=C
   printf %q "$1"
 )
-if [ "$(guest "cat $guest_bin/helmctl.hash 2> /dev/null" || true)" != "$hash" ]; then
-  tar -C "$bin" -cf - helmctl helmctl.hash | guest "mkdir -p $guest_bin && tar -C $guest_bin -xf -"
+guest() { "$dir/vmssh" -- "$@"; }
+# The driver refuses on a real Mac's desktop whatever could reach its owner's apps, files, clipboard, or settings.
+driver_env="HELM_VERIFY_LANE=$(quote "$lane") "
+[ -n "$desktop" ] && driver_env+="HELM_VERIFY_DESKTOP=1 "
+lane_dir=$guest_root/lanes/$lane
+bin=/tmp/helm-verify/bin
+guest_bin=$guest_root/bin
+sources=("$dir"/helmctl.swift "$dir"/Helmctl*.swift "$dir"/HelmctlKit/*.swift "$dir/../../Sources/HelmCore/KeyCombo.swift")
+hash=$(cat "${sources[@]}" | shasum -a 256 | cut -d ' ' -f 1)
+# One binary per source hash, so a branch's build never replaces the one another lane runs.
+driver=helmctl-$hash
+if [ ! -x "$bin/$driver" ]; then
+  mkdir -p "$bin"
+  swiftc -parse-as-library -O -o "$bin/$driver.$$" "${sources[@]}"
+  mv "$bin/$driver.$$" "$bin/$driver"
 fi
+if ! guest "test -x $(quote "$guest_bin/$driver")"; then
+  guest "mkdir -p $(quote "$guest_bin") && cat > $(quote "$guest_bin/$driver.$$") && chmod 755 $(quote "$guest_bin/$driver.$$") &&
+    mv $(quote "$guest_bin/$driver.$$") $(quote "$guest_bin/$driver")" < "$bin/$driver"
+fi
+args=("$@")
+# The app goes into the lane's folder, which teardown deletes, so a launch never replaces a bundle outside it.
 if [ "${1:-}" = "launch" ] && [ -d "${2:-}" ]; then
   app=$(cd "$2" && pwd)
+  args[1]=$lane_dir/app/$(basename "$app")
   tar -C "$(dirname "$app")" -cf - "$(basename "$app")" |
-    guest "mkdir -p $(quote "$(dirname "$app")") && rm -rf $(quote "$app") && tar -C $(quote "$(dirname "$app")") -xf -"
+    guest "mkdir -p $(quote "$lane_dir/app") && rm -rf $(quote "${args[1]}") && tar -C $(quote "$lane_dir/app") -xf -"
 fi
+# The driver writes the picture in the lane's folder; only this Mac's copy lands at the path the caller gave.
+[ "${1:-}" = "shot" ] && [ $# -ge 2 ] && args[1]=$lane_dir/shots/$(basename "$2")
 quoted=""
 previous=""
-for arg in "$@"; do
+for arg in "${args[@]}"; do
   if [ "$previous" = "--script" ] && [ -f "$arg" ]; then
     script=$guest_root/scripts/$(basename "$arg")
-    guest "mkdir -p $guest_root/scripts && cat > $(quote "$script")" < "$arg"
+    guest "mkdir -p $(quote "$guest_root/scripts") && cat > $(quote "$script")" < "$arg"
     arg=$script
   fi
   quoted+=" $(quote "$arg")"
   previous=$arg
 done
 status=0
-guest "$driver_env$guest_bin/helmctl$quoted" || status=$?
+guest "$driver_env$(quote "$guest_bin/$driver")$quoted" || status=$?
 # The guest root survives a reboot, so the lane's folder stays until its teardown deletes it.
 if [ "${1:-}" = "teardown" ]; then
-  guest "rm -rf $(quote "$guest_root/lanes/$lane")" || status=$?
+  guest "rm -rf $(quote "$lane_dir")" || status=$?
 fi
 if [ "$status" = 0 ] && [ "${1:-}" = "shot" ]; then
   mkdir -p "$(dirname "$2")"
-  guest "cat $(quote "$2")" > "$2"
+  guest "cat $(quote "${args[1]}")" > "$2"
 fi
 exit "$status"

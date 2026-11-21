@@ -2,9 +2,7 @@ import AppKit
 import Darwin
 
 let root = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent().deletingLastPathComponent().path
-let pasteboardSnapshot = "\(root)/pasteboard.plist"
 let scratchPath = "\(root)/scratch.txt"
-let appearanceSnapshot = "\(root)/appearance.txt"
 let launcherHotkey = "ctrl+opt+cmd+f19"
 let panelLayer = 8
 let hudLayer = 101
@@ -109,34 +107,6 @@ func quit(_ bundleID: String) -> [String: Any] {
     return ["bundle_id": bundleID, "quit": apps.count, "gone": gone, "elapsed_ms": milliseconds(since: start)]
 }
 
-func snapshotPasteboard() {
-    guard !FileManager.default.fileExists(atPath: pasteboardSnapshot) else { return }
-    let items = (NSPasteboard.general.pasteboardItems ?? []).map { item in
-        Dictionary(uniqueKeysWithValues: item.types.compactMap { type in
-            item.data(forType: type).map { (type.rawValue, $0) }
-        })
-    }
-    guard let data = try? PropertyListSerialization.data(fromPropertyList: items, format: .binary, options: 0) else {
-        fail("could not encode the pasteboard snapshot")
-    }
-    FileManager.default.createFile(atPath: pasteboardSnapshot, contents: data)
-}
-
-func restorePasteboard() -> Bool {
-    guard let data = FileManager.default.contents(atPath: pasteboardSnapshot),
-          let items = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [[String: Data]] else {
-        return false
-    }
-    NSPasteboard.general.clearContents()
-    NSPasteboard.general.writeObjects(items.map { entries in
-        let item = NSPasteboardItem()
-        entries.forEach { item.setData($0.value, forType: NSPasteboard.PasteboardType($0.key)) }
-        return item
-    })
-    try? FileManager.default.removeItem(atPath: pasteboardSnapshot)
-    return true
-}
-
 func pasteboard(_ options: Options) {
     // A write before any launch still leaves teardown the clipboard to put back.
     if options.words.dropFirst().first != "get" { snapshotPasteboard() }
@@ -157,6 +127,12 @@ func run(_ path: String, _ arguments: [String]) {
     do { try process.run() } catch { fail("\(path) failed: \(error)") }
     process.waitUntilExit()
     guard process.terminationStatus == 0 else { fail("\(path) \(arguments) exited \(process.terminationStatus)") }
+}
+
+func openScratchDocument() {
+    FileManager.default.createFile(atPath: scratchPath, contents: Data())
+    run("/usr/bin/open", ["-a", "TextEdit", scratchPath])
+    _ = waitUntil(timeout: 5) { !helmProcesses("com.apple.TextEdit").isEmpty }
 }
 
 func readyLine(stream: Process, pipe: Pipe, timeout: TimeInterval) -> LogEntry? {
@@ -181,9 +157,15 @@ func launch(_ options: Options) {
     let app = options.words[1]
     guard let bundleID = Bundle(path: app)?.bundleIdentifier else { fail("\(app) is not an app bundle") }
     guard let dataDirectory = options.dataDirectory else { fail("launch needs --data <dir>") }
+    if onDesktop {
+        guard DesktopPolicy.isVerifyBundleID(bundleID) else { fail("\(bundleID) is not a Helm Verify build") }
+        guard DesktopPolicy.isInside(app, laneFolder()), DesktopPolicy.isInside(dataDirectory, laneFolder()) else {
+            fail("on a desktop the app and --data must be inside \(laneFolder())")
+        }
+    }
     let previous = quit(bundleID)
     snapshotPasteboard()
-    openScratchDocument()
+    if !onDesktop { openScratchDocument() }
 
     let stream = Process()
     let pipe = Pipe()
@@ -208,11 +190,15 @@ func launch(_ options: Options) {
 }
 
 func teardown(_ options: Options) {
+    let released = releaseModifiers()
     let quitResult = quit(options.bundleID)
-    let restored = restorePasteboard()
-    quitScratchTextEdit()
-    resetScratchDocuments()
-    emit(["quit": quitResult, "pasteboard_restored": restored, "appearance_restored": restoreAppearance()])
+    let pasteboard = restorePasteboard()
+    if !onDesktop {
+        helmProcesses("com.apple.TextEdit").forEach { $0.forceTerminate() }
+        resetScratchDocuments()
+    }
+    emit(["quit": quitResult, "pasteboard": pasteboard, "appearance_restored": restoreAppearance(),
+          "released_modifiers": released])
 }
 
 func systemEvents(_ script: String) -> String {
@@ -233,17 +219,15 @@ func appearance(_ options: Options) {
         fail("usage: helmctl appearance dark|light")
     }
     let before = systemEvents("get dark mode")
-    if !FileManager.default.fileExists(atPath: appearanceSnapshot) {
-        FileManager.default.createFile(atPath: appearanceSnapshot, contents: Data(before.utf8))
-    }
+    if loadSave(appearanceSave) == nil { save(appearanceSave, ["dark": before == "true"]) }
     _ = systemEvents("set dark mode to \(options.words[1] == "dark")")
     emit(["dark_before": before == "true", "dark": systemEvents("get dark mode") == "true"])
 }
 
 func restoreAppearance() -> Bool {
-    guard let saved = FileManager.default.contents(atPath: appearanceSnapshot) else { return false }
-    _ = systemEvents("set dark mode to \(String(bytes: saved, encoding: .utf8) ?? "false")")
-    try? FileManager.default.removeItem(atPath: appearanceSnapshot)
+    guard let dark = loadSave(appearanceSave)?["dark"] as? Bool else { return false }
+    try? FileManager.default.removeItem(atPath: "\(laneFolder())/\(appearanceSave)")
+    _ = systemEvents("set dark mode to \(dark)")
     return true
 }
 
@@ -391,6 +375,10 @@ enum Helmctl {
         guard let command = commands[name] else {
             fail("usage: helmctl \(commands.keys.sorted().joined(separator: "|")) [--bundle-id <id>]")
         }
+        if onDesktop {
+            requireDesktopSafe(name == "ax" ? options.words.prefix(2).joined(separator: " ") : name, options)
+        }
+        if name != "snap" { touchSaves() }
         command(options)
     }
 }

@@ -217,6 +217,7 @@ func tableRows(_ nodes: [[String: Any]], tableID: String) -> [[String: Any]] {
 func shot(_ options: Options) {
     guard options.words.count == 2 else { fail("usage: helmctl shot <out.png> [--into <bundle id>]") }
     let out = options.words[1]
+    if onDesktop, !DesktopPolicy.isInside(out, laneFolder()) { fail("on a desktop, shots go inside \(laneFolder())") }
     let owner = options.into.map { helmProcesses($0).first.map { Int($0.processIdentifier) } } ?? helmPID(options)
     let layers = options.into == nil ? [0, notesLayer, panelLayer, hudLayer] : [0]
     guard let owner else { fail("no on-screen window to capture") }

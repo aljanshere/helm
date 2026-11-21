@@ -59,14 +59,32 @@ func keySteps(_ options: Options) {
             post(combo(step))
             continue
         }
-        guard let event = CGEvent(keyboardEventSource: nil, virtualKey: modifier.keyCode, keyDown: modifier.isDown)
-        else { fail("could not create a key event") }
-        event.type = .flagsChanged
-        event.flags = modifier.flags
-        event.post(tap: .cghidEventTap)
+        let event = modifierEvent(modifier)
+        if modifier.isDown { deliver(event) } else { event.post(tap: .cghidEventTap) }
     }
     Thread.sleep(forTimeInterval: 0.05)
     emit(["posted": options.words[1], "panel_visible": panelOnScreen(pid), "frontmost": frontmostBundleID()])
+}
+
+func modifierEvent(_ modifier: ModifierStep) -> CGEvent {
+    guard let event = CGEvent(keyboardEventSource: nil, virtualKey: modifier.keyCode, keyDown: modifier.isDown) else {
+        fail("could not create a key event")
+    }
+    event.type = .flagsChanged
+    event.flags = modifier.flags
+    return event
+}
+
+/// A lane killed between `key cmd:down` and `key cmd:up` leaves the modifier held, so teardown releases every one.
+func releaseModifiers() -> [String] {
+    let held = CGEventSource.flagsState(.combinedSessionState)
+    let names = ["cmd": CGEventFlags.maskCommand, "shift": .maskShift, "opt": .maskAlternate, "ctrl": .maskControl]
+    let released = names.filter { held.contains($0.value) }.keys.sorted()
+    for name in released {
+        guard let step = ModifierStep("\(name):up") else { continue }
+        modifierEvent(step).post(tap: .cghidEventTap)
+    }
+    return released
 }
 
 /// Each step is a key combination, optionally with `:down`, `:repeat` (an auto-repeat down) or `:up`, such as

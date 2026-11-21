@@ -49,8 +49,8 @@ boot() {
 if [ -n "$desktop" ]; then
   case "$command" in
     status) guest 'echo "reachable, macOS $(sw_vers -productVersion)"' || echo "not reachable"; exit 0 ;;
-    shot | tree | sh) ;;
-    *) echo "vm: $vm is a real Mac's desktop; only status, shot, tree and sh run there (use helmctl)" >&2; exit 1 ;;
+    shot | sh) ;;
+    *) echo "vm: $vm is a real Mac's desktop; only status, shot and sh run there (use helmctl)" >&2; exit 1 ;;
   esac
 fi
 

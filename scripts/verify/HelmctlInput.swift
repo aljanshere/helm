@@ -25,7 +25,7 @@ func postKey(
             let units = Array(text.utf16)
             event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
         }
-        event.post(tap: .cghidEventTap)
+        deliver(event)
     }
 }
 
@@ -44,21 +44,6 @@ func postText(_ text: String) {
     }
 }
 
-func requireKeyTarget(_ options: Options, helm pid: Int?) {
-    let helmVisible = panelOnScreen(pid) || notesOnScreen(pid)
-    guard let target = options.into else {
-        guard helmVisible else { fail("refusing to post: no Helm window is on screen") }
-        return
-    }
-    guard !helmVisible else { fail("refusing to post into \(target): a Helm window is on screen") }
-    guard let front = NSWorkspace.shared.frontmostApplication, front.bundleIdentifier == target,
-          windowRecords(.optionOnScreenOnly).contains(where: {
-              $0.ownerPID == Int(front.processIdentifier) && $0.layer == 0
-          }) else {
-        fail("refusing to post: \(target) is not frontmost with a window on screen")
-    }
-}
-
 func waitForPanelChange(_ pid: Int?, from before: Bool, timeout: TimeInterval) -> Int? {
     let start = Date()
     return waitUntil(timeout: timeout) { panelOnScreen(pid) != before } ? milliseconds(since: start) : nil
@@ -70,6 +55,11 @@ func hotkey(_ options: Options) {
     post(combo(launcherHotkey))
     if let text = options.thenType {
         Thread.sleep(forTimeInterval: options.gap)
+        // A VM run may type before the panel shows, to test early keys; a desktop types only into the shown panel.
+        if onDesktop {
+            _ = waitUntil(timeout: 1) { panelOnScreen(pid) }
+            requireKeyTarget(options, helm: pid)
+        }
         postText(text)
     }
     let changedMS = waitForPanelChange(pid, from: before, timeout: 1)
@@ -114,8 +104,8 @@ func click(_ options: Options) {
         (0...panelLayer).contains($0.layer) && $0.frame.contains(point) && $0.alpha > 0
     }) else { fail("no window at \(left),\(top)") }
     let pid = helmPID(options)
-    let allowed = [pid].compactMap { $0 } + helmProcesses("com.apple.TextEdit").map { Int($0.processIdentifier) }
-    guard allowed.contains(hit.ownerPID) || hit.name == swatchTitle else {
+    let textEdits = onDesktop ? [] : helmProcesses("com.apple.TextEdit").map { Int($0.processIdentifier) }
+    guard ([pid].compactMap { $0 } + textEdits).contains(hit.ownerPID) || (!onDesktop && hit.name == swatchTitle) else {
         fail("refusing to click: the window at \(left),\(top) belongs to pid \(hit.ownerPID), not Helm, TextEdit, " +
              "or a swatch")
     }
