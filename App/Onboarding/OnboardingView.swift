@@ -4,287 +4,293 @@ import HelmCore
 import SwiftUI
 
 enum OnboardingStep: Int, CaseIterable {
-    case welcome, permissions, hotkey, clipboard, snippets, windows, aiChat, notes, done
-}
+    case welcome, features, permissions, tryIt
 
-/// One feature screen of the tour: what it does, and what to type in the launcher to try it.
-private struct TourPage {
-    let symbol: String
-    let title: String
-    let text: String
-    let tryCommand: String
-
-    static func page(for step: OnboardingStep) -> TourPage? {
-        switch step {
-        case .clipboard: TourPage(
-            symbol: "doc.on.clipboard", title: "Clipboard History",
-            text: "Helm keeps the text and images you copy. Search them and paste any one again.",
-            tryCommand: "Clipboard History"
-        )
-        case .snippets: TourPage(
-            symbol: "text.quote", title: "Snippets",
-            text: "Save text you type often. Give a snippet a keyword such as ;sig, and Helm types the text for you.",
-            tryCommand: "Create Snippet"
-        )
-        case .windows: TourPage(
-            symbol: "rectangle.split.2x1", title: "Window Commands",
-            text: "Move the front window to a half, a quarter, or the whole screen, or switch between windows.",
-            tryCommand: "Left Half"
-        )
-        case .aiChat: TourPage(
-            symbol: "sparkles", title: "AI Chat",
-            text: "Type a question in the launcher and press Tab to ask AI. Add a provider in Settings, AI first.",
-            tryCommand: "AI Chat"
-        )
-        case .notes: TourPage(
-            symbol: "doc.text", title: "Notes",
-            text: "A small note window that stays on screen while you work in other apps.",
-            tryCommand: "Helm Notes"
-        )
-        case .welcome, .hotkey, .permissions, .done: nil
+    /// The step dash's accessibility label reads "Go to <name>".
+    var name: String {
+        switch self {
+        case .welcome: "welcome"
+        case .features: "features"
+        case .permissions: "permissions"
+        case .tryIt: "launch"
         }
     }
 }
 
+/// Always dark, as one fixed canvas: text on the left and media on the right, or one centered column on the first
+/// and last steps. Every size here is measured in `docs/spec.md` § Onboarding.
 struct OnboardingView: View {
-    static let size = CGSize(width: 640, height: 440)
+    static let size = CGSize(width: 1280, height: 760)
+    static let background = NSColor(srgbRed: 0x08 / 255, green: 0x09 / 255, blue: 0x08 / 255, alpha: 1)
 
     let hotkey: () -> KeyCombo?
-    let notesHotkey: KeyCombo?
     let setHotkey: (KeyCombo?) -> String?
-    let finish: (_ skipped: Bool) -> Void
+    let onStep: (OnboardingStep) -> Void
+    let finish: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var step = OnboardingStep.welcome
-    @State private var hotkeyRefusal: String?
+    @State private var recording = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            // A fixed top keeps the icon and title in place from step to step.
+        ZStack {
+            EllipticalGradient(
+                colors: [Color(red: 0x20 / 255, green: 0x20 / 255, blue: 0x21 / 255), Color(nsColor: Self.background)],
+                endRadiusFraction: 0.8
+            )
             content
-                .padding(.top, 64)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .padding(.horizontal, 48)
                 .id(step)
-            bottomBar
+                .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 12)), removal: .opacity))
+            bottomBar.frame(maxHeight: .infinity, alignment: .bottom)
         }
+        .foregroundStyle(.white)
         .frame(width: Self.size.width, height: Self.size.height)
         // The hidden title bar's safe area would push the bottom bar out of the window.
         .ignoresSafeArea()
+        .environment(\.colorScheme, .dark)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("helm.onboarding")
     }
 
     @ViewBuilder private var content: some View {
         switch step {
-        case .welcome:
-            screen("helm", "Welcome to Helm",
-                   "Helm opens apps, runs commands, and keeps your clipboard, snippets, and notes one hotkey away. "
-                       + "Setup takes a minute.")
-        case .hotkey:
-            screen("keyboard", "Pick Your Hotkey", "Press the keys that open Helm from any app.") {
-                VStack(spacing: 6) {
-                    HotkeyRecorderView(
-                        saved: hotkey(), accessibilityIdentifier: "helm.onboarding.hotkey", focusesOnAppear: true
-                    ) { combo in
-                        hotkeyRefusal = setHotkey(combo)
-                        return hotkeyRefusal == nil
-                    } onRefuse: { hotkeyRefusal = $0 }
-                    .frame(width: 220, height: Tokens.fieldHeight)
-                    HotkeyRefusalText(text: hotkeyRefusal, id: "helm.onboarding.hotkey.message")
-                }
+        case .welcome: welcome
+        case .features:
+            columns(tag: "Core Features", title: "Out of the box",
+                    text: "Helm opens apps, finds files, does math, and keeps your clipboard, snippets, and notes "
+                        + "one hotkey away. Type a feature's name in Helm to try it.") {
+                FeatureCards()
             }
         case .permissions:
-            screen("lock.shield", "Permissions",
-                   "Helm works without these. Each one turns on a few features. Turn on Helm in the list "
-                       + "System Settings opens.") {
-                PermissionRows()
+            columns(tag: "Permissions", title: "Turn on the extras",
+                    text: "Helm works without these. Each one turns on a few features. Turn on Helm in the list "
+                        + "System Settings opens.") {
+                PermissionList().frame(maxHeight: .infinity)
             }
-        case .done:
-            screen("checkmark.circle", "You Are Ready",
-                   "Press \(hotkeyText(hotkey()) ?? "your hotkey") to open Helm. Type \"Show Onboarding\" to see "
-                       + "this again, or \"Settings\" to change anything.")
-        case .clipboard, .snippets, .windows, .aiChat, .notes:
-            if let page = TourPage.page(for: step) { tour(page) }
+        case .tryIt:
+            TryItNow(hotkey: hotkey(), setHotkey: setHotkey, recording: $recording)
         }
     }
 
-    private func tour(_ page: TourPage) -> some View {
-        screen(page.symbol, page.title, page.text) {
-            VStack(spacing: 8) {
-                HStack(spacing: 6) {
-                    Text("Try it:").foregroundStyle(Color(nsColor: Tokens.textSecondary))
-                    if let keys = hotkey() { KeycapRow(keys: keys) }
-                    Text("then type \"\(page.tryCommand)\"")
-                }
-                if step == .notes, let notesHotkey {
-                    HStack(spacing: 6) {
-                        Text("Or press").foregroundStyle(Color(nsColor: Tokens.textSecondary))
-                        KeycapRow(keys: notesHotkey)
-                        Text("anywhere")
-                    }
-                }
-            }
-            .font(Font(Tokens.inter(size: 13, weight: 400)))
-            .accessibilityIdentifier("helm.onboarding.try")
-        }
-    }
-
-    private func screen(
-        _ symbol: String, _ title: String, _ text: String, @ViewBuilder extra: () -> some View = { EmptyView() }
-    ) -> some View {
-        VStack(spacing: 14) {
-            Image(systemName: symbol)
-                .font(.system(size: 44, weight: .ultraLight))
-                .foregroundStyle(Color(nsColor: Tokens.textSecondary))
-                .frame(height: 56)
-            Text(title)
-                .font(Font(Tokens.inter(size: 22, weight: 600)))
+    private var welcome: some View {
+        VStack(spacing: 0) {
+            Image(systemName: "helm")
+                .font(.system(size: 132, weight: .light))
+                .foregroundStyle(LinearGradient(colors: [.white, .white.opacity(0.7)], startPoint: .top,
+                                                endPoint: .bottom))
+                .frame(height: 156)
+                .padding(.top, 188)
+            Text("Welcome to Helm").font(Self.headline).foregroundStyle(Self.headlineColor)
+                .padding(.top, 91)
                 .accessibilityIdentifier("helm.onboarding.title")
-            Text(text)
-                .font(Font(Tokens.inter(size: 13, weight: 400)))
-                .foregroundStyle(Color(nsColor: Tokens.textSecondary))
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 440)
-                .fixedSize(horizontal: false, vertical: true)
-            extra().padding(.top, 12)
+            Text("Let's show you around, and get you set up.").font(Self.body).foregroundStyle(Self.bodyColor)
+                .padding(.top, 13)
+            Text("Apps, files, math, your clipboard, snippets, and notes, all one hotkey away.")
+                .font(Self.body).foregroundStyle(Self.bodyColor)
+                .padding(.top, 16)
+            Spacer()
         }
-        .foregroundStyle(Color(nsColor: Tokens.textPrimary))
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: 632)
+    }
+
+    /// Text on the left, vertically centered, and media on the right from x 528.
+    private func columns(
+        tag: String, title: String, text: String, @ViewBuilder media: () -> some View
+    ) -> some View {
+        HStack(alignment: .center, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(tag)
+                    .font(Font(Tokens.inter(size: 14, weight: 500)))
+                    .foregroundStyle(.white.opacity(0.75))
+                    .padding(.horizontal, 8)
+                    .frame(height: 23)
+                    .background(.white.opacity(0.1), in: .rect(cornerRadius: 7))
+                Text(title).font(Self.headline).foregroundStyle(Self.headlineColor)
+                    .padding(.top, 12)
+                    .accessibilityIdentifier("helm.onboarding.title")
+                Text(text).font(Self.body).foregroundStyle(Self.bodyColor).lineSpacing(1)
+                    .padding(.top, 14)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(width: 392, alignment: .leading)
+            .padding(.leading, 56)
+            Spacer(minLength: 0)
+            media()
+                .frame(width: 736)
+                .padding(.trailing, 16)
+        }
     }
 
     private var bottomBar: some View {
-        HStack(spacing: 0) {
-            StepDots(step: step)
-                .padding(.leading, Tokens.footerInset + Tokens.buttonPadding)
-            Spacer()
-            HStack(spacing: 0) {
-                if step != .done {
-                    pillButton("Skip", id: "helm.onboarding.skip") { finish(true) }
-                        .keyboardShortcut(.cancelAction)
+        HStack(spacing: 20) {
+            if step != .welcome {
+                Button { move(to: step.rawValue - 1) } label: {
+                    Image(systemName: "chevron.left").font(.system(size: 12, weight: .semibold))
+                        .frame(width: 40, height: 40)
+                        .background(.white.opacity(0.07), in: .circle)
+                        .overlay(Circle().strokeBorder(.white.opacity(0.1)))
+                        .contentShape(.circle)
                 }
-                if step != .welcome {
-                    pillButton("Back", id: "helm.onboarding.back") { move(by: -1) }
-                }
-                pillButton(step == .done ? "Get Started" : "Continue", id: "helm.onboarding.next", keys: "↵") {
-                    step == .done ? finish(false) : move(by: 1)
-                }
-                .keyboardShortcut(.defaultAction)
+                .buttonStyle(.plain)
+                .accessibilityLabel("Back")
+                .accessibilityIdentifier("helm.onboarding.back")
             }
-            .padding(.horizontal, Tokens.pillPadding)
-            .frame(height: Tokens.pillHeight)
-            .glassEffect(.regular, in: .capsule)
-            .padding(.trailing, Tokens.footerInset)
+            StepDashes(step: step) { move(to: $0.rawValue) }
+                .padding(.leading, step == .welcome ? 16 : 0)
+            Spacer()
+            HStack(spacing: 29) {
+                switch step {
+                case .welcome: primary("Get Started", keys: "↵") { move(to: 1) }
+                case .features: primary("Continue", keys: "↵") { move(to: 2) }
+                case .permissions: primary("Continue", keys: "↵") { move(to: 3) }
+                case .tryIt:
+                    secondary("Record Another Hotkey", id: "helm.onboarding.record") { recording = true }
+                    primary("Open Helm", keys: nil, action: finish)
+                }
+            }
         }
-        .frame(height: Tokens.footerHeight + Tokens.footerInset)
+        .padding(8)
     }
 
-    private func pillButton(
-        _ title: String, id: String, keys: String? = nil, action: @escaping () -> Void
-    ) -> some View {
+    private func primary(_ title: String, keys: String?, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: Tokens.buttonTitlePadding * 2) {
-                Text(title).font(Font(Tokens.inter(size: 12, weight: 400)))
+            HStack(spacing: 8) {
+                Text(title).font(Font(Tokens.inter(size: 15, weight: 600)))
                 if let keys { KeycapLabel(glyph: keys) }
             }
-            .padding(.leading, Tokens.buttonPadding + Tokens.buttonTitlePadding)
-            .padding(.trailing, Tokens.buttonPadding + (keys == nil ? Tokens.buttonTitlePadding : 0))
-            .frame(maxHeight: .infinity)
-            .contentShape(Rectangle())
+            .padding(.horizontal, 24)
+            .frame(height: 38)
+            .background(.white.opacity(0.11), in: .capsule)
+            .overlay(Capsule().strokeBorder(.white.opacity(0.08)))
+            .contentShape(.capsule)
         }
         .buttonStyle(.plain)
-        .foregroundStyle(Color(nsColor: Tokens.textPrimary))
-        .accessibilityIdentifier(id)
+        .keyboardShortcut(keys == nil ? nil : .defaultAction)
+        .accessibilityIdentifier("helm.onboarding.next")
     }
 
-    private func move(by offset: Int) {
-        step = OnboardingStep(rawValue: step.rawValue + offset) ?? step
+    private func secondary(_ title: String, id: String, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .buttonStyle(.plain)
+            .font(Font(Tokens.inter(size: 14, weight: 400)))
+            .foregroundStyle(.white.opacity(0.6))
+            .accessibilityIdentifier(id)
     }
 
-    private func hotkeyText(_ keys: KeyCombo?) -> String? {
-        keys.map { $0.description.split(separator: "+").map { Keycap.glyphs[String($0)] ?? $0.uppercased() }.joined() }
+    private func move(to index: Int) {
+        guard let next = OnboardingStep(rawValue: index), next != step else { return }
+        recording = false
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.33)) { step = next }
+        onStep(next)
     }
+
+    static let headline = Font(Tokens.inter(size: 36, weight: 500))
+    static let headlineColor = Color.white.opacity(0.85)
+    static let body = Font(Tokens.inter(size: 16, weight: 400))
+    static let bodyColor = Color.white.opacity(0.5)
 }
 
-private struct StepDots: View {
+/// One dash per step; the current one is a long pill. Each dash jumps to its step.
+private struct StepDashes: View {
     let step: OnboardingStep
+    let select: (OnboardingStep) -> Void
 
     var body: some View {
         HStack(spacing: 6) {
-            ForEach(OnboardingStep.allCases, id: \.self) { dot in
-                Circle()
-                    .fill(Color(nsColor: dot == step ? Tokens.textPrimary : Tokens.textTertiary))
-                    .frame(width: 6, height: 6)
+            ForEach(OnboardingStep.allCases, id: \.self) { dash in
+                Button { select(dash) } label: {
+                    Capsule()
+                        .fill(.white.opacity(dash == step ? 0.9 : 0.16))
+                        .frame(width: dash == step ? 52 : 14, height: 3)
+                        .padding(.vertical, 10)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Go to \(dash.name)")
+                .accessibilityAddTraits(dash == step ? .isSelected : [])
+                .accessibilityIdentifier("helm.onboarding.dash.\(dash.rawValue + 1)")
             }
         }
-        .accessibilityElement()
-        .accessibilityLabel("Step \(step.rawValue + 1) of \(OnboardingStep.allCases.count)")
     }
 }
 
-/// One row per permission, read again every second while it shows, so a grant in System Settings shows at once.
-private struct PermissionRows: View {
+/// One row each for Open at Login and every permission Helm uses. Permission status is read again every second
+/// while it shows, so a grant in System Settings shows at once.
+private struct PermissionList: View {
     private static let uses: [Permission: String] = [
         .accessibility: "Window commands, paste, menu bar search, Hyper key",
         .inputMonitoring: "Snippet keywords that expand as you type"
     ]
+    private static let icons: [Permission: HelmCore.IconRef] = [
+        .accessibility: .tile(symbol: "accessibility", group: .clipboard),
+        .inputMonitoring: .tile(symbol: "keyboard", group: .windows)
+    ]
 
     @State private var granted = Set(Permission.allCases.filter(PermissionCenter.isGranted))
+    @State private var openAtLogin = LoginItem.isEnabled
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
         VStack(spacing: 0) {
+            row(.tile(symbol: "power", group: .snippets), "Open at Login", "Helm is ready as soon as you log in") {
+                Toggle("Open at Login", isOn: $openAtLogin)
+                    .toggleStyle(.switch)
+                    .labelsHidden()
+                    .accessibilityIdentifier("helm.onboarding.openAtLogin")
+            }
             ForEach(Permission.allCases, id: \.self) { permission in
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(permission.title).foregroundStyle(Color(nsColor: Tokens.textPrimary))
-                        // The button is wider than "Granted", so a use can wrap only before the grant; the
-                        // reserved line keeps the card one height in both states.
-                        Text(Self.uses[permission] ?? "").foregroundStyle(Color(nsColor: Tokens.textSecondary))
-                            .lineLimit(2, reservesSpace: true)
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
+                Divider().overlay(.white.opacity(0.07))
+                row(Self.icons[permission] ?? .symbol("lock"), permission.title, Self.uses[permission] ?? "") {
                     if granted.contains(permission) {
                         Label("Granted", systemImage: "checkmark.circle.fill")
+                            .font(Font(Tokens.inter(size: 14, weight: 500)))
                             .foregroundStyle(Color(nsColor: Tokens.green))
                             .accessibilityIdentifier("helm.onboarding.permission.\(permission).granted")
                     } else {
-                        Button("Open System Settings") { PermissionCenter.openSettings(for: permission) }
-                            .accessibilityIdentifier("helm.onboarding.permission.\(permission).open")
+                        Button { PermissionCenter.openSettings(for: permission) } label: {
+                            Text("Grant Access")
+                                .font(Font(Tokens.inter(size: 14, weight: 500)))
+                                .frame(width: 156, height: 32)
+                                .background(.white.opacity(0.1), in: .rect(cornerRadius: 6))
+                                .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("helm.onboarding.permission.\(permission).open")
                     }
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                if permission != Permission.allCases.last { Divider().overlay(Color(nsColor: Tokens.separator)) }
             }
         }
-        .font(Font(Tokens.inter(size: 13, weight: 400)))
-        .background(Color(nsColor: Tokens.selection5), in: .rect(cornerRadius: Tokens.rowRadius))
-        .frame(width: 480)
+        .frame(width: 704)
+        .onChange(of: openAtLogin) { _, isOn in openAtLogin = LoginItem.set(isOn) }
         .onReceive(timer) { _ in granted = Set(Permission.allCases.filter(PermissionCenter.isGranted)) }
     }
-}
 
-private struct KeycapRow: View {
-    let keys: KeyCombo
-
-    var body: some View {
-        HStack(spacing: Tokens.buttonTitlePadding) {
-            ForEach(Array(keys.description.split(separator: "+").enumerated()), id: \.offset) { _, key in
-                KeycapLabel(glyph: Keycap.glyphs[String(key)] ?? key.uppercased())
+    private func row(
+        _ icon: HelmCore.IconRef, _ title: String, _ use: String, @ViewBuilder control: () -> some View
+    ) -> some View {
+        HStack(spacing: 24) {
+            Image(nsImage: icon.image(in: .dark)).resizable().frame(width: 40, height: 40)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(Font(Tokens.inter(size: 16, weight: 500)))
+                Text(use).font(Font(Tokens.inter(size: 13, weight: 400))).foregroundStyle(.white.opacity(0.55))
             }
+            Spacer(minLength: 0)
+            control()
         }
+        .frame(height: 108)
     }
 }
 
 /// The launcher's AppKit `Keycap`, drawn in SwiftUI.
-private struct KeycapLabel: View {
+struct KeycapLabel: View {
     let glyph: String
 
     var body: some View {
         Text(glyph)
             .font(Font(Tokens.inter(size: 10, weight: 400)))
-            .foregroundStyle(Color(nsColor: Tokens.textSecondary))
+            .foregroundStyle(.white.opacity(0.6))
             .padding(.horizontal, 4)
             .frame(minWidth: 18, minHeight: 18, maxHeight: 18)
-            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Color(nsColor: Tokens.border)))
+            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(.white.opacity(0.3)))
     }
 }

@@ -33,14 +33,14 @@ extension PanelController {
 
     var isCompact: Bool { panelSize == .compact }
 
-    /// The compact panel shows no rows: ↑ or ↓ reveals the list with its first row selected, and ⌘K does nothing.
+    /// The compact panel shows no rows: ↑ or ↓ reveals the list with its first row selected, and ⌘K and ⇧⌘K do nothing.
     func handleInCompactPanel(_ shortcut: Shortcut) -> Bool {
         guard panelSize == .compact else { return false }
         switch shortcut {
         case .previousRow, .nextRow:
             listRevealed = true
             updatePanelSize()
-        case .toggleActionPanel: break
+        case .toggleActionPanel, .toggleAboutMenu: break
         default: return false
         }
         return true
