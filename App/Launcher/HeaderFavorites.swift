@@ -80,6 +80,7 @@ final class HeaderFavorites: NSStackView {
         case .file(let url): IconCache.shared.icon(for: url, loaded: loaded)
         case .symbol(let name): NSImage(systemSymbolName: name, accessibilityDescription: nil)
         case .tile(let symbol, let group): TileIcon.image(symbol: symbol, group: group)
+        case .window(let command): WindowIcon.image(command)
         }
     }
 }

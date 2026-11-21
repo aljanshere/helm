@@ -96,6 +96,7 @@ final class ActionRowView: NSView {
         case .file(let url): NSWorkspace.shared.icon(forFile: url.path)
         case .symbol(let name): NSImage(systemSymbolName: name, accessibilityDescription: nil) ?? NSImage()
         case .tile(let symbol, let group): TileIcon.image(symbol: symbol, group: group)
+        case .window(let command): WindowIcon.image(command)
         }
     }
 
