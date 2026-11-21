@@ -125,16 +125,16 @@ final class PickerButton: NSView {
 @MainActor
 final class PickerWindow: NSPanel, NSTextFieldDelegate {
     static let width: CGFloat = 188
-    static let maximumHeight: CGFloat = 276
+    static let maximumHeight: CGFloat = 280
     private static let cornerRadius: CGFloat = 18
-    private static let fieldHeight: CGFloat = 38
+    private static let fieldHeight: CGFloat = 40
     private static let rowHeight: CGFloat = 36
     private static let inset: CGFloat = 8
     private static let groupGap: CGFloat = 17
-    /// Over the launcher's surface material, which reads #1E1D1D and #F5F5F5 here, so the panel reads #373636 in dark
+    /// Over the launcher's surface material, which reads #1E1D1D and #F5F5F5 here, so the panel reads #3A3939 in dark
     /// mode and #F8F7F7 in light as the target does [V helm-vm2].
     private static let tint = NSColor(name: nil) { appearance in
-        NSColor.white.withAlphaComponent(appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? 0.11 : 0.3)
+        NSColor.white.withAlphaComponent(appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? 0.14 : 0.3)
     }
     /// A 1-point inner edge in dark mode only; in light mode the window's shadow draws the only edge.
     private static let edge = NSColor(name: nil) { appearance in
@@ -251,9 +251,9 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
         field.stringValue = ""
         let anchorFrame = parent.convertToScreen(anchor.convert(anchor.bounds, to: nil))
         let height = reload()
-        // 5 left of the trigger and 10.5 under it, as the target sits [V helm-vm2].
+        // 5 left of the trigger and 9 under it, as the target's edge sits [V helm-vm2].
         setFrame(NSRect(
-            x: anchorFrame.minX - 5, y: anchorFrame.minY - 10.5 - height, width: Self.width, height: height
+            x: anchorFrame.minX - 5, y: anchorFrame.minY - 9 - height, width: Self.width, height: height
         ), display: false)
         parent.addChildWindow(self, ordered: .above)
         orderFront(nil)
