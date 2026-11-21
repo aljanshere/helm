@@ -49,6 +49,8 @@ struct GeneralPage: View {
                         }
                         HotkeyRefusalText(text: refusal, id: "helm.settings.hotkey.message")
                     }
+                    // The pill, not the pill and the refusal under it, centers on the title's line.
+                    .alignmentGuide(VerticalAlignment.center) { $0[.top] + Tokens.compactFieldHeight / 2 }
                 }
             }
             SettingsCard {

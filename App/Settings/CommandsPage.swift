@@ -8,6 +8,8 @@ struct CommandsPage: View {
         var id: String { item.id.raw }
     }
 
+    /// A one-line row on the other pages' cards.
+    private static let fallbackRowHeight: CGFloat = 46
     let items: [RootItem]
     let setEnabled: (Bool, ItemID) -> Void
     let setAlias: (String, ItemID) -> String?
@@ -27,7 +29,17 @@ struct CommandsPage: View {
         Fallbacks.ordered(items: items, preferences: preferences).map(Row.init)
     }
 
+    /// A still scroll view as tall as the page, so the toolbar over it draws no fill or rule, as over the other pages.
     var body: some View {
+        GeometryReader { page in
+            ScrollView {
+                content.frame(height: page.size.height)
+            }
+            .scrollDisabled(true)
+        }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 16) {
             TextField("Search Commands", text: $filter)
                 .textFieldStyle(FieldBoxStyle(isSearch: true))
@@ -43,17 +55,17 @@ struct CommandsPage: View {
                     .frame(height: Tokens.rowHeight)
                     .opacity(isEnabled(row.item.id) ? 1 : 0.3)
                 }
-                .width(min: 100, ideal: 140)
+                .width(min: 80, ideal: 140)
                 TableColumn("Type") { row in
                     Text(row.item.kind.typeLabel).foregroundStyle(Color(nsColor: Tokens.textSecondary))
                 }
-                .width(64)
+                .width(60)
                 TableColumn("Alias") { row in
                     AliasCell(alias: preferences[row.item.id]?.alias?.text ?? "", id: row.id) { text in
                         setAlias(text, row.item.id)
                     }
                 }
-                .width(72)
+                .width(64)
                 TableColumn("Hotkey") { row in
                     HotkeyCell(saved: preferences[row.item.id]?.hotkey, id: row.id) { combo in
                         let refusal = setHotkey(combo, row.item.id)
@@ -63,13 +75,13 @@ struct CommandsPage: View {
                         return refusal
                     }
                 }
-                .width(112)
+                .width(104)
                 TableColumn("Enabled") { row in
                     Toggle("Enabled", isOn: enabledBinding(row.item.id))
                         .labelsHidden()
                         .accessibilityIdentifier("helm.commands.enabled.\(row.id)")
                 }
-                .width(52)
+                .width(48)
                 TableColumn("Fallback") { row in
                     if row.item.takesQuery {
                         Toggle("Fallback", isOn: fallbackBinding(row.item.id))
@@ -77,7 +89,7 @@ struct CommandsPage: View {
                             .accessibilityIdentifier("helm.commands.fallback.\(row.id)")
                     }
                 }
-                .width(56)
+                .width(52)
             }
             .tableStyle(.inset(alternatesRowBackgrounds: false))
             .scrollContentBackground(.hidden)
@@ -94,7 +106,8 @@ struct CommandsPage: View {
                             Text(row.item.kind.typeLabel).foregroundStyle(Color(nsColor: Tokens.textSecondary))
                         }
                         .font(.settingsBody)
-                        .frame(height: Tokens.rowHeight)
+                        .frame(height: Self.fallbackRowHeight)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 12))
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("helm.commands.fallbackOrder.\(row.id)")
                     }
@@ -105,7 +118,9 @@ struct CommandsPage: View {
                     }
                 }
                 .scrollContentBackground(.hidden)
-                .frame(height: 140)
+                .contentMargins(.vertical, 0, for: .scrollContent)
+                // The card hugs up to four rows and scrolls past them.
+                .frame(height: Self.fallbackRowHeight * CGFloat(min(max(fallbackRows.count, 1), 4)))
                 .accessibilityIdentifier("helm.commands.fallbacks")
             }
         }
@@ -151,7 +166,7 @@ private struct HotkeyCell: View {
                 refusal = save(combo)
                 return refusal == nil
             } onRefuse: { refusal = $0 }
-            .frame(width: 104, height: Tokens.compactFieldHeight)
+            .frame(width: 96, height: Tokens.compactFieldHeight)
             HotkeyRefusalText(text: refusal, id: "helm.commands.hotkey.\(id).message")
         }
     }

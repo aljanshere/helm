@@ -85,6 +85,7 @@ struct AIPage: View {
                 }
             }
             .frame(width: Self.fieldWidth)
+            .alignmentGuide(VerticalAlignment.center) { $0[.top] + Tokens.fieldHeight / 2 }
         }
     }
 

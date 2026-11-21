@@ -5,7 +5,7 @@ import SwiftUI
 extension Font {
     static let settingsBody = Font(Tokens.inter(size: 13, weight: 400))
     static let settingsDetail = Font(Tokens.inter(size: 11, weight: 400))
-    static let settingsTitle = Font(Tokens.inter(size: 22, weight: 700))
+    static let settingsTitle = Font(Tokens.inter(size: 24, weight: 700))
 }
 
 /// A Settings page: cards on the content surface, scrolling as one. A feature page opens with its tile, title, and
@@ -102,10 +102,11 @@ struct SettingsRow<Control: View>: View {
                 }
             }
             Spacer(minLength: 16)
-            control.alignmentGuide(.top) { $0[VerticalAlignment.center] - Self.titleLine / 2 }
+            // Centered on the title's line and left out of the row's height, so a popup or a field sets no height.
+            control.frame(height: Self.titleLine)
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 12)
+        .padding(.vertical, 11)
         .frame(minHeight: 46)
     }
 
@@ -124,7 +125,7 @@ struct SettingsToggleRow: View {
         SettingsRow(title: title, subtitle: subtitle) {
             Toggle(title, isOn: $isOn)
                 .toggleStyle(.switch)
-                .controlSize(.small)
+                .controlSize(.mini)
                 .labelsHidden()
                 .accessibilityIdentifier(identifier)
         }
