@@ -20,16 +20,20 @@ public enum CalcResult: Equatable, Sendable {
     case duration(Double)
     /// `staleRatesDate` is the provider's update time when the daily fetch has not succeeded for a day.
     case currency(Double, code: String, staleRatesDate: Date?)
+    /// A time, a date, or a span of days, already written in the user's locale, with the line under it:
+    /// `time in Tokyo` reads `3:14 PM` over `GMT+9`, `days until 1 Jan` reads `41 days` over the date.
+    case dateTime(String, note: String)
     case error(CalcError)
 
     public var answer: String {
         switch self {
         case .number(let value): Self.format(value)
-        case .quantity(let value, let symbol) where Self.attachedSymbols.contains(symbol): Self.format(value) + symbol
-        case .quantity(let value, let symbol), .currency(let value, let symbol, _): "\(Self.format(value)) \(symbol)"
+        case .quantity(let value, let symbol): Self.quantity(value, symbol)
+        case .currency(let value, let code, _): "\(Self.format(value)) \(code)"
         case .based(let value, let base): Self.format(value, base)
         case .scientific(let value): Self.scientific(value)
         case .duration(let seconds): Self.duration(seconds)
+        case .dateTime(let text, _): text
         case .error(.divisionByZero), .error(.moduloByZero): "Division by zero"
         case .error(.domain): "Undefined"
         case .error(.overflow): "Too large"
@@ -45,8 +49,11 @@ public enum CalcResult: Equatable, Sendable {
 
     /// The row's secondary text, such as "rates from 2026-11-17" for currency read from an old cache.
     public var note: String? {
-        guard case .currency(_, _, let date?) = self else { return nil }
-        return "rates from \(date.formatted(.iso8601.year().month().day()))"
+        switch self {
+        case .currency(_, _, let date?): "rates from \(date.formatted(.iso8601.year().month().day()))"
+        case .dateTime(_, let note): note
+        default: nil
+        }
     }
 
     /// Whole numbers up to 2^53 are exact, so Copy Answer copies every digit. Larger ones are never exact,
@@ -61,15 +68,24 @@ public enum CalcResult: Equatable, Sendable {
     /// Screen units and the degree sign follow the number with no space: `16px`, `90°`.
     private static let attachedSymbols: Set = ["px", "em", "rem", "dp", "°"]
 
-    /// Under a minute keeps the fraction (`0.5 s`); longer spans round to whole seconds.
+    /// Duration units written as words: `1.5 hours`, `1 day`.
+    private static let wordSymbols: Set = ["hours", "days", "weeks"]
+
+    private static func quantity(_ value: Double, _ symbol: String) -> String {
+        if attachedSymbols.contains(symbol) { return format(value) + symbol }
+        if value == 1, wordSymbols.contains(symbol) { return "1 \(symbol.dropLast())" }
+        return "\(format(value)) \(symbol)"
+    }
+
+    /// Under a minute keeps the fraction (`0.5 s`); longer spans round to whole seconds: `3 hours 15 min`.
     private static func duration(_ seconds: Double) -> String {
         guard seconds >= 60 else { return "\(format(seconds)) s" }
         var remaining = seconds.rounded()
-        let parts: [(String, Double)] = [("d", 86_400), ("h", 3600), ("min", 60), ("s", 1)]
+        let parts: [(String, Double)] = [("days", 86_400), ("hours", 3600), ("min", 60), ("s", 1)]
         return parts.compactMap { symbol, length in
             let count = (remaining / length).rounded(.down)
             remaining -= count * length
-            return count > 0 ? "\(format(count)) \(symbol)" : nil
+            return count > 0 ? quantity(count, symbol) : nil
         }.joined(separator: " ")
     }
 

@@ -9,7 +9,7 @@ let launcherHotkey = "ctrl+opt+cmd+f19"
 let panelLayer = 8
 let hudLayer = 101
 let actionPanelTitle = "Actions"
-let notLauncherTitles = [actionPanelTitle, "Confirm", "Tooltip"]
+let notLauncherTitles = [actionPanelTitle, "Confirm", "Tooltip", "Picker"]
 let notesTitle = "Notes"
 let notesLayer = 3
 

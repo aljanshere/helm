@@ -10,14 +10,17 @@ struct ClipboardDetailContent: @unchecked Sendable {
     /// A thumbnail at most `thumbnailSize` pixels on its long side; `CGImage` is immutable.
     let thumbnail: CGImage?
     let pixelSize: CGSize?
+    /// The image file's size, or the copied file's.
     let fileBytes: Int?
 
     private static let thumbnailSize = 1200
 
     nonisolated static func load(_ entry: ClipboardEntry, from repository: ClipboardRepository) throws -> Self? {
         guard let detail = try repository.detail(of: entry.id) else { return nil }
+        let copiedFile = entry.filePath.map(URL.init(fileURLWithPath:))
         guard let file = detail.shownImage, let source = CGImageSourceCreateWithURL(file as CFURL, nil) else {
-            return Self(entry: entry, detail: detail, thumbnail: nil, pixelSize: nil, fileBytes: nil)
+            let bytes = (try? copiedFile?.resourceValues(forKeys: [.fileSizeKey]))?.fileSize
+            return Self(entry: entry, detail: detail, thumbnail: nil, pixelSize: nil, fileBytes: bytes)
         }
         let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
         let width = properties?[kCGImagePropertyPixelWidth] as? Int
@@ -41,17 +44,33 @@ final class ClipboardDetailModel {
     var content: ClipboardDetailContent?
 }
 
+/// A preview over an Information list of rows on alternate fills.
 struct ClipboardDetailView: View {
+    static let previewHeight: CGFloat = 216
+    private static let copiedFormat: DateFormatter = {
+        let format = DateFormatter()
+        format.dateStyle = .medium
+        format.timeStyle = .medium
+        format.doesRelativeDateFormatting = true
+        return format
+    }()
+
     let model: ClipboardDetailModel
 
     var body: some View {
         if let content = model.content {
             VStack(alignment: .leading, spacing: 0) {
                 preview(content)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                Divider()
-                metadata(content)
-                    .padding(12)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: Self.previewHeight)
+                    .clipped()
+                ScrollView {
+                    information(content)
+                        .padding(.horizontal, 16)
+                        .padding(.top, 16)
+                        .padding(.bottom, 8)
+                }
+                .scrollIndicators(.automatic)
             }
             .accessibilityIdentifier("helm.clipboard.detail")
         } else {
@@ -61,73 +80,120 @@ struct ClipboardDetailView: View {
 
     @ViewBuilder private func preview(_ content: ClipboardDetailContent) -> some View {
         if let thumbnail = content.thumbnail {
-            Image(decorative: thumbnail, scale: 2)
+            // At 1x, so a small image shows at its own size; a large one fits.
+            let size = content.pixelSize ?? CGSize(width: thumbnail.width, height: thumbnail.height)
+            Image(decorative: thumbnail, scale: 1)
                 .resizable()
                 .scaledToFit()
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .frame(maxWidth: size.width, maxHeight: size.height)
+                .padding(24)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(12)
         } else if case .color = content.entry.kind, let color = ColorValue(content.detail.preview ?? "") {
-            VStack(alignment: .leading, spacing: 8) {
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(Color(
-                        red: Double(color.red) / 255, green: Double(color.green) / 255,
-                        blue: Double(color.blue) / 255, opacity: Double(color.alpha) / 255
-                    ))
-                    .frame(height: 64)
-                Text(content.detail.preview ?? "").font(.system(size: 13, design: .monospaced))
+            VStack(alignment: .leading, spacing: 10) {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color(nsColor: ContentIcon.color(color)))
+                    .frame(width: 180, height: 120)
+                Text(content.detail.preview ?? "")
+                    .font(.custom("InterVariable", size: 12))
+                    .foregroundStyle(Color.black)
+                    .padding(.leading, 4)
             }
-            .padding(12)
+            .padding(4)
+            .padding(.bottom, 12)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollView {
                 Text(content.detail.preview ?? "")
-                    .font(.system(size: 12, design: .monospaced))
+                    .font(Font(Tokens.mono(size: 13)))
+                    .foregroundStyle(Color(nsColor: Tokens.textPrimary))
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(12)
+                    .padding(.horizontal, 24)
+                    .padding(.top, 15)
             }
         }
     }
 
-    private func metadata(_ content: ClipboardDetailContent) -> some View {
-        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {
-            ForEach(rows(content), id: \.label) { row in
-                GridRow {
-                    Text(row.label).foregroundStyle(.secondary)
-                    Text(row.value).accessibilityIdentifier("helm.clipboard.detail.\(row.label)")
+    private func information(_ content: ClipboardDetailContent) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Information")
+                .font(.custom("InterVariable", size: 11))
+                .foregroundStyle(Color(nsColor: Tokens.textSecondary))
+                .padding(.leading, 8)
+            VStack(spacing: 0) {
+                ForEach(Array(rows(content).enumerated()), id: \.element.label) { index, row in
+                    HStack(spacing: 6) {
+                        Text(row.label).foregroundStyle(Color(nsColor: Tokens.textSecondary))
+                        Spacer(minLength: 16)
+                        if let icon = row.icon { Image(nsImage: icon).resizable().frame(width: 16, height: 16) }
+                        Text(row.value)
+                            .foregroundStyle(Color(nsColor: Tokens.textPrimary))
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .accessibilityIdentifier("helm.clipboard.detail.\(row.label)")
+                    }
+                    .font(.custom("InterVariable", size: 12))
+                    .padding(.horizontal, 8)
+                    .frame(height: 28)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(Color(nsColor: index.isMultiple(of: 2) ? Tokens.selection5 : .clear))
+                    )
                 }
             }
         }
-        .font(.system(size: 12))
     }
 
-    private func rows(_ content: ClipboardDetailContent) -> [(label: String, value: String)] {
+    private struct Row {
+        let label: String
+        let value: String
+        var icon: NSImage?
+    }
+
+    private func rows(_ content: ClipboardDetailContent) -> [Row] {
         let entry = content.entry
-        var rows: [(String, String)] = [
-            ("Application", Self.appName(entry.sourceBundleID)), ("Content type", entry.kind.rawValue.capitalized)
-        ]
-        if let characters = content.detail.characterCount, entry.kind != .file {
-            rows.append(("Characters", characters.formatted()))
-            rows.append(("Words", (content.detail.wordCount ?? 0).formatted()))
+        let app = Self.app(entry.sourceBundleID)
+        var rows = [Row(label: "Source", value: app.name, icon: app.icon), Row(label: "Type", value: Self.type(entry))]
+        switch entry.kind {
+        case .text:
+            rows.append(Row(label: "Characters", value: (content.detail.characterCount ?? 0).formatted()))
+            rows.append(Row(label: "Words", value: (content.detail.wordCount ?? 0).formatted()))
+        case .email: rows.append(Row(label: "Email", value: content.detail.preview ?? entry.title))
+        case .link: rows.append(Row(label: "URL", value: content.detail.preview ?? entry.title))
+        case .file:
+            let path = entry.filePath.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? entry.title
+            rows.append(Row(label: "Path", value: path))
+        case .image, .color: break
         }
-        // The picture takes the place of the path, so the path moves here.
-        if entry.kind == .file, content.thumbnail != nil, let paths = content.detail.preview {
-            rows.append(("Path", paths))
+        if let size = content.pixelSize {
+            rows.append(Row(label: "Dimensions", value: "\(Int(size.width))×\(Int(size.height))"))
         }
-        if let size = content.pixelSize { rows.append(("Dimensions", "\(Int(size.width))×\(Int(size.height))")) }
         if let bytes = content.fileBytes {
-            rows.append(("Image size", ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)))
+            rows.append(Row(
+                label: "Size", value: ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
+            ))
         }
-        rows += [
-            ("Times copied", entry.copyCount.formatted()),
-            ("Last copied", entry.lastCopiedAt.formatted(date: .abbreviated, time: .shortened)),
-            ("First copied", entry.firstCopiedAt.formatted(date: .abbreviated, time: .shortened))
-        ]
+        rows.append(Row(label: "Copied", value: Self.copiedFormat.string(from: entry.lastCopiedAt)))
         return rows
     }
 
-    private static func appName(_ bundleID: String?) -> String {
-        guard let bundleID, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {
-            return bundleID ?? "Unknown"
+    private static func type(_ entry: ClipboardEntry) -> String {
+        switch entry.kind {
+        case .text: "Text"
+        case .link: "Link"
+        case .email: "Email"
+        case .color: "Color"
+        case .image: "Image"
+        case .file: "File"
         }
-        return FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
+    }
+
+    private static func app(_ bundleID: String?) -> (name: String, icon: NSImage?) {
+        guard let bundleID, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {
+            return (bundleID ?? "Unknown", nil)
+        }
+        let name = FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
+        return (name, NSWorkspace.shared.icon(forFile: url.path))
     }
 }

@@ -123,7 +123,7 @@ final class LauncherPanel: NSPanel {
         case let grid as NSCollectionView: grid.indexPathForItem(at: grid.convert(point, from: nil)) != nil
         case let field as NSTextField: field.isEditable || field.isSelectable
         case is NSImageView: false
-        case is NSControl, is NSText: true
+        case is NSControl, is NSText, is PickerButton: true
         default: false
         }
     }

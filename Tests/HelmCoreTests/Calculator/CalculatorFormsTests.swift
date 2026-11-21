@@ -59,6 +59,7 @@ struct CalculatorFormsTests {
     @Test func tenThousandNewFormEvaluationsTakeUnder100Milliseconds() {
         let fixture = Self.answers.map(\.0) + Self.searches + UnitsTests.conversions.map(\.0)
             + ["2 GB at 50 Mbps", "5 ft 3 in in cm", "1 meter 20 cm", "2 inch in px at 326 ppi", "3 sq ft in sq m"]
+            + DateTimeTests.searches
         let queries = (0..<10_000).map { fixture[$0 % fixture.count] }
         var evaluated = 0
         let elapsed = ContinuousClock().measure {
