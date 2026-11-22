@@ -31,13 +31,16 @@ struct SystemCommandTests {
     }
 
     @Test(arguments: [
-        ("50", 50), (" 42.6 ", 43), ("0", 0), ("100%", 100), ("75 %", 75), ("250", 100), ("12.5", 13)
+        ("50", 50), (" 42.6 ", 43), ("0", 0), ("100%", 100), ("75 %", 75), ("250", 100), ("12.5", 13),
+        ("99999999999999999999", 100), ("99999999999999999999.5%", 100)
     ])
     func setVolumeParsesATypedNumber(typed: String, percent: Int) {
         #expect(SystemCommand.setVolume(typed: typed) == .volume(.set(percent)))
     }
 
-    @Test(arguments: ["", "abc", "-5", "mute", "1e2", "5.", ".5", "50%%"])
+    @Test(arguments: [
+        "", "abc", "-5", "mute", "1e2", "5.", ".5", "50%%", "inf", "nan", String(repeating: "9", count: 400)
+    ])
     func setVolumeRejectsTextThatIsNoVolume(typed: String) {
         #expect(SystemCommand.setVolume(typed: typed) == nil)
     }
