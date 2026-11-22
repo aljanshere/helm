@@ -20,6 +20,6 @@ extension WindowCommand {
     }
 
     private static func points(_ text: String) -> CGFloat? {
-        Double(text.trimmingCharacters(in: .whitespaces)).map { CGFloat($0) }
+        Double(text.trimmingCharacters(in: .whitespaces)).flatMap { $0.isFinite ? CGFloat($0) : nil }
     }
 }
