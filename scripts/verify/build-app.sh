@@ -35,7 +35,8 @@ leased() {
 gc() {
   local apply=$1 root name full merged_by merged_at chain window owners
   chain=$(git --git-dir="$repo" rev-list --first-parent origin/main)
-  owners=$(cat "$lock_dir"/driver*.lock/owner 2> /dev/null | cut -d ' ' -f 1)
+  # With no lock held the glob stays literal and cat fails; that must not stop gc.
+  owners=$(cat "$lock_dir"/driver*.lock/owner 2> /dev/null | cut -d ' ' -f 1 || true)
   for root in "$builds"/*; do
     name=$(basename "$root")
     [[ -d "$root" && "$name" =~ ^([0-9a-f]{7})(-.+)?$ ]] || continue

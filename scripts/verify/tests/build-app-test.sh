@@ -91,6 +91,9 @@ mkdir -p "$HELM_VERIFY_BUILDS/$old/leases" "$HELM_VERIFY_BUILDS/$unmerged_stale/
 touch -t "$(date -v-7H +%Y%m%d%H%M)" "$HELM_VERIFY_BUILDS/$old/leases/crashed-lane"
 touch -t "$four_hours_ago" "$HELM_VERIFY_BUILDS/$unmerged_stale/leases/gone-lane" "$HELM_VERIFY_BUILDS/$unmerged_owned/leases/long-lane"
 touch -t "$four_hours_ago" "$HELM_VERIFY_BUILDS/$unmerged_stale" "$HELM_VERIFY_BUILDS/$unmerged_owned"
+"$build_app" --gc > "$scratch/nolock.log"
+check "a dry run with no lock held still names the old build" "$(grep -c "would delete $HELM_VERIFY_BUILDS/$old$" "$scratch/nolock.log")" 1
+
 mkdir -p "$HELM_VERIFY_LOCK_DIR/driver-vm-x.lock"
 echo long-lane > "$HELM_VERIFY_LOCK_DIR/driver-vm-x.lock/owner"
 
