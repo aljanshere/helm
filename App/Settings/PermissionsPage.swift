@@ -6,22 +6,22 @@ struct PermissionsPage: View {
     @State private var isAccessibilityGranted = PermissionCenter.isGranted(.accessibility)
 
     var body: some View {
-        Form {
-            LabeledContent {
-                HStack {
-                    Text(isAccessibilityGranted ? "Granted" : "Not Granted")
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("helm.settings.permission.accessibility")
-                    if !isAccessibilityGranted {
-                        Button("Open System Settings") { PermissionCenter.openSettings(for: .accessibility) }
+        SettingsForm {
+            SettingsCard {
+                SettingsRow(title: Permission.accessibility.title, subtitle: "Window Management") {
+                    HStack(spacing: 8) {
+                        Text(isAccessibilityGranted ? "Granted" : "Not Granted")
+                            .font(.settingsBody)
+                            .foregroundStyle(Color(nsColor: Tokens.textSecondary))
+                            .accessibilityIdentifier("helm.settings.permission.accessibility")
+                        if !isAccessibilityGranted {
+                            Button("Open System Settings") { PermissionCenter.openSettings(for: .accessibility) }
+                                .buttonStyle(SettingsButtonStyle())
+                        }
                     }
                 }
-            } label: {
-                Text(Permission.accessibility.title)
-                Text("Window Management")
             }
         }
-        .formStyle(.grouped)
         .onAppear(perform: refresh)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             refresh()

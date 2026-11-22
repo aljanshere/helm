@@ -1,7 +1,7 @@
 /// The words and flags of one helmctl call.
 struct Options {
     var words: [String] = []
-    var bundleID = "com.aljan.helm.verify"
+    var bundleID = onDesktop ? desktopBundleID : "com.aljan.helm.verify"
     var dataDirectory: String?
     var seconds = 120.0
     var count = 50

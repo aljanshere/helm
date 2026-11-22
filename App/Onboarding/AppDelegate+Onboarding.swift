@@ -12,9 +12,9 @@ extension AppDelegate {
                 onboardingWindow = nil
                 if skipped != nil { save(false, for: .showOnboarding) }
                 appLog.notice("onboarding.closed skipped=\(skipped.map(String.init) ?? "quit", privacy: .public)")
-                guard skipped == false else { return windowClosed("onboarding") }
+                guard skipped == false else { return windowClosed() }
                 // The launcher opens over the app the user came from, as a hotkey press does.
-                windowClosed("onboarding") { [unowned self] in
+                windowClosed { [unowned self] in
                     panelController?.open()
                     Confetti.show(on: screen)
                 }
@@ -46,13 +46,10 @@ extension AppDelegate {
         appBeforeWindow = front
     }
 
-    /// Drops the closed window's policy token, if it had one, and hands the keyboard on when that window had it: to
-    /// the frontmost Helm window still open, else to the app the user came from, or the next app if that one quit.
-    /// Dropping to `.accessory` makes macOS deactivate Helm, so a Settings window left behind AI Chat would otherwise
-    /// lose the keyboard to another app. `next` runs once the keyboard has moved on.
-    func windowClosed(_ name: String, then next: @escaping () -> Void = {}) {
+    /// Hands the keyboard on when the closed window had it: to the frontmost Helm window still open, else to the app
+    /// the user came from, or the next app if that one quit. `next` runs once the keyboard has moved on.
+    func windowClosed(then next: @escaping () -> Void = {}) {
         let hadKeyboard = NSApp.isActive
-        policy.update { $0.close(name) }
         DispatchQueue.main.async { [self] in
             guard hadKeyboard else { return next() }
             if let window = nextHelmWindow() {
