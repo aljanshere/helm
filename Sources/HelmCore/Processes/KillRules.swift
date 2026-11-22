@@ -24,31 +24,37 @@ public enum KillPlan: Equatable, Sendable {
     /// The title of the failure toast.
     case refuse(String)
     case confirm(title: String, message: String, confirmTitle: String)
-    case run
 }
 
 public enum KillRules {
     private static let systemPrefixes = ["/System/", "/usr/", "/bin/", "/sbin/", "/Library/Apple/"]
 
-    /// Helm never kills itself. A force kill, a Kill All, and any kill of a system process ask first.
+    /// Helm never kills itself. Every kill asks first and names the process and its PID, so a refresh that moves rows
+    /// never decides what ends.
     public static func plan(_ target: KillTarget, signal: KillSignal, ownPID: pid_t, ownUID: uid_t) -> KillPlan {
         switch target {
         case .one(let record):
             if record.pid == ownPID { return .refuse("Helm Cannot Kill Itself") }
+            let named = "“\(record.name)” (PID \(record.pid))"
             let isSystem = isSystem(record, ownUID: ownUID)
             switch (signal, isSystem) {
-            case (.terminate, false): return .run
+            case (.terminate, false):
+                return .confirm(
+                    title: "Kill \(record.name)?",
+                    message: "\(named) gets a signal to quit and can save its work first.",
+                    confirmTitle: "Kill Process"
+                )
             case (.terminate, true):
                 return .confirm(
                     title: "Kill System Process",
-                    message: "“\(record.name)” is a system process. Killing it can make macOS unstable.",
+                    message: "\(named) is a system process. Killing it can make macOS unstable.",
                     confirmTitle: "Kill Process"
                 )
             case (.kill, _):
                 let warning = isSystem ? " It is a system process, and killing it can make macOS unstable." : ""
                 return .confirm(
                     title: "Force Kill Process",
-                    message: "“\(record.name)” ends at once and loses unsaved changes.\(warning)",
+                    message: "\(named) ends at once and loses unsaved changes.\(warning)",
                     confirmTitle: "Force Kill"
                 )
             }

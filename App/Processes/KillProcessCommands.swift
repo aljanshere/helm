@@ -75,13 +75,12 @@ extension PanelController {
         }
     }
 
-    /// `row` is the row the action ran on.
+    /// `row` is the row the action ran on. The alert keeps the target it opened with, so a refresh while it shows never
+    /// changes what it ends; a process that ended meanwhile fails as already ended.
     private func plan(_ target: KillTarget, signal: KillSignal, from row: ProcessRecord, on screen: KillProcessScreen) {
         switch KillRules.plan(target, signal: signal, ownPID: getpid(), ownUID: getuid()) {
         case .refuse(let title):
             toast.show(title, style: .failure)
-        case .run:
-            kill(target, signal: signal, from: row, on: screen)
         case .confirm(let title, let message, let confirmTitle):
             confirmAlert.onCancel = { [unowned self] in
                 dismissAlert()

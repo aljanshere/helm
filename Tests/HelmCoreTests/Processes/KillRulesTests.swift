@@ -30,8 +30,21 @@ struct KillRulesTests {
         #expect(plan(.one(record(ownPID, "Helm")), .kill) == .refuse("Helm Cannot Kill Itself"))
     }
 
-    @Test func aPlainKillOfMyOwnProcessRunsAtOnce() {
-        #expect(plan(.one(record(200)), .terminate) == .run)
+    @Test func aPlainKillAsksNamingTheProcessAndItsPID() {
+        #expect(plan(.one(record(200)), .terminate) == .confirm(
+            title: "Kill worker?", message: "“worker” (PID 200) gets a signal to quit and can save its work first.",
+            confirmTitle: "Kill Process"
+        ))
+    }
+
+    @Test func everyOneProcessAlertNamesThePID() {
+        for (record, signal) in [(record(200), KillSignal.kill), (record(201, uid: 0), .terminate)] {
+            guard case .confirm(_, let message, _) = plan(.one(record), signal) else {
+                Issue.record("expected a confirm")
+                continue
+            }
+            #expect(message.contains("(PID \(record.pid))"))
+        }
     }
 
     @Test func aForceKillAlwaysConfirms() {
@@ -54,7 +67,7 @@ struct KillRulesTests {
 
     @Test func aBuiltInAppIsNotASystemProcess() {
         let chess = record(203, "Chess", path: "/System/Applications/Chess.app/Contents/MacOS/Chess")
-        #expect(plan(.one(chess), .terminate) == .run)
+        #expect(!KillRules.isSystem(chess, ownUID: ownUID))
         let safari = "/System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app/Contents/MacOS/Safari"
         #expect(!KillRules.isSystem(record(204, "Safari", path: safari), ownUID: ownUID))
         #expect(KillRules.isSystem(record(205, "Chess", uid: 0, path: chess.path), ownUID: ownUID))
