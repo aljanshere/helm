@@ -14,7 +14,7 @@ extension PanelController {
     }
 
     var selectedActions: [Action] {
-        sections(for: activeList?.selectedItem).flatMap(\.actions)
+        sections(for: actionItem).flatMap(\.actions)
     }
 
     func run(_ keys: KeyCombo, on item: RootItem?) -> Bool {
@@ -48,7 +48,7 @@ extension PanelController {
         case .popToRoot: send(.popToRootRequested)
         case .toggleActionPanel: openActionPanel()
         case .toggleAboutMenu: openAboutMenu()
-        default: return run(ShortcutTable.keys(for: shortcut), on: activeList?.selectedItem)
+        default: return run(ShortcutTable.keys(for: shortcut), on: actionItem)
         }
         return true
     }
@@ -70,7 +70,7 @@ extension PanelController {
 
     /// ⌘K keeps the item it opened on, because an app rescan while it shows resets the launcher's selection.
     func openActionPanel(_ given: [ActionSection]? = nil) {
-        actionPanelItem = activeList?.selectedItem
+        actionPanelItem = actionItem
         let sections = given ?? gridActionSections ?? quickAIActionSections ?? sections(for: actionPanelItem)
         guard !sections.isEmpty else { return }
         aboutPill.hideTooltip()

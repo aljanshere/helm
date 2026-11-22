@@ -15,9 +15,9 @@ public struct ListSelection: Equatable, Sendable {
     public init() {}
 
     /// Selects `kept` when it is listed, else the top row. Pass `picked` as `kept` when the rows change under the
-    /// same search, and nil for a new search. While held, a missing `kept` selects nothing.
+    /// same search, and nil for a new search. While held, or under `holdsLeftRows`, a missing `kept` selects nothing.
     public mutating func show(_ rows: [ItemID], keeping kept: ItemID?) -> ItemID? {
-        if isHeld, let kept {
+        if isHeld || holdsLeftRows, let kept {
             picked = kept
             return rows.contains(kept) ? kept : nil
         }

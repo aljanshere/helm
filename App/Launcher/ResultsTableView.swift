@@ -29,7 +29,8 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     private var rowToReveal: Int?
     /// The kept row a reload moved, and its old distance from the list's top, which the next layout scrolls back to.
     private var rowToPin: (row: Int, offset: CGFloat)?
-    private var selection = ListSelection()
+    /// A screen sets only `holdsLeftRows` here; the list drives the rest.
+    var selection = ListSelection()
     /// The one row under the pointer. Rows never track the pointer themselves: a row that scrolls or hides away
     /// from under a still pointer gets no exit event, which left several rows lit at once.
     private var hoveredRow: Int? {

@@ -25,10 +25,23 @@ final class KillProcessScreen: ListScreenController, HeaderCustomizing, PanelSho
     /// the same process again or asks about it twice.
     private(set) var killGate = AlertKeyGate(shownAt: 0)
 
+    /// Runs when `actionItem` may change without a new selection: on a kill, a refresh, and a scroll.
+    var onActionItemChange: () -> Void = {}
+
     var headerAccessory: NSView { sortButton }
+
+    /// The row ↵, the footer, and ⌘K act on: the selected row while any part of it shows, once a sample taken after
+    /// the last kill listed it.
+    var actionItem: RootItem? {
+        killGate.shownAt.isFinite && results.selectionShows ? results.selectedItem : nil
+    }
 
     init() {
         super.init(title: "Kill Process", icon: KillProcessCommand.icon, sectionTitle: "Processes")
+        results.selection.holdsLeftRows = true
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification, object: results.contentView
+        )
         sortButton.options = Self.sorts
         sortButton.selected = Self.sort.rawValue
         sortButton.onPick = { [unowned self] value in
@@ -43,6 +56,11 @@ final class KillProcessScreen: ListScreenController, HeaderCustomizing, PanelSho
         kills += 1
         killGate = AlertKeyGate(shownAt: .infinity)
         results.hold(RootItem(process: record).id)
+        onActionItemChange()
+    }
+
+    @objc private func scrolled() {
+        onActionItemChange()
     }
 
     /// ⌘P opens and closes the sort dropdown.
@@ -98,9 +116,9 @@ final class KillProcessScreen: ListScreenController, HeaderCustomizing, PanelSho
     }
 
     /// The first sample has no CPU yet, so the first load takes a second one 250 ms later. The selection follows the
-    /// top row until the user moves it, then stays on the user's process. After the first load a refresh scrolls only
-    /// when the user's process ended on its own, to the top row that replaced it, so the list never moves under the
-    /// user. A killed process leaves no selection behind (`killSent`).
+    /// top row until the user moves it, then stays on the user's process. After the first load a refresh never
+    /// scrolls, so the list never moves under the user. A process of the user's that ends, killed or on its own,
+    /// leaves no selection behind (`holdsLeftRows`, `killSent`).
     func refresh() {
         guard !isSampling else { return }
         isSampling = true
@@ -122,8 +140,9 @@ final class KillProcessScreen: ListScreenController, HeaderCustomizing, PanelSho
             let rows = ProcessList.rows(records, query: searchText, sort: Self.sort)
             let kept = results.pickedItem
             show(rows.map(RootItem.init(process:)), section: "Processes", keeping: kept)
-            if !isFirst, kept == nil || results.pickedItem != nil { results.keepScrollPosition() }
+            if !isFirst { results.keepScrollPosition() }
             if kills == self.kills { killGate = AlertKeyGate(shownAt: ProcessInfo.processInfo.systemUptime) }
+            onActionItemChange()
         }
     }
 }

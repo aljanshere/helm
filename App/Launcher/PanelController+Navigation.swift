@@ -7,6 +7,12 @@ extension PanelController {
         return (top as? ListScreenController)?.results
     }
 
+    /// The row ↵, the footer, and ⌘K act on. Kill Process narrows it to a row the user can see (`actionItem`).
+    var actionItem: RootItem? {
+        if let screen = navigation.top?.content as? KillProcessScreen { return screen.actionItem }
+        return activeList?.selectedItem
+    }
+
     /// ⌘1 to ⌘9 select that result of the list or grid on top, then run ↵ on it.
     func openResult(number: Int) -> Bool {
         let grid = navigation.top?.content as? GridScreenController

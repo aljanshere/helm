@@ -43,21 +43,20 @@ extension PanelController {
         guard command == KillProcessCommand.id else { return nil }
         let screen = KillProcessScreen()
         screen.results.onSelectionChange = { [unowned self] in selectionChanged() }
+        screen.onActionItemChange = { [unowned self] in updateFooter() }
         return screen
     }
 
     /// A held key never kills twice: a key that began before the panel showed or before the list refreshed after a
-    /// kill, or a repeat, runs nothing. A key on the list runs only on a selected row that shows, because a refresh
-    /// can sort the selected row out of view.
+    /// kill, or a repeat, runs nothing. On the list, `actionItem` already limits ↵ and a footer click to a row that
+    /// shows.
     func runProcessAction(_ action: Action, on record: ProcessRecord) {
-        let fromList = !actionPanel.isVisible
         closeActionPanel()
         guard let screen = navigation.top?.content as? KillProcessScreen else { return }
         if let event = NSApp.currentEvent, event.type == .keyDown,
-           fromList && !screen.results.selectionShows
-            || ![AlertKeyGate(shownAt: panel.shownAt), screen.killGate].allSatisfy({ gate in
-                gate.admits(pressedAt: event.timestamp, isRepeat: event.isARepeat)
-            }) {
+           ![AlertKeyGate(shownAt: panel.shownAt), screen.killGate].allSatisfy({ gate in
+               gate.admits(pressedAt: event.timestamp, isRepeat: event.isARepeat)
+           }) {
             return
         }
         switch ProcessAction(rawValue: action.id) {
