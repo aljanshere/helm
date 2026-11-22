@@ -69,6 +69,9 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
     private(set) var messages: [ChatMessage] = []
     var active: ActiveReply?
     var layoutObservers: [NSKeyValueObservation] = []
+    /// The side panes' target while a transition runs, nil between transitions.
+    var paneTarget: AIChatLayout?
+    var onPanesShown: (() -> Void)?
     var titlesLeading = NSLayoutConstraint()
 
     init(
