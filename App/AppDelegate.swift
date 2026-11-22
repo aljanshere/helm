@@ -311,12 +311,6 @@ extension AppDelegate {
         }
     }
 
-    private func startEventTaps(_ settings: SettingsStore, environment: [String: String]) {
-        _ =applyMouseScrolling(settings.value(.mouseScrolling))
-        panelController?.onScrollToggle = { [unowned self] in toggleScrolling($0, settings: settings) }
-        DebugHooks.install(environment: environment)
-    }
-
     private func makeHyperKeyPage(_ settings: SettingsStore) -> HyperKeyPage {
         HyperKeyPage(
             setEnabled: { [unowned self] isOn, includeShift in

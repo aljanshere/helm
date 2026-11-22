@@ -2,6 +2,12 @@ import AppKit
 import HelmCore
 
 extension AppDelegate {
+    func startEventTaps(_ settings: SettingsStore, environment: [String: String]) {
+        _ = applyMouseScrolling(settings.value(.mouseScrolling))
+        panelController?.onScrollToggle = { [unowned self] in toggleScrolling($0, settings: settings) }
+        DebugHooks.install(environment: environment)
+    }
+
     /// Saves what turned on, so the stored setting, and the page that reads it, always match the tap: without
     /// Accessibility, mouse scrolling stays off, at launch too.
     func applyMouseScrolling(_ next: ScrollSettings) -> ScrollSettings {
