@@ -13,7 +13,7 @@ extension AppDelegate {
     }
 
     /// A failure that repeats on every launch would otherwise never send while it lasts, so the report gets 2 s.
-    func exitWithFault(_ message: ReportMessage, fileID: String = #fileID, line: Int = #line) -> Never {
+    func exitWithFault(_ message: ReportMessage, fileID: StaticString = #fileID, line: Int = #line) -> Never {
         appLog.reportFault(message, fileID: fileID, line: line)
         ErrorReports.waitUntilSent(timeout: 2)
         exit(1)

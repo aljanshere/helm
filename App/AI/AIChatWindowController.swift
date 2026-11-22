@@ -256,8 +256,8 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
         reloadModels()
     }
 
-    func showToast(_ text: ReportMessage, style: ToastPill.Style, fileID: String = #fileID,
-                   function: String = #function, line: Int = #line) {
+    func showToast(_ text: ReportMessage, style: ToastPill.Style, fileID: StaticString = #fileID,
+                   function: StaticString = #function, line: Int = #line) {
         chatPane.toast.show(text, style: style, fileID: fileID, function: function, line: line)
         log.notice("ai.toast style=\(String(describing: style), privacy: .public) text=\(text.shown, privacy: .public)")
     }

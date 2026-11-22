@@ -18,8 +18,8 @@ public final class ToastCenter {
     @ObservationIgnored private var nextID = 0
 
     /// A failure is also reported with its title's literal text; the message may hold a file name, so it never is.
-    public func show(title: ReportMessage, message: String? = nil, variant: ToastVariant, fileID: String = #fileID,
-                     function: String = #function, line: Int = #line) {
+    public func show(title: ReportMessage, message: String? = nil, variant: ToastVariant,
+                     fileID: StaticString = #fileID, function: StaticString = #function, line: Int = #line) {
         if variant == .failure {
             let site = ErrorReport.Frame(fileID: fileID, function: function, line: line)
             ErrorReports.record(.toast, .warning, title, site: site)

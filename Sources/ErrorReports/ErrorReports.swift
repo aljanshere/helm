@@ -49,23 +49,25 @@ public enum ErrorReports {
 
 extension Logger {
     /// Logs at `.error` and reports it. Use it in place of `error(_:)`.
-    public func reportError(_ message: ReportMessage, tags: [ErrorReport.Tag] = [], fileID: String = #fileID,
-                            function: String = #function, line: Int = #line) {
+    public func reportError(_ message: ReportMessage, tags: [ErrorReport.Tag] = [], fileID: StaticString = #fileID,
+                            function: StaticString = #function, line: Int = #line) {
         error("\(message.logged, privacy: .public)")
         let site = ErrorReport.Frame(fileID: fileID, function: function, line: line)
         ErrorReports.record(.log, .error, message, site: site, tags: tags)
     }
 
     /// Logs at `.fault` and reports it. Use it in place of `fault(_:)`.
-    public func reportFault(_ message: ReportMessage, fileID: String = #fileID, function: String = #function,
-                            line: Int = #line) {
+    public func reportFault(_ message: ReportMessage, fileID: StaticString = #fileID,
+                            function: StaticString = #function, line: Int = #line) {
         fault("\(message.logged, privacy: .public)")
         ErrorReports.record(.log, .fatal, message, site: .init(fileID: fileID, function: function, line: line))
     }
 }
 
 extension ErrorReport.Frame {
-    public init(fileID: String, function: String, line: Int) {
-        self.init(function: function, image: String(fileID.prefix { $0 != "/" }), file: fileID, line: line)
+    /// `StaticString`, so a site is `#fileID` and `#function` or a literal, never a runtime string.
+    public init(fileID: StaticString, function: StaticString, line: Int) {
+        let file = fileID.description
+        self.init(function: function.description, image: String(file.prefix { $0 != "/" }), file: file, line: line)
     }
 }

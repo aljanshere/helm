@@ -60,8 +60,8 @@ final class ToastPill: NSView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     /// A failure is also reported, with the literal text and the caller as its site.
-    func show(_ text: ReportMessage, style: Style, fileID: String = #fileID, function: String = #function,
-              line: Int = #line) {
+    func show(_ text: ReportMessage, style: Style, fileID: StaticString = #fileID,
+              function: StaticString = #function, line: Int = #line) {
         if style == .failure {
             ErrorReports.record(.toast, .warning, text, site: .init(fileID: fileID, function: function, line: line))
         }

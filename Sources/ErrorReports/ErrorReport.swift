@@ -26,7 +26,7 @@ public struct ErrorReport: Sendable, Equatable {
         public let file: String?
         public let line: Int?
 
-        public init(function: String, image: String, address: UInt? = nil, file: String? = nil, line: Int? = nil) {
+        init(function: String, image: String, address: UInt? = nil, file: String? = nil, line: Int? = nil) {
             self.function = function
             self.image = image
             self.address = address
