@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import HelmCore
 
 /// What ⌘K, the input bar's +, and the sidebar's context menu offer in AI Chat. New Chat lives in the toolbar and
@@ -272,7 +273,7 @@ extension AIChatWindowController {
         do {
             try settings.set(layout, for: .aiChatLayout)
         } catch {
-            log.error("ai.layout.save failed: \(error, privacy: .public)")
+            log.reportError("ai.layout.save failed: \(error, privacy: .public)")
         }
     }
 
@@ -302,7 +303,7 @@ extension AIChatWindowController {
             try repository.setFolder(folder, for: chat)
             select(chat)
         } catch {
-            log.error("ai.folder.save failed: \(error, privacy: .public)")
+            log.reportError("ai.folder.save failed: \(error, privacy: .public)")
             return "Failed to Save Folder"
         }
         return nil
@@ -317,7 +318,7 @@ extension AIChatWindowController {
         do {
             try write(repository)
         } catch {
-            log.error("ai.change failed what=\(what, privacy: .public) \(error, privacy: .public)")
+            log.reportError("ai.change failed what=\(what, privacy: .public) \(error, privacy: .public)")
             showToast("Failed to \(what)", style: .failure)
         }
     }

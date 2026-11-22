@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 
 final class ToastPill: NSView {
     enum Style {
@@ -56,7 +57,13 @@ final class ToastPill: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    func show(_ text: String, style: Style) {
+    /// A failure is also reported, with the literal text and the caller as its site.
+    func show(_ text: ReportMessage, style: Style, fileID: StaticString = #fileID,
+              function: StaticString = #function, line: Int = #line) {
+        if style == .failure {
+            ErrorReports.record(.toast, .warning, text, site: .init(fileID: fileID, function: function, line: line))
+        }
+        let text = text.shown
         dismissal?.cancel()
         let color = style.color
         effectiveAppearance.performAsCurrentDrawingAppearance {

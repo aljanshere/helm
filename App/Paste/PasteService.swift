@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import ErrorReports
 import HelmCore
 import os
 
@@ -91,7 +92,7 @@ enum PasteService {
             afterPosting()
             log.notice("paste.posted target=\(name(of: target), privacy: .public)")
         } else {
-            log.error("paste.failed target=\(name(of: target), privacy: .public) never became key")
+            log.reportError("paste.failed target=\(name(of: target), privacy: .public) never became key")
         }
         try? await Task.sleep(for: restoreDelay)
         restore(pendingRestore.finish(ticket, changeCount: pasteboard.changeCount), to: pasteboard)

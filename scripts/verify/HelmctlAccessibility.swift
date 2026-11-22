@@ -20,7 +20,9 @@ func axFrame(_ element: AXUIElement) -> [String: Double]? {
     guard let position = axValue(element, kAXPositionAttribute), let size = axValue(element, kAXSizeAttribute),
           CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID(),
           AXValueGetValue(unsafeBitCast(position, to: AXValue.self), .cgPoint, &origin),
-          AXValueGetValue(unsafeBitCast(size, to: AXValue.self), .cgSize, &extent) else { return nil }
+          AXValueGetValue(unsafeBitCast(size, to: AXValue.self), .cgSize, &extent),
+          // A SwiftUI lazy stack reports rows it has not laid out at an infinite position, which JSON cannot hold.
+          [origin.x, origin.y, extent.width, extent.height].allSatisfy(\.isFinite) else { return nil }
     return frame(CGRect(origin: origin, size: extent))
 }
 
@@ -217,6 +219,7 @@ func tableRows(_ nodes: [[String: Any]], tableID: String) -> [[String: Any]] {
 func shot(_ options: Options) {
     guard options.words.count == 2 else { fail("usage: helmctl shot <out.png> [--into <bundle id>]") }
     let out = options.words[1]
+    if onDesktop, !DesktopPolicy.isInside(out, laneFolder()) { fail("on a desktop, shots go inside \(laneFolder())") }
     let owner = options.into.map { helmProcesses($0).first.map { Int($0.processIdentifier) } } ?? helmPID(options)
     let layers = options.into == nil ? [0, notesLayer, panelLayer, hudLayer] : [0]
     guard let owner else { fail("no on-screen window to capture") }
@@ -225,12 +228,20 @@ func shot(_ options: Options) {
     try? FileManager.default.createDirectory(
         atPath: (out as NSString).deletingLastPathComponent, withIntermediateDirectories: true
     )
-    // One window keeps its transparent corners; the launcher with ⌘K is captured as the screen area they cover.
+    // One window keeps its transparent corners. On a VM the launcher with ⌘K is captured as the screen area they
+    // cover; on a desktop that area can show its owner's windows, so each window goes to its own file, <name>-1.png on.
+    var paths = [out]
     if windows.count == 1 {
         run("/usr/sbin/screencapture", ["-x", "-o", "-l", String(first.number), out])
+    } else if onDesktop {
+        let stem = (out as NSString).deletingPathExtension
+        paths += (1..<windows.count).map { "\(stem)-\($0).png" }
+        for (window, path) in zip(windows, paths) {
+            run("/usr/sbin/screencapture", ["-x", "-o", "-l", String(window.number), path])
+        }
     } else {
         let area = windows.map(\.frame).reduce(first.frame) { $0.union($1) }
         run("/usr/sbin/screencapture", ["-x", "-R", "\(area.minX),\(area.minY),\(area.width),\(area.height)", out])
     }
-    emit(["path": out, "windows": windows.map(json)])
+    emit(["path": out, "paths": paths, "windows": windows.map(json)])
 }
