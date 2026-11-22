@@ -11,6 +11,8 @@ final class FieldBox: NSView {
         /// 2-point ring sits half outside, as a form's does on the target.
         let outerRing: NSColor?
         let padding: CGFloat
+        /// How far a one-line field's text sits above the box's center.
+        var lineRaise: CGFloat = 0
 
         static let standard = Style(
             fill: Tokens.selection5, border: Tokens.border, focusRing: Tokens.focusRing, outerRing: nil,
@@ -22,7 +24,7 @@ final class FieldBox: NSView {
         )
         static let formColumns = Style(
             fill: form.fill, border: form.border, focusRing: form.focusRing, outerRing: form.outerRing,
-            padding: Tokens.formColumnFieldPadding
+            padding: Tokens.formColumnFieldPadding, lineRaise: Tokens.formColumnLineRaise
         )
     }
 
@@ -67,7 +69,7 @@ final class FieldBox: NSView {
         if let height {
             NSLayoutConstraint.activate([
                 heightAnchor.constraint(equalToConstant: height),
-                content.centerYAnchor.constraint(equalTo: centerYAnchor)
+                content.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -style.lineRaise)
             ])
         } else {
             NSLayoutConstraint.activate([

@@ -89,6 +89,8 @@ enum Tokens {
     static let formFieldPadding: CGFloat = 14
     /// The target's two-column Create Snippet starts its text 1 point closer to the edge than its other forms [V].
     static let formColumnFieldPadding: CGFloat = 13
+    /// Its one-line fields' text also sits half a point higher than centered [V].
+    static let formColumnLineRaise: CGFloat = 0.5
 
     @MainActor static let bodyText = textAttributes(size: 13, color: textPrimary)
     @MainActor static let secondaryText = textAttributes(size: 13, color: textSecondary)
