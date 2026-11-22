@@ -30,6 +30,8 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
     private var actionPanel: NotesActionPanelWindow?
     private lazy var autoSizer = WindowAutoSizer(window: self, settings: settings)
     private let shadowWindow = NotesShadowWindow()
+    /// `hide` is fading the window out; it orders out when the fade ends unless a show came first.
+    private var isHiding = false
     var onCreateQuicklink: (_ name: String, _ link: String) -> Void = { _, _ in }
 
     init(store: NoteStore, settings: NotesCore.Settings) {
@@ -44,7 +46,7 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
         minSize = Self.minimumSize
         // The title names the window in the window list, where helmctl finds it.
         title = "Notes"
-        // Shows with a short fade (`show`) and hides at once.
+        // Shows and hides with a short fade (`fade`).
         animationBehavior = .none
         // `shadowWindow` draws the soft, wide shadow; the system shadow is tighter and darker.
         hasShadow = false
@@ -106,7 +108,7 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
     }
 
     func toggle() {
-        guard NotesHotkey.togglesToHide(isVisible: isVisible, isFocused: isFocused) else {
+        guard NotesHotkey.togglesToHide(isVisible: isVisible && !isHiding, isFocused: isFocused) else {
             show()
             return
         }
@@ -115,22 +117,27 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
 
     func show() {
         moveToPointerScreen()
-        let wasVisible = isVisible
-        if !wasVisible {
+        isHiding = false
+        if !isVisible {
             alphaValue = 0
             shadowWindow.alphaValue = 0
         }
         makeKeyAndOrderFront(nil)
-        if !wasVisible {
+        if shadowWindow.parent == nil {
             shadowWindow.follow(frame)
             addChildWindow(shadowWindow, ordered: .below)
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.07
-                animator().alphaValue = 1
-                shadowWindow.animator().alphaValue = 1
-            }
         }
+        if alphaValue < 1 { fade(to: 1) }
         log.notice("notes.shown")
+    }
+
+    /// Show and hide both fade over 0.07 s, as measured on the reference.
+    private func fade(to alpha: CGFloat, completion: (@Sendable () -> Void)? = nil) {
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.07
+            animator().alphaValue = alpha
+            shadowWindow.animator().alphaValue = alpha
+        } completionHandler: { completion?() }
     }
 
     /// The window shows on the screen the user works on, the one under the pointer, as the launcher does.
@@ -148,10 +155,18 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
         actionPanel?.dismiss()
         store.commitEditorEdit()
         Task { _ = await store.flushForCriticalTransition() }
-        removeChildWindow(shadowWindow)
-        shadowWindow.orderOut(nil)
-        orderOut(nil)
         saveFrame()
+        isHiding = true
+        fade(to: 0) { [weak self] in
+            MainActor.assumeIsolated {
+                // A show during the fade cancels the hide.
+                guard let self, self.isHiding else { return }
+                self.isHiding = false
+                self.removeChildWindow(self.shadowWindow)
+                self.shadowWindow.orderOut(nil)
+                self.orderOut(nil)
+            }
+        }
         log.notice("notes.hidden")
     }
 
