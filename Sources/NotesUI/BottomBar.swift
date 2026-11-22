@@ -15,47 +15,68 @@ enum CounterMode: String {
     }
 }
 
-/// The bottom bar's menu popovers (BottomBar.tsx `PopoverId`).
-enum FormatPopover {
+/// One row of a format bar menu: checked when the caret has its format.
+struct FormatMenuItem: Identifiable, Equatable {
+    /// The heading level, `MarkFormat` or `ListFormat` raw value.
+    let id: String
+    let icon: String
+    let title: String
+    let shortcut: Shortcut
+    let checked: Bool
+}
+
+/// The format bar's pull-down menus.
+enum FormatMenu {
     case heading, format, list
 
-    /// BottomBar.tsx `items`: each row with its shortcut, checked when the caret has its format. Row ids are the
-    /// heading level, `MarkFormat` or `ListFormat` raw value.
-    func rows(marks: Set<MarkFormat>, block: BlockAttr) -> [MenuRow] {
+    func items(marks: Set<MarkFormat>, block: BlockAttr) -> [FormatMenuItem] {
         switch self {
         case .heading:
             headingShortcuts.indices.map { index in
-                Self.row("\(index + 1)", "h.square", "Heading \(index + 1)", headingShortcuts[index],
-                         checked: block == .heading(index + 1))
+                FormatMenuItem(id: "\(index + 1)", icon: "\(index + 1).square", title: "Heading \(index + 1)",
+                               shortcut: headingShortcuts[index], checked: block == .heading(index + 1))
             }
         case .format:
             MarkFormat.allCases.filter { $0 != .code }.map { mark in
-                Self.row(mark.rawValue, mark.icon, mark.title, mark.shortcut, checked: marks.contains(mark))
+                FormatMenuItem(id: mark.rawValue, icon: mark.icon, title: mark.title, shortcut: mark.shortcut,
+                               checked: marks.contains(mark))
             }
         case .list:
             ListFormat.allCases.map { kind in
-                Self.row(kind.rawValue, kind.icon, kind.title, kind.shortcut, checked: block.listFormat == kind)
+                FormatMenuItem(id: kind.rawValue, icon: kind.icon, title: kind.title, shortcut: kind.shortcut,
+                               checked: block.listFormat == kind)
             }
         }
     }
+}
 
-    private static func row(
-        _ id: String, _ icon: String, _ title: String, _ shortcut: Shortcut, checked: Bool
-    ) -> MenuRow {
-        MenuRow(
-            id: id, icon: icon, title: title,
-            accessory: checked ? .checkedShortcut(shortcut.glyphs) : .shortcut(shortcut.glyphs)
-        )
+extension Shortcut {
+    /// The menu item's key equivalent, shown right-aligned in grey.
+    var keyboardShortcut: KeyboardShortcut {
+        let flags: [(Modifier, EventModifiers)] = [
+            (.control, .control), (.option, .option), (.shift, .shift), (.command, .command)
+        ]
+        let modifiers = flags.filter { self.modifiers.contains($0.0) }.reduce(EventModifiers()) { $0.union($1.1) }
+        return KeyboardShortcut(KeyEquivalent(Character(glyphs[glyphs.count - 1].lowercased())), modifiers: modifiers)
     }
 }
 
 /// The counter in the centre, with share and delete on the left and the dynamic height and format bar toggles on
-/// the right while the pointer is over the window. The format bar, when on, takes the counter's place. Its buttons
-/// never keep focus: every action hands it back to the editor.
+/// the right while the pointer is over the window. The format bar, when on, takes the counter's place and holds the
+/// format bar toggle at its end. Its buttons never keep focus: every action hands it back to the editor.
 struct BottomBar: View {
     /// ui.ts's localStorage keys.
     static let formatBarVisibleKey = "notes-format-bar-visible"
     static let counterModeKey = "notes-counter-mode"
+    /// Each format bar button is 26 points tall; the pill is as tall as the side controls, with the 28-point format
+    /// bar toggle at its right end where the hover controls' toggle sits.
+    static let itemSize: CGFloat = 26
+    static let toggleSize: CGFloat = 28
+    /// The pill fades in over 0.16 s and out over 0.08 s, as measured.
+    static let pillTransition = AnyTransition.asymmetric(
+        insertion: .opacity.animation(.easeOut(duration: 0.16)),
+        removal: .opacity.animation(.easeOut(duration: 0.08))
+    )
 
     /// The side buttons show only while the pointer is over the window.
     let isHovered: Bool
@@ -67,7 +88,6 @@ struct BottomBar: View {
     @AppStorage(BottomBar.formatBarVisibleKey) private var isFormatBarVisible = false
     @AppStorage(BottomBar.counterModeKey) private var counterMode = CounterMode.characters
     @AppStorage(WindowAutoSize.enabledKey) private var isDynamicHeight = true
-    @State private var popover: FormatPopover?
     private let state = EditorState.shared
 
     /// ⌥⌘, and the toggle button.
@@ -80,16 +100,16 @@ struct BottomBar: View {
         defaults.set(mode.toggled.rawValue, forKey: counterModeKey)
     }
 
-    /// The list button shows the caret's list kind, bullets otherwise.
+    /// The list button shows the caret's list kind, a checklist otherwise.
     static func listIcon(_ block: BlockAttr) -> String {
-        (block.listFormat ?? .bullet).icon
+        (block.listFormat ?? .task).icon
     }
 
     var body: some View {
         Group {
-            if isFormatBarVisible { pill } else { counter }
+            if isFormatBarVisible { pill.transition(Self.pillTransition) } else { counter }
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: isFormatBarVisible ? .trailing : .center)
         .overlay(alignment: .leading) {
             if isHovered, !isFormatBarVisible {
                 HStack(spacing: 0) {
@@ -107,20 +127,12 @@ struct BottomBar: View {
             }
         }
         .overlay(alignment: .trailing) {
-            if isHovered || isFormatBarVisible {
+            if isHovered, !isFormatBarVisible {
                 HStack(spacing: 0) {
-                    if !isFormatBarVisible {
-                        NotesChrome.button("arrow.up.and.down", "Dynamic Height", isOn: isDynamicHeight) {
-                            onAction("toggle-auto-sizing")
-                        }
+                    NotesChrome.button("arrow.up.and.down", "Dynamic Height", isOn: isDynamicHeight) {
+                        onAction("toggle-auto-sizing")
                     }
-                    NotesChrome.button(
-                        Text("Aa").font(.system(size: 13)), Self.help("Toggle Format Bar", .toggleFormatBar),
-                        isOn: isFormatBarVisible
-                    ) {
-                        Self.toggleFormatBar()
-                        focusEditor()
-                    }
+                    NotesChrome.button(Text("Aa").font(.system(size: 13)), toggleHelp, action: toggleBar)
                 }
                 .glassEffect(.regular.interactive(), in: .capsule)
                 .transition(.opacity)
@@ -128,9 +140,6 @@ struct BottomBar: View {
         }
         .frame(height: NotesChrome.size)
         .padding([.horizontal, .bottom], NotesChrome.inset)
-        .onChange(of: popover) {
-            if popover == nil { focusEditor() }
-        }
         .onChange(of: counterMode) {
             if let textView = state.textView { state.update(textView) }
         }
@@ -157,90 +166,109 @@ struct BottomBar: View {
         let isHeading = if case .heading = block { true } else { false }
         let isCodeBlock = if case .code = block { true } else { false }
         return HStack(spacing: 4) {
-            menuButton(.heading, "Heading", icon: "h.square", active: isHeading)
-            menuButton(
-                .format, "Format", icon: "character.cursor.ibeam",
-                active: !marks.isDisjoint(with: [.bold, .italic, .strike, .underline])
-            )
+            menuButton(.heading, "Heading", active: isHeading) {
+                Text("H").font(.system(size: 15, weight: .bold))
+            }
+            menuButton(.format, "Text Style", active: !marks.isDisjoint(with: [.bold, .italic, .strike, .underline])) {
+                Image(systemName: "italic")
+            }
             iconButton(Self.help("Link", .link), icon: "link", active: state.isInLink) { _ in onAction("format-link") }
             iconButton(
                 Self.help(MarkFormat.code.title, .code), icon: MarkFormat.code.icon, active: marks.contains(.code)
             ) { $0.toggleMark(.code) }
             divider
             iconButton(
-                Self.help(BlockFormat.codeBlock.title, .codeBlock), icon: BlockFormat.codeBlock.icon,
-                active: isCodeBlock
-            ) { $0.toggleCodeBlock() }
-            iconButton(
                 Self.help(BlockFormat.blockquote.title, .blockquote), icon: BlockFormat.blockquote.icon,
                 active: block == .quote
             ) { $0.toggleBlockquote() }
+            iconButton(
+                Self.help(BlockFormat.codeBlock.title, .codeBlock), icon: BlockFormat.codeBlock.icon,
+                active: isCodeBlock
+            ) { $0.toggleCodeBlock() }
             divider
-            menuButton(.list, "List", icon: Self.listIcon(block), active: block.listFormat != nil)
+            menuButton(.list, "List", active: block.listFormat != nil) {
+                Image(systemName: Self.listIcon(block))
+            }
+            divider
+            Button(action: toggleBar) {
+                Text("Aa").font(.system(size: 13)).foregroundStyle(.white)
+                    .frame(width: Self.toggleSize, height: Self.toggleSize)
+                    .background(Theme.accent.opacity(0.55), in: .circle)
+                    .contentShape(.circle)
+            }
+            .buttonStyle(.plain)
+            .focusable(false)
+            .help(toggleHelp)
+            .accessibilityLabel(toggleHelp)
         }
-        .padding(4)
-        .glassEffect(in: .capsule)
+        .font(.system(size: 14))
+        .padding(.leading, 3)
+        .padding([.vertical, .trailing], (NotesChrome.size - Self.toggleSize) / 2)
+        .glassEffect(.regular.interactive(), in: .capsule)
     }
 
     private var divider: some View {
-        Divider().frame(height: 16).padding(.horizontal, 4)
+        Rectangle().fill(Theme.foreground.opacity(0.12)).frame(width: 1, height: 16).padding(.horizontal, 2)
+    }
+
+    private var toggleHelp: String {
+        Self.help("Toggle Format Bar", .toggleFormatBar)
+    }
+
+    private func toggleBar() {
+        Self.toggleFormatBar()
+        focusEditor()
     }
 
     private func iconButton(
         _ help: String, icon: String, active: Bool, action: @escaping (NotesTextView) -> Void
     ) -> some View {
-        formatButton(help, active: active) { run(action) } label: {
-            Image(systemName: icon).frame(width: 24)
-        }
-    }
-
-    private func menuButton(_ popover: FormatPopover, _ help: String, icon: String, active: Bool) -> some View {
-        formatButton(help, active: active) { self.popover = popover } label: {
-            HStack(spacing: 2) {
-                Image(systemName: icon)
-                Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
-            }
-            .padding(.horizontal, 4)
-        }
-        .popover(
-            isPresented: Binding { self.popover == popover } set: { if !$0 { self.popover = nil } },
-            arrowEdge: .top
-        ) {
-            MenuList(
-                searchPlaceholder: nil,
-                sections: [MenuSection(rows: popover.rows(marks: state.activeMarks, block: state.currentBlock))],
-                onActivate: { select(popover, $0) },
-                onEscape: { self.popover = nil }
-            )
-            .frame(width: 240)
-            .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    /// A pill button: primary and filled when the caret has its format.
-    private func formatButton(
-        _ help: String, active: Bool, action: @escaping () -> Void, @ViewBuilder label: () -> some View
-    ) -> some View {
-        Button(action: action) {
-            label().frame(height: 24).contentShape(Rectangle())
+        Button { run(action) } label: {
+            FormatBarItem(active: active) { Image(systemName: icon).frame(width: 28) }
         }
         .buttonStyle(.plain)
-        .foregroundStyle(active ? Theme.foreground : Theme.secondary)
-        .background(active ? Theme.selection : .clear, in: .rect(cornerRadius: 8, style: .continuous))
         .focusable(false)
         .help(help)
+        .accessibilityLabel(help)
     }
 
-    /// Heading and list menus close after a choice; the format menu stays open (BottomBar.tsx `select`).
-    private func select(_ popover: FormatPopover, _ row: MenuRow) {
-        run { textView in
-            switch popover {
-            case .heading: if let level = Int(row.id) { textView.toggleHeading(level) }
-            case .format: if let mark = MarkFormat(rawValue: row.id) { textView.toggleMark(mark) }
-            case .list: if let kind = ListFormat(rawValue: row.id) { textView.toggleList(kind) }
+    /// A pull-down of native menu items: a checkmark on the caret's formats, the shortcut in grey on the right.
+    private func menuButton(
+        _ menu: FormatMenu, _ help: String, active: Bool, @ViewBuilder label: () -> some View
+    ) -> some View {
+        Menu {
+            ForEach(menu.items(marks: state.activeMarks, block: state.currentBlock)) { item in
+                Toggle(isOn: Binding { item.checked } set: { _ in select(menu, item) }) {
+                    Label(item.title, systemImage: item.icon)
+                }
+                .keyboardShortcut(item.shortcut.keyboardShortcut)
+            }
+        } label: {
+            FormatBarItem(active: active) {
+                HStack(spacing: 3) {
+                    label()
+                    Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold)).opacity(0.7)
+                }
+                .padding(.horizontal, 7)
             }
         }
-        if popover != .format { self.popover = nil }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .focusable(false)
+        .help(help)
+        .accessibilityLabel(help)
+    }
+
+    private func select(_ menu: FormatMenu, _ item: FormatMenuItem) {
+        run { textView in
+            switch menu {
+            case .heading: if let level = Int(item.id) { textView.toggleHeading(level) }
+            case .format: if let mark = MarkFormat(rawValue: item.id) { textView.toggleMark(mark) }
+            case .list: if let kind = ListFormat(rawValue: item.id) { textView.toggleList(kind) }
+            }
+        }
     }
 
     /// Runs `command` on the editor, then gives it focus back.
@@ -257,5 +285,25 @@ struct BottomBar: View {
 
     private static func help(_ label: String, _ shortcut: Shortcut) -> String {
         "\(label) \(shortcut.displayString)"
+    }
+}
+
+/// A format bar button's face: 26 points tall, a lighter rounded square while the caret has its format and a fainter
+/// one under the pointer.
+private struct FormatBarItem<Content: View>: View {
+    let active: Bool
+    @ViewBuilder let content: Content
+    @State private var isHovered = false
+
+    var body: some View {
+        content
+            .frame(minWidth: BottomBar.itemSize, minHeight: BottomBar.itemSize)
+            .foregroundStyle(Theme.foreground.opacity(active ? 1 : 0.75))
+            .background(
+                Theme.foreground.opacity(active ? 0.14 : isHovered ? 0.08 : 0),
+                in: .rect(cornerRadius: 8, style: .continuous)
+            )
+            .contentShape(Rectangle())
+            .onHover { inside in withAnimation(.easeOut(duration: 0.12)) { isHovered = inside } }
     }
 }

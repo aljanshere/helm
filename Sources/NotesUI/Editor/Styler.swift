@@ -51,7 +51,8 @@ enum Styler {
         var font: NSFont = switch block {
         case .heading(1): .systemFont(ofSize: Theme.h1Size * scale, weight: .semibold)
         case .heading(2): .systemFont(ofSize: Theme.h2Size * scale, weight: .semibold)
-        case .heading: .systemFont(ofSize: Theme.h3Size * scale, weight: .semibold)
+        case .heading(3): .systemFont(ofSize: Theme.h3Size * scale, weight: .semibold)
+        case .heading: .systemFont(ofSize: Theme.bodySize * scale, weight: .semibold)
         case .code: .monospacedSystemFont(ofSize: Theme.codeSize * scale, weight: .regular)
         default: .systemFont(ofSize: Theme.bodySize * scale)
         }

@@ -108,8 +108,8 @@ struct ActionsTests {
         #expect(actionMenu("export", ctx()).sections[0].actions.map(\.title) == ["Markdown", "HTML", "Plain Text"])
         let heading = actionMenu("format-heading", ctx()).sections[0]
         #expect(heading.title == "Heading…")
-        #expect(heading.actions.map(\.id) == ["heading1", "heading2", "heading3"])
-        #expect(heading.actions.map { $0.shortcuts[0].displayString } == ["⌥⌘1", "⌥⌘2", "⌥⌘3"])
+        #expect(heading.actions.map(\.id) == (1...6).map { "heading\($0)" })
+        #expect(heading.actions.map { $0.shortcuts[0].displayString } == (1...6).map { "⌥⌘\($0)" })
         #expect(actionMenu("root", ctx()).sections == rootActions(ctx()))
     }
 

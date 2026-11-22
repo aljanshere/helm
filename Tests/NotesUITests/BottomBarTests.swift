@@ -1,5 +1,6 @@
 import AppKit
 import NotesCore
+import SwiftUI
 import Testing
 @testable import NotesUI
 
@@ -30,41 +31,41 @@ struct BottomBarTests {
     }
 
     @Test func listIconFollowsActiveKind() {
-        #expect(BottomBar.listIcon(.paragraph) == "list.bullet")
+        #expect(BottomBar.listIcon(.paragraph) == "checklist")
         #expect(BottomBar.listIcon(.ordered(indent: 1)) == "list.number")
         #expect(BottomBar.listIcon(.bullet(indent: 0)) == "list.bullet")
         #expect(BottomBar.listIcon(.task(indent: 0, checked: true)) == "checklist")
     }
 
-    @Test func headingRows() {
-        let rows = FormatPopover.heading.rows(marks: [], block: .heading(2))
-        #expect(rows.map(\.title) == ["Heading 1", "Heading 2", "Heading 3"])
-        #expect(rows.map(accessory) == [
-            .init(glyphs: ["⌥", "⌘", "1"], checked: false),
-            .init(glyphs: ["⌥", "⌘", "2"], checked: true),
-            .init(glyphs: ["⌥", "⌘", "3"], checked: false)
-        ])
+    @Test func headingItems() {
+        let items = FormatMenu.heading.items(marks: [], block: .heading(2))
+        #expect(items.map(\.title) == (1...6).map { "Heading \($0)" })
+        #expect(items.map(\.icon) == (1...6).map { "\($0).square" })
+        #expect(items.map(\.shortcut.displayString) == (1...6).map { "⌥⌘\($0)" })
+        #expect(items.map(\.checked) == [false, true, false, false, false, false])
     }
 
-    @Test func formatRows() {
-        let rows = FormatPopover.format.rows(marks: [.bold, .underline, .code], block: .paragraph)
-        #expect(rows.map(\.title) == ["Bold", "Italic", "Strikethrough", "Underline"])
-        #expect(rows.map(accessory) == [
-            .init(glyphs: ["⌘", "B"], checked: true),
-            .init(glyphs: ["⌘", "I"], checked: false),
-            .init(glyphs: ["⇧", "⌘", "S"], checked: false),
-            .init(glyphs: ["⌘", "U"], checked: true)
-        ])
+    @Test func formatItems() {
+        let items = FormatMenu.format.items(marks: [.bold, .underline, .code], block: .paragraph)
+        #expect(items.map(\.title) == ["Bold", "Italic", "Strikethrough", "Underline"])
+        #expect(items.map(\.shortcut.displayString) == ["⌘B", "⌘I", "⇧⌘S", "⌘U"])
+        #expect(items.map(\.checked) == [true, false, false, true])
     }
 
-    @Test func listRows() {
-        let rows = FormatPopover.list.rows(marks: [], block: .task(indent: 1, checked: false))
-        #expect(rows.map(\.title) == ["Ordered List", "Bullet List", "Task List"])
-        #expect(rows.map(accessory) == [
-            .init(glyphs: ["⇧", "⌘", "7"], checked: false),
-            .init(glyphs: ["⇧", "⌘", "8"], checked: false),
-            .init(glyphs: ["⇧", "⌘", "9"], checked: true)
-        ])
+    @Test func listItems() {
+        let items = FormatMenu.list.items(marks: [], block: .task(indent: 1, checked: false))
+        #expect(items.map(\.title) == ["Ordered List", "Bullet List", "Task List"])
+        #expect(items.map(\.shortcut.displayString) == ["⇧⌘7", "⇧⌘8", "⇧⌘9"])
+        #expect(items.map(\.checked) == [false, false, true])
+    }
+
+    @Test func menuKeyEquivalentsMatchTheShortcuts() {
+        let bold = Shortcut.bold.keyboardShortcut
+        #expect(bold.key == KeyEquivalent("b"))
+        #expect(bold.modifiers == .command)
+        let heading = Shortcut.heading4.keyboardShortcut
+        #expect(heading.key == KeyEquivalent("4"))
+        #expect(heading.modifiers == [.option, .command])
     }
 
     @Test func editorStateReadsTheCaret() {
@@ -99,18 +100,5 @@ struct BottomBarTests {
         BottomBar.toggleCounterMode(defaults)
         state.update(view, defaults: defaults)
         #expect(state.wordCount == 3)
-    }
-
-    private struct Accessory: Equatable {
-        let glyphs: [String]
-        let checked: Bool
-    }
-
-    private func accessory(_ row: MenuRow) -> Accessory? {
-        switch row.accessory {
-        case .shortcut(let glyphs): Accessory(glyphs: glyphs, checked: false)
-        case .checkedShortcut(let glyphs): Accessory(glyphs: glyphs, checked: true)
-        default: nil
-        }
     }
 }

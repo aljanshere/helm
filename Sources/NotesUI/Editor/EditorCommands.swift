@@ -276,7 +276,7 @@ extension NotesTextView {
     private func inputRuleBlock(_ prefix: String) -> BlockAttr? {
         let indent = currentBlock.listIndent ?? 0
         switch prefix {
-        case "#", "##", "###": return .heading(prefix.count)
+        case "#", "##", "###", "####", "#####", "######": return .heading(prefix.count)
         case "-", "*": return .bullet(indent: indent)
         case "[]", "[ ]": return .task(indent: indent, checked: false)
         case "[x]", "[X]": return .task(indent: indent, checked: true)

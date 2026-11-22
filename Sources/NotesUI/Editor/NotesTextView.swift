@@ -95,7 +95,7 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
         dedentListItems()
     }
 
-    /// Editor-level shortcuts: emoji keys, marks, headings 1–3, ⇧↩/⌘↩ out of code.
+    /// Editor-level shortcuts: emoji keys, marks, headings 1–6, ⇧↩/⌘↩ out of code.
     override func keyDown(with event: NSEvent) {
         guard !hasMarkedText() else { return super.keyDown(with: event) }
         if EmojiSuggestions.shared.handle(event) { return }
