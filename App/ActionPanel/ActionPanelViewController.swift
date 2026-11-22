@@ -80,10 +80,10 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
             hairline.leadingAnchor.constraint(equalTo: surface.leadingAnchor),
             hairline.trailingAnchor.constraint(equalTo: surface.trailingAnchor),
             hairline.heightAnchor.constraint(equalToConstant: 1),
-            field.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: Self.fieldPadding),
-            field.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -Self.fieldPadding)
+            field.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: style.fieldPadding),
+            field.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -style.fieldPadding)
         ])
-        view = PanelSurface(cornerRadius: style.cornerRadius, content: surface, popover: true)
+        view = makeSurface(around: surface)
     }
 
     private func trackPointer() {
@@ -228,7 +228,7 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
                 height += Self.separatorHeight
             }
             for action in section.actions {
-                let row = ActionRowView(action, hasIconColumn: hasIcons)
+                let row = ActionRowView(action, hasIconColumn: hasIcons, metrics: style.rowMetrics)
                 let rowIndex = rows.count
                 row.onClick = { [unowned self] in
                     select(rowIndex)
@@ -299,6 +299,22 @@ extension ActionPanelViewController {
         }
 
         var fieldHeight: CGFloat { self == .launcher ? 40 : 39 }
+
+        /// Puts the caret 16 points in and the placeholder 18, as the target's.
+        var fieldPadding: CGFloat { self == .launcher ? 16 : 17 }
+
+        var rowMetrics: ActionRowView.Metrics { self == .launcher ? .launcher : .aiChat }
+    }
+
+    /// AI Chat's list is system glass: over the chat it reads 46 with a lit top and bottom edge, as the target's.
+    private func makeSurface(around content: NSView) -> NSView {
+        guard style == .aiChat else {
+            return PanelSurface(cornerRadius: style.cornerRadius, content: content, popover: true)
+        }
+        let glass = NSGlassEffectView()
+        glass.cornerRadius = style.cornerRadius
+        glass.contentView = content
+        return glass
     }
 
     private func placementConstraints(in surface: NSView) -> [NSLayoutConstraint] {
@@ -311,8 +327,7 @@ extension ActionPanelViewController {
             field.centerYAnchor.constraint(equalTo: surface.bottomAnchor, constant: -height / 2)
         ]
         case .aiChat: [
-            // On a whole point, so the text stays sharp at 1x.
-            field.centerYAnchor.constraint(equalTo: surface.topAnchor, constant: (height / 2).rounded(.up)),
+            field.centerYAnchor.constraint(equalTo: surface.topAnchor, constant: height / 2),
             hairline.topAnchor.constraint(equalTo: surface.topAnchor, constant: height),
             scroll.topAnchor.constraint(equalTo: hairline.bottomAnchor),
             scroll.bottomAnchor.constraint(equalTo: surface.bottomAnchor)

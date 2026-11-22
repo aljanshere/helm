@@ -3,6 +3,15 @@ import HelmCore
 
 /// One action in the ⌘K list: its icon, title, and keys.
 final class ActionRowView: NSView {
+    /// The selection's and the keycaps' corner radius: the target's AI Chat list rounds both more than the launcher's.
+    struct Metrics {
+        let rowRadius: CGFloat
+        let keycapRadius: CGFloat
+
+        static let launcher = Metrics(rowRadius: 8, keycapRadius: 4)
+        static let aiChat = Metrics(rowRadius: 10, keycapRadius: 5)
+    }
+
     private static let iconSize: CGFloat = 16
     private static let iconGap: CGFloat = 8
 
@@ -10,11 +19,11 @@ final class ActionRowView: NSView {
     var onClick: () -> Void = {}
     private var symbolLayer: CALayer?
 
-    init(_ action: Action, hasIconColumn: Bool) {
+    init(_ action: Action, hasIconColumn: Bool, metrics: Metrics) {
         self.action = action
         super.init(frame: .zero)
         wantsLayer = true
-        layer?.cornerRadius = 8
+        layer?.cornerRadius = metrics.rowRadius
         layer?.cornerCurve = .continuous
         let title = NSTextField(
             labelWithAttributedString: NSAttributedString(
@@ -22,7 +31,9 @@ final class ActionRowView: NSView {
             )
         )
         title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        let keys = NSStackView(views: action.shortcut.map(Keycap.caps(for:)) ?? [])
+        let caps = action.shortcut.map(Keycap.caps(for:)) ?? []
+        for cap in caps { cap.layer?.cornerRadius = metrics.keycapRadius }
+        let keys = NSStackView(views: caps)
         keys.spacing = 2
         for subview in [title, keys] {
             subview.translatesAutoresizingMaskIntoConstraints = false
