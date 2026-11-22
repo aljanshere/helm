@@ -94,6 +94,22 @@ struct PathQueryTests {
         #expect(PathLister.entries(in: folder.appending(path: "missing")) == nil)
     }
 
+    @Test(arguments: ["Link/", "Sub/Self/"])
+    func listerReadsAFolderThroughALink(_ typed: String) throws {
+        let manager = FileManager.default
+        let folder = manager.temporaryDirectory.appending(path: "PathQueryTests-\(UUID().uuidString)")
+        defer { try? manager.removeItem(at: folder) }
+        try manager.createDirectory(at: folder.appending(path: "Sub"), withIntermediateDirectories: true)
+        try Data().write(to: folder.appending(path: "Sub/child.txt"))
+        try manager.createSymbolicLink(atPath: folder.appending(path: "Link").path, withDestinationPath: "Sub")
+        try manager.createSymbolicLink(atPath: folder.appending(path: "Sub/Self").path, withDestinationPath: ".")
+
+        let path = try #require(PathQuery(folder.path + "/" + typed, home: Self.home))
+        let entries = try #require(PathLister.entries(in: path.folder))
+        #expect(entries.map(\.name).sorted() == ["Self", "child.txt"])
+        #expect(entries.first { $0.name == "child.txt" }?.url == path.folder.appending(path: "child.txt"))
+    }
+
     @Test func aPathQueryShowsFilesFirstThenFallbacksAndNoResults() {
         let notes = RootItem(command: Command(
             id: CommandID("helm.notes"), title: "Documents Notes", icon: .symbol("note"), fallback: .takesQuery
