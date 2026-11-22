@@ -22,7 +22,8 @@ final class ClipboardHistory {
             ignoredApps: { Set(settings.value(.clipboardIgnoredApps)) },
             skipSecrets: { settings.value(.clipboardSkipSecrets) }
         )
-        watcher.start()
+        // The desktop test build never reads its owner's clipboard.
+        if !DesktopTestBuild.isActive { watcher.start() }
         log.notice("clipboard.access_behavior=\(NSPasteboard.general.accessBehavior.rawValue)")
         Task.detached(priority: .utility) { [repository, log] in
             do {

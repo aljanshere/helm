@@ -32,6 +32,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.aljan.helm
+        HELM_DESKTOP_TEST_BUILD: "NO"
         PRODUCT_NAME: Helm
         INFOPLIST_FILE: App/Info.plist
         GENERATE_INFOPLIST_FILE: NO
