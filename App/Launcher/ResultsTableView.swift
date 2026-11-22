@@ -319,9 +319,9 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
 }
 
 extension ResultsTableView {
-    /// Leaves the rows where they are after `show`, instead of scrolling the selected row into view.
+    /// Leaves the rows where they are after `show`, instead of scrolling the selected row into view or back in place.
     func keepScrollPosition() {
-        rowToReveal = nil
+        (rowToReveal, rowToPin) = (nil, nil)
     }
 
     /// Whether a row is selected and any part of it shows above the footer.
