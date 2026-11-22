@@ -43,6 +43,10 @@ struct WindowExtrasTests {
         #expect(resized == CGRect(x: 100, y: 300, width: 1200, height: 500))
         #expect(WindowCommand.resized(window, width: "wide", height: "500") == nil)
         #expect(WindowCommand.resized(window, width: "0", height: "500") == nil)
+        for bad in ["inf", "1e400", "nan", "-inf"] {
+            #expect(WindowCommand.resized(window, width: bad, height: "500") == nil, "\(bad)")
+            #expect(WindowCommand.moved(window, to: "\(bad),50", screens: [window]) == nil, "\(bad)")
+        }
     }
 
     @Test func moveWindowCountsFromTheTopLeftOfItsScreen() {
