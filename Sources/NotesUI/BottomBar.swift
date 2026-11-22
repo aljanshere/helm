@@ -71,6 +71,10 @@ struct BottomBar: View {
     /// Each format bar button is 26 points tall; the pill is as tall as the side controls, with the format bar toggle
     /// at its right end where the hover controls' toggle sits.
     static let itemSize: CGFloat = 26
+    /// Measured: the on toggle is the accent at about 40% over this grey, with the label in the text colour.
+    static let toggleBase = Color(nsColor: NSColor(name: nil) { appearance in
+        NSColor(white: appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? 0.51 : 0.69, alpha: 1)
+    })
     /// The pill fades in over 0.16 s and out over 0.08 s, as measured.
     static let pillTransition = AnyTransition.asymmetric(
         insertion: .opacity.animation(.easeOut(duration: 0.16)),
@@ -166,7 +170,7 @@ struct BottomBar: View {
         let isCodeBlock = if case .code = block { true } else { false }
         return HStack(spacing: 4) {
             menuButton(.heading, "Heading", active: isHeading) {
-                Text("H").font(.system(size: 14, weight: .semibold))
+                Text("H").font(.system(size: 15, weight: .semibold))
             }
             menuButton(.format, "Text Style", active: !marks.isDisjoint(with: [.bold, .italic, .strike, .underline])) {
                 Image(systemName: "italic")
@@ -192,8 +196,9 @@ struct BottomBar: View {
             Button(action: toggleBar) {
                 Text("Aa").font(.system(size: 13)).foregroundStyle(Theme.foreground.opacity(0.9))
                     .frame(width: NotesChrome.size - 4, height: NotesChrome.size - 4)
-                    // Measured: the accent at about 40% over the glass, the label in the text colour.
-                    .glassEffect(.regular.tint(Theme.accent.opacity(0.4)).interactive(), in: .circle)
+                    .background(Theme.accent.opacity(0.4), in: .circle)
+                    .background(Self.toggleBase, in: .circle)
+                    .overlay(Circle().strokeBorder(Theme.accent.opacity(0.6)))
                     .frame(width: NotesChrome.size, height: NotesChrome.size)
                     .contentShape(Rectangle())
             }
@@ -203,7 +208,7 @@ struct BottomBar: View {
             .accessibilityLabel(toggleHelp)
             .padding(.leading, -2)
         }
-        .font(.system(size: 14))
+        .font(.system(size: 15))
         .padding(.leading, 3)
         .glassEffect(.regular.interactive(), in: .capsule)
     }
@@ -242,6 +247,7 @@ struct BottomBar: View {
                 Toggle(isOn: Binding { item.checked } set: { _ in select(menu, item) }) {
                     Label(item.title, systemImage: item.icon)
                 }
+                .labelStyle(.titleAndIcon)
                 .keyboardShortcut(item.shortcut.keyboardShortcut)
             }
         } label: {
@@ -289,22 +295,17 @@ struct BottomBar: View {
     }
 }
 
-/// A format bar button's face: 26 points tall, a lighter rounded square while the caret has its format and a fainter
-/// one under the pointer.
+/// A format bar button's face: 26 points tall, a lighter rounded square while the caret has its format. The pointer
+/// alone changes nothing, as measured.
 private struct FormatBarItem<Content: View>: View {
     let active: Bool
     @ViewBuilder let content: Content
-    @State private var isHovered = false
 
     var body: some View {
         content
             .frame(minWidth: BottomBar.itemSize, minHeight: BottomBar.itemSize)
             .foregroundStyle(Theme.foreground.opacity(0.9))
-            .background(
-                Theme.foreground.opacity(active ? 0.14 : isHovered ? 0.08 : 0),
-                in: .rect(cornerRadius: 8, style: .continuous)
-            )
+            .background(Theme.foreground.opacity(active ? 0.14 : 0), in: .rect(cornerRadius: 8, style: .continuous))
             .contentShape(Rectangle())
-            .onHover { inside in withAnimation(.easeOut(duration: 0.12)) { isHovered = inside } }
     }
 }
