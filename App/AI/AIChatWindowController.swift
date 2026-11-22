@@ -60,7 +60,7 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
     let actionPanel = ActionPanelWindow()
     let actionList = ActionPanelViewController()
     var actionPanelClickMonitor: Any?
-    let modelPicker = NSPopover()
+    let modelPicker = ModelPickerController()
     let confirmAlert = ConfirmAlert()
     var transcript: ChatTranscriptView { chatPane.transcript }
     var input: NSTextView { chatPane.input }
@@ -245,7 +245,6 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func pick(_ choice: AIModelChoice) {
-        modelPicker.close()
         do {
             try settings.set(choice, for: .aiDefaultModel)
         } catch {
@@ -270,7 +269,7 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         closeActionPanel()
         confirmAlert.dismiss()
-        modelPicker.close()
+        modelPicker.close(returningKey: false)
         stopReply()
         chatPane.toast.dismiss()
         window?.contentViewController = nil
