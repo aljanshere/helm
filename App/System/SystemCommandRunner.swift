@@ -68,7 +68,7 @@ extension PanelController {
         let item = RootItem(command: command.command).id
         let typed = query ?? (header.arguments.item == item ? header.arguments.values.first : nil) ?? ""
         guard !typed.trimmingCharacters(in: .whitespaces).isEmpty else {
-            if !revealArguments(of: item) { shake() }
+            askForArguments(of: item, title: command.command.title)
             return nil
         }
         guard let mechanism = SystemCommand.setVolume(typed: typed) else {
@@ -77,6 +77,20 @@ extension PanelController {
         }
         header.arguments.clear()
         return mechanism
+    }
+
+    /// From the panel, an empty field shakes it or reveals the field. From its hotkey, with the panel hidden, it opens
+    /// the panel on the command's row with the caret in its argument field.
+    private func askForArguments(of item: ItemID, title: String) {
+        guard !panel.isVisible else {
+            if !revealArguments(of: item) { shake() }
+            return
+        }
+        open()
+        popToRoot()
+        header.field.stringValue = title
+        showResults(keeping: item)
+        if !revealArguments(of: item), results.select(item) { _ = header.moveFocus(by: 1) }
     }
 
     private func execute(_ command: SystemCommand, _ mechanism: SystemCommand.Mechanism, frontmost: pid_t?) {
