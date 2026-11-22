@@ -26,11 +26,11 @@ final class RootSources {
         guard term != fileTerm else { return }
         fileTerm = term
         generation += 1
-        guard let term, let predicate = QueryEscaping.fileNamePredicate(for: term) else { return spotlight.stop() }
+        guard let term, let predicates = QueryEscaping.fileNamePredicates(for: term) else { return spotlight.stop() }
         let ticket = generation
         let event = NSApp.currentEvent
         let start = event?.type == .keyDown ? event?.timestamp : nil
-        spotlight.start(predicate) { found in
+        spotlight.start(predicates) { found in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated { [weak self] in
                     guard ticket == self?.generation else { return }
