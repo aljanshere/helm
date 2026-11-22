@@ -46,9 +46,12 @@ Aljan checks multi-screen behavior by hand on his own Mac.
 - `scripts/verify/grant-tcc.sh <Helm.app>` grants Accessibility, Input Monitoring, and Screen Recording to that
   app's bundle identifier in `helm-vm`. Run it once per new VM. The grant pins the `Helm Dev` certificate, so it
   survives rebuilds.
-- `scripts/verify/lock.sh acquire <lane>` before a lane. `scripts/verify/helmctl teardown <lane>` releases it.
-  Every other `helmctl` call but `snap` runs as `HELM_LANE=<lane> scripts/verify/helmctl ...` and fails unless
-  that lane holds the lock.
+- `vm=$(scripts/verify/lock.sh acquire-any <lane> [--kind perf])` before a lane takes the first free running VM
+  from `scripts/verify/pool` and prints its name; the lane then sets `HELM_VM=<name>` on every call.
+  `scripts/verify/helmctl teardown <lane>` releases it. Every other `helmctl` call but `snap` runs as
+  `HELM_LANE=<lane> scripts/verify/helmctl ...` and fails unless that lane holds the lock.
+- `HELM_LANE=<lane> scripts/verify/build-app.sh <sha>` reuses a complete build of the same commit and bundle id,
+  and `build-app.sh --gc [--apply]` deletes builds merged over 3 hours ago that no lane leases.
 - `scripts/verify/helmctl <command>` runs the driver inside `helm-vm`: `launch <app> --data <dir>`, `quit`,
   `teardown <lane>`, `snap`, `hotkey`, `key`, `type`, `click`, `move`, `scroll`, `warp`, `activate`, `ax panel`, `ax app`, `shot`,
   `pb get`, `pb set <text>`, `watch <ax id> --key <combo>`, `perf idle --seconds <n>`, `perf hotkey --n <count>`,
