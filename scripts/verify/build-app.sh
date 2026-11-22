@@ -4,25 +4,38 @@
 # missing) into /tmp/helm-verify/<sha>/Helm.app, with bundle identifier <id> (default com.aljan.helm.verify).
 # Another bundle id goes to /tmp/helm-verify/<sha>/<id>/Helm.app, so it never replaces the granted build.
 # A complete build of the same commit and bundle id (Helm.app.done beside it, a valid signature) is reused. One build
-# per commit runs at a time; a second caller waits for it, then reuses it.
+# per commit runs at a time; a second caller waits for it, then reuses it. A complete build removes the src worktree
+# and its DerivedData, so a build keeps only its apps, done markers, leases, and build.lock.
 # Run it as HELM_LANE=<lane> build-app.sh ... to lease the build: the lease is <build>/leases/<lane>, helmctl teardown
-# drops it, and --gc keeps any build with a lease touched in the last 6 hours.
-# --gc lists builds of commits merged into origin/main over 3 hours ago with no live lease; --apply unregisters them
-# from Launch Services and deletes them.
+# drops it. A lease is live while it was touched in the window below or its lane holds a VM lock (lock.sh).
+# --gc lists builds with no live lease: of commits merged into origin/main over 3 hours ago (lease window 6 hours), and
+# of other commits whose folder and leases are over 3 hours old. --apply unregisters them from Launch Services and
+# deletes them.
 set -euo pipefail
 usage() { echo "usage: build-app.sh <sha> [--bundle-id <id>] | build-app.sh --gc [--apply]" >&2; exit 2; }
 builds=${HELM_VERIFY_BUILDS:-/tmp/helm-verify}
 lane=${HELM_LANE:-}
 [ -z "$lane" ] || [[ "$lane" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "build-app: lane '$lane' is not a plain name" >&2; exit 2; }
+lock_dir=${HELM_VERIFY_LOCK_DIR:-/tmp/helm-verify}
 lease_minutes=360
 merged_hours=3
+unmerged_minutes=180
 lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 repo=$(cd "$(dirname "$0")/../.." && git rev-parse --path-format=absolute --git-common-dir)
-leased() { [ -n "$(find "$1/leases" -type f -mmin "-$lease_minutes" 2> /dev/null)" ]; }
+# Usage: leased <build> <minutes>. $owners lists the lanes that hold a VM lock.
+leased() {
+  local lease
+  [ -z "$(find "$1/leases" -type f -mmin "-$2" 2> /dev/null)" ] || return 0
+  for lease in "$1"/leases/*; do
+    [ -e "$lease" ] && grep -Fxq "$(basename "$lease")" <<< "$owners" && return 0
+  done
+  return 1
+}
 
 gc() {
-  local apply=$1 root name full merged_by merged_at chain
+  local apply=$1 root name full merged_by merged_at chain window owners
   chain=$(git --git-dir="$repo" rev-list --first-parent origin/main)
+  owners=$(cat "$lock_dir"/driver*.lock/owner 2> /dev/null | cut -d ' ' -f 1)
   for root in "$builds"/*; do
     name=$(basename "$root")
     [[ -d "$root" && "$name" =~ ^([0-9a-f]{7})(-.+)?$ ]] || continue
@@ -30,18 +43,24 @@ gc() {
       echo "keep $root: unknown commit"
       continue
     fi
-    if ! git --git-dir="$repo" merge-base --is-ancestor "$full" origin/main; then
-      echo "keep $root: not merged into origin/main"
-      continue
+    if git --git-dir="$repo" merge-base --is-ancestor "$full" origin/main; then
+      # The commit reached main with the oldest commit on main's first-parent line that is it or descends from it.
+      merged_by=$(grep -Fx -f <(echo "$full"; git --git-dir="$repo" rev-list --ancestry-path "$full..origin/main") <<< "$chain" | tail -1)
+      merged_at=$(git --git-dir="$repo" log -1 --format=%ct "$merged_by")
+      if [ $(($(date +%s) - merged_at)) -lt $((merged_hours * 3600)) ]; then
+        echo "keep $root: merged under $merged_hours hours ago"
+        continue
+      fi
+      window=$lease_minutes
+    else
+      # A build changes its folder when it starts and when it completes.
+      if [ -n "$(find "$root" -maxdepth 0 -mmin "-$unmerged_minutes")" ]; then
+        echo "keep $root: not merged into origin/main, built in the last $((unmerged_minutes / 60)) hours"
+        continue
+      fi
+      window=$unmerged_minutes
     fi
-    # The commit reached main with the oldest commit on main's first-parent line that is it or descends from it.
-    merged_by=$(grep -Fx -f <(echo "$full"; git --git-dir="$repo" rev-list --ancestry-path "$full..origin/main") <<< "$chain" | tail -1)
-    merged_at=$(git --git-dir="$repo" log -1 --format=%ct "$merged_by")
-    if [ $(($(date +%s) - merged_at)) -lt $((merged_hours * 3600)) ]; then
-      echo "keep $root: merged under $merged_hours hours ago"
-      continue
-    fi
-    if leased "$root"; then
+    if leased "$root" "$window"; then
       echo "keep $root: leased by $(ls "$root/leases" | tr '\n' ' ')"
       continue
     fi
@@ -52,7 +71,7 @@ gc() {
     # The build lock keeps a build or reuse of this commit from starting while it goes; a lease taken before the
     # lock was free shows on the second look.
     exec 9>> "$root/build.lock"
-    if ! lockf -s -t 0 9 || leased "$root"; then
+    if ! lockf -s -t 0 9 || leased "$root" "$window"; then
       echo "keep $root: a lane is building or leasing it"
       exec 9>&-
       continue
@@ -135,4 +154,7 @@ rm -rf "$app"
 ditto "$built" "$app" 9>&-
 signed || exit 1
 echo "$sha $bundle_id" > "$done_marker"
+# Lanes use only the app; the worktree and its DerivedData take about 1 GB. A rebuild adds the worktree again.
+[ ! -e "$src/.git" ] || git --git-dir="$repo" worktree remove --force "$src" 9>&-
+rm -rf "$src"
 echo "built $app"
