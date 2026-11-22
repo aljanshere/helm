@@ -3,8 +3,9 @@ import HelmCore
 import os
 
 /// The last listed folder's children, so typing within one folder ranks them at once. A request rereads the folder
-/// off the main thread, unless a read of it is still in flight. A reread that changes the listing calls `onChange`
-/// with that folder. So a hung volume holds one read at most and never delays the reads of other folders.
+/// off the main thread, unless a read of it is still in flight or began less than a second ago. A reread that changes
+/// the listing calls `onChange` with that folder. So a hung volume holds one read at most and never delays the reads
+/// of other folders.
 @MainActor
 final class PathListingCache {
     private let onChange: (URL) -> Void
@@ -18,12 +19,26 @@ final class PathListingCache {
         self.onChange = onChange
     }
 
+    /// The last read's folder and start, so typing within one folder rereads it at most once a second: a reread of
+    /// 20,000 children takes over 100 ms of CPU, which slowed every key.
+    private var lastRead: (folder: URL, at: TimeInterval)?
+
     /// The cached children of `folder`, or nil until its first read lands or when it cannot be read.
     func listing(for folder: URL) -> PathListing? {
         wanted = folder
         let shown = cached?.folder == folder ? cached?.listing : nil
-        if reading.insert(folder).inserted { read(folder, shown: shown) }
+        let now = ProcessInfo.processInfo.systemUptime
+        let isFresh = lastRead.map { $0.folder == folder && now - $0.at < 1 } ?? false
+        if !isFresh, reading.insert(folder).inserted {
+            lastRead = (folder, now)
+            read(folder, shown: shown)
+        }
         return shown
+    }
+
+    /// The next request rereads at once, such as after a row's file moved to the Trash.
+    func rereadNext() {
+        lastRead = nil
     }
 
     /// The compare and the sort run here too, because both take milliseconds in a folder of thousands.

@@ -130,6 +130,7 @@ extension PanelController {
         }
         log.notice("file.trashed")
         toast.show("Moved to Trash", style: .success)
+        pathListing.rereadNext()
         if navigation.top == nil { showResults(keeping: results.pickedItem) }
         (navigation.top?.content as? SearchFilesScreen)?.filter(header.field.stringValue)
     }
