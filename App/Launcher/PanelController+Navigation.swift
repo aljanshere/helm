@@ -40,7 +40,7 @@ extension PanelController {
         _ command: CommandID, byHotkey: Bool, query: String? = nil, didRun: @escaping () -> Void = {}
     ) -> Bool {
         if let system = SystemCommand(command) {
-            runSystemCommand(system, didRun: didRun)
+            runSystemCommand(system, query: query, didRun: didRun)
             return false
         }
         didRun()

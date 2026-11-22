@@ -1,19 +1,122 @@
-import Foundation
+import AppKit
 import HelmCore
 import Testing
 
 struct SystemCommandTests {
-    @Test func tableHoldsTheTenSpecTitlesInOrder() {
+    @Test func tableHoldsTheSpecTitlesInOrder() {
         #expect(SystemCommand.table.map(\.title) == [
             "Lock Screen", "Sleep", "Sleep Displays", "Restart", "Shut Down", "Log Out", "Start Screen Saver",
-            "Empty Trash", "Toggle System Appearance", "Toggle Mute"
+            "Empty Trash", "Toggle System Appearance", "Toggle Mute", "Open Trash", "Play / Pause", "Next Track",
+            "Previous Track", "Turn Volume Up", "Turn Volume Down", "Set Volume", "Set Volume to 0%",
+            "Set Volume to 25%", "Set Volume to 50%", "Set Volume to 75%", "Set Volume to 100%",
+            "Hide All Apps Except Frontmost", "Unhide All Hidden Apps", "Quit All Apps",
+            "Quit All Apps Except Frontmost", "Restart Frontmost App", "Show Desktop", "Toggle Hidden Files",
+            "Toggle Stage Manager", "Eject All Disks"
         ])
     }
 
     @Test func idsAreUniqueAndRegisterWithoutClash() {
         let ids = SystemCommand.table.map(\.id)
-        #expect(Set(ids).count == 10)
-        #expect(CommandRegistry(tables: [SystemCommand.table]).commands.count == 10)
+        #expect(Set(ids).count == 31)
+        #expect(CommandRegistry(tables: [SystemCommand.table]).commands.count == 31)
+    }
+
+    @Test func setVolumeAloneTakesOneRequiredArgumentAndHasNoFixedMechanism() {
+        let withArguments = SystemCommand.allCases.filter { !$0.command.arguments.isEmpty }
+        #expect(withArguments == [.setVolume])
+        #expect(SystemCommand.setVolume.command.arguments.map(\.name) == ["Volume (0-100)"])
+        #expect(SystemCommand.setVolume.command.arguments.first?.isRequired == true)
+        #expect(RootItem(command: SystemCommand.setVolume.command).takesQuery)
+        #expect(SystemCommand.allCases.filter { $0.mechanism == nil } == [.setVolume])
+    }
+
+    @Test(arguments: [
+        ("50", 50), (" 42.6 ", 43), ("0", 0), ("100%", 100), ("75 %", 75), ("250", 100), ("12.5", 13)
+    ])
+    func setVolumeParsesATypedNumber(typed: String, percent: Int) {
+        #expect(SystemCommand.setVolume(typed: typed) == .volume(.set(percent)))
+    }
+
+    @Test(arguments: ["", "abc", "-5", "mute", "1e2", "5.", ".5", "50%%"])
+    func setVolumeRejectsTextThatIsNoVolume(typed: String) {
+        #expect(SystemCommand.setVolume(typed: typed) == nil)
+    }
+
+    @Test func fixedVolumeCommandsSetTheirPercent() {
+        let fixed = [SystemCommand.setVolume0, .setVolume25, .setVolume50, .setVolume75, .setVolume100]
+        #expect(fixed.map(\.mechanism) == [0, 25, 50, 75, 100].map { .volume(.set($0)) })
+        #expect(fixed.map(\.rawValue) == ["set-volume-0", "set-volume-25", "set-volume-50", "set-volume-75",
+                                          "set-volume-100"])
+    }
+
+    @Test(arguments: [
+        (0.5, SystemCommand.VolumeChange.stepUp, 0.5625), (0.5, .stepDown, 0.4375), (0.55, .stepUp, 0.5625),
+        (0.55, .stepDown, 0.5), (1, .stepUp, 1), (0, .stepDown, 0), (0.3, .set(80), 0.8)
+    ])
+    func volumeStepsLandOnSixteenths(volume: Double, change: SystemCommand.VolumeChange, expected: Double) {
+        #expect(change.applied(to: volume) == expected)
+    }
+
+    @Test func volumeAndHiddenFilesHUDsMatchTheirState() {
+        #expect(SystemCommand.volumeHUD(0.5625) == "Volume set to 56%")
+        #expect(SystemCommand.volumeHUD(0.4375) == "Volume set to 44%")
+        #expect(SystemCommand.hiddenFilesHUD(shown: true) == "Hidden files shown")
+        #expect(SystemCommand.hiddenFilesHUD(shown: false) == "Hidden files hidden")
+        #expect(SystemCommand.nextTrack.successHUD == "Playing next track")
+        #expect(SystemCommand.previousTrack.successHUD == "Playing previous track")
+        #expect(SystemCommand.ejectAllDisks.successHUD == "Disks ejected")
+    }
+
+    @Test func mediaCommandsPostTheirKey() {
+        #expect(SystemCommand.playPause.mechanism == .mediaKey(.playPause))
+        #expect(SystemCommand.nextTrack.mechanism == .mediaKey(.nextTrack))
+        #expect(SystemCommand.previousTrack.mechanism == .mediaKey(.previousTrack))
+    }
+
+    private static let apps: [(pid: Int32, bundleID: String?)] = [
+        (1, "com.aljan.helm"), (2, "com.apple.finder"), (3, "com.apple.TextEdit"), (4, "com.apple.Preview"), (5, nil)
+    ]
+
+    @Test(arguments: [
+        (SystemCommand.AppGroupAction.quitAll, [3, 4, 5]),
+        (.quitAllExceptFrontmost, [4, 5]),
+        (.hideAllExceptFrontmost, [2, 4, 5]),
+        (.unhideAll, [2, 3, 4, 5]),
+        (.restartFrontmost, [3])
+    ])
+    func appGroupActionsNeverTouchHelmAndQuitsSpareFinder(action: SystemCommand.AppGroupAction, pids: [Int32]) {
+        #expect(action.targets(among: Self.apps, frontmost: 3, helm: 1) == pids)
+    }
+
+    @Test func restartFrontmostRestartsNothingWhenHelmIsInFront() {
+        #expect(SystemCommand.AppGroupAction.restartFrontmost.targets(among: Self.apps, frontmost: 1, helm: 1).isEmpty)
+    }
+
+    @Test func appGroupCommandsRunTheirAction() {
+        #expect(SystemCommand.hideAllAppsExceptFrontmost.mechanism == .apps(.hideAllExceptFrontmost))
+        #expect(SystemCommand.unhideAllHiddenApps.mechanism == .apps(.unhideAll))
+        #expect(SystemCommand.quitAllApps.mechanism == .apps(.quitAll))
+        #expect(SystemCommand.quitAllAppsExceptFrontmost.mechanism == .apps(.quitAllExceptFrontmost))
+        #expect(SystemCommand.restartFrontmostApp.mechanism == .apps(.restartFrontmost))
+    }
+
+    @Test func desktopAndDiskCommandsRunTheirMechanism() {
+        #expect(SystemCommand.openTrash.mechanism
+            == .open(URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(".Trash")))
+        #expect(SystemCommand.showDesktop.mechanism == .process(
+            executable: URL(fileURLWithPath: "/System/Applications/Mission Control.app/Contents/MacOS/Mission Control"),
+            arguments: ["1"]
+        ))
+        #expect(SystemCommand.toggleHiddenFiles.mechanism == .toggleHiddenFiles)
+        #expect(SystemCommand.toggleStageManager.mechanism == .toggleStageManager)
+        #expect(SystemCommand.ejectAllDisks.mechanism == .ejectAllDisks)
+        #expect(SystemCommand.turnVolumeUp.mechanism == .volume(.stepUp))
+        #expect(SystemCommand.turnVolumeDown.mechanism == .volume(.stepDown))
+    }
+
+    @Test(arguments: SystemCommand.allCases)
+    func eachSymbolExists(command: SystemCommand) {
+        #expect(NSImage(systemSymbolName: command.symbol, accessibilityDescription: nil) != nil)
     }
 
     @Test(arguments: SystemCommand.allCases)
@@ -26,12 +129,14 @@ struct SystemCommandTests {
         #expect(SystemCommand(CommandID("misc.lock-screen")) == nil)
     }
 
-    @Test func onlyRestartShutDownLogOutAndEmptyTrashNeedConfirmation() {
+    @Test func onlyPowerEmptyTrashAndQuitAllNeedConfirmation() {
         let confirmed = Set(SystemCommand.allCases.filter(\.needsConfirmation))
-        #expect(confirmed == [.restart, .shutDown, .logOut, .emptyTrash])
+        #expect(confirmed == [.restart, .shutDown, .logOut, .emptyTrash, .quitAllApps, .quitAllAppsExceptFrontmost])
     }
 
-    @Test(arguments: [SystemCommand.restart, .shutDown, .logOut, .emptyTrash])
+    @Test(arguments: [
+        SystemCommand.restart, .shutDown, .logOut, .emptyTrash, .quitAllApps, .quitAllAppsExceptFrontmost
+    ])
     func eachConfirmedCommandAsksAQuestion(command: SystemCommand) {
         #expect(command.confirmationMessage?.hasPrefix("Are you sure you want to") == true)
     }
