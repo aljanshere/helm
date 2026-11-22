@@ -46,7 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let frecency: [ItemID: FrecencyRecord]
         let settings: SettingsStore
         let preferences: PreferencesRepository
-        let quicklinks: QuicklinksRepository
+        let quicklinks: QuicklinksRepository, windowLayouts: WindowLayoutsRepository
         let snippets: SnippetsRepository
         do {
             let dataDirectory = try resolveDataDirectory(environment: environment, bundleIdentifier: bundleIdentifier)
@@ -55,7 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             frecency = try frecencyStore.all()
             settings = try SettingsStore(database)
             preferences = try PreferencesRepository(database)
-            quicklinks = try QuicklinksRepository(database)
+            (quicklinks, windowLayouts) = try (QuicklinksRepository(database), WindowLayoutsRepository(database))
             snippets = try SnippetsRepository(database)
             currency = try CurrencyRatesRepository(database)
             notes = try NotesController(dataDirectory: dataDirectory)
@@ -72,7 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let hotkeyRegistered = startHotkey(center, settings: settings, environment: environment)
         panelController = PanelController(
             frecencyStore: frecencyStore, frecency: frecency, preferences: preferences, quicklinks: quicklinks,
-            snippets: snippets, hotkeys: center, settings: settings, policy: policy,
+            windowLayouts: windowLayouts, snippets: snippets, hotkeys: center, settings: settings, policy: policy,
             clipboard: clipboardHistory?.repository
         )
         keychain = KeychainStore(service: bundleIdentifier)

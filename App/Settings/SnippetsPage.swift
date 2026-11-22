@@ -10,20 +10,23 @@ struct SnippetsPage: View {
     @State private var missing: [Permission] = []
 
     var body: some View {
-        Form {
-            Toggle(isOn: $isEnabled) {
-                Text("Expand Keywords")
-                Text("Typing a snippet’s keyword in any app replaces it with the snippet")
-            }
-            .accessibilityIdentifier("helm.settings.snippets.expand")
-            ForEach(missing, id: \.title) { permission in
-                LabeledContent("Helm needs \(permission.title) access") {
-                    Button("Open System Settings") { PermissionCenter.openSettings(for: permission) }
+        SettingsForm(header: .snippets) {
+            SettingsCard {
+                SettingsToggleRow(
+                    title: "Expand Keywords",
+                    subtitle: "Typing a snippet’s keyword in any app replaces it with the snippet",
+                    isOn: $isEnabled, identifier: "helm.settings.snippets.expand"
+                )
+                ForEach(missing, id: \.title) { permission in
+                    SettingsRow(title: "Helm needs \(permission.title) access") {
+                        Button("Open System Settings") { PermissionCenter.openSettings(for: permission) }
+                            .buttonStyle(SettingsButtonStyle())
+                    }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("helm.settings.snippets.missing.\(permission.title)")
                 }
-                .accessibilityIdentifier("helm.settings.snippets.missing.\(permission.title)")
             }
         }
-        .formStyle(.grouped)
         .onAppear(perform: refresh)
         .onChange(of: isEnabled) { _, isOn in
             if isOn, !CGPreflightListenEventAccess() { CGRequestListenEventAccess() }

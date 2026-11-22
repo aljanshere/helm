@@ -82,6 +82,10 @@ enum WindowManagementCommands {
         }
     }
 
+    static func title(of command: WindowCommand) -> String {
+        titles[command] ?? String(describing: command)
+    }
+
     static func command(for id: CommandID) -> WindowCommand? {
         commands[id]
     }

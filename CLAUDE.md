@@ -57,7 +57,8 @@ Aljan checks multi-screen behavior by hand on his own Mac.
   `scripts/verify/helmctl teardown <lane>` releases it. Every other `helmctl` call but `snap` runs as
   `HELM_LANE=<lane> scripts/verify/helmctl ...` and fails unless that lane holds the lock.
 - `HELM_LANE=<lane> scripts/verify/build-app.sh <sha>` reuses a complete build of the same commit and bundle id,
-  and `build-app.sh --gc [--apply]` deletes builds merged over 3 hours ago that no lane leases.
+  removes its `src` worktree once complete, and `build-app.sh --gc [--apply]` deletes builds merged over 3 hours
+  ago that no lane leases, and unmerged builds whose folder and leases are all over 3 hours old.
 - `scripts/verify/helmctl <command>` runs the driver inside `helm-vm`: `launch <app> --data <dir>`, `quit`,
   `teardown <lane>`, `snap`, `hotkey`, `key`, `type`, `click`, `move`, `scroll`, `warp`, `activate`, `ax panel`, `ax app`, `shot`,
   `pb get`, `pb set <text>`, `watch <ax id> --key <combo>`, `perf idle --seconds <n>`, `perf hotkey --n <count>`,
