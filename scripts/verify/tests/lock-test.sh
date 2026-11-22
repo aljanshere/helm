@@ -3,7 +3,7 @@
 set -euo pipefail
 lock_sh=$(cd "$(dirname "$0")/.." && pwd)/lock.sh
 scratch=$(mktemp -d)
-trap 'rm -rf "$scratch"' EXIT
+trap 'kill $(jobs -p) 2> /dev/null || true; rm -rf "$scratch"' EXIT
 export HELM_VERIFY_LOCK=$scratch/driver.lock
 check() { [ "$2" = "$3" ] || { echo "FAIL: $1 (got '$2', want '$3')" >&2; exit 1; }; echo "ok: $1"; }
 
@@ -44,6 +44,11 @@ for odd in '../c' '.' '..' 'a/b' 'a b' '-rf'; do
   check "teardown refuses lane '$odd'" "$refused" yes
   check "teardown of '$odd' stops at the name check" "$(grep -c 'is not a plain name' "$scratch/teardown.err")" 1
 done
+for command in launch shot hotkey; do
+  HELM_LANE='../c' "$(dirname "$lock_sh")/helmctl" "$command" /x 2> "$scratch/$command.err" && refused=no || refused=yes
+  check "$command refuses lane '../c'" "$refused" yes
+  check "$command with lane '../c' stops at the name check" "$(grep -c 'is not a plain name' "$scratch/$command.err")" 1
+done
 check "refused teardowns keep the owner" "$("$lock_sh" status)" c
 
 # A crashed lane leaves no process to check, so only the idle time frees its lock.
@@ -56,4 +61,62 @@ touch -t "$(date -v-20M +%Y%m%d%H%M)" "$HELM_VERIFY_LOCK/owner"
 wait $!
 check "an idle lock is recovered" "$("$lock_sh" status)" d
 "$lock_sh" release d > /dev/null
+
+# acquire-any runs against a scratch pool of local VM names and a tart stub that reports which of them run.
+unset HELM_VERIFY_LOCK
+export HELM_VERIFY_LOCK_DIR=$scratch/locks HELM_VERIFY_POOL=$scratch/pool
+mkdir -p "$scratch/stub" "$HELM_VERIFY_LOCK_DIR"
+printf '%s\n' 'p-0 perf' 'f-1 functional' 'f-off functional' 'f-2 functional' 'f-3 functional' > "$HELM_VERIFY_POOL"
+printf '%s\n' '#!/bin/bash' '[ "$1" = list ] && printf "local %s x running\n" p-0 f-1 f-2 f-3 && echo "local f-off x stopped"' > "$scratch/stub/tart"
+chmod +x "$scratch/stub/tart"
+export PATH=$scratch/stub:$PATH
+free_all() { rm -rf "$HELM_VERIFY_LOCK_DIR"/*; }
+
+check "acquire-any prints only the VM name" "$("$lock_sh" acquire-any solo 2> /dev/null)" f-1
+check "the VM's own lock names the lane" "$(HELM_VM=f-1 "$lock_sh" status)" solo
+check "acquire-any skips a busy VM" "$("$lock_sh" acquire-any next 2> /dev/null)" f-2
+check "acquire-any --kind perf takes the perf VM" "$("$lock_sh" acquire-any perfer --kind perf 2> /dev/null)" p-0
+HELM_VM=f-1 "$lock_sh" release solo > /dev/null
+check "release by VM frees it for acquire-any" "$("$lock_sh" acquire-any again 2> /dev/null)" f-1
+"$lock_sh" acquire-any last --timeout 0 > /dev/null 2>&1
+"$lock_sh" acquire-any none --timeout 0 2> "$scratch/none.err" && refused=no || refused=yes
+check "a full pool fails at the timeout" "$refused" yes
+check "a stopped VM is skipped, never taken" "$(grep -c 'skipping f-off' "$scratch/none.err")" 1
+check "the stopped VM's lock stays free" "$(HELM_VM=f-off "$lock_sh" status)" free
+
+"$lock_sh" acquire-any waiter --timeout 30 > "$scratch/waiter.out" 2> /dev/null &
+sleep 2
+HELM_VM=f-2 "$lock_sh" release next > /dev/null
+wait $!
+check "a waiting acquire-any takes the VM that frees" "$(cat "$scratch/waiter.out")" f-2
+free_all
+
+# Race: many lanes at once must get distinct VMs, and exactly as many as run.
+for round in $(seq 1 10); do
+  for lane in $(seq 1 12); do "$lock_sh" acquire-any "r$round-$lane" --timeout 0 > "$scratch/race-$lane" 2> /dev/null & done
+  wait || true
+  won=$(cat "$scratch"/race-* | sort)
+  check "race round $round: three lanes win" "$(wc -l <<< "$won" | tr -d ' ')" 3
+  check "race round $round: winners hold distinct VMs" "$(tr '\n' ' ' <<< "$won")" "f-1 f-2 f-3 "
+  for vm in f-1 f-2 f-3; do
+    lane=$(HELM_VM=$vm "$lock_sh" status)
+    check "race round $round: $vm's holder printed $vm" "$(cat "$scratch/race-${lane#r$round-}")" "$vm"
+  done
+  rm -f "$scratch"/race-*
+  free_all
+done
+
+# Race on a stale lock: one waiter clears it, and only one lane ends up holding it.
+printf '%s\n' 'f-1 functional' > "$HELM_VERIFY_POOL"
+for round in $(seq 1 10); do
+  HELM_VM=f-1 "$lock_sh" acquire crashed > /dev/null
+  touch -t "$(date -v-20M +%Y%m%d%H%M)" "$HELM_VERIFY_LOCK_DIR/driver-f-1.lock/owner"
+  for lane in $(seq 1 12); do "$lock_sh" acquire-any "s$round-$lane" --timeout 0 > "$scratch/race-$lane" 2> /dev/null & done
+  wait || true
+  check "stale round $round: one lane wins" "$(cat "$scratch"/race-* | wc -l | tr -d ' ')" 1
+  check "stale round $round: the lock names a lane that printed f-1" \
+    "$(cat "$scratch/race-$(HELM_VM=f-1 "$lock_sh" status | sed "s/^s$round-//")")" f-1
+  rm -f "$scratch"/race-*
+  free_all
+done
 echo "lock-test: all passed"

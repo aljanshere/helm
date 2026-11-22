@@ -198,7 +198,7 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
     private func run(_ id: String) {
         if let change = Keymap.zoom(for: id, from: settings.zoom) {
             settings.zoom = change.zoom
-            ToastCenter.shared.show(title: change.toast, variant: .success)
+            ToastCenter.shared.show(title: "\(change.toast, privacy: .public)", variant: .success)
         } else if id == "open-settings" {
             showSettings()
         } else if id == "toggle-auto-sizing" {

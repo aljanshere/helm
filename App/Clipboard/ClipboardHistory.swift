@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import GRDB
 import HelmCore
 import os
@@ -21,14 +22,15 @@ final class ClipboardHistory {
             ignoredApps: { Set(settings.value(.clipboardIgnoredApps)) },
             skipSecrets: { settings.value(.clipboardSkipSecrets) }
         )
-        watcher.start()
+        // The desktop test build never reads its owner's clipboard.
+        if !DesktopTestBuild.isActive { watcher.start() }
         log.notice("clipboard.access_behavior=\(NSPasteboard.general.accessBehavior.rawValue)")
         Task.detached(priority: .utility) { [repository, log] in
             do {
                 let count = try repository.removeLeftovers()
                 log.notice("clipboard.leftovers removed_images=\(count)")
             } catch {
-                log.error("clipboard.leftovers failed: \(error, privacy: .public)")
+                log.reportError("clipboard.leftovers failed: \(error, privacy: .public)")
             }
         }
         purge()
@@ -47,7 +49,7 @@ final class ClipboardHistory {
                 let count = try ClipboardRetention.purge(repository, days: days)
                 log.notice("clipboard.purged count=\(count) retention_days=\(days)")
             } catch {
-                log.error("clipboard.purge failed: \(error, privacy: .public)")
+                log.reportError("clipboard.purge failed: \(error, privacy: .public)")
             }
         }
     }
@@ -64,7 +66,7 @@ final class ClipboardHistory {
                     done.signal()
                 }
                 if done.wait(timeout: .now() + timeout) == .timedOut {
-                    log.error("clipboard.quit writes still running after \(timeout)s")
+                    log.reportError("clipboard.quit writes still running after \(timeout)s")
                 }
                 continuation.resume()
             }
@@ -88,7 +90,7 @@ final class ClipboardHistory {
         do {
             try settings.set(value, for: key)
         } catch {
-            log.error("setting \(key.name, privacy: .public) failed to save: \(error)")
+            log.reportError("setting \(key.name, privacy: .public) failed to save: \(error)")
         }
     }
 }

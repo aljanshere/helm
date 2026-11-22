@@ -25,9 +25,9 @@ final class SearchFilesScreen: ListScreenController, PanelShowObserver {
         let ticket = generation
         let event = NSApp.currentEvent
         let start = event?.type == .keyDown ? event?.timestamp : nil
-        let predicate = QueryEscaping.fileNamePredicate(for: text)
+        let predicate = QueryEscaping.fileNamePredicates(for: text)
         pending = text
-        spotlight.start(predicate ?? SpotlightQuery.recentFilesPredicate) { [weak self] results in
+        spotlight.start(predicate ?? [SpotlightQuery.recentFilesPredicate]) { [weak self] results in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     self?.show(results, for: text, isRecent: predicate == nil, ticket: ticket, start: start)
