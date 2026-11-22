@@ -62,8 +62,9 @@ public enum PathLister {
 
     /// Every child, hidden ones included. Nil when the folder is missing or unreadable.
     public static func entries(in folder: URL) -> [PathEntry]? {
+        // Listing a URL does not follow a link, so a typed `link/` or `self/` (a link to `.`) is read at its target.
         guard let urls = try? FileManager.default.contentsOfDirectory(
-            at: folder, includingPropertiesForKeys: keys, options: []
+            at: folder.resolvingSymlinksInPath(), includingPropertiesForKeys: keys, options: []
         ) else { return nil }
         return urls.map { url in
             let values = try? url.resourceValues(forKeys: Set(keys))
