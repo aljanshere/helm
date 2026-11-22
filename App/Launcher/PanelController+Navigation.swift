@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import HelmCore
 
 extension PanelController {
@@ -78,7 +79,7 @@ extension PanelController {
             ?? menuItemsScreen(for: command) ?? clipboardScreen(for: command) ?? windowLayoutScreen(for: command)
             ?? processScreen(for: command)
         else {
-            log.error("command.open unknown command=\(command.raw, privacy: .public)")
+            log.reportError("command.open unknown command=\(command.raw, privacy: .public)")
             return false
         }
         log.notice("command.open command=\(command.raw, privacy: .public) hotkey=\(byHotkey)")

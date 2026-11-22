@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import os
 import NotesCore
 
@@ -183,7 +184,7 @@ public enum Keymap {
             do {
                 try await command(store)
             } catch {
-                log.error("Keymap action failed: \(String(describing: error), privacy: .public)")
+                log.reportError("Keymap action failed: \(error, privacy: .public)")
             }
         }
     }
