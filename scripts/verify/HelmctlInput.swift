@@ -17,7 +17,9 @@ func postKey(
     if functionKeyCodes.contains(keyCode) { flags.insert(.maskSecondaryFn) }
     let held = modifierNames(modifiers).subtracting(heldLock.withLock { heldByCall })
     heldLock.withLock { heldByCall.formUnion(held) }
-    defer { if directions.last == false { heldLock.withLock { heldByCall.subtract(held) } } }
+    // A key event's flags stay in the session's flags state until the next event, so a combo's own modifiers go up
+    // after its key, as a keyboard releases them; a modifier a `cmd:down` step holds stays down.
+    defer { if directions.last == false { releaseModifiers(held) } }
     for isDown in directions {
         guard let event = CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: isDown) else {
             fail("could not create a key event")
