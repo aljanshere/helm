@@ -74,11 +74,13 @@ public enum ProcessSort: String, CaseIterable, Sendable {
 public enum ProcessList {
     private static let matcher = Matcher()
 
-    /// Empty query: by the sort key. All digits: the exact pid, then pid prefixes, then name matches. Other text: by
-    /// match score on the name and subtitle, ties by the sort key.
+    /// Empty query: by the sort key. All digits, with or without a leading "PID": the exact pid, then pid prefixes,
+    /// then name matches. Other text: by match score on the name and subtitle, ties by the sort key.
     public static func rows(_ records: [ProcessRecord], query: String, sort: ProcessSort) -> [ProcessRecord] {
-        let text = query.trimmingCharacters(in: .whitespaces)
+        var text = query.trimmingCharacters(in: .whitespaces)
         guard !text.isEmpty else { return records.sorted(by: sort.precedes) }
+        let number = text.lowercased().hasPrefix("pid") ? text.dropFirst(3).trimmingCharacters(in: .whitespaces) : text
+        if !number.isEmpty, number.allSatisfy(\.isASCII), number.allSatisfy(\.isNumber) { text = number }
         guard text.allSatisfy(\.isASCII), text.allSatisfy(\.isNumber) else {
             let matches = matcher.matches(for: text, in: records.map(RootItem.init(process:)))
             return ranked(matches.compactMap { match in

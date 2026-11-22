@@ -63,10 +63,15 @@ public enum KillRules {
         }
     }
 
-    /// Another user's process, or one whose executable sits in a macOS system folder.
+    /// Built-in apps such as Chess, and Safari in its cryptex, which sit under `/System` but are ordinary apps.
+    private static let builtInAppPrefixes = [
+        "/System/Applications/", "/System/Volumes/Preboot/Cryptexes/App/System/Applications/"
+    ]
+
+    /// Another user's process, or one whose executable sits in a macOS system folder outside the built-in apps.
     public static func isSystem(_ record: ProcessRecord, ownUID: uid_t) -> Bool {
         guard record.uid == ownUID else { return true }
-        guard let path = record.path else { return false }
+        guard let path = record.path, !builtInAppPrefixes.contains(where: path.hasPrefix) else { return false }
         return systemPrefixes.contains { path.hasPrefix($0) }
     }
 
