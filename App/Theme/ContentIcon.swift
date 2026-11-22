@@ -27,19 +27,47 @@ enum ContentIcon {
         }
     }
 
-    /// A letter in the regular serif face, as a glyph cut to its ink: the Text Only option's "T", 12 points tall and
-    /// as light as the target's [V helm-vm2].
-    static func letter(_ text: String) -> NSImage {
-        let base = NSFont.systemFont(ofSize: 17, weight: .regular)
-        let font = base.fontDescriptor.withDesign(.serif).flatMap { NSFont(descriptor: $0, size: 17) } ?? base
-        let string = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: NSColor.black])
-        let ink = string.boundingRect(with: .zero, options: [.usesDeviceMetrics])
-        let image = NSImage(size: NSSize(width: ceil(ink.width), height: ceil(ink.height)), flipped: false) { _ in
-            string.draw(with: NSRect(origin: NSPoint(x: -ink.minX, y: -ink.minY), size: .zero), options: [])
+    /// The type filter's Text and Images icons, which the target draws as even 1.3-point outlines with no SF Symbol
+    /// match: a T with end ticks and a foot, and a square frame with a sun and a hill [V m1-vm1]. Points on a 24 grid.
+    static func outline(_ name: String) -> NSImage? {
+        let draw: (() -> Void)? = switch name {
+        case "T":
+            {
+                stroke([(4, 7), (4, 4), (20, 4), (20, 7)])
+                stroke([(9, 20), (15, 20)])
+                stroke([(12, 4), (12, 20)])
+            }
+        case "photo":
+            {
+                NSBezierPath(roundedRect: NSRect(x: 3, y: 3, width: 18, height: 18), xRadius: 2, yRadius: 2).stroke()
+                NSBezierPath(ovalIn: NSRect(x: 7.5, y: 7.5, width: 3, height: 3)).stroke()
+                stroke([(21, 15), (16.5, 10.5), (6, 21)])
+            }
+        default: nil
+        }
+        guard let draw else { return nil }
+        let image = NSImage(size: NSSize(width: 16, height: 16), flipped: true) { rect in
+            let grid = NSAffineTransform()
+            grid.scale(by: rect.width / 24)
+            grid.concat()
+            NSBezierPath.defaultLineWidth = 2
+            NSBezierPath.defaultLineCapStyle = .round
+            NSBezierPath.defaultLineJoinStyle = .round
+            NSColor.black.setStroke()
+            draw()
             return true
         }
         image.isTemplate = true
         return image
+    }
+
+    private static func stroke(_ points: [(CGFloat, CGFloat)]) {
+        let path = NSBezierPath()
+        for (index, point) in points.enumerated() {
+            let at = NSPoint(x: point.0, y: point.1)
+            if index == 0 { path.move(to: at) } else { path.line(to: at) }
+        }
+        path.stroke()
     }
 
     /// Decodes off the main thread; a thumbnail not cached yet comes later through `loaded`.

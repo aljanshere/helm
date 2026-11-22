@@ -71,10 +71,8 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
 
     static func image(for icon: HelmCore.IconRef) -> NSImage? {
         switch icon {
-        // A one-letter name draws that letter in the serif face, such as Text Only's "T".
-        case .symbol(let name) where name.count == 1: ContentIcon.letter(name)
         case .symbol(let name):
-            NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+            ContentIcon.outline(name) ?? NSImage(systemSymbolName: name, accessibilityDescription: nil)?
                 .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 13, weight: .semibold))
         case .file(let url): NSWorkspace.shared.icon(forFile: url.path)
         case .tile(let symbol, let group): TileIcon.image(symbol: symbol, group: group)
