@@ -108,7 +108,11 @@ extension AIChatWindowController: NSTextViewDelegate {
                     guard (try? await Task.sleep(for: Self.retryDelay)) != nil, active != nil else { return }
                     continue
                 }
-                showToast("\(provider.name) \(what)", style: .failure)
+                if let status = failure.status {
+                    showToast("\(provider.name) Error \(status)", style: .failure)
+                } else {
+                    showToast("\(provider.name) Is Not Reachable", style: .failure)
+                }
                 active = nil
                 reloadMessages()
                 return
