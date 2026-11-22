@@ -68,10 +68,9 @@ struct BottomBar: View {
     /// ui.ts's localStorage keys.
     static let formatBarVisibleKey = "notes-format-bar-visible"
     static let counterModeKey = "notes-counter-mode"
-    /// Each format bar button is 26 points tall; the pill is as tall as the side controls, with the 28-point format
-    /// bar toggle at its right end where the hover controls' toggle sits.
+    /// Each format bar button is 26 points tall; the pill is as tall as the side controls, with the format bar toggle
+    /// at its right end where the hover controls' toggle sits.
     static let itemSize: CGFloat = 26
-    static let toggleSize: CGFloat = 28
     /// The pill fades in over 0.16 s and out over 0.08 s, as measured.
     static let pillTransition = AnyTransition.asymmetric(
         insertion: .opacity.animation(.easeOut(duration: 0.16)),
@@ -167,7 +166,7 @@ struct BottomBar: View {
         let isCodeBlock = if case .code = block { true } else { false }
         return HStack(spacing: 4) {
             menuButton(.heading, "Heading", active: isHeading) {
-                Text("H").font(.system(size: 15, weight: .bold))
+                Text("H").font(.system(size: 16, weight: .bold))
             }
             menuButton(.format, "Text Style", active: !marks.isDisjoint(with: [.bold, .italic, .strike, .underline])) {
                 Image(systemName: "italic")
@@ -190,25 +189,16 @@ struct BottomBar: View {
                 Image(systemName: Self.listIcon(block))
             }
             divider
-            Button(action: toggleBar) {
-                Text("Aa").font(.system(size: 13)).foregroundStyle(.white)
-                    .frame(width: Self.toggleSize, height: Self.toggleSize)
-                    .background(Theme.accent.opacity(0.55), in: .circle)
-                    .contentShape(.circle)
-            }
-            .buttonStyle(.plain)
-            .focusable(false)
-            .help(toggleHelp)
-            .accessibilityLabel(toggleHelp)
+            NotesChrome.button(Text("Aa").font(.system(size: 13)), toggleHelp, isOn: true, action: toggleBar)
+                .padding(.leading, -2)
         }
-        .font(.system(size: 14))
+        .font(.system(size: 14, weight: .medium))
         .padding(.leading, 3)
-        .padding([.vertical, .trailing], (NotesChrome.size - Self.toggleSize) / 2)
         .glassEffect(.regular.interactive(), in: .capsule)
     }
 
     private var divider: some View {
-        Rectangle().fill(Theme.foreground.opacity(0.12)).frame(width: 1, height: 16).padding(.horizontal, 2)
+        Rectangle().fill(Theme.foreground.opacity(0.16)).frame(width: 1, height: 16).padding(.horizontal, 2)
     }
 
     private var toggleHelp: String {
@@ -245,9 +235,9 @@ struct BottomBar: View {
             }
         } label: {
             FormatBarItem(active: active) {
-                HStack(spacing: 3) {
+                HStack(spacing: 2) {
                     label()
-                    Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold)).opacity(0.7)
+                    Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
                 }
                 .padding(.horizontal, 7)
             }
@@ -298,7 +288,7 @@ private struct FormatBarItem<Content: View>: View {
     var body: some View {
         content
             .frame(minWidth: BottomBar.itemSize, minHeight: BottomBar.itemSize)
-            .foregroundStyle(Theme.foreground.opacity(active ? 1 : 0.75))
+            .foregroundStyle(Theme.foreground)
             .background(
                 Theme.foreground.opacity(active ? 0.14 : isHovered ? 0.08 : 0),
                 in: .rect(cornerRadius: 8, style: .continuous)
