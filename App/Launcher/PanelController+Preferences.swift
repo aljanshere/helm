@@ -27,6 +27,8 @@ extension PanelController {
             guard let quicklink = quicklinks[quicklink] else { return }
             // shortcut: a hotkey opens a quicklink with its argument defaults; prompting for them waits for a request.
             openQuicklink(quicklink, arguments: [], recordsVisit: false)
+        case .systemSetting(let pane):
+            openSystemSetting(item, pane, recordsVisit: false)
         case .file, .calculator, .color, .snippet, .menuItem, .clipboard, .window:
             break
         }
@@ -34,6 +36,8 @@ extension PanelController {
 
     func runPreferenceAction(_ action: ItemAction, on item: RootItem) {
         switch action {
+        case .open:
+            if case .systemSetting(let pane) = item.kind { openSystemSetting(item, pane) }
         case .toggleFavorite:
             closeActionPanel()
             change(keeping: item.id) { try preferences.toggleFavorite(item.id) }

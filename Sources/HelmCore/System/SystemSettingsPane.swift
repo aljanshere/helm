@@ -1,0 +1,77 @@
+import Foundation
+
+/// One page of System Settings, read from the settings extension that draws it.
+public struct SystemSettingsPane: Hashable, Sendable {
+    /// The extension's bundle identifier, which the `x-apple.systempreferences` URL opens.
+    public let id: String
+    public let title: String
+    public let keywords: [String]
+    /// The extension bundle, whose icon is the page's sidebar icon.
+    public let bundle: URL
+
+    public init(id: String, title: String, keywords: [String] = [], bundle: URL) {
+        self.id = id
+        self.title = title
+        self.keywords = keywords
+        self.bundle = bundle
+    }
+
+    public var url: URL {
+        // swiftlint:disable:next force_unwrapping
+        URL(string: "x-apple.systempreferences:\(id)")!
+    }
+}
+
+/// Lists the System Settings pages of the running macOS from its settings extensions, so a new macOS brings its own
+/// pages and names. A page that hosts others, such as General, lists its hosted pages as extensions of their own.
+public enum SystemSettingsCatalog {
+    public static let extensionsFolder = URL(fileURLWithPath: "/System/Library/ExtensionKit/Extensions")
+    static let extensionPoint = "com.apple.Settings.extension.ui"
+
+    public static func panes(in folder: URL = extensionsFolder) -> [SystemSettingsPane] {
+        let entries = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        let bundles = entries.flatMap { entry -> [URL] in
+            switch entry.pathExtension {
+            case "appex": [entry]
+            // A list file points at extensions that live elsewhere, such as Passwords in the app cryptex.
+            case "appexlist": listedBundles(in: entry)
+            default: []
+            }
+        }
+        var seen = Set<String>()
+        return bundles.flatMap(panes(of:)).filter { seen.insert($0.id + "\u{0}" + $0.title).inserted }
+    }
+
+    private static func listedBundles(in list: URL) -> [URL] {
+        guard let data = try? Data(contentsOf: list),
+              let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+              let paths = plist["AppExtensions"] as? [String: Any]
+        else { return [] }
+        return paths.keys.sorted().map { URL(fileURLWithPath: $0) }
+    }
+
+    /// One pane per sidebar name, so Battery and Energy, which one extension draws by power source, both show.
+    private static func panes(of url: URL) -> [SystemSettingsPane] {
+        guard let bundle = Bundle(url: url), let info = bundle.infoDictionary, let id = bundle.bundleIdentifier,
+              let extensionInfo = info["EXAppExtensionAttributes"] as? [String: Any],
+              extensionInfo["EXExtensionPointIdentifier"] as? String == extensionPoint,
+              let settings = extensionInfo["SettingsExtensionAttributes"] as? [String: Any],
+              settings["allowsXAppleSystemPreferencesURLScheme"] as? Bool == true
+        else { return [] }
+        let representations = settings["representations"] as? [[String: Any]] ?? []
+        let sidebarNames = representations.compactMap { $0["sidebar-name"] as? String }.map { name in
+            bundle.localizedString(forKey: name, value: name, table: nil)
+        }
+        let localized = bundle.localizedInfoDictionary?["CFBundleDisplayName"] as? String
+        let titles = sidebarNames.isEmpty ? [localized ?? info["CFBundleDisplayName"] as? String].compactMap { $0 }
+            : sidebarNames
+        let altName = settings["alt_name"] as? String
+        // A page shown only under a device's own name, such as Headphones, has no title of its own.
+        return titles.filter { !$0.hasSuffix("Extension") }.map { title in
+            // "Wi‑Fi" is spelled with a non-breaking hyphen, which a typed "-" would not match.
+            let keywords = [altName, title.replacingOccurrences(of: "\u{2011}", with: "-")]
+                .compactMap { $0 }.filter { $0 != title }
+            return SystemSettingsPane(id: id, title: title, keywords: keywords, bundle: url)
+        }
+    }
+}

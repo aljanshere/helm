@@ -38,7 +38,8 @@ final class PanelController: NSObject, NSWindowDelegate {
     private let policy: ActivationPolicy
     var frecency: [ItemID: FrecencyRecord]
     private(set) var apps: [RootItem] = []
-    /// Commands, apps, and quicklinks, rebuilt when one of them changes rather than on every keystroke.
+    private(set) lazy var rootSources = RootSources { [weak self] in self?.systemSettingsLoaded() }
+    /// Commands, apps, quicklinks, and settings pages, rebuilt when one of them changes rather than on every keystroke.
     private(set) var items: [RootItem] = []
     /// The rows of root search's `Use "<term>" with…` section.
     var fallbackIDs: Set<ItemID> = []
@@ -223,7 +224,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 
     func rebuildItems() {
-        items = commands + apps + quicklinkRootItems
+        items = commands + apps + quicklinkRootItems + rootSources.systemSettings
     }
 
     private func runningAppsChanged() {
@@ -237,6 +238,7 @@ final class PanelController: NSObject, NSWindowDelegate {
             for: header.field.stringValue, items: items, frecency: frecency, preferences: preferences.all, now: Date()
         )
         results.preferences = preferences.all
+        startFileQuery()
         showRootSections(sections, keeping: kept)
         // A preference change on a pushed screen refreshes root search, which stays hidden under the screen.
         let isPushed = navigation.top != nil
