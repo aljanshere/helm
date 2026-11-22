@@ -50,10 +50,12 @@ public struct Command: Sendable {
     public let icon: IconRef
     public let keywords: [String]
     public let fallback: FallbackSupport
+    /// Shown as fields in the search bar while the command is selected, as a quicklink's are.
+    public let arguments: [LinkTemplate.Argument]
 
     public init(
         id: CommandID, title: String, subtitle: String? = nil, icon: IconRef, keywords: [String] = [],
-        fallback: FallbackSupport = .none
+        fallback: FallbackSupport = .none, arguments: [LinkTemplate.Argument] = []
     ) {
         self.id = id
         self.title = title
@@ -61,5 +63,6 @@ public struct Command: Sendable {
         self.icon = icon
         self.keywords = keywords
         self.fallback = fallback
+        self.arguments = arguments
     }
 }

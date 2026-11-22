@@ -218,6 +218,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case .aiChat: AnyView(makeAIPage())
             case .clipboard: AnyView(clipboardHistory.makePage())
             case .snippets: AnyView(makeSnippetsPage(settings))
+            case .windowManagement: AnyView(WindowManagementPage(
+                setWindowGap: { [unowned self] in save($0, for: .windowGap) },
+                setScreenGap: { [unowned self] in save($0, for: .screenGap) },
+                setCycling: { [unowned self] in save($0, for: .windowCycling) },
+                windowGap: settings.value(.windowGap), screenGap: settings.value(.screenGap),
+                cycling: settings.value(.windowCycling)
+            ))
             }
         } onClose: { [unowned self] in
             settingsWindow = nil

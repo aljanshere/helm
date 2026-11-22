@@ -22,6 +22,11 @@ public struct LinkTemplate: Equatable, Sendable {
         public let name: String?
         public let defaultValue: String?
 
+        public init(name: String?, defaultValue: String? = nil) {
+            self.name = name
+            self.defaultValue = defaultValue
+        }
+
         public var isRequired: Bool { defaultValue == nil }
     }
 

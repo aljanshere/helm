@@ -2,6 +2,7 @@
 /// **Settings** and one command per page, each opening the window at its page.
 public enum SettingsPage: String, CaseIterable, Sendable {
     case general, commands, hyperKey = "hyper-key", permissions, aiChat = "ai", clipboard, snippets
+    case windowManagement = "window-management"
 
     public static let openID = CommandID("helm.settings")
 
@@ -32,6 +33,7 @@ public enum SettingsPage: String, CaseIterable, Sendable {
         case .aiChat: "AI"
         case .clipboard: "Clipboard History"
         case .snippets: "Snippets"
+        case .windowManagement: "Window Management"
         }
     }
 
@@ -46,6 +48,7 @@ public enum SettingsPage: String, CaseIterable, Sendable {
         case .aiChat: .tile(symbol: "sparkles", group: .aiChat)
         case .clipboard: .tile(symbol: "doc.on.clipboard.fill", group: .clipboard)
         case .snippets: .tile(symbol: "text.quote", group: .snippets)
+        case .windowManagement: .tile(symbol: "macwindow", group: .windows)
         }
     }
 
@@ -59,13 +62,14 @@ public enum SettingsPage: String, CaseIterable, Sendable {
         case .aiChat: ["provider", "api key", "models", "base url"]
         case .clipboard: ["keep history", "secrets", "ignored applications", "pasteboard access"]
         case .snippets: ["expand keywords"]
+        case .windowManagement: ["window gap", "screen gap", "cycling"]
         }
     }
 
     public var isFeature: Bool {
         switch self {
         case .general, .commands, .hyperKey, .permissions: false
-        case .aiChat, .clipboard, .snippets: true
+        case .aiChat, .clipboard, .snippets, .windowManagement: true
         }
     }
 
