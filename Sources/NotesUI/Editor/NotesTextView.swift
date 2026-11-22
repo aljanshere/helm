@@ -225,7 +225,7 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
         drawEmptyLastItemMarker()
-        drawChevrons()
+        positionChevrons()
         guard let placeholder, let origin = caretLineOrigin() else { return }
         var attributes = typingAttributes
         attributes[.foregroundColor] = NSColor.tertiaryLabelColor
@@ -342,7 +342,7 @@ struct NotesEditor: NSViewRepresentable {
             isLoading = true
             defer { isLoading = false }
             noteId = note?.id
-            textView.folds = EditorFolds(folded: Set(note.flatMap { Self.collapsedHeadings()[$0.id] } ?? []))
+            textView.resetFolds(Set(note.flatMap { Self.collapsedHeadings()[$0.id] } ?? []))
             textStorage.setAttributedString(Bridge.fromMarkdown(note?.text ?? "", zoom: textView.zoom))
             textView.updateFolds()
             // An empty note has no text to take typing attributes from; it must not keep the last note's.

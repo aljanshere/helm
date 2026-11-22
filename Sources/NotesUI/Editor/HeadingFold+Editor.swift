@@ -11,6 +11,8 @@ struct EditorFolds {
     var hidden: Set<Int> = []
     /// The heading under the pointer, whose chevron shows.
     var hovered: Int?
+    /// Each shown heading's chevron, by key so an edit above it keeps the same view.
+    var views: [String: ChevronView] = [:]
 
     var foldedStarts: [Int] {
         keys.filter { folded.contains($0.value) }.map(\.key)
@@ -41,14 +43,14 @@ extension NotesTextView: @preconcurrency NSTextContentStorageDelegate {
         let hovered = heading(atY: convert(event.locationInWindow, from: nil))
         guard hovered != folds.hovered else { return }
         folds.hovered = hovered
-        needsDisplay = true
+        animateChevrons()
     }
 
     override func mouseExited(with event: NSEvent) {
         super.mouseExited(with: event)
         guard folds.hovered != nil else { return }
         folds.hovered = nil
-        needsDisplay = true
+        animateChevrons()
     }
 
     /// Re-reads the headings after a load or an edit and re-lays out the text when what is hidden changed.
@@ -77,7 +79,7 @@ extension NotesTextView: @preconcurrency NSTextContentStorageDelegate {
         )
         let folded = Set(headings.filter { folds.folded.contains(folds.keys[starts[$0]] ?? "") })
         let hidden = Set(HeadingFold.hidden(levels: levels, folded: folded).map { starts[$0] })
-        guard hidden != folds.hidden else { return needsDisplay = true }
+        guard hidden != folds.hidden else { return animateChevrons() }
         folds.hidden = hidden
         invalidateAllFragments()
     }
@@ -87,7 +89,14 @@ extension NotesTextView: @preconcurrency NSTextContentStorageDelegate {
         guard let key = folds.keys[start] else { return }
         if folds.folded.remove(key) == nil { folds.folded.insert(key) }
         updateFolds()
+        animateChevrons()
         onFoldChange(folds.folded)
+    }
+
+    /// Another note's folds: its chevrons start fresh.
+    func resetFolds(_ folded: Set<String>) {
+        folds.views.values.forEach { $0.removeFromSuperview() }
+        folds = EditorFolds(folded: folded)
     }
 
     /// The shown heading paragraph start whose line box spans `point`'s height (view coordinates), if any.
@@ -123,25 +132,80 @@ extension NotesTextView: @preconcurrency NSTextContentStorageDelegate {
         )
     }
 
-    /// The chevron in 40% text colour, pointing down, or right while folded: a 1.6-point round stroke, 14-point box.
-    func drawChevrons() {
-        for start in chevronStarts {
-            guard let rect = chevronRect(for: start) else { continue }
-            let scale = 14.0 / 16
-            let path = NSBezierPath()
-            path.move(to: NSPoint(x: -4, y: -1.5))
-            path.line(to: NSPoint(x: 0, y: 2.5))
-            path.line(to: NSPoint(x: 4, y: -1.5))
-            var transform = AffineTransform(translationByX: rect.midX, byY: rect.midY)
-            transform.scale(scale)
-            if folds.folded.contains(folds.keys[start] ?? "") { transform.rotate(byDegrees: -90) }
-            path.transform(using: transform)
-            path.lineWidth = 1.6 * scale
-            path.lineCapStyle = .round
-            path.lineJoinStyle = .round
-            NSColor.labelColor.withAlphaComponent(0.4).setStroke()
-            path.stroke()
+    /// Keeps one chevron view per shown heading, beside its first line; runs after every layout pass (from `draw`).
+    func positionChevrons() {
+        let shown = Dictionary(
+            folds.keys.filter { !folds.hidden.contains($0.key) }.map { ($0.value, $0.key) }
+        ) { first, _ in first }
+        for (key, view) in folds.views where shown[key] == nil {
+            view.removeFromSuperview()
+            folds.views[key] = nil
         }
+        for (key, start) in shown {
+            guard let rect = chevronRect(for: start) else { continue }
+            let view = folds.views[key] ?? ChevronView()
+            if view.superview == nil {
+                view.alphaValue = chevronStarts.contains(start) ? 1 : 0
+                view.angle = folds.folded.contains(key) ? -90 : 0
+                addSubview(view)
+                folds.views[key] = view
+            }
+            if view.frame != rect { view.frame = rect }
+        }
+    }
+
+    /// Measured: the chevron fades in 0.14 s (ease) and turns in 0.2 s on the chrome ease curve.
+    func animateChevrons() {
+        let shown = chevronStarts
+        for (start, key) in folds.keys {
+            guard let view = folds.views[key] else { continue }
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.14
+                context.timingFunction = CAMediaTimingFunction(name: .default)
+                view.animator().alphaValue = shown.contains(start) ? 1 : 0
+            }
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.2
+                context.timingFunction = CAMediaTimingFunction(controlPoints: 0.23, 1, 0.32, 1)
+                view.animator().angle = folds.folded.contains(key) ? -90 : 0
+            }
+        }
+    }
+}
+
+/// A heading's fold chevron in 40% text colour: a 1.6-point round stroke in a 14-point box, pointing down, turned to
+/// point right while folded.
+final class ChevronView: NSView {
+    /// Degrees; animatable through `animator()`.
+    @objc dynamic var angle: CGFloat = 0 {
+        didSet { needsDisplay = true }
+    }
+
+    override var isFlipped: Bool { true }
+
+    override static func defaultAnimation(forKey key: NSAnimatablePropertyKey) -> Any? {
+        key == "angle" ? CABasicAnimation() : super.defaultAnimation(forKey: key)
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        nil
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let scale = 14.0 / 16
+        let path = NSBezierPath()
+        path.move(to: NSPoint(x: -4, y: -1.5))
+        path.line(to: NSPoint(x: 0, y: 2.5))
+        path.line(to: NSPoint(x: 4, y: -1.5))
+        var transform = AffineTransform(translationByX: bounds.midX, byY: bounds.midY)
+        transform.scale(scale)
+        transform.rotate(byDegrees: angle)
+        path.transform(using: transform)
+        path.lineWidth = 1.6 * scale
+        path.lineCapStyle = .round
+        path.lineJoinStyle = .round
+        NSColor.labelColor.withAlphaComponent(0.4).setStroke()
+        path.stroke()
     }
 }
 

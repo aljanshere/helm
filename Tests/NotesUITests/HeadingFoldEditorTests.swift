@@ -49,6 +49,19 @@ struct HeadingFoldEditorTests {
         #expect(view.chevronHit(NSPoint(x: rect.maxX + 40, y: rect.midY)) == nil)
     }
 
+    @Test func aFoldedHeadingKeepsAChevronTurnedRight() throws {
+        let view = editor("# A\n\none\n\n# C\n\ntwo")
+        view.toggleFold(at: 0)
+        view.textLayoutManager!.ensureLayout(for: view.textLayoutManager!.textContentManager!.documentRange)
+        view.positionChevrons()
+        let chevron = try #require(view.folds.views["0:A"])
+        #expect(chevron.superview === view)
+        #expect(chevron.frame == view.chevronRect(for: 0))
+        #expect(chevron.alphaValue == 1)
+        #expect(chevron.angle == -90)
+        #expect(view.folds.views["0:C"]?.alphaValue == 0)
+    }
+
     @Test func aFoldFollowsItsHeadingThroughEdits() {
         let view = editor("# A\n\none\n\n# C\n\ntwo")
         view.toggleFold(at: 0)
