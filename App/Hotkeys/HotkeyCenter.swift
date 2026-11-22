@@ -1,4 +1,5 @@
 import Carbon.HIToolbox
+import ErrorReports
 import HelmCore
 import os
 
@@ -9,9 +10,14 @@ final class HotkeyCenter {
         case item(ItemID)
     }
 
-    struct RegistrationError: Error {
-        let call: String
+    enum CarbonCall: String, CaseIterable {
+        case installEventHandler = "InstallEventHandler", registerEventHotKey = "RegisterEventHotKey"
+    }
+
+    struct RegistrationError: ReportableError {
+        let call: CarbonCall
         let status: OSStatus
+        var reportedCause: ReportMessage { "\(code: call) OSStatus \(status)" }
     }
 
     private static let signature = OSType(0x484C_4D31)
@@ -54,7 +60,7 @@ final class HotkeyCenter {
             MainActor.assumeIsolated { center.pressed(hotKeyID.id) }
             return noErr
         }, 1, &pressed, Unmanaged.passUnretained(self).toOpaque(), nil)
-        guard installed == noErr else { throw RegistrationError(call: "InstallEventHandler", status: installed) }
+        guard installed == noErr else { throw RegistrationError(call: .installEventHandler, status: installed) }
     }
 
     private func pressed(_ id: UInt32) {
@@ -79,7 +85,7 @@ final class HotkeyCenter {
         do {
             popToRootRef = try Self.register(ShortcutTable.keys(for: .popToRoot), id: Self.popToRootID)
         } catch {
-            log.error("⌘Esc failed to register: \(error)")
+            log.reportError("⌘Esc failed to register: \(error)")
         }
     }
 
@@ -122,7 +128,9 @@ final class HotkeyCenter {
         do {
             launcherRef = try current.map { try Self.register($0, id: Self.launcherID) }
         } catch {
-            log.error("hotkey \(self.current?.description ?? "none", privacy: .public) failed to register: \(error)")
+            log.reportError("""
+                hotkey \(self.current?.description ?? "none", privacy: .public) failed to register: \(error)
+                """)
         }
         registerItemRefs()
     }
@@ -134,7 +142,7 @@ final class HotkeyCenter {
                 itemRefs.append(try Self.register(combo, id: id))
                 itemTargets[id] = item
             } catch {
-                log.error("""
+                log.reportError("""
                     item hotkey \(combo.description, privacy: .public) for \(item.raw, privacy: .public) \
                     failed to register: \(error)
                     """)
@@ -155,7 +163,7 @@ final class HotkeyCenter {
             GetApplicationEventTarget(), 0, &registered
         )
         guard status == noErr, let registered else {
-            throw RegistrationError(call: "RegisterEventHotKey", status: status)
+            throw RegistrationError(call: .registerEventHotKey, status: status)
         }
         return registered
     }

@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import HelmCore
 import os
 
@@ -35,7 +36,7 @@ enum MenuWalker {
         let app = AXUIElementCreateApplication(pid)
         do {
             guard let bar = try value(kAXMenuBarAttribute, of: app).flatMap(asElement) else {
-                return log.error("menu.walk no menu bar pid=\(pid)")
+                return log.reportError("menu.walk no menu bar pid=\(pid)")
             }
             var count = 0
             for barItem in try children(of: bar).dropFirst() {
@@ -47,7 +48,7 @@ enum MenuWalker {
             }
             log.notice("menu.walk done pid=\(pid) items=\(count)")
         } catch {
-            log.error("menu.walk hung pid=\(pid)")
+            log.reportError("menu.walk hung pid=\(pid)")
         }
     }
 
@@ -57,7 +58,7 @@ enum MenuWalker {
         DispatchQueue.global(qos: .userInitiated).async {
             let error = AXUIElementPerformAction(entry.element, kAXPressAction as CFString)
             guard error != .success else { return log.notice("menu.press path=\(path, privacy: .public)") }
-            log.error("menu.press failed path=\(path, privacy: .public) error=\(error.rawValue)")
+            log.reportError("menu.press failed path=\(path, privacy: .public) error=\(error.rawValue)")
         }
     }
 

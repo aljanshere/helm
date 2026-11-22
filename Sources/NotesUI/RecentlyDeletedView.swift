@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import os
 import NotesCore
 import SwiftUI
@@ -57,7 +58,7 @@ struct RecentlyDeletedView: View {
         do {
             return try store.listDeletedNotes()
         } catch {
-            log.error("Could not list deleted notes: \(String(describing: error), privacy: .public)")
+            log.reportError("Could not list deleted notes: \(error, privacy: .public)")
             return nil
         }
     }
@@ -127,7 +128,7 @@ struct RecentlyDeletedView: View {
             do {
                 try store.permanentlyDeleteNote(note.id)
             } catch {
-                log.error("Could not permanently delete note: \(String(describing: error), privacy: .public)")
+                log.reportError("Could not permanently delete note: \(error, privacy: .public)")
             }
         }
     }

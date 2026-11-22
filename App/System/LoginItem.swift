@@ -1,3 +1,4 @@
+import ErrorReports
 import os
 import ServiceManagement
 
@@ -19,7 +20,7 @@ enum LoginItem {
                 try service.unregister()
             }
         } catch {
-            log.error("login_item \(isOn ? "register" : "unregister", privacy: .public) failed: \(error)")
+            log.reportError("login_item \(isOn ? "register" : "unregister", privacy: .public) failed: \(error)")
         }
         log.notice("login_item status=\(name(of: service.status), privacy: .public)")
         return isEnabled

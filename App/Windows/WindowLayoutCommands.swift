@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import HelmCore
 
 enum WindowLayoutCommands {
@@ -198,7 +199,7 @@ extension PanelController {
             return
         }
         if let id, windowLayouts[id] == nil {
-            log.error("layout.save missing id=\(id.raw, privacy: .public)")
+            log.reportError("layout.save missing id=\(id.raw, privacy: .public)")
             popScreen()
             toast.show("Window Layout No Longer Exists", style: .failure)
             return
@@ -214,7 +215,7 @@ extension PanelController {
                 saved = try windowLayouts.insert(name: name, entries: entries)
             }
         } catch {
-            log.error("layout.save failed: \(error, privacy: .public)")
+            log.reportError("layout.save failed: \(error, privacy: .public)")
             toast.show("Failed to Save Window Layout", style: .failure)
             return
         }
@@ -246,7 +247,7 @@ extension PanelController {
             try windowLayouts.delete(layout.id)
             try preferences.remove(layout.itemID)
         } catch {
-            log.error("layout.delete failed: \(error, privacy: .public)")
+            log.reportError("layout.delete failed: \(error, privacy: .public)")
             toast.show("Failed to Delete Window Layout", style: .failure)
             return
         }

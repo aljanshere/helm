@@ -13,6 +13,19 @@ public enum QueryEscaping {
         return "kMDItemFSName == \"*\(escape(trimmed))*\"cd"
     }
 
+    /// The name queries for the text, closest first: the name itself or with an extension, then names that start
+    /// with it, then names that hold it. Spotlight stops a query at its result cap in no set order, so with
+    /// thousands of names that hold the text, only the narrower queries make sure the closest names arrive.
+    public static func fileNamePredicates(for text: String) -> [String]? {
+        guard let holds = fileNamePredicate(for: text) else { return nil }
+        let name = escape(text.trimmingCharacters(in: .whitespaces))
+        return [
+            "kMDItemFSName == \"\(name)\"cd || kMDItemFSName == \"\(name).*\"cd",
+            "kMDItemFSName == \"\(name)*\"cd",
+            holds
+        ]
+    }
+
     static func escape(_ text: String) -> String {
         String(text.flatMap { special.contains($0) ? ["\\", $0] : [$0] })
     }

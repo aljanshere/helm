@@ -12,3 +12,10 @@ excluded:
   - DerivedData
 identifier_name:
   excluded: [at, db, id]
+custom_rules:
+  reported_errors:
+    name: Reported errors
+    regex: '\b[lL]og\.(error|fault)\('
+    message: "Use reportError or reportFault, so the error reaches Bugsink"
+    severity: error
+    excluded: "Sources/ErrorReports/Reporter\\.swift"

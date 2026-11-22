@@ -15,7 +15,7 @@ final class NoteStoreTests {
         repo = NotesRepository(db: try NotesCore.Database.inMemory())
         store = NoteStore(repository: repo, debounce: .milliseconds(10))
         store.onToast = { [unowned self] title, message, variant in
-            toasts.append("\(variant) \(title)" + (message.map { ": \($0)" } ?? ""))
+            toasts.append("\(variant) \(title.shown)" + (message.map { ": \($0)" } ?? ""))
         }
         store.onReloadContent = { [unowned self] note in reloaded.append(note) }
         // `NotesRepository.update` always SETs text, so this logs every save as "text@caret".

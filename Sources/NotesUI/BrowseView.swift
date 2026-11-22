@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import os
 import NotesCore
 import SwiftUI
@@ -56,7 +57,7 @@ struct BrowseView: View {
         do {
             return try store.browseNotes(filter: filter)
         } catch {
-            log.error("Could not browse notes: \(String(describing: error), privacy: .public)")
+            log.reportError("Could not browse notes: \(error, privacy: .public)")
             return nil
         }
     }
@@ -137,7 +138,7 @@ struct BrowseView: View {
             do {
                 try await store.setCurrentNote(id)
             } catch {
-                log.error("Could not open note: \(String(describing: error), privacy: .public)")
+                log.reportError("Could not open note: \(error, privacy: .public)")
             }
         }
     }
