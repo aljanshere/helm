@@ -71,10 +71,18 @@ struct RootSettingsFilesTests {
         #expect(rows == ["login.py"])
     }
 
-    @Test func aOneLetterQueryAsksForNoFiles() {
-        #expect(RootSearch.fileTerm(for: " l ") == nil)
-        #expect(RootSearch.fileTerm(for: " lo ") == "lo")
-        #expect(!sections("l", files: [Self.file("/Users/al/l.txt")]).contains { $0.kind == .files })
+    @Test func aQueryShorterThanThreeLettersAsksForNoFiles() {
+        #expect(RootSearch.fileTerm(for: " lo ") == nil)
+        #expect(RootSearch.fileTerm(for: " log ") == "log")
+        #expect(!sections("lo", files: [Self.file("/Users/al/lo.txt")]).contains { $0.kind == .files })
+    }
+
+    @Test func appsAndPackageFilesStayOutOfFiles() {
+        let found = [
+            Self.file("/Users/al/x/LoginHelper.app"), Self.file("/Users/al/web/node_modules/login-pkg"),
+            Self.file("/Users/al/web/login.ts")
+        ]
+        #expect(sections("login", files: found).first { $0.kind == .files }?.rows.map(\.title) == ["login.ts"])
     }
 }
 

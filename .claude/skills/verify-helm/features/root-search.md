@@ -10,7 +10,7 @@ Typing in the launcher ranks installed applications by name and bundle id, Retur
 - `search-empty` shows "No Results" for a query with no match.
 - `search-root` shows Suggestions then Applications for an empty query.
 - `search-settings` lists System Settings pages labeled "System Setting" with the subtitle "System Settings"; Return opens that page.
-- `search-files` lists at most 8 Spotlight files and folders under **Files**, after Results and before `Use "<term>" with…`, for a query of 2 or more characters.
+- `search-files` lists at most 8 Spotlight files and folders under **Files**, after Results and before `Use "<term>" with…`, for a query of 3 or more characters; apps and `node_modules` stay out.
 
 ## How to get to it (user POV)
 
