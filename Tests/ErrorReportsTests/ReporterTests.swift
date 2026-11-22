@@ -1,0 +1,137 @@
+@testable import ErrorReports
+import Foundation
+import Synchronization
+import Testing
+
+/// The fake `send` answers with a fixed status and never touches the network.
+private final class FakeServer: Sendable {
+    let status: Int?
+    let requests = Mutex<[URLRequest]>([])
+
+    init(status: Int?) {
+        self.status = status
+    }
+
+    func send(_ request: URLRequest, _ done: @escaping @Sendable (Int?) -> Void) {
+        requests.withLock { $0.append(request) }
+        done(status)
+    }
+}
+
+struct ReporterTests {
+    private let directory = FileManager.default.temporaryDirectory.appending(path: "error-reports-\(UUID())")
+    private let app = AppInfo(version: "0.1.0", build: "1", commit: "abc1234", osVersion: "26.1.0",
+                              environment: "verify", executable: "Helm")
+
+    private func report(line: Int = 1) -> ErrorReport {
+        ErrorReport(kind: .log, level: .fatal, message: "x", frames: [.init(fileID: "Helm/A.swift", function: "f",
+                                                                             line: line)])
+    }
+
+    private func queued() -> [String] {
+        ((try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []).filter { $0.hasSuffix(".json") }
+    }
+
+    private func reporter(_ server: FakeServer) throws -> Reporter {
+        Reporter(dsn: try #require(DSN("https://key@example.com/7")), directory: directory, app: app,
+                 send: server.send)
+    }
+
+    @Test func aSentEventLeavesTheQueueWithItsAuthHeader() throws {
+        let server = FakeServer(status: 200)
+        let reporter = try reporter(server)
+        reporter.record(report())
+        reporter.drain()
+        #expect(queued().isEmpty)
+        let request = try #require(server.requests.withLock { $0.first })
+        #expect(request.url?.absoluteString == "https://example.com/api/7/envelope/")
+        #expect(request.value(forHTTPHeaderField: "X-Sentry-Auth")?.contains("sentry_key=key") == true)
+    }
+
+    @Test func anOfflineEventStaysQueuedAndTheQueueIsCapped() throws {
+        let reporter = try reporter(FakeServer(status: nil))
+        for line in 1...(Reporter.maxQueued + 5) {
+            reporter.record(report(line: line))
+        }
+        #expect(queued().count == Reporter.maxQueued)
+    }
+
+    @Test func aRejectedEventIsDropped() throws {
+        let reporter = try reporter(FakeServer(status: 413))
+        reporter.record(report())
+        reporter.drain()
+        #expect(queued().isEmpty)
+    }
+
+    @Test func aCallSiteInALoopStopsAfterItsLimit() throws {
+        let server = FakeServer(status: 200)
+        let reporter = try reporter(server)
+        for _ in 1...(Reporter.maxPerSite + 5) {
+            reporter.record(report())
+        }
+        #expect(server.requests.withLock { $0.count } == Reporter.maxPerSite)
+    }
+}
+
+struct DSNChoiceTests {
+    private func bundle(_ identifier: String) throws -> Bundle {
+        let url = FileManager.default.temporaryDirectory.appending(path: "dsn-\(UUID()).app")
+        try FileManager.default.createDirectory(at: url.appending(path: "Contents"), withIntermediateDirectories: true)
+        let info = ["CFBundleIdentifier": identifier, "HelmErrorReportsDSN": "https://built@example.com/4"]
+        try (info as NSDictionary).write(to: url.appending(path: "Contents/Info.plist"))
+        return try #require(Bundle(url: url))
+    }
+
+    @Test func aReleaseBuildUsesItsBuiltDSN() throws {
+        #expect(ErrorReports.dsn(environment: [:], bundle: try bundle("com.aljan.helm"))?.key == "built")
+    }
+
+    @Test func aTestBuildReportsNothingUnlessTheEnvironmentNamesADSN() throws {
+        let verify = try bundle("com.aljan.helm.verify-noperm")
+        #expect(ErrorReports.dsn(environment: [:], bundle: verify) == nil)
+        let named = ["HELM_ERROR_REPORTS_DSN": "https://given@example.com/4"]
+        #expect(ErrorReports.dsn(environment: named, bundle: verify)?.key == "given")
+        #expect(ErrorReports.dsn(environment: ["HELM_ERROR_REPORTS_DSN": ""], bundle: try bundle("com.aljan.helm"))
+            == nil)
+    }
+}
+
+struct CrashLogTests {
+    @Test func aSignalFileBecomesACrashWithItsReleaseContextAndFrames() {
+        let text = """
+            release=helm@0.1.0+abc1234
+            screen=clipboard-history
+            signal=05
+            0   Helm                                0x0000000102a3b4c8 $s12ErrorReports12CrashHandlerO6handleyyFZ + 40
+            1   libsystem_platform.dylib            0x000000018a1b2c3d _sigtramp + 56
+            2   Helm                                0x0000000102a3b500 $s4Helm3fooyyF + 12
+            3   AppKit                              0x000000018b000000 -[NSApplication run] + 400
+            """
+        let report = CrashLog.report(from: text)
+        #expect(report.kind == .crash)
+        #expect(report.release == "helm@0.1.0+abc1234")
+        #expect(report.errors.first?.type == "SIGTRAP")
+        #expect(report.tags == ["screen": "clipboard-history"])
+        #expect(report.frames.map(\.function) == ["Helm.foo() -> ()", "-[NSApplication run]"])
+        #expect(report.frames.first?.address == 0x0000000102a3b500)
+    }
+}
+
+struct HangWatchdogTests {
+    @Test func aBlockedThreadsStackShowsWhereItWaits() {
+        let blocked = DispatchSemaphore(value: 0)
+        let port = Mutex<thread_t>(0)
+        let started = DispatchSemaphore(value: 0)
+        let thread = Thread {
+            port.withLock { $0 = pthread_mach_thread_np(pthread_self()) }
+            started.signal()
+            blocked.wait()
+        }
+        thread.start()
+        started.wait()
+        usleep(50_000)
+        let frames = MainThreadStack.capture(port.withLock { $0 }).map(Symbols.frame)
+        blocked.signal()
+        #expect(frames.contains { $0.function.contains("semaphore") || $0.function.contains("wait") })
+    }
+}
