@@ -55,7 +55,7 @@ extension PanelController {
             } catch {
                 let reason = error.localizedDescription
                 log.reportError("""
-                    system_command.failed id=\(command.rawValue, privacy: .public): \(error, privacy: .public)
+                    system_command.failed id=\(code: command): \(error, privacy: .public)
                     """)
                 if let screen { self?.hud.show(reason, on: screen) }
             }

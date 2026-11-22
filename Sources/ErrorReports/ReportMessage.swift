@@ -74,9 +74,16 @@ public struct ReportMessage: ExpressibleByStringInterpolation, Sendable, Equatab
     private init() {}
 }
 
+/// An error that states its cause in a form a report keeps: literals, numbers, and `code:` values, such as a reason
+/// and an OSStatus. Its description may hold user text, so the report sends this in its place.
+public protocol ReportableError: Error {
+    var reportedCause: ReportMessage { get }
+}
+
 /// An error as a report holds it: its type and a stable code in `value`, never its description, which may hold user
-/// text such as a file name or a filled-in link. A Swift enum's value is its case name; an `NSError`'s type is its
-/// domain and code, and its value its underlying error's domain and code; any other error's value is `<redacted>`.
+/// text such as a file name or a filled-in link. A `ReportableError`'s value is its cause; a Swift enum's value is its
+/// case name; an `NSError`'s type is its domain and code, and its value its underlying error's domain and code; any
+/// other error's value is `<redacted>`.
 ///
 /// No `NSError` domain is trusted to keep its description: even system domains (Cocoa, POSIX, URL) put file names,
 /// paths, or URLs in it, and the domain and code already name the cause.
@@ -94,20 +101,33 @@ public struct ReportedError: Sendable, Equatable {
         let bridged = error is CocoaError || error is URLError || error is POSIXError || error is CustomNSError
         if Swift.type(of: error as Any) is NSError.Type || bridged {
             let error = error as NSError
-            type = "\(error.domain) \(error.code)"
+            type = "\(Self.domain(error.domain)) \(error.code)"
             let underlying = error.userInfo[NSUnderlyingErrorKey] as? NSError
-            value = underlying.map { "underlying \($0.domain) \($0.code)" } ?? "<redacted>"
+            value = underlying.map { "underlying \(Self.domain($0.domain)) \($0.code)" } ?? "<redacted>"
             return
         }
         // A private type's name holds "(unknown context at $…)", an address that would split one issue per build.
         type = String(reflecting: Swift.type(of: error)).replacing(/\(unknown context at \$[0-9a-f]+\)\./, with: "")
-        if let decoding = error as? DecodingError {
+        if let reportable = error as? any ReportableError {
+            value = reportable.reportedCause.reported
+        } else if let decoding = error as? DecodingError {
             value = Self.describe(decoding)
         } else if Mirror(reflecting: error).displayStyle == .enum {
             value = Self.caseName(error)
         } else {
             value = "<redacted>"
         }
+    }
+
+    /// A domain is code's constant, but any code can build one at run time from user text, so only the shapes of a
+    /// constant pass: `NS…ErrorDomain` and `kCFErrorDomain…`, reverse DNS (`com.apple.x`), and a Swift type
+    /// (`GRDB.DatabaseError`).
+    private static func domain(_ domain: String) -> String {
+        let constant = /[A-Za-z]+ErrorDomain|kCFErrorDomain[A-Za-z]+/
+        let reverseDNS = /[a-z]{2,}(?:\.[A-Za-z][A-Za-z0-9-]*){2,}/
+        let swiftType = /[A-Z][A-Za-z0-9_]*(?:\.[A-Z][A-Za-z0-9_]*)+/
+        let shaped = [constant, reverseDNS, swiftType].contains { (try? $0.wholeMatch(in: domain)) != nil }
+        return shaped && domain.count <= 100 ? domain : "<redacted>"
     }
 
     /// A case with a payload is the mirror's one child, labeled with the case name. A case without one prints its

@@ -10,9 +10,14 @@ final class HotkeyCenter {
         case item(ItemID)
     }
 
-    struct RegistrationError: Error {
-        let call: String
+    enum CarbonCall: String, CaseIterable {
+        case installEventHandler = "InstallEventHandler", registerEventHotKey = "RegisterEventHotKey"
+    }
+
+    struct RegistrationError: ReportableError {
+        let call: CarbonCall
         let status: OSStatus
+        var reportedCause: ReportMessage { "\(code: call) OSStatus \(status)" }
     }
 
     private static let signature = OSType(0x484C_4D31)
@@ -55,7 +60,7 @@ final class HotkeyCenter {
             MainActor.assumeIsolated { center.pressed(hotKeyID.id) }
             return noErr
         }, 1, &pressed, Unmanaged.passUnretained(self).toOpaque(), nil)
-        guard installed == noErr else { throw RegistrationError(call: "InstallEventHandler", status: installed) }
+        guard installed == noErr else { throw RegistrationError(call: .installEventHandler, status: installed) }
     }
 
     private func pressed(_ id: UInt32) {
@@ -158,7 +163,7 @@ final class HotkeyCenter {
             GetApplicationEventTarget(), 0, &registered
         )
         guard status == noErr, let registered else {
-            throw RegistrationError(call: "RegisterEventHotKey", status: status)
+            throw RegistrationError(call: .registerEventHotKey, status: status)
         }
         return registered
     }
