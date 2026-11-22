@@ -4,6 +4,8 @@ import AppKit
 let lane = ProcessInfo.processInfo.environment["HELM_VERIFY_LANE"].flatMap { $0.isEmpty ? nil : $0 }
 /// A real Mac's desktop, where the driver must not reach its owner's apps, files, clipboard, or settings.
 let onDesktop = ProcessInfo.processInfo.environment["HELM_VERIFY_DESKTOP"] == "1"
+/// The desktop test build (`HelmDesktopTestBuild=YES`), the only Helm a desktop lane launches.
+let desktopBundleID = "com.aljan.helm.verify-desktop"
 let pasteboardSave = "pasteboard.plist"
 let pasteboardWriteSave = "pasteboard-write.plist"
 let appearanceSave = "appearance.plist"
@@ -13,6 +15,26 @@ func requireDesktopSafe(_ name: String, _ options: Options) {
     guard DesktopPolicy.isVerifyBundleID(options.bundleID) else { fail("\(options.bundleID) is not Helm Verify") }
     guard options.into == nil else { fail("--into is refused on a desktop; keys go only to Helm Verify") }
     guard options.environment.isEmpty else { fail("--env is refused on a desktop") }
+}
+
+/// Only the desktop test build keeps every effect inside Helm; a plain Helm Verify can sleep the Mac or paste into
+/// its owner's app. A build of the same id that its owner runs stays up, so launch refuses rather than quit it.
+func requireDesktopLaunch(app: String, bundleID: String, dataDirectory: String) {
+    guard DesktopPolicy.isVerifyBundleID(bundleID) else { fail("\(bundleID) is not a Helm Verify build") }
+    guard Bundle(path: app)?.object(forInfoDictionaryKey: "HelmDesktopTestBuild") as? String == "YES" else {
+        fail("\(app) is not a desktop test build; build it with build-app.sh <sha> --bundle-id \(desktopBundleID)")
+    }
+    guard DesktopPolicy.isInside(app, laneFolder()), DesktopPolicy.isInside(dataDirectory, laneFolder()) else {
+        fail("on a desktop the app and --data must be inside \(laneFolder())")
+    }
+    let others = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).filter(isOutsideLane)
+    guard others.isEmpty else {
+        fail("\(bundleID) already runs from \(others.compactMap(\.bundleURL?.path)), outside this lane; I leave it")
+    }
+}
+
+func isOutsideLane(_ app: NSRunningApplication) -> Bool {
+    !(app.bundleURL.map { DesktopPolicy.isInside($0.path, laneFolder()) } ?? false)
 }
 
 func laneFolder() -> String {

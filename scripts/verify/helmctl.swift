@@ -13,7 +13,7 @@ let notesLayer = 3
 
 struct Options {
     var words: [String] = []
-    var bundleID = "com.aljan.helm.verify"
+    var bundleID = onDesktop ? desktopBundleID : "com.aljan.helm.verify"
     var dataDirectory: String?
     var seconds = 120.0
     var count = 50
@@ -87,8 +87,11 @@ func milliseconds(since start: Date) -> Int {
     Int(Date().timeIntervalSince(start) * 1000)
 }
 
+/// On a desktop only the lane's own copies count, so quit and teardown never reach a build its owner runs.
 func helmProcesses(_ bundleID: String) -> [NSRunningApplication] {
-    NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).filter { !$0.isTerminated }
+    NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).filter { app in
+        !app.isTerminated && !(onDesktop && isOutsideLane(app))
+    }
 }
 
 func waitUntil(timeout: TimeInterval, _ condition: () -> Bool) -> Bool {
@@ -165,12 +168,7 @@ func launch(_ options: Options) {
     let app = options.words[1]
     guard let bundleID = Bundle(path: app)?.bundleIdentifier else { fail("\(app) is not an app bundle") }
     guard let dataDirectory = options.dataDirectory else { fail("launch needs --data <dir>") }
-    if onDesktop {
-        guard DesktopPolicy.isVerifyBundleID(bundleID) else { fail("\(bundleID) is not a Helm Verify build") }
-        guard DesktopPolicy.isInside(app, laneFolder()), DesktopPolicy.isInside(dataDirectory, laneFolder()) else {
-            fail("on a desktop the app and --data must be inside \(laneFolder())")
-        }
-    }
+    if onDesktop { requireDesktopLaunch(app: app, bundleID: bundleID, dataDirectory: dataDirectory) }
     let previous = quit(bundleID)
     snapshotPasteboard()
     if !onDesktop { openScratchDocument() }

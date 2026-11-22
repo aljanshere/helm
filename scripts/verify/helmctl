@@ -45,7 +45,7 @@
 #   hid mapping                      every keyboard service's UserKeyMapping from hidutil, in hex, and how many are Helm's Caps Lock to F18
 #   capslock                         whether Caps Lock is on
 #   tap listen --key '<steps>' [--into <bundle id>]  post steps such as 'f18:down j f18:up' (:repeat posts an auto-repeat down) and print the keys apps receive, with their modifiers
-# Every command takes --bundle-id <id> (default com.aljan.helm.verify).
+# Every command takes --bundle-id <id> (default com.aljan.helm.verify; on a desktop com.aljan.helm.verify-desktop, the only build launch takes there).
 # Every command but snap and teardown needs HELM_LANE=<lane> (one plain folder name: letters, digits, '.', '_', '-') in the same shell command, and fails unless that lane holds lock.sh's lock.
 set -euo pipefail
 dir=$(cd "$(dirname "$0")" && pwd)
