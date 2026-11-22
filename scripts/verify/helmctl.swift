@@ -123,13 +123,18 @@ func pasteboard(_ options: Options) {
           "change_count": NSPasteboard.general.changeCount])
 }
 
-func run(_ path: String, _ arguments: [String]) {
+func exitStatus(_ path: String, _ arguments: [String]) -> Int32 {
     let process = Process()
     process.executableURL = URL(fileURLWithPath: path)
     process.arguments = arguments
     do { try process.run() } catch { fail("\(path) failed: \(error)") }
     process.waitUntilExit()
-    guard process.terminationStatus == 0 else { fail("\(path) \(arguments) exited \(process.terminationStatus)") }
+    return process.terminationStatus
+}
+
+func run(_ path: String, _ arguments: [String]) {
+    let status = exitStatus(path, arguments)
+    guard status == 0 else { fail("\(path) \(arguments) exited \(status)") }
 }
 
 func openScratchDocument() {
@@ -196,13 +201,14 @@ func teardown(_ options: Options) {
     let released = modifiersHeldInSession()
     releaseModifiers(released)
     let quitResult = quit(options.bundleID)
+    let unregistered = unregisterLaneApps()
     let pasteboard = restorePasteboard()
     if !onDesktop {
         helmProcesses("com.apple.TextEdit").forEach { $0.forceTerminate() }
         resetScratchDocuments()
     }
     emit(["quit": quitResult, "pasteboard": pasteboard, "appearance_restored": restoreAppearance(),
-          "released_modifiers": released.sorted()])
+          "released_modifiers": released.sorted(), "unregistered_apps": unregistered])
 }
 
 func systemEvents(_ script: String) -> String {

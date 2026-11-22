@@ -22,6 +22,19 @@ func laneFolder() -> String {
     return "\(root)/lanes/\(lane)"
 }
 
+let lsregister = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/"
+    + "lsregister"
+
+/// Every launch registers the lane's app copy with LaunchServices, where it claims helm: links. The wrapper deletes
+/// the copy after teardown, so its registration goes first; a failed unregister shows as a nonzero status.
+func unregisterLaneApps() -> [String: Int32] {
+    let folder = "\(laneFolder())/app"
+    let apps = ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).filter { $0.hasSuffix(".app") }
+    return Dictionary(uniqueKeysWithValues: apps.map { name in
+        ("\(folder)/\(name)", exitStatus(lsregister, ["-u", "\(folder)/\(name)"]))
+    })
+}
+
 /// What the lane saved to put back at teardown. It belongs to the lane whose folder and name it carries, however long
 /// that lane paused, so only its own teardown uses it.
 func loadSave(_ name: String) -> [String: Any]? {

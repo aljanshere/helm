@@ -2,7 +2,7 @@
 # Usage: helmctl <command> [args]   Runs the verify driver inside helm-vm.
 #   launch <Helm.app> --data <dir> [--env NAME=value]...  copy the app into the lane's guest folder, start it with those variables (HELM_SKIP_ONBOARDING=1 unless given), wait for launcher.ready
 #   quit                             quit Helm Verify and report how long it took
-#   teardown <lane>                  release held modifiers, quit Helm Verify, restore the pasteboard (only while it still holds the lane's last pb write; a later copy stays as kept-owner-copy) and appearance, close the scratch TextEdit, delete the lane's guest folder and build leases, free the lock
+#   teardown <lane>                  release held modifiers, quit Helm Verify, restore the pasteboard (only while it still holds the lane's last pb write; a later copy stays as kept-owner-copy) and appearance, close the scratch TextEdit, unregister the lane's app copy from LaunchServices (exit status per path in unregistered_apps), delete the lane's guest folder and build leases, free the lock
 #   snap                             Helm's process, windows, panel placement, frontmost app, and pointer screen as JSON
 #   hotkey [--type <text>] [--gap-ms <n>]  press the launcher hotkey (ctrl+opt+cmd+f19), then type <text> after n ms
 #   key <combo> [--into <bundle id>] press keys such as esc or opt+e; into Helm's panel unless --into names the frontmost app
