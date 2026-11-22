@@ -3,6 +3,7 @@
 # Builds Helm at <sha>, shortened to 7 characters, from /tmp/helm-verify/<sha>/src (added as a worktree when
 # missing) into /tmp/helm-verify/<sha>/Helm.app, with bundle identifier <id> (default com.aljan.helm.verify).
 # Another bundle id goes to /tmp/helm-verify/<sha>/<id>/Helm.app, so it never replaces the granted build.
+# com.aljan.helm.verify-desktop is the desktop test build (HelmDesktopTestBuild=YES), the only one m1-desk launches.
 # A complete build of the same commit and bundle id (Helm.app.done beside it, a valid signature) is reused. One build
 # per commit runs at a time; a second caller waits for it, then reuses it.
 # Run it as HELM_LANE=<lane> build-app.sh ... to lease the build: the lease is <build>/leases/<lane>, helmctl teardown
@@ -128,7 +129,9 @@ if [ "$(cat "$done_marker" 2> /dev/null)" = "$sha $bundle_id" ] && signed; then
 fi
 rm -f "$done_marker"
 [ -d "$src" ] || git --git-dir="$repo" worktree add --detach "$src" "$sha" 9>&-
-"$src/scripts/build.sh" PRODUCT_BUNDLE_IDENTIFIER="$bundle_id" 9>&-
+desktop_test=NO
+[ "$bundle_id" = com.aljan.helm.verify-desktop ] && desktop_test=YES
+"$src/scripts/build.sh" PRODUCT_BUNDLE_IDENTIFIER="$bundle_id" HELM_DESKTOP_TEST_BUILD="$desktop_test" 9>&-
 built=$src/DerivedData/Build/Products/Release/Helm.app
 mkdir -p "$out"
 rm -rf "$app"
