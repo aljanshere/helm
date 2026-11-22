@@ -1,5 +1,4 @@
 import AppKit
-import ErrorReports
 import HelmCore
 import os
 import SwiftUI
@@ -253,11 +252,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } catch {
             appLog.reportError("setting \(key.name, privacy: .public) failed to save: \(error)")
         }
-    }
-
-    private func exitWithFault(_ message: ReportMessage, fileID: String = #fileID, line: Int = #line) -> Never {
-        appLog.reportFault(message, fileID: fileID, line: line)
-        exit(1)
     }
 }
 

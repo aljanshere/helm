@@ -12,6 +12,11 @@ extension AppDelegate {
         return directory
     }
 
+    func exitWithFault(_ message: ReportMessage, fileID: String = #fileID, line: Int = #line) -> Never {
+        appLog.reportFault(message, fileID: fileID, line: line)
+        exit(1)
+    }
+
     /// For live checks: forces one problem of the named kind after launch, so a build proves its reports arrive.
     private func triggerReport(_ kind: String?) {
         guard let kind else { return }
