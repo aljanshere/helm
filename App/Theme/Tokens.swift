@@ -87,6 +87,8 @@ enum Tokens {
     static let formErrorRing = appearanceColor(dark: 0xFF6363, light: 0xB12424, alpha: 0.6)
     static let formFieldRadius: CGFloat = 13
     static let formFieldPadding: CGFloat = 14
+    /// The target's two-column Create Snippet starts its text 1 point closer to the edge than its other forms [V].
+    static let formColumnFieldPadding: CGFloat = 13
 
     @MainActor static let bodyText = textAttributes(size: 13, color: textPrimary)
     @MainActor static let secondaryText = textAttributes(size: 13, color: textSecondary)

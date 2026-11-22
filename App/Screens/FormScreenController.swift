@@ -308,7 +308,10 @@ extension FormScreenController {
         let control = makeControl(for: field)
         Self.keyView(of: control).setAccessibilityIdentifier("helm.form.\(field.id)")
         controls[field.id] = control
-        let box = FieldBox(control, height: Self.height(of: field.kind), radius: Tokens.formFieldRadius, style: .form)
+        let box = FieldBox(
+            control, height: Self.height(of: field.kind), radius: Tokens.formFieldRadius,
+            style: layout == .columns ? .formColumns : .form
+        )
         // A scroll view has no width of its own, so the grid would shrink a text area when a row below relayouts.
         box.widthAnchor.constraint(equalToConstant: width).isActive = true
         return box

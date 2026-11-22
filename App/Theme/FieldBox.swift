@@ -20,6 +20,10 @@ final class FieldBox: NSView {
             fill: Tokens.formFieldFill, border: Tokens.formFieldBorder, focusRing: Tokens.formFocusRing,
             outerRing: Tokens.focusRing, padding: Tokens.formFieldPadding
         )
+        static let formColumns = Style(
+            fill: form.fill, border: form.border, focusRing: form.focusRing, outerRing: form.outerRing,
+            padding: Tokens.formColumnFieldPadding
+        )
     }
 
     private let style: Style
