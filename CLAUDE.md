@@ -6,7 +6,9 @@ Personal macOS launcher. Spec: `docs/spec.md`. Plan: `docs/plan.md`.
 
 `scripts/check.sh` is the check command. It runs `scripts/lint.sh` (`swiftlint --strict`), `scripts/test.sh`
 (`swift test`), and `scripts/build.sh` (XcodeGen, then a Release build signed with `Helm Dev`), and prints
-`lint ok`, `test ok`, and `build ok`. Helm has no CI, so run it at the exact head before every PR-facing push.
+`lint ok`, `test ok`, and `build ok`. GitHub Actions runs the same three steps on every push to main and every PR.
+It runs on a self-hosted runner on Aljan's M1 (`.github/workflows/check.yml`). The runner holds no key, so it
+signs ad hoc. That check is the merge gate. If you need the result before a push, run `scripts/check.sh` locally.
 
 ## Layout
 
@@ -52,7 +54,8 @@ Aljan checks multi-screen behavior by hand on his own Mac.
   `scripts/verify/helmctl teardown <lane>` releases it. Every other `helmctl` call but `snap` runs as
   `HELM_LANE=<lane> scripts/verify/helmctl ...` and fails unless that lane holds the lock.
 - `HELM_LANE=<lane> scripts/verify/build-app.sh <sha>` reuses a complete build of the same commit and bundle id,
-  and `build-app.sh --gc [--apply]` deletes builds merged over 3 hours ago that no lane leases.
+  removes its `src` worktree once complete, and `build-app.sh --gc [--apply]` deletes builds merged over 3 hours
+  ago that no lane leases, and unmerged builds whose folder and leases are all over 3 hours old.
 - `scripts/verify/helmctl <command>` runs the driver inside `helm-vm`: `launch <app> --data <dir>`, `quit`,
   `teardown <lane>`, `snap`, `hotkey`, `key`, `type`, `click`, `move`, `scroll`, `warp`, `activate`, `ax panel`, `ax app`, `shot`,
   `pb get`, `pb set <text>`, `watch <ax id> --key <combo>`, `perf idle --seconds <n>`, `perf hotkey --n <count>`,

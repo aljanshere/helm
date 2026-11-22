@@ -2,7 +2,7 @@ import CoreGraphics
 
 /// A move or resize of the frontmost window. Frames are in Cocoa screen coordinates (origin at the bottom left
 /// of the primary screen, y up), and each screen is given as its `visibleFrame`.
-public enum WindowCommand: CaseIterable, Sendable {
+public enum WindowCommand: String, CaseIterable, Codable, Sendable {
     case leftHalf, rightHalf, topHalf, bottomHalf, centerHalf
     case firstThird, centerThird, lastThird, firstTwoThirds, lastTwoThirds
     case topThird, middleThird, bottomThird, topTwoThirds, bottomTwoThirds
