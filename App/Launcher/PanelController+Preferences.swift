@@ -27,6 +27,9 @@ extension PanelController {
             guard let quicklink = quicklinks[quicklink] else { return }
             // shortcut: a hotkey opens a quicklink with its argument defaults; prompting for them waits for a request.
             openQuicklink(quicklink, arguments: [], recordsVisit: false)
+        case .windowLayout(let id):
+            guard let layout = windowLayouts[id] else { return }
+            if applyWindowLayout(layout, byHotkey: true) { open() }
         case .file, .calculator, .color, .snippet, .menuItem, .clipboard, .window:
             break
         }
@@ -107,7 +110,9 @@ extension PanelController {
         return change { try preferences.save((released.map { [$0] } ?? []) + [changed]) }
     }
 
+    /// The desktop test build registers none, so no global key of its owner's goes to Helm.
     func registerItemHotkeys() {
+        guard !DesktopTestBuild.isActive else { return }
         let bound = preferences.all.values.filter(\.isEnabled).compactMap { item in
             item.hotkey.map { (item.item, $0) }
         }

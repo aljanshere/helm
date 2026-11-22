@@ -45,7 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let frecency: [ItemID: FrecencyRecord]
         let settings: SettingsStore
         let preferences: PreferencesRepository
-        let quicklinks: QuicklinksRepository
+        let quicklinks: QuicklinksRepository, windowLayouts: WindowLayoutsRepository
         let snippets: SnippetsRepository
         do {
             let dataDirectory = try DataDirectory.resolve(environment: environment, bundleIdentifier: bundleIdentifier)
@@ -54,7 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             frecency = try frecencyStore.all()
             settings = try SettingsStore(database)
             preferences = try PreferencesRepository(database)
-            quicklinks = try QuicklinksRepository(database)
+            (quicklinks, windowLayouts) = try (QuicklinksRepository(database), WindowLayoutsRepository(database))
             snippets = try SnippetsRepository(database)
             currency = try CurrencyRatesRepository(database)
             notes = try NotesController(dataDirectory: dataDirectory)
@@ -71,7 +71,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let hotkeyRegistered = startHotkey(center, settings: settings, environment: environment)
         panelController = PanelController(
             frecencyStore: frecencyStore, frecency: frecency, preferences: preferences, quicklinks: quicklinks,
-            snippets: snippets, hotkeys: center, settings: settings, policy: policy,
+            windowLayouts: windowLayouts, snippets: snippets, hotkeys: center, settings: settings, policy: policy,
             clipboard: clipboardHistory?.repository
         )
         keychain = KeychainStore(service: bundleIdentifier)
@@ -81,9 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         connectNotes()
         panelController?.onOpenSettings = { [unowned self] in openSettings($0) }
         panelController?.aiChat = { [unowned self] in aiChat() }
-        // A crash leaves the mapping set, so every launch puts it back in line with the setting.
-        hyperKey.apply(enabled: settings.value(.hyperKeyEnabled), includeShift: settings.value(.hyperKeyIncludeShift))
-        startKeywordMonitor(snippets, settings: settings)
+        startKeyServices(snippets, settings: settings)
         // With no working hotkey, the menu bar item is the way into Settings to pick another one.
         statusItem.isShown = !hotkeyRegistered || settings.value(.showMenuBarIcon)
         appearanceObservation = Tokens.logAppearanceChanges(to: appLog)
@@ -189,7 +187,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// A Caps Lock left mapped to F18 with no tap to read it would do nothing. Stopping the reply terminates a
     /// running Claude Code process, which would otherwise outlive Helm.
     func applicationWillTerminate(_ notification: Notification) {
-        hyperKey.apply(enabled: false, includeShift: false)
+        if !DesktopTestBuild.isActive { hyperKey.apply(enabled: false, includeShift: false) }
         aiChatWindow?.stopReply()
     }
 
@@ -200,7 +198,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// A `SettingsPage` sender, from root search, opens that page, and AI Chat's Open AI Settings action opens the
     /// AI page; otherwise Settings shows the page it showed last.
     @objc func openSettings(_ sender: Any?) {
-        guard let controller = settingsWindow ?? makeSettingsWindow() else { return }
+        guard panelController?.refusedOnDesktop("open", on: .command(SettingsPage.openID)) != true,
+              let controller = settingsWindow ?? makeSettingsWindow() else { return }
         settingsWindow = controller
         if let page = sender as? SettingsPage { controller.show(page) }
         if sender is AIChatWindowController { controller.show(.aiChat) }
@@ -323,6 +322,14 @@ extension AppDelegate {
             isEnabled: settings.value(.hyperKeyEnabled),
             includeShift: settings.value(.hyperKeyIncludeShift)
         )
+    }
+
+    /// The desktop test build never remaps its owner's keys or types snippets into his apps.
+    private func startKeyServices(_ snippets: SnippetsRepository, settings: SettingsStore) {
+        guard !DesktopTestBuild.isActive else { return }
+        // A crash leaves the mapping set, so every launch puts it back in line with the setting.
+        hyperKey.apply(enabled: settings.value(.hyperKeyEnabled), includeShift: settings.value(.hyperKeyIncludeShift))
+        startKeywordMonitor(snippets, settings: settings)
     }
 
     private func startKeywordMonitor(_ snippets: SnippetsRepository, settings: SettingsStore) {

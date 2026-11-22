@@ -6,7 +6,9 @@ Personal macOS launcher. Spec: `docs/spec.md`. Plan: `docs/plan.md`.
 
 `scripts/check.sh` is the check command. It runs `scripts/lint.sh` (`swiftlint --strict`), `scripts/test.sh`
 (`swift test`), and `scripts/build.sh` (XcodeGen, then a Release build signed with `Helm Dev`), and prints
-`lint ok`, `test ok`, and `build ok`. Helm has no CI, so run it at the exact head before every PR-facing push.
+`lint ok`, `test ok`, and `build ok`. GitHub Actions runs the same three steps on every push to main and every PR.
+It runs on a self-hosted runner on Aljan's M1 (`.github/workflows/check.yml`). The runner holds no key, so it
+signs ad hoc. That check is the merge gate. If you need the result before a push, run `scripts/check.sh` locally.
 
 ## Layout
 
@@ -39,6 +41,7 @@ Aljan checks multi-screen behavior by hand on his own Mac.
 - A verifier that starts background processes (race tests, lock loops) must kill every one before it reports.
   Say so in the verifier brief. Afterwards run `pgrep -f <its scratch path>` and kill leftovers; stray
   `lock.sh acquire` loops once pushed host load to ~90 and stalled perf runs (PR #17).
+- `HELM_VM=m1-desk` drives Aljan's real M1 desktop over plain SSH. The verify-helm skill lists what it refuses there.
 - `scripts/verify/build-app.sh <sha> [--bundle-id <id>]` builds `/tmp/helm-verify/<sha>/Helm.app`
   with bundle identifier `com.aljan.helm.verify` by default.
 - Guest-side lane data lives in the VM under `/Users/admin/helm-verify/lanes/<lane>`, which survives a VM reboot;
@@ -46,9 +49,13 @@ Aljan checks multi-screen behavior by hand on his own Mac.
 - `scripts/verify/grant-tcc.sh <Helm.app>` grants Accessibility, Input Monitoring, and Screen Recording to that
   app's bundle identifier in `helm-vm`. Run it once per new VM. The grant pins the `Helm Dev` certificate, so it
   survives rebuilds.
-- `scripts/verify/lock.sh acquire <lane>` before a lane. `scripts/verify/helmctl teardown <lane>` releases it.
-  Every other `helmctl` call but `snap` runs as `HELM_LANE=<lane> scripts/verify/helmctl ...` and fails unless
-  that lane holds the lock.
+- `vm=$(scripts/verify/lock.sh acquire-any <lane> [--kind perf])` before a lane takes the first free running VM
+  from `scripts/verify/pool` and prints its name; the lane then sets `HELM_VM=<name>` on every call.
+  `scripts/verify/helmctl teardown <lane>` releases it. Every other `helmctl` call but `snap` runs as
+  `HELM_LANE=<lane> scripts/verify/helmctl ...` and fails unless that lane holds the lock.
+- `HELM_LANE=<lane> scripts/verify/build-app.sh <sha>` reuses a complete build of the same commit and bundle id,
+  removes its `src` worktree once complete, and `build-app.sh --gc [--apply]` deletes builds merged over 3 hours
+  ago that no lane leases, and unmerged builds whose folder and leases are all over 3 hours old.
 - `scripts/verify/helmctl <command>` runs the driver inside `helm-vm`: `launch <app> --data <dir>`, `quit`,
   `teardown <lane>`, `snap`, `hotkey`, `key`, `type`, `click`, `move`, `scroll`, `warp`, `activate`, `ax panel`, `ax app`, `shot`,
   `pb get`, `pb set <text>`, `watch <ax id> --key <combo>`, `perf idle --seconds <n>`, `perf hotkey --n <count>`,
