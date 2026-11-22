@@ -1,4 +1,5 @@
 import AppKit
+import HelmCore
 
 extension AppDelegate {
     func connectNotes() {
@@ -7,6 +8,7 @@ extension AppDelegate {
     }
 
     @objc func toggleNotes(_ sender: Any?) {
+        guard panelController?.refusedOnDesktop("open", on: .command(NotesHotkey.toggleNotes)) != true else { return }
         notes?.run(.toggle)
     }
 
