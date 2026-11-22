@@ -6,6 +6,15 @@ import os
 final class ActivationPolicy {
     private let log = Logger(subsystem: "com.aljan.helm", category: "app")
     private var tokens = PolicyTokens()
+    private var menuBarOwner: NSKeyValueObservation?
+
+    init() {
+        let workspace = NSWorkspace.shared
+        menuBarOwner = workspace.observe(\.menuBarOwningApplication, options: [.initial]) { [weak self] workspace, _ in
+            let owns = workspace.menuBarOwningApplication?.processIdentifier == getpid()
+            DispatchQueue.main.async { self?.update { $0.ownsMenuBar = owns } }
+        }
+    }
 
     func update(_ change: (inout PolicyTokens) -> Void) {
         let before = tokens.policy

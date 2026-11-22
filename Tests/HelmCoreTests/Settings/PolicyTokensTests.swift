@@ -32,6 +32,18 @@ struct PolicyTokensTests {
         #expect(tokens.policy == .accessory)
     }
 
+    @Test func closingTheLastWindowStaysRegularUntilAnotherAppOwnsTheMenuBar() {
+        var tokens = PolicyTokens()
+        tokens.ownsMenuBar = true
+        tokens.open("aiChat")
+        tokens.close("aiChat")
+        #expect(tokens.policy == .regular)
+        tokens.ownsMenuBar = false
+        #expect(tokens.policy == .accessory)
+        tokens.ownsMenuBar = true
+        #expect(tokens.policy == .accessory)
+    }
+
     @Test func thePanelOverridesARegularWindowWhileItShows() {
         var tokens = PolicyTokens()
         tokens.open("settings")

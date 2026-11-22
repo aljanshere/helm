@@ -48,8 +48,8 @@ extension AppDelegate {
 
     /// Drops the closed window's policy token, if it had one, and hands the keyboard on when that window had it: to
     /// the frontmost Helm window still open, else to the app the user came from, or the next app if that one quit.
-    /// Dropping to `.accessory` makes macOS deactivate Helm, so a Settings window left behind AI Chat would otherwise
-    /// lose the keyboard to another app. `next` runs once the keyboard has moved on.
+    /// Helm keeps `.regular` until that other app is active (see `PolicyTokens`). `next` runs once the keyboard has
+    /// moved on.
     func windowClosed(_ name: String, then next: @escaping () -> Void = {}) {
         let hadKeyboard = NSApp.isActive
         policy.update { $0.close(name) }
