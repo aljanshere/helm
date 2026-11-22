@@ -57,6 +57,8 @@ extension PanelController {
             header.setFavorites(sections.first { $0.kind == .favorites }?.rows ?? [])
         }
         updatePanelSize()
+        // Typing the rest of the selected row's name keeps the row, so the hint is checked on every redraw.
+        header.tabCompletes = pathCompletion != nil
         guard let before, results.selectedItem?.id == before.id,
               fallbackIDs.contains(before.id) != before.isFallback else { return }
         selectionChanged()

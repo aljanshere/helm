@@ -44,8 +44,12 @@ public struct RootSearch: Sendable {
         // A typed path shows its matching children on top; the other items and the inline rows stay out.
         if let path = PathQuery(query, home: home) {
             let listing = pathListing(path.folder)
-            let rows = (listing?.rank(prefix: path.prefix) ?? []).map { entry in
+            var rows = (listing?.rank(prefix: path.prefix) ?? []).map { entry in
                 RootItem(file: FileResult(url: entry.url, lastUsed: entry.modified, home: home))
+            }
+            // An empty folder shows itself, so ↵ still opens it.
+            if listing?.entries.isEmpty == true, path.prefix.isEmpty {
+                rows = [RootItem(file: FileResult(url: path.folder, lastUsed: nil, home: home))]
             }
             let term = query.trimmingCharacters(in: .whitespaces)
             let fallbacks = Fallbacks.section(term: term, items: enabled, preferences: preferences, results: [])

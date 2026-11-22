@@ -143,4 +143,16 @@ struct PathQueryTests {
         )
         #expect(sections.map(\.kind) == [.files])
     }
+
+    @Test func anEmptyFolderShowsItselfUntilAPrefixIsTyped() {
+        let search = { (query: String) in
+            RootSearch().sections(
+                for: query, items: [], frecency: [:], now: now, pathListing: { _ in PathListing([]) }, home: Self.home
+            )
+        }
+        let row = search("~/Empty/").first?.rows.first
+        #expect(row?.title == "Empty")
+        #expect(row?.subtitle == "~")
+        #expect(search("~/Empty/x").isEmpty)
+    }
 }
