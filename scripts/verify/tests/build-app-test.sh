@@ -5,7 +5,7 @@ set -euo pipefail
 build_app=$(cd "$(dirname "$0")/.." && pwd)/build-app.sh
 repo=$(cd "$(dirname "$0")/../../.." && git rev-parse --path-format=absolute --git-common-dir)
 scratch=$(mktemp -d)
-trap 'kill $(jobs -p) 2> /dev/null; rm -rf "$scratch"' EXIT
+trap 'kill $(jobs -p) 2> /dev/null || true; rm -rf "$scratch"' EXIT
 export HELM_VERIFY_BUILDS=$scratch/builds
 export HELM_VERIFY_LOCK_DIR=$scratch/locks
 check() { [ "$2" = "$3" ] || { echo "FAIL: $1 (got '$2', want '$3')" >&2; exit 1; }; echo "ok: $1"; }
