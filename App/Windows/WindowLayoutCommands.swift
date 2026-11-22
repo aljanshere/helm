@@ -3,6 +3,7 @@ import HelmCore
 
 enum WindowLayoutCommands {
     static let create = CommandID("helm.create-window-layout")
+    static let saveCurrent = CommandID("helm.save-current-layout")
     private static let waitForWindow: TimeInterval = 5
     private static let pollInterval: Duration = .milliseconds(100)
 
@@ -10,8 +11,30 @@ enum WindowLayoutCommands {
         Command(
             id: create, title: "Create Window Layout", subtitle: "Window Management",
             icon: .tile(symbol: "rectangle.3.group", group: .windows), keywords: ["save layout"]
+        ),
+        Command(
+            id: saveCurrent, title: "Save Current Layout", subtitle: "Window Management",
+            icon: .tile(symbol: "rectangle.3.group", group: .windows),
+            keywords: ["capture", "snapshot", "save layout", "current windows"]
         )
     ]
+
+    /// The windows of other apps on screen, front first, read from the window server, so it needs no permission.
+    @MainActor static var shownWindows: [WindowLayout.ShownWindow] {
+        let flip = NSScreen.screens.first?.frame.height ?? 0
+        let own = getpid()
+        let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+        return (info as? [[String: Any]] ?? []).compactMap { window in
+            guard (window[kCGWindowLayer as String] as? NSNumber)?.intValue == 0,
+                  let pid = (window[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value, pid != own,
+                  let app = NSRunningApplication(processIdentifier: pid), app.activationPolicy == .regular,
+                  let bundleID = app.bundleIdentifier,
+                  let bounds = window[kCGWindowBounds as String] as? NSDictionary,
+                  let frame = CGRect(dictionaryRepresentation: bounds) else { return nil }
+            let cocoa = CGRect(x: frame.minX, y: flip - frame.maxY, width: frame.width, height: frame.height)
+            return WindowLayout.ShownWindow(bundleID: bundleID, appName: app.localizedName ?? bundleID, frame: cocoa)
+        }
+    }
 
     /// The connected displays, each by its CoreGraphics UUID.
     @MainActor static var displays: [Display] {
@@ -62,7 +85,14 @@ extension PanelController {
     }
 
     func windowLayoutScreen(for command: CommandID) -> (any PushedScreen)? {
-        command == WindowLayoutCommands.create ? makeWindowLayoutForm(editing: nil) : nil
+        switch command {
+        case WindowLayoutCommands.create: makeWindowLayoutForm(editing: nil)
+        case WindowLayoutCommands.saveCurrent:
+            makeWindowLayoutForm(editing: nil, draft: WindowLayout.entries(
+                capturing: WindowLayoutCommands.shownWindows, displays: WindowLayoutCommands.displays
+            ))
+        default: nil
+        }
     }
 
     func runWindowLayoutAction(_ action: Action, on item: RootItem, id: WindowLayoutID) {
@@ -86,16 +116,20 @@ extension PanelController {
 
     // MARK: Editor
 
-    private func makeWindowLayoutForm(editing layout: WindowLayout?) -> FormScreenController {
+    /// A new layout starts from `draft`, the entries Save Current Layout reads from the screen.
+    private func makeWindowLayoutForm(
+        editing layout: WindowLayout?, draft: [WindowLayout.Entry] = []
+    ) -> FormScreenController {
+        let entries = layout?.entries ?? draft
         let displays = WindowLayoutCommands.displays
-        let appOptions = layoutAppOptions(keeping: layout?.entries ?? [])
-        let placeOptions = layoutPlaceOptions(displays: displays, keeping: layout?.entries ?? [])
+        let appOptions = layoutAppOptions(keeping: entries)
+        let placeOptions = layoutPlaceOptions(displays: displays, keeping: entries)
         var fields: [FormModel.Field] = [
             .init(id: "name", title: "Name", kind: .text(placeholder: "Layout name"), isRequired: true,
                   value: layout?.name ?? "")
         ]
         for index in 0..<WindowLayout.maxEntries {
-            let entry = layout.flatMap { index < $0.entries.count ? $0.entries[index] : nil }
+            let entry = index < entries.count ? entries[index] : nil
             let place = entry.map { WindowLayoutCommands.place($0.region, on: $0.display) }
             fields.append(.init(
                 id: "app\(index)", title: "Window \(index + 1)", kind: .dropdown(appOptions),
