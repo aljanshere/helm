@@ -29,7 +29,7 @@ enum SystemCommandRunner {
         case .apps(let action): return try await SystemActions.run(action, frontmost: frontmost)
         case .toggleHiddenFiles: return SystemCommand.hiddenFilesHUD(shown: try await SystemActions.toggleHiddenFiles())
         case .toggleStageManager: SystemActions.toggleStageManager()
-        case .ejectAllDisks: try await SystemActions.ejectAllDisks()
+        case .ejectAllDisks: return try await SystemActions.ejectAllDisks()
         default: break
         }
         return nil

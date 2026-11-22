@@ -62,8 +62,10 @@ enum SystemActions {
         _ = flip("GloballyEnabled", in: "com.apple.WindowManager")
     }
 
-    /// Unmounts and ejects every ejectable or removable volume, such as disk images and external drives.
-    static func ejectAllDisks() async throws {
+    /// Unmounts and ejects every ejectable or removable volume, such as disk images and external drives. Tries each
+    /// one, so a busy disk does not keep the rest mounted, then throws one error that names each disk that stayed.
+    /// Returns the HUD when no disk is mounted, and nil after a full eject.
+    static func ejectAllDisks() async throws -> String? {
         let keys: Set<URLResourceKey> = [.volumeIsEjectableKey, .volumeIsRemovableKey]
         let volumes = FileManager.default.mountedVolumeURLs(
             includingResourceValuesForKeys: Array(keys), options: .skipHiddenVolumes
@@ -72,9 +74,27 @@ enum SystemActions {
             let values = try? volume.resourceValues(forKeys: keys)
             return values?.volumeIsEjectable == true || values?.volumeIsRemovable == true
         }
-        try await Task.detached {
-            for volume in ejectable { try NSWorkspace.shared.unmountAndEjectDevice(at: volume) }
+        guard !ejectable.isEmpty else { return "No disks to eject" }
+        let failures = await Task.detached {
+            ejectable.compactMap { volume -> String? in
+                do {
+                    try NSWorkspace.shared.unmountAndEjectDevice(at: volume)
+                    return nil
+                } catch {
+                    let name = (try? volume.resourceValues(forKeys: [.volumeNameKey]))?.volumeName
+                        ?? volume.lastPathComponent
+                    return "Could not eject \(name): \(reason(error))"
+                }
+            }
         }.value
+        guard failures.isEmpty else { throw SystemCommandError(failures.joined(separator: "; ")) }
+        return nil
+    }
+
+    /// The plain reason for a failed eject; a disk with open files fails with `fBsyErr`.
+    private static func reason(_ error: Error) -> String {
+        let error = error as NSError
+        return error.domain == NSOSStatusErrorDomain && error.code == fBsyErr ? "in use" : error.localizedDescription
     }
 
     /// Writes the negation of a Boolean preference of another app and returns the old value.
