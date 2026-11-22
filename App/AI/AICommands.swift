@@ -35,6 +35,7 @@ extension PanelController {
     /// Tab in root search opens Quick AI in the launcher, sending the query when there is one.
     func quickAI() -> Bool {
         guard navigation.top == nil else { return false }
+        if refusedOnDesktop("open", on: .command(QuickAIScreen.command)) { return true }
         openQuickAI(sending: quickAIQuery)
         return true
     }

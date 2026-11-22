@@ -2,9 +2,7 @@ import AppKit
 import Darwin
 
 let root = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent().deletingLastPathComponent().path
-let pasteboardSnapshot = "\(root)/pasteboard.plist"
 let scratchPath = "\(root)/scratch.txt"
-let appearanceSnapshot = "\(root)/appearance.txt"
 let launcherHotkey = "ctrl+opt+cmd+f19"
 let panelLayer = 8
 let hudLayer = 101
@@ -15,7 +13,7 @@ let notesLayer = 3
 
 struct Options {
     var words: [String] = []
-    var bundleID = "com.aljan.helm.verify"
+    var bundleID = onDesktop ? desktopBundleID : "com.aljan.helm.verify"
     var dataDirectory: String?
     var seconds = 120.0
     var count = 50
@@ -74,6 +72,7 @@ struct Options {
 
 func fail(_ message: String) -> Never {
     FileHandle.standardError.write(Data("helmctl: \(message)\n".utf8))
+    releaseModifiers(takeHeldModifiers())
     exit(1)
 }
 
@@ -88,8 +87,11 @@ func milliseconds(since start: Date) -> Int {
     Int(Date().timeIntervalSince(start) * 1000)
 }
 
+/// On a desktop only the lane's own copies count, so quit and teardown never reach a build its owner runs.
 func helmProcesses(_ bundleID: String) -> [NSRunningApplication] {
-    NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).filter { !$0.isTerminated }
+    NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).filter { app in
+        !app.isTerminated && !(onDesktop && isOutsideLane(app))
+    }
 }
 
 func waitUntil(timeout: TimeInterval, _ condition: () -> Bool) -> Bool {
@@ -109,38 +111,14 @@ func quit(_ bundleID: String) -> [String: Any] {
     return ["bundle_id": bundleID, "quit": apps.count, "gone": gone, "elapsed_ms": milliseconds(since: start)]
 }
 
-func snapshotPasteboard() {
-    guard !FileManager.default.fileExists(atPath: pasteboardSnapshot) else { return }
-    let items = (NSPasteboard.general.pasteboardItems ?? []).map { item in
-        Dictionary(uniqueKeysWithValues: item.types.compactMap { type in
-            item.data(forType: type).map { (type.rawValue, $0) }
-        })
-    }
-    guard let data = try? PropertyListSerialization.data(fromPropertyList: items, format: .binary, options: 0) else {
-        fail("could not encode the pasteboard snapshot")
-    }
-    FileManager.default.createFile(atPath: pasteboardSnapshot, contents: data)
-}
-
-func restorePasteboard() -> Bool {
-    guard let data = FileManager.default.contents(atPath: pasteboardSnapshot),
-          let items = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [[String: Data]] else {
-        return false
-    }
-    NSPasteboard.general.clearContents()
-    NSPasteboard.general.writeObjects(items.map { entries in
-        let item = NSPasteboardItem()
-        entries.forEach { item.setData($0.value, forType: NSPasteboard.PasteboardType($0.key)) }
-        return item
-    })
-    try? FileManager.default.removeItem(atPath: pasteboardSnapshot)
-    return true
-}
-
 func pasteboard(_ options: Options) {
+    // A write before any launch still leaves teardown the clipboard to put back.
+    if options.words.dropFirst().first != "get" { snapshotPasteboard() }
     switch (options.words.dropFirst().first, options.words.count) {
     case ("get", 2): break
-    case ("set", 3): setPasteboardText(options.words[2], mark: options.thenType)
+    case ("set", 3):
+        setPasteboardText(options.words[2], mark: options.thenType)
+        recordPasteboardWrite()
     case ("set-image", 2), ("set-rtf", 2), ("set-long", 2): return pasteboardWrite(options)
     default: fail("usage: helmctl pb get | pb set <text> [--type <uti>] | pb set-image | pb set-rtf | pb set-long")
     }
@@ -148,13 +126,18 @@ func pasteboard(_ options: Options) {
           "change_count": NSPasteboard.general.changeCount])
 }
 
-func run(_ path: String, _ arguments: [String]) {
+func exitStatus(_ path: String, _ arguments: [String]) -> Int32 {
     let process = Process()
     process.executableURL = URL(fileURLWithPath: path)
     process.arguments = arguments
     do { try process.run() } catch { fail("\(path) failed: \(error)") }
     process.waitUntilExit()
-    guard process.terminationStatus == 0 else { fail("\(path) \(arguments) exited \(process.terminationStatus)") }
+    return process.terminationStatus
+}
+
+func run(_ path: String, _ arguments: [String]) {
+    let status = exitStatus(path, arguments)
+    guard status == 0 else { fail("\(path) \(arguments) exited \(status)") }
 }
 
 func openScratchDocument() {
@@ -185,9 +168,10 @@ func launch(_ options: Options) {
     let app = options.words[1]
     guard let bundleID = Bundle(path: app)?.bundleIdentifier else { fail("\(app) is not an app bundle") }
     guard let dataDirectory = options.dataDirectory else { fail("launch needs --data <dir>") }
+    if onDesktop { requireDesktopLaunch(app: app, bundleID: bundleID, dataDirectory: dataDirectory) }
     let previous = quit(bundleID)
     snapshotPasteboard()
-    openScratchDocument()
+    if !onDesktop { openScratchDocument() }
 
     let stream = Process()
     let pipe = Pipe()
@@ -212,11 +196,17 @@ func launch(_ options: Options) {
 }
 
 func teardown(_ options: Options) {
+    let released = modifiersHeldInSession()
+    releaseModifiers(released)
     let quitResult = quit(options.bundleID)
-    let restored = restorePasteboard()
-    helmProcesses("com.apple.TextEdit").forEach { $0.forceTerminate() }
-    resetScratchDocuments()
-    emit(["quit": quitResult, "pasteboard_restored": restored, "appearance_restored": restoreAppearance()])
+    let unregistered = unregisterLaneApps()
+    let pasteboard = restorePasteboard()
+    if !onDesktop {
+        helmProcesses("com.apple.TextEdit").forEach { $0.forceTerminate() }
+        resetScratchDocuments()
+    }
+    emit(["quit": quitResult, "pasteboard": pasteboard, "appearance_restored": restoreAppearance(),
+          "released_modifiers": released.sorted(), "unregistered_apps": unregistered])
 }
 
 func systemEvents(_ script: String) -> String {
@@ -237,17 +227,15 @@ func appearance(_ options: Options) {
         fail("usage: helmctl appearance dark|light")
     }
     let before = systemEvents("get dark mode")
-    if !FileManager.default.fileExists(atPath: appearanceSnapshot) {
-        FileManager.default.createFile(atPath: appearanceSnapshot, contents: Data(before.utf8))
-    }
+    if loadSave(appearanceSave) == nil { save(appearanceSave, ["dark": before == "true"]) }
     _ = systemEvents("set dark mode to \(options.words[1] == "dark")")
     emit(["dark_before": before == "true", "dark": systemEvents("get dark mode") == "true"])
 }
 
 func restoreAppearance() -> Bool {
-    guard let saved = FileManager.default.contents(atPath: appearanceSnapshot) else { return false }
-    _ = systemEvents("set dark mode to \(String(bytes: saved, encoding: .utf8) ?? "false")")
-    try? FileManager.default.removeItem(atPath: appearanceSnapshot)
+    guard let dark = loadSave(appearanceSave)?["dark"] as? Bool else { return false }
+    try? FileManager.default.removeItem(atPath: "\(laneFolder())/\(appearanceSave)")
+    _ = systemEvents("set dark mode to \(dark)")
     return true
 }
 
@@ -395,6 +383,10 @@ enum Helmctl {
         guard let command = commands[name] else {
             fail("usage: helmctl \(commands.keys.sorted().joined(separator: "|")) [--bundle-id <id>]")
         }
+        if onDesktop {
+            requireDesktopSafe(name == "ax" ? options.words.prefix(2).joined(separator: " ") : name, options)
+        }
+        releaseModifiersOnSignals()
         command(options)
     }
 }
