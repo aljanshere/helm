@@ -40,11 +40,11 @@ final class ResultRowView: ListRowView {
             title.leadingAnchor.constraint(
                 equalTo: leadingAnchor, constant: Tokens.rowPadding + Tokens.rowIconSize + Tokens.rowIconGap
             ),
-            title.centerYAnchor.constraint(equalTo: centerYAnchor),
-            subtitle.centerYAnchor.constraint(equalTo: centerYAnchor),
+            title.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -Tokens.rowTextRise),
+            subtitle.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -Tokens.rowTextRise),
             typeLabel.leadingAnchor.constraint(greaterThanOrEqualTo: subtitle.trailingAnchor, constant: 16),
             typeLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Tokens.rowPadding),
-            typeLabel.centerYAnchor.constraint(equalTo: centerYAnchor)
+            typeLabel.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -Tokens.rowTextRise)
         ])
         typeLabel.wantsLayer = true
         typeLabel.layer?.mask = labelFade
@@ -119,7 +119,7 @@ final class ResultRowView: ListRowView {
         menuKeys = keys
         let caps = menuCaps ?? makeCaps(identifier: "helm.rowMenuShortcut")
         menuCaps = caps
-        caps.setViews(keys.map(Keycap.init), in: .center)
+        caps.setViews(keys.map { Keycap($0) }, in: .center)
         caps.setAccessibilityValue(keys.joined())
         caps.isHidden = keys.isEmpty
     }
