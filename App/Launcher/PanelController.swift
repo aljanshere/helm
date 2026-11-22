@@ -36,7 +36,6 @@ final class PanelController: NSObject, NSWindowDelegate {
     var onOpenSettings: (SettingsPage?) -> Void = { _ in }
     var aiChat: () -> AIChatWindowController? = { nil }
     let settings: SettingsStore
-    private let policy: ActivationPolicy
     var frecency: [ItemID: FrecencyRecord]
     private(set) var apps: [RootItem] = []
     /// Commands, apps, and quicklinks, rebuilt when one of them changes rather than on every keystroke.
@@ -57,7 +56,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     init(
         frecencyStore: FrecencyRepository, frecency: [ItemID: FrecencyRecord], preferences: PreferencesRepository,
         quicklinks: QuicklinksRepository, windowLayouts: WindowLayoutsRepository, snippets: SnippetsRepository,
-        hotkeys: HotkeyCenter, settings: SettingsStore, policy: ActivationPolicy, clipboard: ClipboardRepository?
+        hotkeys: HotkeyCenter, settings: SettingsStore, clipboard: ClipboardRepository?
     ) {
         self.windowLayouts = windowLayouts
         self.clipboard = clipboard
@@ -68,7 +67,6 @@ final class PanelController: NSObject, NSWindowDelegate {
         self.hotkeys = hotkeys
         self.frecency = frecency
         self.settings = settings
-        self.policy = policy
         super.init()
         makeSurface()
         toast.onHiddenChange = { [unowned self] _ in updateLeftPill() }
@@ -180,10 +178,6 @@ final class PanelController: NSObject, NSWindowDelegate {
             log.error("panel.show failed: no screen")
             return
         }
-        // Turning `.accessory` while Helm is the active app makes macOS deactivate Helm, so the panel would resign
-        // key and hide. Over Helm's own active AI Chat window the panel keeps the regular policy.
-        let overOtherApp = !NSApp.isActive
-        policy.update { $0.panelShows = overOtherApp }
         panel.setFrame(sizedOpeningFrame(on: screen), display: false)
         panel.ignoresMouseEvents = false
         panel.alphaValue = 1
@@ -210,7 +204,6 @@ final class PanelController: NSObject, NSWindowDelegate {
         panel.ignoresMouseEvents = true
         panel.alphaValue = 0
         panel.orderOut(nil)
-        policy.update { $0.panelShows = false }
         hotkeys.holdPopToRoot(false)
         log.notice("panel.hidden")
     }

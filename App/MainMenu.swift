@@ -1,7 +1,7 @@
 import AppKit
 import HelmCore
 
-/// Helm shows a menu bar only while AI Chat is open, but ⌘X, ⌘C, ⌘V, ⌘A, and ⌘Z in the search field reach the field
+/// Helm never shows its menus in the menu bar, but ⌘X, ⌘C, ⌘V, ⌘A, and ⌘Z in the search field reach the field
 /// editor only through the main menu's key equivalents.
 enum MainMenu {
     /// The Edit menu's keys, which a search field keeps for its own text.

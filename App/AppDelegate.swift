@@ -8,7 +8,6 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let appLog = Logger(subsystem: "com.aljan.helm", category: "app")
     private let perfLog = Logger(subsystem: "com.aljan.helm", category: "perf")
-    let policy = ActivationPolicy()
     let statusItem = StatusItemController()
     private(set) var panelController: PanelController?
     private(set) var notes: NotesController?
@@ -71,7 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let hotkeyRegistered = startHotkey(center, settings: settings, environment: environment)
         panelController = PanelController(
             frecencyStore: frecencyStore, frecency: frecency, preferences: preferences, quicklinks: quicklinks,
-            windowLayouts: windowLayouts, snippets: snippets, hotkeys: center, settings: settings, policy: policy,
+            windowLayouts: windowLayouts, snippets: snippets, hotkeys: center, settings: settings,
             clipboard: clipboardHistory?.repository
         )
         keychain = KeychainStore(service: bundleIdentifier)
@@ -221,7 +220,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         } onClose: { [unowned self] in
             settingsWindow = nil
-            windowClosed("settings")
+            windowClosed()
             appLog.notice("settings.closed")
         }
     }
@@ -346,7 +345,6 @@ extension AppDelegate {
     @objc func openAIChat(_ sender: Any?) {
         guard let controller = aiChat() else { return }
         rememberAppBeforeWindow()
-        policy.update { $0.open("aiChat") }
         let request = sender as? AIChatRequest
         controller.show(sending: request?.query, chat: request?.chat, keyDown: request?.keyDown)
     }
@@ -359,7 +357,7 @@ extension AppDelegate {
             environment: .init(ProcessInfo.processInfo.environment)
         ) { [unowned self] in
             aiChatWindow = nil
-            windowClosed("aiChat")
+            windowClosed()
         }
         aiChatWindow = controller
         return controller
