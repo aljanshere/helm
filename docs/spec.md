@@ -42,7 +42,6 @@ Each row lists the plan PR that builds it.
 - Custom themes, Theme Studio, and Interface Size.
 - The "screen with active window" and "primary screen" presentation modes. Helm always opens on the screen under the mouse.
 - Search history on ↑ at the list edge, number hints beside the rows, and auto-switching the input source.
-- File results inside root search. Files live in the Search Files command.
 - Clipboard OCR, snippet and quicklink import, and a quicklink library.
 
 ## Core data shapes
@@ -515,6 +514,8 @@ Holding ⌘ alone for 0.25 s shows which number opens which result. Each of the 
 - **Applications.** The `AppIndex` actor scans `/Applications`, `/Applications/Utilities`, `/System/Applications`, `/System/Applications/Utilities`, `~/Applications`, and `/System/Library/CoreServices/Applications`. It reads the bundle identifier, `CFBundleName`, and the localized display name. Duplicates by bundle identifier keep the first path. On each panel show it compares the modification dates of those folders and rescans only the ones that changed.
 - **Commands.** Every enabled command in `CommandRegistry`.
 - **Quicklinks.** Every quicklink from the database.
+- **System Settings pages.** `SystemSettingsCatalog` reads the settings extensions of the running macOS in `/System/Library/ExtensionKit/Extensions` once at launch, off the main thread, so a new macOS brings its own pages. It keeps each extension of the `com.apple.Settings.extension.ui` point that opens by `x-apple.systempreferences:<bundle id>`, with its localized display name as the title and its `alt_name` as a keyword. An extension that names several sidebar pages, such as Battery and Energy, gives one row per name, and a scene, such as iCloud in Apple Account, gives a row with the id `<bundle id>:<scene>`. Pages that only a hidden default shows, such as Game Controllers, stay out. A row's subtitle is "System Settings", its accessory "System Setting", its icon the extension's own, and ↵ (**Open System Setting**) opens that page. Pages do not show in the empty-query lists. `scripts/verify/settings-pages.sh` opens every page in a VM and prints the window it reached. Pages for hardware or an account the Mac lacks, such as Trackpad on a Mac without one, open System Settings without moving to the page.
+- **Files.** A typed query of at least 2 characters starts one Spotlight query on `kMDItemFSName` (the Search Files predicate and scope) off the main thread. A new query stops the running one, and only the newest query's results land. Until they land, the last results whose names still hold the query keep showing, so typing never empties or reorders the section. App bundles are left out, because they are already Results rows.
 
 ### Matching
 
@@ -542,14 +543,14 @@ Helm uses this model [V].
 5. Stored search term prefix match.
 6. Higher fuzzy score.
 7. Higher frecency score.
-8. Higher type priority (Application 5, Command 4, Quicklink 3).
+8. Higher type priority (Application 5, Command 4, Quicklink 3, System Setting 2).
 9. Title in localized, numeric collation order.
 
 ### Sections
 
 With an empty query, the sections are **Favorites** (by favorite order), **Suggestions** (at most 5 items with a score above 1 that are neither favorites nor bound to a hotkey, by frecency), **Commands** (A to Z), and **Applications** (A to Z). No item shows twice.
 
-With a typed query, the sections are the inline results (**Calculator**, then **Color** [U]; no query parses as both today), then **Results**, then `Use "<term>" with…`. The fallback section lists every enabled fallback command, by fallback order, that is not already in Results. The Calculator row is hidden when a Results title or alias starts with the query.
+With a typed query, the sections are the inline results (**Calculator**, then **Color** [U]; no query parses as both today), then **Results**, then **Files** (at most 8, a name equal to the query with or without its extension first, then by fuzzy score on the name, then by last use), then `Use "<term>" with…`. A file row shows the name, the parent folder with `~`, and the file's icon; ↵ opens it and ⌘K has the Search Files actions. The fallback section lists every enabled fallback command, by fallback order, that is not already in Results. The Calculator row is hidden when a Results title or alias starts with the query.
 
 ## Command configuration
 
