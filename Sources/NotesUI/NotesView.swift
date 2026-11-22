@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import os
 import NotesCore
 import SwiftUI
@@ -109,7 +110,7 @@ public struct NotesView: View {
             do {
                 try await store.restoreNote(note.id)
             } catch {
-                log.error("Could not restore note: \(String(describing: error), privacy: .public)")
+                log.reportError("Could not restore note: \(error, privacy: .public)")
             }
         }
     }

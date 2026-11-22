@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import ErrorReports
 import HelmCore
 import os
 import Synchronization
@@ -168,7 +169,7 @@ final class KeywordMonitor {
     private func expand(_ match: KeywordMatch, seenAt start: UInt64) {
         guard let snippet = snippets.all.first(where: { $0.keyword == match.keyword }) else { return }
         guard PermissionCenter.isGranted(.accessibility), let target = PasteService.currentTarget() else {
-            Self.log.error("snippet.expand skipped id=\(snippet.id, privacy: .public) no accessibility or target")
+            Self.log.reportError("snippet.expand skipped id=\(snippet.id, privacy: .public) no accessibility or target")
             return
         }
         let expansion = Self.expand(snippet)

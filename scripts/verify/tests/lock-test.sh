@@ -3,7 +3,7 @@
 set -euo pipefail
 lock_sh=$(cd "$(dirname "$0")/.." && pwd)/lock.sh
 scratch=$(mktemp -d)
-trap 'kill $(jobs -p) 2> /dev/null; rm -rf "$scratch"' EXIT
+trap 'kill $(jobs -p) 2> /dev/null || true; rm -rf "$scratch"' EXIT
 export HELM_VERIFY_LOCK=$scratch/driver.lock
 check() { [ "$2" = "$3" ] || { echo "FAIL: $1 (got '$2', want '$3')" >&2; exit 1; }; echo "ok: $1"; }
 
@@ -43,6 +43,11 @@ for odd in '../c' '.' '..' 'a/b' 'a b' '-rf'; do
   "$(dirname "$lock_sh")/helmctl" teardown "$odd" 2> "$scratch/teardown.err" && refused=no || refused=yes
   check "teardown refuses lane '$odd'" "$refused" yes
   check "teardown of '$odd' stops at the name check" "$(grep -c 'is not a plain name' "$scratch/teardown.err")" 1
+done
+for command in launch shot hotkey; do
+  HELM_LANE='../c' "$(dirname "$lock_sh")/helmctl" "$command" /x 2> "$scratch/$command.err" && refused=no || refused=yes
+  check "$command refuses lane '../c'" "$refused" yes
+  check "$command with lane '../c' stops at the name check" "$(grep -c 'is not a plain name' "$scratch/$command.err")" 1
 done
 check "refused teardowns keep the owner" "$("$lock_sh" status)" c
 

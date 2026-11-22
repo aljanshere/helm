@@ -9,7 +9,7 @@ public struct ChatReply: Sendable {
         case session(String)
         case save(ChatMessageRole, String)
         case finished
-        case failed(String)
+        case failed(ReplyFailure)
     }
 
     public private(set) var draft = ""
@@ -58,9 +58,9 @@ public struct ChatReply: Sendable {
         case .finished:
             isDone = true
             return flush(at: now) + [.finished]
-        case .failed(let message):
+        case .failed(let failure):
             isDone = true
-            return flush(at: now) + [.failed(message)]
+            return flush(at: now) + [.failed(failure)]
         }
     }
 
