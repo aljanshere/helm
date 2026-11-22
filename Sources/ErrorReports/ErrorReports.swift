@@ -6,7 +6,6 @@ import Synchronization
 /// and no unconfigured build reaches the network.
 public enum ErrorReports {
     private static let reporter = Mutex<Reporter?>(nil)
-    private static let context = Mutex<[String: String]>([:])
 
     /// Starts reporting to `dsn`, queueing events under `directory`. Call once, on the main thread, early in launch.
     public static func start(dsn: DSN, directory: URL, app: AppInfo = .current()) {
@@ -25,26 +24,12 @@ public enum ErrorReports {
         return (bundle.object(forInfoDictionaryKey: "HelmErrorReportsDSN") as? String).flatMap(DSN.init)
     }
 
-    /// The screen or command in use, attached to every later report. Values must be code identifiers.
-    public static func setContext(_ key: String, _ value: String?) {
-        let values = context.withLock { values in
-            values[key] = value
-            return values
-        }
-        CrashHandler.setContext(values)
-    }
-
-    static func currentContext() -> [String: String] {
-        context.withLock { $0 }
-    }
-
     /// `site` is the code that found the problem. A fatal report is written to disk before this returns, because
-    /// the process may exit right after. `context` adds tags such as a stream line's shape; its values must be code
-    /// identifiers.
+    /// the process may exit right after.
     public static func record(_ kind: ErrorReport.Kind, _ level: ErrorReport.Level, _ message: ReportMessage,
-                              site: ErrorReport.Frame, context extra: [String: String] = [:]) {
+                              site: ErrorReport.Frame, tags: [ErrorReport.Tag] = []) {
         record(ErrorReport(kind: kind, level: level, message: message.reported, errors: message.errors,
-                           frames: [site], tags: currentContext().merging(extra) { $1 }))
+                           frames: [site], tags: Dictionary(tags.map { ($0.name, $0.value) }) { $1 }))
     }
 
     /// An exception something caught, so Helm runs on.
@@ -59,11 +44,11 @@ public enum ErrorReports {
 
 extension Logger {
     /// Logs at `.error` and reports it. Use it in place of `error(_:)`.
-    public func reportError(_ message: ReportMessage, context: [String: String] = [:], fileID: String = #fileID,
+    public func reportError(_ message: ReportMessage, tags: [ErrorReport.Tag] = [], fileID: String = #fileID,
                             function: String = #function, line: Int = #line) {
         error("\(message.logged, privacy: .public)")
         let site = ErrorReport.Frame(fileID: fileID, function: function, line: line)
-        ErrorReports.record(.log, .error, message, site: site, context: context)
+        ErrorReports.record(.log, .error, message, site: site, tags: tags)
     }
 
     /// Logs at `.fault` and reports it. Use it in place of `fault(_:)`.

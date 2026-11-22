@@ -134,7 +134,7 @@ struct CrashLogTests {
         #expect(report.kind == .crash)
         #expect(report.release == "helm@0.1.0+abc1234")
         #expect(report.errors.first?.type == "SIGTRAP")
-        #expect(report.tags == ["screen": "clipboard-history"])
+        #expect(report.tags.isEmpty)
         #expect(report.frames.map(\.function) == ["Helm.foo() -> ()", "-[NSApplication run]"])
         #expect(report.frames.first?.address == 0x0000000102a3b500)
     }

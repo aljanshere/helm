@@ -7,12 +7,9 @@ enum CrashHandler {
     static let signalFile = "crash.log"
     private static let signals: [Int32] = [SIGSEGV, SIGBUS, SIGILL, SIGTRAP, SIGABRT, SIGFPE]
     private static let maxFrames: Int32 = 128
-    private static let contextCapacity = 512
 
     nonisolated(unsafe) private static var path: UnsafeMutablePointer<CChar>?
     nonisolated(unsafe) private static var header: UnsafeMutableBufferPointer<UInt8>?
-    nonisolated(unsafe) private static var context = UnsafeMutableBufferPointer<UInt8>.allocate(capacity: 512)
-    nonisolated(unsafe) private static var contextLength = 0
     nonisolated(unsafe) private static var signalLine: UnsafeMutableBufferPointer<UInt8> = {
         let line = Array("signal=00\n".utf8)
         let buffer = UnsafeMutableBufferPointer<UInt8>.allocate(capacity: line.count)
@@ -34,7 +31,7 @@ enum CrashHandler {
         _ = buffer.initialize(from: line)
         header = buffer
         // Lazy statics initialize on first use, and the handler must not be that first use.
-        _ = (context, contextLength, signalLine, frames, previous, exceptionRecorded)
+        _ = (signalLine, frames, previous, exceptionRecorded)
         var stack = stack_t(ss_sp: malloc(Int(SIGSTKSZ) * 4), ss_size: Int(SIGSTKSZ) * 4, ss_flags: 0)
         sigaltstack(&stack, nil)
         for signal in signals {
@@ -48,15 +45,6 @@ enum CrashHandler {
             CrashHandler.exceptionRecorded = true
             ErrorReports.record(CrashLog.report(exception: exception, fatal: true))
         }
-    }
-
-    /// Copies the context into the buffer the handler writes. A crash during the copy may write a torn context.
-    static func setContext(_ values: [String: String]) {
-        let text = values.sorted { $0.key < $1.key }.map { "\($0.key)=\(ErrorReport.safeTag($0.value))\n" }.joined()
-        let bytes = Array(text.utf8.prefix(contextCapacity))
-        contextLength = 0
-        _ = context.initialize(from: bytes)
-        contextLength = bytes.count
     }
 
     private static let handle: @convention(c) (Int32, UnsafeMutablePointer<__siginfo>?, UnsafeMutableRawPointer?)
@@ -74,7 +62,6 @@ enum CrashHandler {
         let file = open(path, O_WRONLY | O_CREAT | O_EXCL, 0o600)
         guard file >= 0 else { return }
         if let header { Darwin.write(file, header.baseAddress, header.count) }
-        Darwin.write(file, context.baseAddress, contextLength)
         // The two digits of "signal=NN\n", without an allocating formatter.
         signalLine[7] = 48 + UInt8(signal / 10)
         signalLine[8] = 48 + UInt8(signal % 10)

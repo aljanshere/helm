@@ -1,18 +1,15 @@
 import Foundation
 
-/// Mirrors `OSLogPrivacy` for the local log line. Error reports hold no interpolated string marked `public` or
-/// `private`, because a string may hold text the user typed.
+/// Mirrors `OSLogPrivacy` for the local log line. Error reports hold no interpolated string, whatever its privacy,
+/// because a string may hold text the user typed.
 public enum LogPrivacy: Sendable {
     case `public`, `private`
-    /// Public, and also sent in reports when it is a code identifier, the same rule as a tag. Prefer `code:`, which
-    /// takes only a value from a fixed set.
-    case reported
 }
 
 /// A log line or toast text with three renderings: `shown` with every value (the toast on screen), `logged` with
 /// private values as `<private>` (the local log), and `reported` (the error report). `reported` holds only the
-/// literal text written at the call site, numbers, `code:` values, `reported` identifiers, and error types; every
-/// other value becomes `<redacted>`. The literal parts are `StaticString`s, so no runtime string can become one.
+/// literal text written at the call site, numbers, `code:` values, and error types; every other value becomes
+/// `<redacted>`. The literal parts are `StaticString`s, so no runtime string can become one.
 public struct ReportMessage: ExpressibleByStringInterpolation, Sendable, Equatable {
     public private(set) var shown = ""
     public private(set) var logged = ""
@@ -64,8 +61,7 @@ public struct ReportMessage: ExpressibleByStringInterpolation, Sendable, Equatab
         }
 
         public mutating func appendInterpolation(_ value: some Any, privacy: LogPrivacy = .private) {
-            let text = String(describing: value)
-            append(text, privacy: privacy, reported: privacy == .reported ? ErrorReport.safeTag(text) : "<redacted>")
+            append(String(describing: value), privacy: privacy, reported: "<redacted>")
         }
 
         private mutating func append(_ text: String, privacy: LogPrivacy, reported: String) {
@@ -115,25 +111,28 @@ public struct ReportedError: Sendable, Equatable {
     }
 
     /// A case with a payload is the mirror's one child, labeled with the case name. A case without one prints its
-    /// name, unless the enum describes itself, so anything but an identifier is dropped.
+    /// name from the type's metadata, unless the enum describes itself, which may print anything.
     private static func caseName(_ error: any Error) -> String {
         if let label = Mirror(reflecting: error).children.first?.label { return label }
-        return identifier(String(describing: error))
+        // The metatype, because `error is CustomStringConvertible` is always true through the NSError bridge.
+        let type = Swift.type(of: error)
+        guard !(type is CustomStringConvertible.Type || type is CustomDebugStringConvertible.Type) else {
+            return "<redacted>"
+        }
+        return String(describing: error)
     }
 
-    /// The kind, and the missing key, which is a field of one of Helm's types. The coding path is left out: it may
-    /// hold a dictionary key, which can be user text.
+    /// The kind, and the missing key when it is a `CodingKeys` case, a field of one of Helm's types. A key built at
+    /// run time and the coding path are left out: they may hold a dictionary key, which can be user text.
     private static func describe(_ error: DecodingError) -> String {
         switch error {
         case .typeMismatch: "typeMismatch"
         case .valueNotFound: "valueNotFound"
-        case .keyNotFound(let key, _): "keyNotFound \(identifier(key.stringValue))"
+        case .keyNotFound(let key, _):
+            Mirror(reflecting: key).displayStyle == .enum && Mirror(reflecting: key).children.isEmpty
+                ? "keyNotFound \(key.stringValue)" : "keyNotFound"
         case .dataCorrupted: "dataCorrupted"
         @unknown default: "unknown"
         }
-    }
-
-    private static func identifier(_ text: String) -> String {
-        text.wholeMatch(of: /[A-Za-z_][A-Za-z0-9_]{0,63}/) == nil ? "<redacted>" : text
     }
 }

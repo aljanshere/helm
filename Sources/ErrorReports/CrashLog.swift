@@ -7,7 +7,7 @@ enum CrashLog {
         SIGFPE: "SIGFPE"
     ]
 
-    /// `text` is `key=value` lines (release, context, signal), then one symbol line per frame.
+    /// `text` is `key=value` lines (release, signal), then one symbol line per frame.
     static func report(from text: String) -> ErrorReport {
         var fields: [String: String] = [:]
         var symbols: [String] = []
@@ -21,26 +21,43 @@ enum CrashLog {
         }
         let number = Int32(fields["signal"] ?? "") ?? 0
         let name = signalNames[number] ?? "signal \(number)"
-        let release = fields.removeValue(forKey: "release")
-        fields.removeValue(forKey: "signal")
         // The first frames are the handler itself.
         let frames = frames(from: symbols).drop { $0.function.contains("CrashHandler") || $0.function == "_sigtramp" }
         return ErrorReport(
             kind: .crash, level: .fatal, message: "Helm crashed with \(name)",
             errors: [ReportedError(type: name, value: "Helm crashed with \(name)")], frames: Array(frames),
-            tags: fields, release: release
+            release: fields["release"]
         )
     }
 
-    /// The reason is never sent: it is free text that may describe an object holding user data. The name and the
-    /// stack say where it came from.
+    /// The reason is never sent: it is free text that may describe an object holding user data. The name, from a
+    /// fixed set, and the stack say where it came from.
     static func report(exception: NSException, fatal: Bool) -> ErrorReport {
-        let name = ErrorReport.safeTag(exception.name.rawValue)
+        let name = (ExceptionName(rawValue: exception.name.rawValue) ?? .other).rawValue
         return ErrorReport(
             kind: .crash, level: fatal ? .fatal : .error, message: name,
-            errors: [ReportedError(type: name, value: "<redacted>")], frames: frames(from: exception.callStackSymbols),
-            tags: ErrorReports.currentContext()
+            errors: [ReportedError(type: name, value: "<redacted>")], frames: frames(from: exception.callStackSymbols)
         )
+    }
+
+    /// Foundation's and AppKit's exception names. Any other name is code outside Helm's control, so it is not sent.
+    enum ExceptionName: String {
+        case generic = "NSGenericException", range = "NSRangeException"
+        case invalidArgument = "NSInvalidArgumentException"
+        case internalInconsistency = "NSInternalInconsistencyException"
+        case malloc = "NSMallocException", objectInaccessible = "NSObjectInaccessibleException"
+        case objectNotAvailable = "NSObjectNotAvailableException", destinationInvalid = "NSDestinationInvalidException"
+        case portTimeout = "NSPortTimeoutException", portSend = "NSPortSendException"
+        case portReceive = "NSPortReceiveException", invalidSendPort = "NSInvalidSendPortException"
+        case invalidReceivePort = "NSInvalidReceivePortException", oldStyle = "NSOldStyleException"
+        case characterConversion = "NSCharacterConversionException"
+        case fileHandleOperation = "NSFileHandleOperationException"
+        case inconsistentArchive = "NSInconsistentArchiveException"
+        case invalidArchiveOperation = "NSInvalidArchiveOperationException"
+        case invalidUnarchiveOperation = "NSInvalidUnarchiveOperationException"
+        case undefinedKey = "NSUndefinedKeyException", parseError = "NSParseErrorException"
+        case accessibility = "NSAccessibilityException", imageCache = "NSImageCacheException"
+        case other = "OtherException"
     }
 
     /// Parses lines like `3   Helm   0x0000000102a3b4c8 $s4Helm3fooyyF + 40`.

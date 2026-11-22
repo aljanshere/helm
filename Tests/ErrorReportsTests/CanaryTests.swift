@@ -42,7 +42,21 @@ struct CanaryTests {
 
     private enum Described: Error, CustomStringConvertible {
         case failed
-        var description: String { CanaryTests.probes[1] }
+        var description: String { CanaryTests.canary }
+    }
+
+    /// A key built at run time, as a decoder of user-keyed JSON makes.
+    private struct RuntimeKey: CodingKey {
+        let stringValue: String
+        var intValue: Int? { nil }
+        init(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { nil }
+    }
+
+    private struct NeedsKey: Decodable {
+        init(from decoder: any Decoder) throws {
+            _ = try decoder.container(keyedBy: RuntimeKey.self).decode(Int.self, forKey: .init(stringValue: canary))
+        }
     }
 
     private let app = AppInfo(version: "0.1.0", build: "1", commit: "abc1234", osVersion: "26.1.0",
@@ -61,6 +75,9 @@ struct CanaryTests {
         let decoding = try #require(throws: DecodingError.self) {
             try JSONDecoder().decode([String: Int].self, from: Data(#"{"\#(Self.canary)": "x"}"#.utf8))
         }
+        let missingKey = try #require(throws: DecodingError.self) {
+            try JSONDecoder().decode(NeedsKey.self, from: Data("{}".utf8))
+        }
         return [
             DescribedStruct(description: probe),
             Localized(errorDescription: probe),
@@ -73,7 +90,8 @@ struct CanaryTests {
             ]),
             CocoaError(.fileReadNoSuchFile, userInfo: [NSFilePathErrorKey: "/tmp/\(probe)"]),
             URLError(.timedOut, userInfo: [NSURLErrorFailingURLStringErrorKey: "https://x.test/?q=\(probe)"]),
-            decoding
+            decoding,
+            missingKey
         ]
     }
 
@@ -93,14 +111,23 @@ struct CanaryTests {
         let exception = NSException(name: .invalidArgumentException, reason: "-[NSTextStorage replace]: \(probe)",
                                     userInfo: ["path": "/Users/aljan/\(probe)"])
         expectClean(event(CrashLog.report(exception: exception, fatal: false)), "exception", probe)
-        // A tag or a `reported` value keeps a code identifier, such as a screen or parser name, so only free text
-        // must go.
-        guard probe != Self.canary else { return }
-        expectClean(event("parser=\(probe, privacy: .reported)"), "reported", probe)
+        let named = NSException(name: NSExceptionName(probe), reason: nil)
+        expectClean(event(CrashLog.report(exception: named, fatal: false)), "exception name", probe)
         let crash = "release=helm@0.1.0+abc1234\nscreen=\(probe)\nsignal=11\n"
         expectClean(event(CrashLog.report(from: crash)), "crash file", probe)
-        let tagged = ErrorReport(kind: .hang, level: .error, message: "hang", frames: [], tags: ["screen": probe])
-        expectClean(event(tagged), "tag", probe)
+    }
+
+    /// The bare canary looks like a code name, which the old `privacy: .reported` and tag check let through. No path
+    /// may keep a runtime string because of its shape.
+    @Test func aRuntimeStringThatLooksLikeACodeNameIsNotSent() throws {
+        #expect(Self.probes.first == Self.canary)
+        let events = try errors(Self.canary).map { event("x.failed: \($0, privacy: .public)") } + [
+            event("parser=\(Self.canary, privacy: .public)"),
+            event(CrashLog.report(exception: NSException(name: NSExceptionName(Self.canary), reason: nil), fatal: true))
+        ]
+        for text in events {
+            #expect(!text.contains(Self.canary), "leaked: \(text)")
+        }
     }
 }
 

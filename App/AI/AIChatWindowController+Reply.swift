@@ -71,7 +71,7 @@ extension AIChatWindowController: NSTextViewDelegate {
         let invocation = provider.invocation(
             history: ChatMessage.turns(messages), sessionID: chat.sessionID, instructions: chat.instructions
         )
-        active = ActiveReply(chat: chatID, provider: provider.name, folder: chat.folder)
+        active = ActiveReply(chat: chatID, provider: provider.name, kind: config.kind, folder: chat.folder)
         if selected == chatID { transcript.showDraft("", thinking: ChatReply().shownThinking) }
         log.notice("ai.reply.started provider=\(provider.name, privacy: .public) resumes=\(chat.sessionID != nil)")
         let task = Task { [weak self] in
@@ -186,7 +186,8 @@ extension AIChatWindowController: NSTextViewDelegate {
                 ai.reply.failed provider=\(current.provider, privacy: .public) cause=\(code: failure.cause) \
                 number=\(failure.number ?? 0) code=\(failure.code ?? "", privacy: .public) \
                 \(failure.message, privacy: .public)
-                """, context: failure.code.map { ["failure_code": $0] } ?? [:])
+                """, tags: [ErrorReport.Tag("provider", current.kind)]
+                    + (failure.reportedCode.map { [ErrorReport.Tag("failure_code", $0)] } ?? []))
             showToast("\(current.provider): \(failure.message)", style: .failure)
         }
         return false

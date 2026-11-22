@@ -52,10 +52,14 @@ struct ReportMessageTests {
                                                  value: "notFound")])
     }
 
-    @Test func aReportedValueIsSentOnlyWhenItIsACodeIdentifier() {
-        let message: ReportMessage = "parser=\("claude-code", privacy: .reported) text=\("hi you", privacy: .reported)"
+    private enum Parser: String, CaseIterable {
+        case claudeCode = "claude-code"
+    }
+
+    @Test func aCodeIsSentAndAStringThatLooksLikeOneIsNot() {
+        let message: ReportMessage = "parser=\(code: Parser.claudeCode) text=\("claude-code", privacy: .public)"
         #expect(message.reported == "parser=claude-code text=<redacted>")
-        #expect(message.logged == "parser=claude-code text=hi you")
+        #expect(message.logged == "parser=claude-code text=claude-code")
     }
 
     @Test func loggedHidesPrivateValuesAndShownKeepsThem() {
@@ -96,14 +100,14 @@ struct EventBuilderTests {
         let report = ErrorReport(
             kind: .log, level: .error, message: message.reported, errors: message.errors,
             frames: [.init(fileID: "Helm/ClipboardCommands.swift", function: "change()", line: 95)],
-            tags: ["screen": "clipboard-history", "text": "free text here"]
+            tags: ["failure_code": "overloaded_error"]
         )
         let event = try json(report)
         #expect(event["release"] as? String == "helm@0.1.0+abc1234")
         #expect((event["sdk"] as? [String: Any])?["name"] as? String == "helm.error-reports")
         #expect(event["level"] as? String == "error")
         let tags = try #require(event["tags"] as? [String: String])
-        #expect(tags == ["screen": "clipboard-history", "text": "<redacted>", "kind": "log", "commit": "abc1234"])
+        #expect(tags == ["failure_code": "overloaded_error", "kind": "log", "commit": "abc1234"])
         #expect((event["contexts"] as? [String: [String: String]])?["os"]?["version"] == "26.1.0")
         let values = try #require((event["exception"] as? [String: Any])?["values"] as? [[String: Any]])
         let main = try #require(values.last)

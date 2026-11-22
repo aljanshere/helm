@@ -44,6 +44,26 @@ public struct ReplyFailure: Equatable, Sendable {
         let error = error as NSError
         self.init(cause, message, code: error.domain, number: error.code)
     }
+
+    /// The codes Helm knows, so a report never holds a string the provider or the CLI chose.
+    public enum Code: String, CaseIterable, Sendable {
+        case invalidRequest = "invalid_request_error", authentication = "authentication_error"
+        case permission = "permission_error", notFound = "not_found_error", requestTooLarge = "request_too_large"
+        case rateLimit = "rate_limit_error", api = "api_error", overloaded = "overloaded_error"
+        case billing = "billing_error", timeout = "timeout_error"
+        case invalidAPIKey = "invalid_api_key", modelNotFound = "model_not_found"
+        case insufficientQuota = "insufficient_quota", rateLimitExceeded = "rate_limit_exceeded"
+        case contextLengthExceeded = "context_length_exceeded", server = "server_error"
+        case success, errorMaxTurns = "error_max_turns", errorDuringExecution = "error_during_execution"
+        case errorMaxBudget = "error_max_budget_usd"
+        case anthropic, openAI = "openai", claudeCode = "claude-code"
+        case urlDomain = "NSURLErrorDomain", posixDomain = "NSPOSIXErrorDomain", cocoaDomain = "NSCocoaErrorDomain"
+        case other
+    }
+
+    public var reportedCode: Code? {
+        code.map { Code(rawValue: $0) ?? .other }
+    }
 }
 
 enum ParserName: String, CaseIterable {
@@ -101,21 +121,34 @@ private func decode<T: Decodable>(_ type: T.Type, _ payload: Data, parser: Parse
         return try JSONDecoder().decode(type, from: payload)
     } catch {
         log.reportError("ai.stream.malformed parser=\(code: parser) \(error, privacy: .public)",
-                        context: lineShape(payload))
+                        tags: lineShape(payload))
         return nil
     }
 }
 
-/// The line's `type`, `subtype`, and field names for an error report, never its values, which hold the chat.
-func lineShape(_ payload: Data) -> [String: String] {
+/// The stream line types and subtypes Helm knows, so a report never holds a string the provider chose.
+enum LineType: String, CaseIterable {
+    case system, assistant, user, result, streamEvent = "stream_event", rateLimitEvent = "rate_limit_event"
+    case messageStart = "message_start", messageDelta = "message_delta", messageStop = "message_stop"
+    case contentBlockStart = "content_block_start", contentBlockDelta = "content_block_delta"
+    case contentBlockStop = "content_block_stop", ping, error
+    case initialize = "init", status, success, compactBoundary = "compact_boundary"
+    case errorMaxTurns = "error_max_turns", errorDuringExecution = "error_during_execution"
+    case notAJSONObject = "not_a_json_object", other
+}
+
+/// The line's `type` and `subtype` for an error report, never its values, which hold the chat.
+func lineShape(_ payload: Data) -> [ErrorReport.Tag] {
     guard let object = (try? JSONSerialization.jsonObject(with: payload)) as? [String: Any] else {
-        return ["line_shape": "not_a_json_object"]
+        return [ErrorReport.Tag("line_type", LineType.notAJSONObject)]
     }
-    var shape = ["line_fields": object.keys.sorted().joined(separator: ",")]
-    shape["line_type"] = object["type"] as? String
-    shape["line_subtype"] = object["subtype"] as? String
-    shape["line_event_type"] = (object["event"] as? [String: Any])?["type"] as? String
-    return shape
+    let fields: [(StaticString, Any?)] = [
+        ("line_type", object["type"]), ("line_subtype", object["subtype"]),
+        ("line_event_type", (object["event"] as? [String: Any])?["type"])
+    ]
+    return fields.compactMap { name, value in
+        (value as? String).map { ErrorReport.Tag(name, LineType(rawValue: $0) ?? .other) }
+    }
 }
 
 private func malformed(_ parser: ParserName) -> ChatEvent {

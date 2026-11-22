@@ -34,8 +34,7 @@ enum HangWatchdog {
                 reported = true
                 let frames = MainThreadStack.capture(main).map(Symbols.frame)
                 ErrorReports.record(ErrorReport(
-                    kind: .hang, level: .error, message: "The main thread did not answer for 2 s",
-                    frames: frames, tags: ErrorReports.currentContext()
+                    kind: .hang, level: .error, message: "The main thread did not answer for 2 s", frames: frames
                 ))
             }
         }

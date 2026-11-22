@@ -1,7 +1,7 @@
 import Foundation
 
 /// One problem to report. Every text in it is already safe to send: `message` is a `ReportMessage.reported`
-/// rendering or a fixed string, `errors` are `ReportedError`s, and `tags` hold identifiers checked by `safeTag`.
+/// rendering or a fixed string, `errors` are `ReportedError`s, and `tags` come from `Tag`s.
 /// `EventBuilder` still scrubs the message and codes, as a second line.
 public struct ErrorReport: Sendable, Equatable {
     public enum Kind: String, Sendable {
@@ -56,13 +56,20 @@ public struct ErrorReport: Sendable, Equatable {
         self.message = message
         self.errors = errors
         self.frames = frames
-        self.tags = tags.mapValues(Self.safeTag)
+        self.tags = tags
         self.release = release
     }
 
-    /// A tag value is a code identifier or a comma list of them, such as a screen name or JSON field names, never
-    /// free text.
-    public static func safeTag(_ value: String) -> String {
-        value.wholeMatch(of: /[A-Za-z0-9_.:,\-]{1,200}/) == nil ? "<redacted>" : value
+    /// A tag whose name is written at the call site and whose value is a case of a fixed set, such as a failure
+    /// code, so no runtime string can become one.
+    public struct Tag: Sendable, Equatable {
+        let name: String
+        let value: String
+
+        public init<Code: RawRepresentable & CaseIterable>(_ name: StaticString, _ code: Code)
+            where Code.RawValue == String {
+            self.name = name.description
+            value = code.rawValue
+        }
     }
 }

@@ -82,6 +82,12 @@ struct StreamParserTests {
         #expect(openAI.parse(line) == [.failed(ReplyFailure(.malformedLine, message, code: "openai"))])
     }
 
+    @Test func aReportedCodeIsOneHelmKnowsOrOther() {
+        #expect(ReplyFailure(.providerError, "", code: "overloaded_error").reportedCode == .overloaded)
+        #expect(ReplyFailure(.providerError, "", code: "Canary7731").reportedCode == .other)
+        #expect(ReplyFailure(.endedEarly, "").reportedCode == nil)
+    }
+
     @Test func finishParsesALastLineWithNoNewlineOnce() {
         var parser = OpenAIStreamParser()
         #expect(parser.parse(Data("data: [DONE]".utf8)) == [])
