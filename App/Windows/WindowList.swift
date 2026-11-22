@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import HelmCore
 import os
 
@@ -101,7 +102,7 @@ enum WindowList {
         var value: CFTypeRef?
         let error = AXUIElementCopyAttributeValue(app(pid), kAXWindowsAttribute as CFString, &value)
         guard error == .success, let elements = value as? [AXUIElement] else {
-            if error == .cannotComplete { log.error("window.list app did not answer pid=\(pid)") }
+            if error == .cannotComplete { log.reportError("window.list app did not answer pid=\(pid)") }
             return []
         }
         let attributes = [kAXTitleAttribute, kAXMinimizedAttribute] as CFArray
@@ -166,7 +167,7 @@ enum WindowControl {
         var button: CFTypeRef?
         let error = AXUIElementCopyAttributeValue(window.element, kAXCloseButtonAttribute as CFString, &button)
         guard error == .success, let button, CFGetTypeID(button) == AXUIElementGetTypeID() else {
-            log.error("window.close no close button error=\(error.rawValue)")
+            log.reportError("window.close no close button error=\(error.rawValue)")
             return
         }
         let close = unsafeDowncast(button, to: AXUIElement.self)
@@ -180,7 +181,7 @@ enum WindowControl {
         for step in steps {
             let error = step()
             guard error != .success else { continue }
-            log.error("window.\(name, privacy: .public) failed error=\(error.rawValue) window=\(number)")
+            log.reportError("window.\(name, privacy: .public) failed error=\(error.rawValue) window=\(number)")
             if error == .cannotComplete { return }
             failed = true
         }

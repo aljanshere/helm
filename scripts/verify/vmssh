@@ -8,5 +8,6 @@ vm=${HELM_VM:-helm-vm}
 if [ "${1:-}" != "--" ]; then vm=$1; shift; fi
 [ "${1:-}" = "--" ] && shift
 source "$(dirname "$0")/vm-host.sh"
+[ -n "$desktop" ] && exec ssh -T -o BatchMode=yes -o ConnectTimeout=10 "$vm_host" "$@"
 tart_vm exec -i "$vm" ssh -i /Users/admin/.ssh/id_local -o IdentitiesOnly=yes -o StrictHostKeyChecking=no \
   -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=10 admin@localhost "$@"

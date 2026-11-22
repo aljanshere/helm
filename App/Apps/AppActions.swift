@@ -64,7 +64,7 @@ extension PanelController {
             do {
                 _ = try await NSWorkspace.shared.open([file], withApplicationAt: app.url, configuration: .init())
             } catch {
-                log.error("app.recent_file failed path=\(file.path, privacy: .public): \(error, privacy: .public)")
+                log.reportError("app.recent_file failed: \(error, privacy: .public)")
             }
         }
     }
@@ -88,7 +88,7 @@ extension PanelController {
                 target = target ?? entries.first { $0.record.shortcut?.combo == Self.newWindowKeys }
             }
             guard let target else {
-                log.error("app.new_window no menu item pid=\(pid)")
+                log.reportError("app.new_window no menu item pid=\(pid)")
                 if let screen { await MainActor.run { self.hud.show("No New Window Command", on: screen) } }
                 return
             }
@@ -106,7 +106,7 @@ extension PanelController {
         Task { [weak self, log] in
             while running.contains(where: { !$0.isTerminated }) {
                 guard ProcessInfo.processInfo.systemUptime < deadline else {
-                    log.error("app.restart did not quit path=\(app.url.path, privacy: .public)")
+                    log.reportError("app.restart did not quit count=\(running.count)")
                     return showHUD("Failed restarting \(app.displayName)")
                 }
                 try? await Task.sleep(for: .milliseconds(100))

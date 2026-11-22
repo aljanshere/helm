@@ -103,8 +103,8 @@ enum ItemAction: String {
             return [ActionSection(title: "Calculator", actions: [copyAnswer.action(), copyExpression.action()])]
         case .application(let app):
             return appSections(for: item, app: app, isRunning: isRunning, isFavorite: isFavorite)
-        case .command:
-            main = [open.action(title: "Open Command")]
+        case .command, .systemSetting:
+            main = [open.action(title: "Open \(item.kind.typeLabel)")]
         case .quicklink, .windowLayout:
             main = savedItemActions(for: item.kind)
         case .file(let file):

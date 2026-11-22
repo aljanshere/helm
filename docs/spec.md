@@ -42,7 +42,6 @@ Each row lists the plan PR that builds it.
 - Custom themes, Theme Studio, and Interface Size.
 - The "screen with active window" and "primary screen" presentation modes. Helm always opens on the screen under the mouse.
 - Search history on ↑ at the list edge, number hints beside the rows, and auto-switching the input source.
-- File results inside root search. Files live in the Search Files command.
 - Clipboard OCR, snippet and quicklink import, and a quicklink library.
 
 ## Core data shapes
@@ -288,7 +287,7 @@ All values are points at zoom 1.
 | Size | 750 by 475 |
 | Corner radius | 26, continuous curve |
 
-The app is `LSUIElement`, so it starts with the `.accessory` activation policy. Only the AI chat window takes a `.regular` policy token, so Helm shows a Dock icon and its menus while it is open. Closing it releases the token. Settings, onboarding, and Notes never switch the policy: switching back to `.accessory` makes macOS slide the whole menu bar up and back for about 0.13 s, which a recording measured at about 9 px on every Settings close. They open with no Dock icon, the menu bar keeps showing the app the user came from, and their keys (⌘W, ⌘Q, ⌘Z, ⌘X, ⌘C, ⌘V, ⌘A) still work through the main menu's key equivalents. Settings and onboarding activate Helm as they open. When a Helm window that had the keyboard closes, the keyboard goes to the front one of Settings, onboarding, AI chat, and the notes window still on screen, and Helm activates for it; with none left, it goes back to the app that was frontmost before the window opened, or, if that app quit meanwhile, to the app owning the frontmost window (Finder when there is none), so Helm never stays active with no window. Closing the AI chat window over Settings drops the policy to `.accessory`, which makes macOS deactivate Helm, so without this step the app behind would take the keyboard from Settings. While the launcher shows over a `.regular` Helm, Helm switches to `.accessory` for as long as the panel shows, so the panel never pulls the user to the AI chat window's Space.
+The app is `LSUIElement`, so it starts with the `.accessory` activation policy, and it never switches the policy. Switching from `.regular` back to `.accessory` makes macOS slide the whole menu bar up and back for about 0.13 s, which a recording measured at about 9 px on every Settings close and on about 1 in 10 AI chat closes. So Settings, onboarding, AI chat, and Notes open with no Dock icon and no ⌘Tab entry, the menu bar keeps showing the app the user came from, and their keys (⌘N, ⌘W, ⌘Q, ⌘Z, ⌘X, ⌘C, ⌘V, ⌘A) still work through the main menu's key equivalents. Settings, onboarding, and AI chat activate Helm as they open. An `.accessory` app stays active after its window closes, so when a Helm window that had the keyboard closes, the keyboard goes to the front one of Settings, onboarding, AI chat, and the notes window still on screen, and Helm activates for it; with none left, it goes back to the app that was frontmost before the window opened, or, if that app quit meanwhile, to the app owning the frontmost window (Finder when there is none), so Helm never stays active with no window.
 
 ### Material
 
@@ -521,6 +520,8 @@ Holding ⌘ alone for 0.25 s shows which number opens which result. Each of the 
 - **Applications.** The `AppIndex` actor scans `/Applications`, `/Applications/Utilities`, `/System/Applications`, `/System/Applications/Utilities`, `~/Applications`, and `/System/Library/CoreServices/Applications`. It reads the bundle identifier, `CFBundleName`, and the localized display name. Duplicates by bundle identifier keep the first path. On each panel show it compares the modification dates of those folders and rescans only the ones that changed.
 - **Commands.** Every enabled command in `CommandRegistry`.
 - **Quicklinks.** Every quicklink from the database.
+- **System Settings pages.** `SystemSettingsCatalog` reads the settings extensions of the running macOS in `/System/Library/ExtensionKit/Extensions` once at launch, off the main thread, so a new macOS brings its own pages. It keeps each extension of the `com.apple.Settings.extension.ui` point that opens by `x-apple.systempreferences:<bundle id>`, with its localized display name as the title and its `alt_name` as a keyword. An extension that names several sidebar pages, such as Battery and Energy, gives one row per name, and a scene, such as iCloud in Apple Account, gives a row with the id `<bundle id>:<scene>` that opens `<bundle id>?<anchor>`, such as `…AppleIDSettings?iCloud`; on a Mac with no Apple Account it shows the Apple Account sign-in page. Pages that only a hidden default shows, such as Game Controllers, and the setup reminders extension (`FollowUpSettings`) stay out. A row's subtitle is "System Settings", its accessory "System Setting", its icon the extension's own, and ↵ (**Open System Setting**) opens that page. Pages do not show in the empty-query lists. `scripts/verify/settings-pages.sh` opens every page in a VM and prints the window it reached. Pages for hardware or an account the Mac lacks, such as Trackpad on a Mac without one, open System Settings without moving to the page.
+- **Files.** Once typing pauses for 100 ms, a typed query of at least 3 characters starts the Search Files query on `kMDItemFSName` (same predicates and scope) off the main thread, because a query on every keystroke slowed the keystrokes. A new keystroke stops the running query, and only the newest query's results land. When they land, the selection moves to the top row unless the user moved it since the last keystroke; a row the user picked stays selected and keeps its place on screen. Until they land, the last results whose names still hold the query keep showing, so typing never empties or reorders the section. App bundles are left out, because they are already Results rows, and so is anything inside a `node_modules` folder or `~/Library`.
 
 ### Matching
 
@@ -548,14 +549,14 @@ Helm uses this model [V].
 5. Stored search term prefix match.
 6. Higher fuzzy score.
 7. Higher frecency score.
-8. Higher type priority (Application 5, Command 4, Quicklink 3).
+8. Higher type priority (Application 5, Command 4, Quicklink 3, System Setting 2).
 9. Title in localized, numeric collation order.
 
 ### Sections
 
 With an empty query, the sections are **Favorites** (by favorite order), **Suggestions** (at most 5 items with a score above 1 that are neither favorites nor bound to a hotkey, by frecency), **Commands** (A to Z), and **Applications** (A to Z). No item shows twice.
 
-With a typed query, the sections are the inline results (**Calculator**, then **Color** [U]; no query parses as both today), then **Results**, then `Use "<term>" with…`. The fallback section lists every enabled fallback command, by fallback order, that is not already in Results. The Calculator row is hidden when a Results title or alias starts with the query.
+With a typed query, the sections are the inline results (**Calculator**, then **Color** [U]; no query parses as both today), then **Results**, then **Files** (at most 8, a name equal to the query first, then the query plus an extension, shortest first, then by fuzzy score on the name, then by last use), then `Use "<term>" with…`. A file row shows the name, the parent folder with `~`, and the file's icon; ↵ opens it and ⌘K has the Search Files actions. The fallback section lists every enabled fallback command, by fallback order, that is not already in Results. The Calculator row is hidden when a Results title or alias starts with the query.
 
 ## Command configuration
 
@@ -867,7 +868,7 @@ Aljan chose a preview and a display per app. The preview is a map beside the edi
 ### File search
 
 - **Search Files** is its own command, not part of root search. It is also a fallback command.
-- Each keystroke stops the running query and starts `MDQueryCreate` with `kMDItemFSName == "*<query>*"cd`, `MDQuerySetMaxCount(200)`, scoped to the home folder and `/Applications`. The query runs off the main thread.
+- Each keystroke stops the running query and starts `MDQueryCreate` with `kMDItemFSName == "*<query>*"cd`, `MDQuerySetMaxCount(200)`, scoped to the home folder and `/Applications`. The query runs off the main thread. When it stops at the cap, which drops matches in no set order, two narrower queries run too, `kMDItemFSName == "<query>"cd || kMDItemFSName == "<query>.*"cd` and `kMDItemFSName == "<query>*"cd`, and their results come first, so the exact and prefix names always arrive.
 - Helm reranks the candidates with FuzzyMatch on the file name, then by `kMDItemLastUsedDate`.
 - With an empty query the list shows up to 50 files used in the last 7 days.
 - Row: file icon, name, the parent path with `~` for the home folder.

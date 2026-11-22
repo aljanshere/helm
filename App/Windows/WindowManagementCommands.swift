@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import HelmCore
 
 enum WindowManagementCommands {
@@ -159,7 +160,7 @@ extension PanelController {
             return logElapsed(since: start, command: name)
         }
         guard let pid, let window = AXWindow(focusedIn: pid), let current = window.frame else {
-            log.error("window.command no focused window pid=\(pid ?? 0)")
+            log.reportError("window.command no focused window pid=\(pid ?? 0)")
             if let screen { hud.show("No Focused Window", on: screen) }
             return
         }
@@ -179,7 +180,7 @@ extension PanelController {
             return
         }
         guard window.setFrame(frame) else {
-            log.error("window.command failed command=\(name, privacy: .public) pid=\(pid)")
+            log.reportError("window.command failed command=\(name, privacy: .public) pid=\(pid)")
             if let screen { hud.show("Could Not Move Window", on: screen) }
             return
         }
@@ -192,7 +193,7 @@ extension PanelController {
     private func toggle(_ command: WindowCommand, of window: AXWindow, pid: pid_t, since start: TimeInterval) {
         let name = String(describing: command)
         guard command == .minimize ? window.minimize() : window.toggleFullScreen() else {
-            log.error("window.command failed command=\(name, privacy: .public) pid=\(pid)")
+            log.reportError("window.command failed command=\(code: command) pid=\(pid)")
             if let screen = NSScreen.main?.frame, command == .toggleFullscreen {
                 hud.show("Could Not Change Fullscreen", on: screen)
             }

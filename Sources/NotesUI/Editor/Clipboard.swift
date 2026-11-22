@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import NotesCore
 import UniformTypeIdentifiers
 
@@ -68,7 +69,7 @@ enum Clipboard {
         context.store.currentNote.map { MarkdownParser.parse($0.text) }
     }
 
-    private static func write(_ text: String, _ context: KeymapContext, toast: String) {
+    private static func write(_ text: String, _ context: KeymapContext, toast: ReportMessage) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
         context.store.onToast(toast, nil, .success)
