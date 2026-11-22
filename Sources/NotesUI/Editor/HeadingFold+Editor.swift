@@ -103,9 +103,10 @@ extension NotesTextView: @preconcurrency NSTextContentStorageDelegate {
         Set([folds.hovered].compactMap { $0 } + folds.foldedStarts.filter { !folds.hidden.contains($0) })
     }
 
-    /// The heading whose chevron contains `point`.
+    /// The heading whose chevron contains `point`; a click there needs no hover first.
     func chevronHit(_ point: NSPoint) -> Int? {
-        chevronStarts.first { chevronRect(for: $0)?.contains(point) ?? false }
+        (chevronStarts.union([heading(atY: point)].compactMap { $0 }))
+            .first { chevronRect(for: $0)?.contains(point) ?? false }
     }
 
     func chevronRect(for start: Int) -> NSRect? {
@@ -115,9 +116,8 @@ extension NotesTextView: @preconcurrency NSTextContentStorageDelegate {
               let line = fragment.textLineFragments.first
         else { return nil }
         let frame = fragment.layoutFragmentFrame
-        let padding = textContainer?.lineFragmentPadding ?? 0
         return NSRect(
-            x: textContainerOrigin.x + frame.minX + padding - Self.chevronOffset,
+            x: textContainerOrigin.x + frame.minX - Self.chevronOffset,
             y: textContainerOrigin.y + frame.minY + line.typographicBounds.minY,
             width: Self.chevronWidth, height: line.typographicBounds.height
         )

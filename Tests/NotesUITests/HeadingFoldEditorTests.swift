@@ -39,6 +39,16 @@ struct HeadingFoldEditorTests {
         #expect(laidOutParagraphStarts(view) == [0, 2, 6, 8, 12])
     }
 
+    @Test func aClickOnTheChevronLeftOfAHeadingFoldsIt() throws {
+        let view = editor("# A\n\none\n\n# C\n\ntwo")
+        view.textLayoutManager!.ensureLayout(for: view.textLayoutManager!.textContentManager!.documentRange)
+        let rect = try #require(view.chevronRect(for: 0))
+        #expect(rect.minX == Theme.editorInset.width + 5 - 22)
+        #expect(view.heading(atY: NSPoint(x: 200, y: rect.midY)) == 0)
+        #expect(view.chevronHit(NSPoint(x: rect.midX, y: rect.midY)) == 0)
+        #expect(view.chevronHit(NSPoint(x: rect.maxX + 40, y: rect.midY)) == nil)
+    }
+
     @Test func aFoldFollowsItsHeadingThroughEdits() {
         let view = editor("# A\n\none\n\n# C\n\ntwo")
         view.toggleFold(at: 0)

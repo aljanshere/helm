@@ -7,7 +7,6 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
     // NSTextLayoutManager holds its content manager weakly.
     private let contentStorage: NSTextContentStorage
     var folds = EditorFolds()
-    /// Called with the folded headings' keys after the user folds or opens one.
     var onFoldChange: (Set<String>) -> Void = { _ in }
 
     init() {
@@ -55,6 +54,7 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         window?.makeFirstResponder(self)
+        window?.acceptsMouseMovedEvents = true
     }
 
     /// Markdown-while-typing: the space after a line-start prefix converts the paragraph (`applyInputRule`).
