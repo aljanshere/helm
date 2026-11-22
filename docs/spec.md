@@ -360,7 +360,7 @@ The footer is two floating glass pills, not a bar. The footer area is 44 high, a
 | Row height | 36, a 16-point symbol on the left (`ActionIcons`, by action id, in the title color or red for a destructive action), the title 24 points from the row's left edge, shortcut keycaps on the right; while any shown row has a symbol, every title keeps that column |
 | Section title | 24 high (6 above the 11-point title, 6 below), so the first row starts 32 points below the panel's top |
 | Rows | Rows span the panel less 8 points each side; the scroller is always the overlay kind, so it never takes a column from the rows |
-| Surface | The popover tint of `PanelSurface`, a lighter fill than the launcher's, with the 1-point edge |
+| Surface | The popover tint of `PanelSurface`, a lighter fill than the launcher's, with a lit 1-point edge: white at 16% along the top and bottom and 2.5% at the sides in dark mode (80% and 15% in light mode), blending over 18 points [V helm-vm2] |
 | Destructive actions | Red title, confirmation alert before running |
 | Filtering | Fuzzy; while filtering, sections flatten into one list without titles |
 | Pointer | Moving the pointer onto a row selects it, with the selection fill; there is no separate hover fill. Rows that scroll or open under a still pointer leave the selection alone. ↑ and ↓ go on from the selected row, and ↵ runs it |
