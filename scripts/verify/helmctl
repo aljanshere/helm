@@ -46,16 +46,17 @@
 #   capslock                         whether Caps Lock is on
 #   tap listen --key '<steps>' [--into <bundle id>]  post steps such as 'f18:down j f18:up' (:repeat posts an auto-repeat down) and print the keys apps receive, with their modifiers
 # Every command takes --bundle-id <id> (default com.aljan.helm.verify).
-# Every command but snap and teardown needs HELM_LANE=<lane> in the same shell command, and fails unless that lane holds lock.sh's lock.
+# Every command but snap and teardown needs HELM_LANE=<lane> (one plain folder name: letters, digits, '.', '_', '-') in the same shell command, and fails unless that lane holds lock.sh's lock.
 set -euo pipefail
 dir=$(cd "$(dirname "$0")" && pwd)
 lane=${HELM_LANE:-}
-if [ "${1:-}" = "teardown" ]; then
-  lane=${2:?usage: helmctl teardown <lane>}
-  trap '"$dir/lock.sh" release "$lane" || exit 1' EXIT
-  # The name becomes a path that teardown deletes in the guest, so it must stay one plain folder name.
+if [ "${1:-}" = "teardown" ]; then lane=${2:?usage: helmctl teardown <lane>}; fi
+# The name becomes a guest path that launch empties and teardown deletes, so it must stay one plain folder name.
+# Only snap, the read-only doctor check, runs without a lane.
+if [ -n "$lane" ] || [ "${1:-}" != snap ]; then
   [[ "$lane" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "helmctl: lane '$lane' is not a plain name" >&2; exit 1; }
 fi
+if [ "${1:-}" = "teardown" ]; then trap '"$dir/lock.sh" release "$lane" || exit 1' EXIT; fi
 # snap is the read-only doctor check other lanes run while they wait, so it must not keep the holder's lock alive.
 [ "${1:-}" = snap ] || "$dir/lock.sh" renew "$lane"
 source "$dir/guest-root.sh"
