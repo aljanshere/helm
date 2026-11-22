@@ -40,6 +40,11 @@ public enum ErrorReports {
     public static func record(_ report: ErrorReport) {
         reporter.withLock { $0 }?.record(report)
     }
+
+    /// Before `exit`: blocks up to `timeout` while the queued reports send. What is left sends on the next launch.
+    public static func waitUntilSent(timeout: TimeInterval) {
+        _ = reporter.withLock { $0 }?.waitUntilSent(timeout: timeout)
+    }
 }
 
 extension Logger {

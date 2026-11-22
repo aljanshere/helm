@@ -22,6 +22,7 @@ final class Reporter: @unchecked Sendable {
     private var sentPerSite: [String: Int] = [:]
     private var sending = false
     private var failures = 0
+    private var idleWaiters: [DispatchSemaphore] = []
 
     init(dsn: DSN, directory: URL, app: AppInfo, send: @escaping Send) {
         self.dsn = dsn
@@ -43,6 +44,17 @@ final class Reporter: @unchecked Sendable {
     /// Waits for the work queued so far, for tests.
     func drain() {
         queue.sync {}
+    }
+
+    /// Blocks up to `timeout` until every queued event is sent, so a report made right before `exit` arrives while
+    /// the failure lasts. Returns false when the time runs out. Never call it on `queue`.
+    func waitUntilSent(timeout: TimeInterval) -> Bool {
+        let sent = DispatchSemaphore(value: 0)
+        queue.async {
+            self.idleWaiters.append(sent)
+            self.flush()
+        }
+        return sent.wait(timeout: .now() + timeout) == .success
     }
 
     /// Turns the crash a signal handler left on disk into a report.
@@ -90,7 +102,12 @@ final class Reporter: @unchecked Sendable {
     }
 
     private func flush() {
-        guard !sending, let next = queued().first else { return }
+        guard !sending else { return }
+        guard let next = queued().first else {
+            idleWaiters.forEach { $0.signal() }
+            idleWaiters = []
+            return
+        }
         guard let event = try? Data(contentsOf: next), let id = UUID(uuidString: String(next.deletingPathExtension()
             .lastPathComponent.drop { $0 != "-" }.dropFirst())) else {
             try? FileManager.default.removeItem(at: next)
