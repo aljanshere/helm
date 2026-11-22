@@ -206,8 +206,8 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
 }
 
 extension ActionPanelViewController {
-    /// Builds the views that fit the panel now and the rest on the next turn of the run loop: building every row of
-    /// an app's 17 actions at once made each ⌘K open about 15 ms slower.
+    /// Builds the views that fit the panel now and the rest after the panel's first frame: building every row of an
+    /// app's 17 actions before it made each ⌘K open about 15 ms slower.
     private func render(_ visible: [ActionSection]) -> CGFloat {
         list.arrangedSubviews.forEach { $0.removeFromSuperview() }
         rows = []
@@ -224,14 +224,15 @@ extension ActionPanelViewController {
         }
         views.prefix(firstCount).forEach { add($0.make(), height: $0.height) }
         pendingViews = { [unowned self] in views.dropFirst(firstCount).forEach { add($0.make(), height: $0.height) } }
-        DispatchQueue.main.async { [weak self] in self?.addPendingViews() }
+        // A main-queue block runs before the run loop commits the frame; a timer fires only after it.
+        perform(#selector(addPendingViews), with: nil, afterDelay: 0, inModes: [.common])
         scroll.contentView.scroll(to: .zero)
         select(0)
         return min(height + 1 + Self.fieldHeight, ActionPanelWindow.maximumHeight)
     }
 
     /// A later render can run first and leave its own views pending; adding them early is harmless.
-    private func addPendingViews() {
+    @objc private func addPendingViews() {
         let pending = pendingViews
         pendingViews = nil
         pending?()
@@ -275,6 +276,7 @@ extension ActionPanelViewController {
     /// An arrow press while a scroll has moved the selection out of view starts from a visible row, as in the root
     /// list, instead of scrolling back to the selection first.
     private func moveSelection(by offset: Int) {
+        addPendingViews()
         guard rows.indices.contains(selection) else { return }
         let shown = scroll.documentVisibleRect
         let frame = { (row: Int) in self.rows[row].convert(self.rows[row].bounds, to: self.scroll.documentView) }
