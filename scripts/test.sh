@@ -2,5 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 scripts/fetch-grammars.sh
-swift test
+# The speed-budget tests run alone after the rest, because tests running beside them slowed every timed run.
+speed_tests='Milliseconds|UnderAMicrosecond'
+swift test --skip "$speed_tests"
+swift test --skip-build --no-parallel --filter "$speed_tests"
 swift test --package-path Packages/Grammars
