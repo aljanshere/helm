@@ -1,5 +1,4 @@
 import AppKit
-import ErrorReports
 import HelmCore
 import os
 
