@@ -87,7 +87,7 @@ final class ConfirmAlert: NSPanel {
         return PanelSurface(cornerRadius: 18, content: surface)
     }
 
-    /// Shows the alert over the center of `parent`; it takes key, so ↵ and Esc pressed 150 ms or more after it shows
+    /// Shows the alert over the center of `parent`; it takes key, so ↵ and Esc pressed 250 ms or more after it shows
     /// reach its buttons.
     func show(title: String, message: String, confirmTitle: String, over parent: NSWindow) {
         titleLabel.attributedStringValue = NSAttributedString(string: title, attributes: [

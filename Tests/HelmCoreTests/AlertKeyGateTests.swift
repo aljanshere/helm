@@ -18,10 +18,10 @@ struct AlertKeyGateTests {
 
     @Test func theSecondPressOfAQuickDoublePressNeverAnswersAConfirmAlert() {
         let confirm = AlertKeyGate.confirm(shownAt: 100)
-        for delay in [0, 0.03, 0.06, 0.149] {
+        for delay in [0, 0.03, 0.06, 0.15, 0.249] {
             #expect(!confirm.admits(pressedAt: 100 + delay, isRepeat: false))
         }
-        #expect(confirm.admits(pressedAt: 100.15, isRepeat: false))
+        #expect(confirm.admits(pressedAt: 100.25, isRepeat: false))
         #expect(confirm.admits(pressedAt: 100.4, isRepeat: false))
     }
 }
