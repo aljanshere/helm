@@ -35,6 +35,8 @@ struct ProcessListTests {
             record(7, "app412", cpu: 1), record(8, "unrelated", cpu: 99)
         ]
         #expect(pids(ProcessList.rows(records, query: "412", sort: .cpu)) == [412, 4123, 7])
+        #expect(pids(ProcessList.rows(records, query: "PID 412", sort: .cpu)) == [412, 4123, 7])
+        #expect(pids(ProcessList.rows(records, query: "pid412", sort: .cpu)) == [412, 4123, 7])
     }
 
     @Test func aNameQueryMatchesFuzzilyAndDropsTheRest() {

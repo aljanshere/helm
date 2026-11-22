@@ -52,6 +52,14 @@ struct KillRulesTests {
         #expect(!KillRules.isSystem(ProcessRecord(pid: 1, name: "x", path: nil, uid: ownUID), ownUID: ownUID))
     }
 
+    @Test func aBuiltInAppIsNotASystemProcess() {
+        let chess = record(203, "Chess", path: "/System/Applications/Chess.app/Contents/MacOS/Chess")
+        #expect(plan(.one(chess), .terminate) == .run)
+        let safari = "/System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app/Contents/MacOS/Safari"
+        #expect(!KillRules.isSystem(record(204, "Safari", path: safari), ownUID: ownUID))
+        #expect(KillRules.isSystem(record(205, "Chess", uid: 0, path: chess.path), ownUID: ownUID))
+    }
+
     @Test func killAllTakesMyProcessesOfThatNameWithoutHelm() {
         let records = [
             record(200, "Helper"), record(201, "Helper"), record(202, "Helper", uid: 0), record(ownPID, "Helper"),
