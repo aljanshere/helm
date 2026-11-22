@@ -24,9 +24,8 @@ extension PanelController {
         case .command(let command):
             if openCommand(command, byHotkey: true) { open() }
         case .quicklink(let quicklink):
-            guard let quicklink = quicklinks[quicklink] else { return }
             // shortcut: a hotkey opens a quicklink with its argument defaults; prompting for them waits for a request.
-            openQuicklink(quicklink, arguments: [], recordsVisit: false)
+            quicklinks[quicklink].map { openQuicklink($0, arguments: [], recordsVisit: false) }
         case .systemSetting(let pane):
             openSystemSetting(item, pane, recordsVisit: false)
         case .windowLayout(let id):
@@ -51,7 +50,7 @@ extension PanelController {
             change(keeping: item.id) { _ = try preferences.moveFavorite(item.id, by: offset, among: visible) }
         case .disable:
             closeActionPanel()
-            if setEnabled(false, for: item.id) { toast.show("Command Disabled", style: .success) }
+            if setEnabled(false, for: item.id) { toast.show("\(item.kind.typeLabel) Disabled", style: .success) }
         case .setAlias:
             showAliasEditor(for: item)
         case .setHotkey:
