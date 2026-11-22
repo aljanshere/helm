@@ -1,3 +1,4 @@
+import ErrorReports
 import NotesCore
 import SwiftUI
 
@@ -16,7 +17,13 @@ public final class ToastCenter {
     private(set) var current: Toast?
     @ObservationIgnored private var nextID = 0
 
-    public func show(title: String, message: String? = nil, variant: ToastVariant) {
+    /// A failure is also reported with its title, which is always Helm's own text; the message may hold a file name.
+    public func show(title: String, message: String? = nil, variant: ToastVariant, fileID: String = #fileID,
+                     function: String = #function, line: Int = #line) {
+        if variant == .failure {
+            let site = ErrorReport.Frame(fileID: fileID, function: function, line: line)
+            ErrorReports.record(.toast, .warning, ReportMessage(stringLiteral: Scrubber.scrub(title)), site: site)
+        }
         nextID += 1
         let id = nextID
         current = Toast(id: id, title: title, message: message, variant: variant)

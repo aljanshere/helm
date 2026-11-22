@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import HelmCore
 import os
 
@@ -188,7 +189,7 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
             select(try repository.createChat(folder: "~").id)
             chatPane.setInput("")
         } catch {
-            log.error("ai.chat.create failed: \(error, privacy: .public)")
+            log.reportError("ai.chat.create failed: \(error, privacy: .public)")
             showToast("Failed to Create Chat", style: .failure)
         }
     }
@@ -213,7 +214,7 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
         do {
             messages = try repository.messages(in: selected)
         } catch {
-            log.error("ai.messages.read failed: \(error, privacy: .public)")
+            log.reportError("ai.messages.read failed: \(error, privacy: .public)")
             messages = []
         }
         let reply = active?.chat == selected ? active?.reply : nil
@@ -247,16 +248,17 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
         do {
             try settings.set(choice, for: .aiDefaultModel)
         } catch {
-            log.error("ai.model.save failed: \(error, privacy: .public)")
+            log.reportError("ai.model.save failed: \(error, privacy: .public)")
             showToast("Failed to Save Model", style: .failure)
         }
         log.notice("ai.model.picked provider=\(choice.providerID, privacy: .public)")
         reloadModels()
     }
 
-    func showToast(_ text: String, style: ToastPill.Style) {
-        chatPane.toast.show(text, style: style)
-        log.notice("ai.toast style=\(String(describing: style), privacy: .public) text=\(text, privacy: .public)")
+    func showToast(_ text: ReportMessage, style: ToastPill.Style, fileID: String = #fileID,
+                   function: String = #function, line: Int = #line) {
+        chatPane.toast.show(text, style: style, fileID: fileID, function: function, line: line)
+        log.notice("ai.toast style=\(String(describing: style), privacy: .public) text=\(text.shown, privacy: .public)")
     }
 
     /// Another app or Helm window took the keyboard: the actions list closes, or it would float over that app.

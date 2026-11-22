@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import HelmCore
 
 enum WindowManagementCommands {
@@ -124,13 +125,13 @@ extension PanelController {
         let name = String(describing: command)
         send(.commandRan(closesWindow: true, at: Date()))
         guard let pid, let window = AXWindow(focusedIn: pid), let current = window.frame else {
-            log.error("window.command no focused window pid=\(pid ?? 0)")
+            log.reportError("window.command no focused window pid=\(pid ?? 0)")
             if let screen { hud.show("No Focused Window", on: screen) }
             return
         }
         if command == .toggleFullscreen {
             guard window.toggleFullScreen() else {
-                log.error("window.command failed command=\(name, privacy: .public) pid=\(pid)")
+                log.reportError("window.command failed command=\(name, privacy: .public) pid=\(pid)")
                 if let screen { hud.show("Could Not Change Fullscreen", on: screen) }
                 return
             }
@@ -150,7 +151,7 @@ extension PanelController {
             return
         }
         guard window.setFrame(frame) else {
-            log.error("window.command failed command=\(name, privacy: .public) pid=\(pid)")
+            log.reportError("window.command failed command=\(name, privacy: .public) pid=\(pid)")
             if let screen { hud.show("Could Not Move Window", on: screen) }
             return
         }

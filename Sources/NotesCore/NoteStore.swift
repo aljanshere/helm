@@ -1,3 +1,4 @@
+import ErrorReports
 import Foundation
 import Observation
 import os
@@ -112,7 +113,7 @@ public final class NoteStore {
             try caret.get()
             return true
         } catch {
-            log.error("Failed to flush note changes before transition: \(String(describing: error))")
+            log.reportError("Failed to flush note changes before transition: \(error)")
             onToast(
                 "Could not save note",
                 "Your latest changes were not saved. Try again before closing or switching notes.",
@@ -124,7 +125,7 @@ public final class NoteStore {
 
     /// Debounced commits have no caller to report to (notes.ts leaves the rejection unhandled).
     private func logFailure(_ commit: () throws -> Void) {
-        do { try commit() } catch { log.error("Failed to save note: \(String(describing: error))") }
+        do { try commit() } catch { log.reportError("Failed to save note: \(error)") }
     }
 
     private func commitEdit() throws {
@@ -325,7 +326,7 @@ public final class NoteStore {
         do {
             try loadWindowData(noteId: currentNoteId)
         } catch {
-            log.error("Failed to reload window data: \(String(describing: error))")
+            log.reportError("Failed to reload window data: \(error)")
         }
     }
 }

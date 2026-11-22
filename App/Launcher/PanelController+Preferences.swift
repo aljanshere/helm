@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import HelmCore
 
 extension PanelController {
@@ -14,7 +15,7 @@ extension PanelController {
 
     func launch(_ id: ItemID) {
         guard let item = items.first(where: { $0.id == id }) else {
-            log.error("hotkey.launch unknown item=\(id.raw, privacy: .public)")
+            log.reportError("hotkey.launch unknown item=\(id.raw, privacy: .public)")
             return
         }
         log.notice("hotkey.launch item=\(id.raw, privacy: .public)")
@@ -123,7 +124,7 @@ extension PanelController {
         do {
             try body()
         } catch {
-            log.error("preferences.save failed: \(error, privacy: .public)")
+            log.reportError("preferences.save failed: \(error, privacy: .public)")
             toast.show("Failed to Save", style: .failure)
             return false
         }

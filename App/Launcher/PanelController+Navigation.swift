@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import HelmCore
 
 extension PanelController {
@@ -39,6 +40,7 @@ extension PanelController {
     func openCommand(
         _ command: CommandID, byHotkey: Bool, query: String? = nil, didRun: @escaping () -> Void = {}
     ) -> Bool {
+        ErrorReports.setContext("command", command.raw)
         if let system = SystemCommand(command) {
             runSystemCommand(system, didRun: didRun)
             return false
@@ -71,7 +73,7 @@ extension PanelController {
         guard let screen = quicklinkScreen(for: command) ?? fileScreen(for: command) ?? snippetScreen(for: command)
             ?? menuItemsScreen(for: command) ?? clipboardScreen(for: command)
         else {
-            log.error("command.open unknown command=\(command.raw, privacy: .public)")
+            log.reportError("command.open unknown command=\(command.raw, privacy: .public)")
             return false
         }
         log.notice("command.open command=\(command.raw, privacy: .public) hotkey=\(byHotkey)")
@@ -164,6 +166,7 @@ extension PanelController {
 
     func showTop() {
         let top = navigation.top?.content
+        ErrorReports.setContext("screen", top.map { String(describing: type(of: $0)) } ?? "root")
         for screen in navigation.screens { screen.content.view.isHidden = screen.content !== top }
         if top == nil {
             showResults()

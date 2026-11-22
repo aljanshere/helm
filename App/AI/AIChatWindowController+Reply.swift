@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import HelmCore
 
 extension AIChatWindowController: NSTextViewDelegate {
@@ -31,7 +32,7 @@ extension AIChatWindowController: NSTextViewDelegate {
             chat = try selected ?? repository.createChat(folder: "~").id
             try repository.append(.user, text, to: chat)
         } catch {
-            log.error("ai.message.save failed: \(error, privacy: .public)")
+            log.reportError("ai.message.save failed: \(error, privacy: .public)")
             showToast("Failed to Save Message", style: .failure)
             return
         }
@@ -60,10 +61,10 @@ extension AIChatWindowController: NSTextViewDelegate {
                 folder: URL(fileURLWithPath: (chat.folder as NSString).expandingTildeInPath)
             )
         } catch let error as AIProviderConfig.SetupError {
-            showToast(error.message, style: .failure)
+            showToast("\(error.message)", style: .failure)
             return
         } catch {
-            log.error("ai.key.read failed: \(error, privacy: .public)")
+            log.reportError("ai.key.read failed: \(error, privacy: .public)")
             showToast("Failed to Read the API Key", style: .failure)
             return
         }
@@ -94,9 +95,10 @@ extension AIChatWindowController: NSTextViewDelegate {
             } catch let failure as ProviderClient.RequestFailure {
                 guard active != nil else { return }
                 let what = failure.status.map { "Error \($0)" } ?? "Is Not Reachable"
-                log.error("""
+                log.reportError("""
                     ai.request.failed provider=\(provider.name, privacy: .public) \
-                    status=\(failure.status ?? 0) attempt=\(attempt) reason=\(failure.reason, privacy: .public)
+                    status=\(failure.status ?? 0) attempt=\(attempt) reason=\(failure.reason, privacy: .public) \
+                    cause=\(failure.cause ?? failure, privacy: .public)
                     """)
                 if attempt == 1, failure.status != 401, active?.reply.hasStarted == false {
                     showToast("\(provider.name) \(what), Retrying", style: .warning)
@@ -165,20 +167,22 @@ extension AIChatWindowController: NSTextViewDelegate {
             do {
                 try repository.setSession(id, for: current.chat, startedIn: current.folder)
             } catch {
-                log.error("ai.session.save failed: \(error, privacy: .public)")
+                log.reportError("ai.session.save failed: \(error, privacy: .public)")
             }
         case .save(let role, let text):
             do {
                 try repository.append(role, text, to: current.chat)
                 return true
             } catch {
-                log.error("ai.message.save failed: \(error, privacy: .public)")
+                log.reportError("ai.message.save failed: \(error, privacy: .public)")
                 showToast("Failed to Save Reply", style: .failure)
             }
         case .finished:
             log.notice("ai.reply.finished chat=\(current.chat.raw, privacy: .public)")
         case .failed(let message):
-            log.error("ai.reply.failed provider=\(current.provider, privacy: .public) \(message, privacy: .public)")
+            log.reportError("""
+                ai.reply.failed provider=\(current.provider, privacy: .public) \(message, privacy: .public)
+                """)
             showToast("\(current.provider): \(message)", style: .failure)
         }
         return false
@@ -194,7 +198,7 @@ extension AIChatWindowController: NSTextViewDelegate {
             do {
                 try repository.append(role, text, to: current.chat)
             } catch {
-                log.error("ai.message.save failed: \(error, privacy: .public)")
+                log.reportError("ai.message.save failed: \(error, privacy: .public)")
             }
         }
         if selected == current.chat { reloadMessages() }

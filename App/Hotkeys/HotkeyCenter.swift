@@ -1,4 +1,5 @@
 import Carbon.HIToolbox
+import ErrorReports
 import HelmCore
 import os
 
@@ -79,7 +80,7 @@ final class HotkeyCenter {
         do {
             popToRootRef = try Self.register(ShortcutTable.keys(for: .popToRoot), id: Self.popToRootID)
         } catch {
-            log.error("⌘Esc failed to register: \(error)")
+            log.reportError("⌘Esc failed to register: \(error)")
         }
     }
 
@@ -122,7 +123,9 @@ final class HotkeyCenter {
         do {
             launcherRef = try current.map { try Self.register($0, id: Self.launcherID) }
         } catch {
-            log.error("hotkey \(self.current?.description ?? "none", privacy: .public) failed to register: \(error)")
+            log.reportError("""
+                hotkey \(self.current?.description ?? "none", privacy: .public) failed to register: \(error)
+                """)
         }
         registerItemRefs()
     }
@@ -134,7 +137,7 @@ final class HotkeyCenter {
                 itemRefs.append(try Self.register(combo, id: id))
                 itemTargets[id] = item
             } catch {
-                log.error("""
+                log.reportError("""
                     item hotkey \(combo.description, privacy: .public) for \(item.raw, privacy: .public) \
                     failed to register: \(error)
                     """)

@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import os
 import NotesCore
 import NotesUI
@@ -53,7 +54,7 @@ final class NotesController {
             do {
                 try await store.setCurrentNote(noteId)
             } catch {
-                log.error("notes.open_link failed: \(String(describing: error), privacy: .public)")
+                log.reportError("notes.open_link failed: \(error, privacy: .public)")
                 store.onToast("Note not found", nil, .failure)
             }
         }
@@ -73,7 +74,7 @@ final class NotesController {
         do {
             _ = try repository.purgeOldDeleted(cutoff: cutoff)
         } catch {
-            log.error("purge of old deleted notes failed: \(String(describing: error), privacy: .public)")
+            log.reportError("purge of old deleted notes failed: \(error, privacy: .public)")
         }
     }
 }

@@ -1,4 +1,5 @@
 import CoreServices
+import ErrorReports
 import Foundation
 import HelmCore
 import os
@@ -35,7 +36,7 @@ final class SpotlightQuery: @unchecked Sendable {
         queue.async { [self] in
             stopRunning()
             guard let query = MDQueryCreate(kCFAllocatorDefault, predicate as CFString, nil, nil) else {
-                log.error("mdquery.create failed predicate=\(predicate, privacy: .public)")
+                log.reportError("mdquery.create failed predicate=\(predicate, privacy: .public)")
                 onFinish([])
                 return
             }
@@ -46,7 +47,7 @@ final class SpotlightQuery: @unchecked Sendable {
             runningPredicate = predicate
             log.notice("mdquery.start predicate=\(predicate, privacy: .public)")
             guard MDQueryExecute(query, 0) else {
-                log.error("mdquery.execute failed predicate=\(predicate, privacy: .public)")
+                log.reportError("mdquery.execute failed predicate=\(predicate, privacy: .public)")
                 stopRunning()
                 onFinish([])
                 return

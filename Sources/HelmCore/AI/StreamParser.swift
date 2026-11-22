@@ -1,4 +1,6 @@
+import ErrorReports
 import Foundation
+import os
 
 public enum ChatEvent: Equatable, Sendable {
     case session(id: String)
@@ -54,8 +56,28 @@ private func ssePayloads(_ lines: [Data]) -> [Data] {
     }
 }
 
-private func decode<T: Decodable>(_ type: T.Type, _ payload: Data) -> T? {
-    try? JSONDecoder().decode(type, from: payload)
+private let log = Logger(subsystem: "com.aljan.helm", category: "ai")
+
+private func decode<T: Decodable>(_ type: T.Type, _ payload: Data, parser: String) -> T? {
+    do {
+        return try JSONDecoder().decode(type, from: payload)
+    } catch {
+        log.reportError("ai.stream.malformed parser=\(parser, privacy: .reported) \(error, privacy: .public)",
+                        context: lineShape(payload))
+        return nil
+    }
+}
+
+/// The line's `type`, `subtype`, and field names for an error report, never its values, which hold the chat.
+func lineShape(_ payload: Data) -> [String: String] {
+    guard let object = (try? JSONSerialization.jsonObject(with: payload)) as? [String: Any] else {
+        return ["line_shape": "not_a_json_object"]
+    }
+    var shape = ["line_fields": object.keys.sorted().joined(separator: ",")]
+    shape["line_type"] = object["type"] as? String
+    shape["line_subtype"] = object["subtype"] as? String
+    shape["line_event_type"] = (object["event"] as? [String: Any])?["type"] as? String
+    return shape
 }
 
 private let malformed = ChatEvent.failed("The provider sent a malformed stream line.")
@@ -119,7 +141,7 @@ public struct AnthropicStreamParser: StreamParser {
 
     private static func events(_ lines: [Data]) -> [ChatEvent] {
         ssePayloads(lines).flatMap { payload -> [ChatEvent] in
-            guard let event = decode(AnthropicEvent.self, payload) else { return [malformed] }
+            guard let event = decode(AnthropicEvent.self, payload, parser: "anthropic") else { return [malformed] }
             return event.events(includeStop: true)
         }
     }
@@ -154,7 +176,7 @@ public struct OpenAIStreamParser: StreamParser {
     private static func events(_ lines: [Data]) -> [ChatEvent] {
         ssePayloads(lines).compactMap { payload -> ChatEvent? in
             if payload == doneMarker { return .finished }
-            guard let chunk = decode(OpenAIChunk.self, payload) else { return malformed }
+            guard let chunk = decode(OpenAIChunk.self, payload, parser: "openai") else { return malformed }
             if let error = chunk.error { return .failed(error.message) }
             guard let text = chunk.choices?.first?.delta?.content, !text.isEmpty else { return nil }
             return .textDelta(text)
@@ -202,7 +224,7 @@ public struct ClaudeCodeStreamParser: StreamParser {
 
     private static func events(_ lines: [Data]) -> [ChatEvent] {
         lines.filter { !$0.isEmpty }.flatMap { raw -> [ChatEvent] in
-            guard let line = decode(ClaudeCodeLine.self, raw) else { return [malformed] }
+            guard let line = decode(ClaudeCodeLine.self, raw, parser: "claude-code") else { return [malformed] }
             return events(line, raw: raw)
         }
     }

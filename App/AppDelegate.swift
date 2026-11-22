@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import HelmCore
 import os
 import SwiftUI
@@ -30,7 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var clipboardHistory: ClipboardHistory?
 
     static func main() {
-        let app = NSApplication.shared
+        let app = HelmApplication.shared
         let delegate = AppDelegate()
         app.delegate = delegate
         app.run()
@@ -48,7 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let quicklinks: QuicklinksRepository
         let snippets: SnippetsRepository
         do {
-            let dataDirectory = try DataDirectory.resolve(environment: environment, bundleIdentifier: bundleIdentifier)
+            let dataDirectory = try resolveDataDirectory(environment: environment, bundleIdentifier: bundleIdentifier)
             let database = try HelmDatabase.open(in: dataDirectory)
             frecencyStore = FrecencyRepository(database)
             frecency = try frecencyStore.all()
@@ -61,7 +62,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             chats = try ChatRepository(database)
             clipboardHistory = ClipboardHistory(database: database, dataDirectory: dataDirectory, settings: settings)
         } catch {
-            exitWithFault("data directory failed: \(error.localizedDescription)")
+            exitWithFault("data directory failed: \(error, privacy: .public)")
         }
         NSApp.mainMenu = MainMenu.make()
         logPermissions()
@@ -127,12 +128,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         do {
             hotkey = try settings.launcherHotkey(environment: environment)
         } catch {
-            exitWithFault("HELM_LAUNCHER_HOTKEY \(error.text) is not a key combination like ctrl+opt+cmd+f19")
+            exitWithFault("""
+                HELM_LAUNCHER_HOTKEY \(error.text, privacy: .public) is not a key combination like ctrl+opt+cmd+f19
+                """)
         }
         do {
             try center.register(hotkey)
         } catch {
-            appLog.error("hotkey \(hotkey?.description ?? "none", privacy: .public) failed to register: \(error)")
+            appLog.reportError("hotkey \(hotkey?.description ?? "none", privacy: .public) failed to register: \(error)")
             return false
         }
         return true
@@ -153,7 +156,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 try await currency.refreshIfDue(with: CurrencyRatesFetcher())
                 panelController?.search.rates = currency.rates
             } catch {
-                appLog.error("\(String(describing: error), privacy: .public)")
+                appLog.reportError("\(error, privacy: .public)")
             }
             currencyRefresh = nil
             scheduleCurrencyRefresh()
@@ -237,7 +240,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         do {
             try hotkeyCenter?.register(combo)
         } catch {
-            appLog.error("hotkey \(combo?.description ?? "none", privacy: .public) failed to register: \(error)")
+            appLog.reportError("hotkey \(combo?.description ?? "none", privacy: .public) failed to register: \(error)")
             return combo.map { HotkeyRefusal.notAllowed($0).message }
         }
         save(combo, for: .launcherHotkey)
@@ -249,12 +252,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         do {
             try settings?.set(value, for: key)
         } catch {
-            appLog.error("setting \(key.name, privacy: .public) failed to save: \(error)")
+            appLog.reportError("setting \(key.name, privacy: .public) failed to save: \(error)")
         }
     }
 
-    private func exitWithFault(_ message: String) -> Never {
-        appLog.fault("\(message, privacy: .public)")
+    private func exitWithFault(_ message: ReportMessage, fileID: String = #fileID, line: Int = #line) -> Never {
+        appLog.reportFault(message, fileID: fileID, line: line)
         exit(1)
     }
 }
@@ -308,7 +311,7 @@ extension AppDelegate {
         do {
             try Tokens.registerFonts()
         } catch {
-            exitWithFault("font registration failed: \(error.localizedDescription)")
+            exitWithFault("font registration failed: \(error, privacy: .public)")
         }
     }
 
@@ -376,7 +379,9 @@ extension AppDelegate {
                 do {
                     try keychain.setKey(key, for: provider)
                 } catch {
-                    appLog.error("ai.key.save failed provider=\(provider, privacy: .public) \(error, privacy: .public)")
+                    appLog.reportError("""
+                        ai.key.save failed provider=\(provider, privacy: .public) \(error, privacy: .public)
+                        """)
                     return "Failed to Save Key"
                 }
                 appLog.notice("ai.key.saved provider=\(provider, privacy: .public) removed=\(key.isEmpty)")
