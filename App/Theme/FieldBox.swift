@@ -28,6 +28,10 @@ final class FieldBox: NSView {
     private var isFocused = false {
         didSet { if isFocused != oldValue { needsDisplay = true } }
     }
+    /// A form field's edge and ring turn red while its value has an error.
+    var showsError = false {
+        didSet { if showsError != oldValue { needsDisplay = true } }
+    }
 
     /// With a height, `content` is one line centered in the box; without one, it fills the box, as a text area does.
     /// Search fields and the AI Chat input bar pass a radius of half their height, so they draw as pills.
@@ -76,7 +80,12 @@ final class FieldBox: NSView {
 
     override func updateLayer() {
         layer?.backgroundColor = style.fill.cgColor
-        layer?.borderColor = (isFocused ? style.focusRing : style.border).cgColor
+        layer?.borderColor = switch (isFocused, showsError) {
+        case (true, true): Tokens.formErrorRing.cgColor
+        case (false, true): Tokens.formErrorEdge.cgColor
+        case (true, false): style.focusRing.cgColor
+        case (false, false): style.border.cgColor
+        }
         guard let outerRing = style.outerRing else {
             layer?.borderWidth = isFocused ? Tokens.focusRingWidth : 1
             return
@@ -86,7 +95,7 @@ final class FieldBox: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         outerRingLayer.isHidden = !isFocused
-        outerRingLayer.borderColor = outerRing.cgColor
+        outerRingLayer.borderColor = (showsError ? Tokens.formErrorRing : outerRing).cgColor
         CATransaction.commit()
     }
 

@@ -76,19 +76,23 @@ extension PanelController {
         return list
     }
 
+    private static let snippetHint =
+        "Include {Dynamic Placeholders} for context like the copied text or the current date"
+
     private func makeSnippetForm(editing snippet: Snippet?) -> FormScreenController {
         let languages = SnippetCommands.languageTitles.map { FormModel.Option(title: $1, value: $0.rawValue) }
         let model = FormModel(fields: [
+            .init(id: "text", title: "Snippet", kind: .textArea, isRequired: true, hint: Self.snippetHint,
+                  value: snippet?.text ?? ""),
             .init(id: "name", title: "Name", kind: .text(placeholder: "Snippet name"), isRequired: true,
                   value: snippet?.name ?? ""),
-            .init(id: "text", title: "Snippet", kind: .textArea, isRequired: true, value: snippet?.text ?? ""),
-            .init(id: "keyword", title: "Keyword", kind: .text(placeholder: ";sig"), value: snippet?.keyword ?? ""),
+            .init(id: "keyword", title: "Keyword", kind: .text(placeholder: "Keyword"), value: snippet?.keyword ?? ""),
             .init(id: "language", title: "Language", kind: .dropdown(languages),
                   value: (snippet?.language ?? .plain).rawValue)
         ])
         let form = FormScreenController(
             title: snippet == nil ? "Create Snippet" : "Edit Snippet", icon: SnippetCommands.icon,
-            submitTitle: snippet == nil ? "Create Snippet" : "Save Snippet", model: model
+            submitTitle: "Save Snippet", model: model, layout: .columns
         )
         form.styleTextArea = { storage, model in
             SnippetHighlighter.highlight(storage, language: SnippetLanguage(rawValue: model["language"]) ?? .plain)
