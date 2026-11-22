@@ -46,14 +46,17 @@ extension PanelController {
         return screen
     }
 
-    /// A held key never kills twice: a key that began before the panel showed, or a repeat, runs nothing.
+    /// A held key never kills twice: a key that began before the panel showed or before the list refreshed after a
+    /// kill, or a repeat, runs nothing.
     func runProcessAction(_ action: Action, on record: ProcessRecord) {
         closeActionPanel()
+        guard let screen = navigation.top?.content as? KillProcessScreen else { return }
         if let event = NSApp.currentEvent, event.type == .keyDown,
-           !AlertKeyGate(shownAt: panel.shownAt).admits(pressedAt: event.timestamp, isRepeat: event.isARepeat) {
+           ![AlertKeyGate(shownAt: panel.shownAt), screen.killGate].allSatisfy({ gate in
+               gate.admits(pressedAt: event.timestamp, isRepeat: event.isARepeat)
+           }) {
             return
         }
-        guard let screen = navigation.top?.content as? KillProcessScreen else { return }
         switch ProcessAction(rawValue: action.id) {
         case .kill: plan(.one(record), signal: .terminate, on: screen)
         case .forceKill: plan(.one(record), signal: .kill, on: screen)
@@ -99,6 +102,7 @@ extension PanelController {
         case .allNamed(let name, let records): (name, records)
         }
         let signalName = signal == .terminate ? "term" : "kill"
+        screen.killSent()
         let failures = records.compactMap { record -> KillFailure? in
             guard case .failure(let failure) = ProcessKiller.send(signal, to: record.pid) else { return nil }
             return failure

@@ -115,6 +115,11 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         if selectedItem?.id != before { onSelectionChange() }
     }
 
+    /// Leaves the rows where they are after `show`, instead of scrolling the selected row into view.
+    func keepScrollPosition() {
+        rowToReveal = nil
+    }
+
     func updateRunning(_ bundleIDs: Set<String>) {
         runningBundleIDs = bundleIDs
         table.enumerateAvailableRowViews { view, row in

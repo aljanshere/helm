@@ -20,6 +20,10 @@ final class KillProcessScreen: ListScreenController, HeaderCustomizing, PanelSho
     private var hasLoaded = false
     private var isSampling = false
     private var timer: Timer?
+    private var kills = 0
+    /// After a kill, a key pressed before a sample taken after it shows kills nothing, so a quick second ↵ never
+    /// kills the row that took the ended process's place.
+    private(set) var killGate = AlertKeyGate(shownAt: 0)
 
     var headerAccessory: NSView { sortButton }
 
@@ -29,8 +33,13 @@ final class KillProcessScreen: ListScreenController, HeaderCustomizing, PanelSho
         sortButton.selected = Self.sort.rawValue
         sortButton.onPick = { [unowned self] value in
             Self.sort = ProcessSort(rawValue: value) ?? .cpu
-            filter(searchText, keeping: results.selectedItem?.id)
+            filter(searchText)
         }
+    }
+
+    func killSent() {
+        kills += 1
+        killGate = AlertKeyGate(shownAt: .infinity)
     }
 
     /// ⌘P opens and closes the sort dropdown.
@@ -85,7 +94,9 @@ final class KillProcessScreen: ListScreenController, HeaderCustomizing, PanelSho
         refresh()
     }
 
-    /// The first sample has no CPU yet, so the first load takes a second one 250 ms later.
+    /// The first sample has no CPU yet, so the first load takes a second one 250 ms later. The selection follows the
+    /// top row until the user moves it, then stays on the user's process. After the first load a refresh scrolls only
+    /// when the user's process ended, to the top row that replaced it, so the list never moves under the user.
     func refresh() {
         guard !isSampling else { return }
         isSampling = true
@@ -93,6 +104,7 @@ final class KillProcessScreen: ListScreenController, HeaderCustomizing, PanelSho
             app.localizedName.map { (app.processIdentifier, $0) }
         }) { first, _ in first }
         let isFirst = !hasLoaded
+        let kills = kills
         Task { [weak self, sampler] in
             if isFirst {
                 _ = await sampler.sample(appNames: appNames)
@@ -104,7 +116,10 @@ final class KillProcessScreen: ListScreenController, HeaderCustomizing, PanelSho
             self.records = records
             hasLoaded = true
             let rows = ProcessList.rows(records, query: searchText, sort: Self.sort)
-            show(rows.map(RootItem.init(process:)), section: "Processes", keeping: results.selectedItem?.id)
+            let kept = results.pickedItem
+            show(rows.map(RootItem.init(process:)), section: "Processes", keeping: kept)
+            if !isFirst, kept == nil || results.pickedItem != nil { results.keepScrollPosition() }
+            if kills == self.kills { killGate = AlertKeyGate(shownAt: ProcessInfo.processInfo.systemUptime) }
         }
     }
 }
