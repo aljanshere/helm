@@ -166,6 +166,7 @@ extension PanelController {
     func showTop() {
         let top = navigation.top?.content
         for screen in navigation.screens { screen.content.view.isHidden = screen.content !== top }
+        startFileQuery()
         if top == nil {
             showResults()
         } else {

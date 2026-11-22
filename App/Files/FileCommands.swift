@@ -125,5 +125,7 @@ extension PanelController {
         log.notice("file.trashed")
         toast.show("Moved to Trash", style: .success)
         (navigation.top?.content as? SearchFilesScreen)?.filter(header.field.stringValue)
+        search.files.removeAll { $0.url == file.url || $0.url.path.hasPrefix(file.url.path + "/") }
+        if navigation.top == nil { showResults() }
     }
 }
