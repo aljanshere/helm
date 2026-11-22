@@ -15,6 +15,9 @@ func postKey(
     var flags = [(Modifiers.ctrl, CGEventFlags.maskControl), (.opt, .maskAlternate), (.shift, .maskShift),
                  (.cmd, .maskCommand)].filter { modifiers.contains($0.0) }.reduce(CGEventFlags()) { $0.union($1.1) }
     if functionKeyCodes.contains(keyCode) { flags.insert(.maskSecondaryFn) }
+    let held = modifierNames(modifiers).subtracting(heldLock.withLock { heldByCall })
+    heldLock.withLock { heldByCall.formUnion(held) }
+    defer { if directions.last == false { heldLock.withLock { heldByCall.subtract(held) } } }
     for isDown in directions {
         guard let event = CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: isDown) else {
             fail("could not create a key event")

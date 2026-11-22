@@ -72,6 +72,7 @@ struct Options {
 
 func fail(_ message: String) -> Never {
     FileHandle.standardError.write(Data("helmctl: \(message)\n".utf8))
+    releaseModifiers(takeHeldModifiers())
     exit(1)
 }
 
@@ -190,7 +191,8 @@ func launch(_ options: Options) {
 }
 
 func teardown(_ options: Options) {
-    let released = releaseModifiers()
+    let released = modifiersHeldInSession()
+    releaseModifiers(released)
     let quitResult = quit(options.bundleID)
     let pasteboard = restorePasteboard()
     if !onDesktop {
@@ -198,7 +200,7 @@ func teardown(_ options: Options) {
         resetScratchDocuments()
     }
     emit(["quit": quitResult, "pasteboard": pasteboard, "appearance_restored": restoreAppearance(),
-          "released_modifiers": released])
+          "released_modifiers": released.sorted()])
 }
 
 func systemEvents(_ script: String) -> String {
@@ -378,6 +380,7 @@ enum Helmctl {
         if onDesktop {
             requireDesktopSafe(name == "ax" ? options.words.prefix(2).joined(separator: " ") : name, options)
         }
+        releaseModifiersOnSignals()
         command(options)
     }
 }

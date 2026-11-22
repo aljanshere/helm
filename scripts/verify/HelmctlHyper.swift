@@ -59,8 +59,13 @@ func keySteps(_ options: Options) {
             post(combo(step))
             continue
         }
-        let event = modifierEvent(modifier)
-        if modifier.isDown { deliver(event) } else { event.post(tap: .cghidEventTap) }
+        let name = String(step.prefix { $0 != ":" })
+        guard modifier.isDown else {
+            releaseModifiers([name])
+            continue
+        }
+        heldLock.withLock { _ = heldByCall.insert(name) }
+        deliver(modifierEvent(modifier))
     }
     Thread.sleep(forTimeInterval: 0.05)
     emit(["posted": options.words[1], "panel_visible": panelOnScreen(pid), "frontmost": frontmostBundleID()])
@@ -75,16 +80,53 @@ func modifierEvent(_ modifier: ModifierStep) -> CGEvent {
     return event
 }
 
-/// A lane killed between `key cmd:down` and `key cmd:up` leaves the modifier held, so teardown releases every one.
-func releaseModifiers() -> [String] {
-    let held = CGEventSource.flagsState(.combinedSessionState)
-    let names = ["cmd": CGEventFlags.maskCommand, "shift": .maskShift, "opt": .maskAlternate, "ctrl": .maskControl]
-    let released = names.filter { held.contains($0.value) }.keys.sorted()
-    for name in released {
+/// The modifiers this call holds down: a `cmd:down` step's, and a combo's between its key-down and key-up. A call that
+/// stops early, by fail() or a signal, releases them, so none stays held in the session.
+nonisolated(unsafe) var heldByCall: Set<String> = []
+let heldLock = NSLock()
+nonisolated(unsafe) var signalSources: [DispatchSourceSignal] = []
+
+/// Posts each modifier's key-up. Each up carries no flags, so the session's flags read clear after the last one.
+func releaseModifiers(_ names: Set<String>) {
+    for name in names.sorted() {
         guard let step = ModifierStep("\(name):up") else { continue }
         modifierEvent(step).post(tap: .cghidEventTap)
     }
-    return released
+    heldLock.withLock { heldByCall.subtract(names) }
+}
+
+/// Empties the set before posting, so a fail() inside the release cannot start it again.
+func takeHeldModifiers() -> Set<String> {
+    heldLock.withLock {
+        defer { heldByCall = [] }
+        return heldByCall
+    }
+}
+
+/// A lane killed between `key cmd:down` and `key cmd:up` leaves the modifier held, so teardown releases every one.
+func modifiersHeldInSession() -> Set<String> {
+    let held = CGEventSource.flagsState(.combinedSessionState)
+    let names = ["cmd": CGEventFlags.maskCommand, "shift": .maskShift, "opt": .maskAlternate, "ctrl": .maskControl]
+    return Set(names.filter { held.contains($0.value) }.keys)
+}
+
+func modifierNames(_ modifiers: Modifiers) -> Set<String> {
+    Set([(Modifiers.ctrl, "ctrl"), (.opt, "opt"), (.shift, "shift"), (.cmd, "cmd")]
+        .filter { modifiers.contains($0.0) }.map(\.1))
+}
+
+/// A lane's Ctrl-C, a closed SSH session, or a kill would otherwise end the call with a modifier still down.
+func releaseModifiersOnSignals() {
+    for number in [SIGINT, SIGTERM, SIGHUP] {
+        signal(number, SIG_IGN)
+        let source = DispatchSource.makeSignalSource(signal: number, queue: .global())
+        source.setEventHandler {
+            releaseModifiers(takeHeldModifiers())
+            exit(128 + number)
+        }
+        source.resume()
+        signalSources.append(source)
+    }
 }
 
 /// Each step is a key combination, optionally with `:down`, `:repeat` (an auto-repeat down) or `:up`, such as
