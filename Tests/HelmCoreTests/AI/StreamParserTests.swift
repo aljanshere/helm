@@ -42,7 +42,7 @@ struct StreamParserTests {
 
     @Test func anthropicErrorEventFailsTheReply() {
         expectSameEventsForEverySplit(AnthropicStreamParser(), aiFixture("anthropic-error.sse"), [
-            .textDelta("Half"), .failed("Overloaded")
+            .textDelta("Half"), .failed(ReplyFailure(.providerError, "Overloaded", code: "overloaded_error"))
         ])
     }
 
@@ -54,7 +54,7 @@ struct StreamParserTests {
 
     @Test func openAIErrorChunkFailsTheReply() {
         expectSameEventsForEverySplit(OpenAIStreamParser(), aiFixture("openai-error.sse"), [
-            .textDelta("Half"), .failed("Rate limit reached")
+            .textDelta("Half"), .failed(ReplyFailure(.providerError, "Rate limit reached", number: 429))
         ])
     }
 
@@ -77,8 +77,9 @@ struct StreamParserTests {
         var anthropic = AnthropicStreamParser()
         var openAI = OpenAIStreamParser()
         let line = Data("data: {\"type\":\n\n".utf8)
-        #expect(anthropic.parse(line) == [.failed("The provider sent a malformed stream line.")])
-        #expect(openAI.parse(line) == [.failed("The provider sent a malformed stream line.")])
+        let message = "The provider sent a malformed stream line."
+        #expect(anthropic.parse(line) == [.failed(ReplyFailure(.malformedLine, message, code: "anthropic"))])
+        #expect(openAI.parse(line) == [.failed(ReplyFailure(.malformedLine, message, code: "openai"))])
     }
 
     @Test func finishParsesALastLineWithNoNewlineOnce() {

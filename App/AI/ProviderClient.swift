@@ -60,7 +60,8 @@ enum ProviderClient {
                         line.removeAll(keepingCapacity: true)
                     }
                 } catch {
-                    let events = parser.parse(line) + parser.finish() + [.failed(error.localizedDescription)]
+                    let lost = ReplyFailure(.connectionLost, error.localizedDescription, error: error)
+                    let events = parser.parse(line) + parser.finish() + [.failed(lost)]
                     yield(events, to: continuation)
                     continuation.finish()
                     return
@@ -119,7 +120,7 @@ enum ProviderClient {
                 stderrDone.wait()
                 stdinDone.wait()
                 let exit = ClaudeCodeStreamParser.exited(status: process.terminationStatus, stderr: errors.text)
-                    ?? errors.writeFailure.map { ChatEvent.failed("Failed to Send the Prompt: \($0)") }
+                    ?? errors.writeFailure.map(ChatEvent.failed)
                 yield(parser.finish() + [exit].compactMap { $0 }, to: continuation)
                 continuation.finish()
             }
@@ -147,7 +148,9 @@ enum ProviderClient {
             do {
                 try writer.write(contentsOf: input)
             } catch {
-                errors.writeFailure = error.localizedDescription
+                errors.writeFailure = ReplyFailure(
+                    .promptNotSent, "Failed to Send the Prompt: \(error.localizedDescription)", error: error
+                )
             }
             try? writer.close()
             done.signal()
@@ -164,5 +167,5 @@ enum ProviderClient {
 /// Each field is written once by its stdin or stderr thread before it signals, and read only after both waits.
 private final class ErrorText: @unchecked Sendable {
     var text = ""
-    var writeFailure: String?
+    var writeFailure: ReplyFailure?
 }

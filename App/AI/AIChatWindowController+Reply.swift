@@ -90,7 +90,9 @@ extension AIChatWindowController: NSTextViewDelegate {
                     apply(batch)
                     guard active != nil else { return }
                 }
-                if active != nil { apply(.init(events: [.failed("The reply ended early.")], arrived: 0)) }
+                if active != nil {
+                    apply(.init(events: [.failed(ReplyFailure(.endedEarly, "The reply ended early."))], arrived: 0))
+                }
                 return
             } catch let failure as ProviderClient.RequestFailure {
                 guard active != nil else { return }
@@ -179,11 +181,13 @@ extension AIChatWindowController: NSTextViewDelegate {
             }
         case .finished:
             log.notice("ai.reply.finished chat=\(current.chat.raw, privacy: .public)")
-        case .failed(let message):
+        case .failed(let failure):
             log.reportError("""
-                ai.reply.failed provider=\(current.provider, privacy: .public) \(message, privacy: .public)
-                """)
-            showToast("\(current.provider): \(message)", style: .failure)
+                ai.reply.failed provider=\(current.provider, privacy: .public) cause=\(code: failure.cause) \
+                number=\(failure.number ?? 0) code=\(failure.code ?? "", privacy: .public) \
+                \(failure.message, privacy: .public)
+                """, context: failure.code.map { ["failure_code": $0] } ?? [:])
+            showToast("\(current.provider): \(failure.message)", style: .failure)
         }
         return false
     }
@@ -194,7 +198,7 @@ extension AIChatWindowController: NSTextViewDelegate {
         active = nil
         current.task?.cancel()
         let now = ProcessInfo.processInfo.systemUptime
-        for case let .save(role, text) in current.reply.apply(.failed("Stopped"), at: now) {
+        for case let .save(role, text) in current.reply.apply(.failed(ReplyFailure(.stopped, "Stopped")), at: now) {
             do {
                 try repository.append(role, text, to: current.chat)
             } catch {
