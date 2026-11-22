@@ -46,6 +46,7 @@
 #   capslock                         whether Caps Lock is on
 #   tap listen --key '<steps>' [--into <bundle id>]  post steps such as 'f18:down j f18:up' (:repeat posts an auto-repeat down) and print the keys apps receive, with their modifiers
 # Every command takes --bundle-id <id> (default com.aljan.helm.verify; on a desktop com.aljan.helm.verify-desktop, the only build launch takes there).
+# HELM_VERIFY_DESKTOP=1 applies the m1-desk rules on a VM.
 # Every command but snap and teardown needs HELM_LANE=<lane> (one plain folder name: letters, digits, '.', '_', '-') in the same shell command, and fails unless that lane holds lock.sh's lock.
 set -euo pipefail
 dir=$(cd "$(dirname "$0")" && pwd)
@@ -67,6 +68,8 @@ quote() (
   printf %q "$1"
 )
 guest() { "$dir/vmssh" -- "$@"; }
+# HELM_VERIFY_DESKTOP=1 drives a VM by a desktop's rules, so a change to them is proven before it meets a real desktop.
+[ "${HELM_VERIFY_DESKTOP:-}" = 1 ] && desktop=1
 # The driver refuses on a real Mac's desktop whatever could reach its owner's apps, files, clipboard, or settings.
 driver_env="HELM_VERIFY_LANE=$(quote "$lane") "
 [ -n "$desktop" ] && driver_env+="HELM_VERIFY_DESKTOP=1 "
