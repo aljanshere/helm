@@ -1,6 +1,6 @@
 # Search Files
 
-Search Files is its own command over Spotlight; root search shows the same rows, at most 8, in its own **Files** section (see [root-search.md](./root-search.md)). With an empty field it lists up to 50 files used in the last 7 days under **Recent Files**. Each keystroke stops the running `MDQuery` and starts a new one on `kMDItemFSName`, scoped to the home folder and `/Applications`, and the rows rerank with a name equal to the query (with or without its extension) first, then by FuzzyMatch on the name, then by last-used date. A row shows the file icon, the name, and the parent folder with `~` for home.
+Search Files is its own command over Spotlight; root search shows the same rows, at most 8, in its own **Files** section (see [root-search.md](./root-search.md)). With an empty field it lists up to 50 files used in the last 7 days under **Recent Files**. Each keystroke stops the running `MDQuery` and starts a new one on `kMDItemFSName`, scoped to the home folder and `/Applications`, and the rows rerank with a name equal to the query first, then the query plus an extension (shortest first), then by FuzzyMatch on the name, then by last-used date. A row shows the file icon, the name, and the parent folder with `~` for home.
 
 ## Sub-features
 

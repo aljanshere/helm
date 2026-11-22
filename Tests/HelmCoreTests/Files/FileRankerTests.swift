@@ -39,6 +39,16 @@ struct FileRankerTests {
         #expect(Self.paths(results, query: "login").first == "/Users/al/c/Login.py")
     }
 
+    @Test func theQueryItselfBeatsTheQueryWithAnExtensionAndShorterExtensionsComeFirst() {
+        let results = [
+            Self.file("/Users/al/web/login.html", usedDaysAgo: 0), Self.file("/Users/al/login.py", usedDaysAgo: 0),
+            Self.file("/Users/al/app/login", usedDaysAgo: 5)
+        ]
+        #expect(Self.paths(results, query: "login") == [
+            "/Users/al/app/login", "/Users/al/login.py", "/Users/al/web/login.html"
+        ])
+    }
+
     @Test func equalScoresGoToTheMostRecentlyUsed() {
         let results = [
             Self.file("/Users/al/a/plan.md"),
