@@ -48,6 +48,17 @@ enum ItemAction: String {
         [.showInFinder, .copyPath] + (isRunning ? [.quit, .forceQuit] : [])
     }
 
+    /// A quicklink opens, edits, duplicates, and deletes; a window layout applies, edits, and deletes.
+    private static func savedItemActions(for kind: ItemKind) -> [Action] {
+        guard case .windowLayout = kind else {
+            return [open.action(title: "Open Quicklink")] + [ItemAction.edit, .duplicate, .delete].map { $0.action() }
+        }
+        return [
+            open.action(title: "Apply Window Layout"), edit.action(title: "Edit Window Layout"),
+            delete.action(title: "Delete Window Layout")
+        ]
+    }
+
     static func sections(
         for item: RootItem, isRunning: Bool, isFavorite: Bool, pastingTo destination: PasteDestination?
     ) -> [ActionSection] {
@@ -60,8 +71,8 @@ enum ItemAction: String {
             main = [open.action(title: "Open Application")] + appActions(isRunning: isRunning).map { $0.action() }
         case .command, .systemSetting:
             main = [open.action(title: "Open \(item.kind.typeLabel)")]
-        case .quicklink:
-            main = [open.action(title: "Open Quicklink")] + [ItemAction.edit, .duplicate, .delete].map { $0.action() }
+        case .quicklink, .windowLayout:
+            main = savedItemActions(for: item.kind)
         case .file(let file):
             return [ActionSection(title: item.title, actions: FileActions.actions(for: file))]
         case .snippet:

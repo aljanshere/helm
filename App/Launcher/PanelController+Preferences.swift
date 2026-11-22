@@ -29,6 +29,9 @@ extension PanelController {
             openQuicklink(quicklink, arguments: [], recordsVisit: false)
         case .systemSetting(let pane):
             openSystemSetting(item, pane, recordsVisit: false)
+        case .windowLayout(let id):
+            guard let layout = windowLayouts[id] else { return }
+            if applyWindowLayout(layout, byHotkey: true) { open() }
         case .file, .calculator, .color, .snippet, .menuItem, .clipboard, .window:
             break
         }

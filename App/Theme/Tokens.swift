@@ -62,10 +62,13 @@ enum Tokens {
     static let buttonTitlePadding: CGFloat = 4
 
     static let fieldHeight: CGFloat = 34
-    /// A field inside a table row, such as the Commands page hotkey cell.
-    static let compactFieldHeight: CGFloat = 28
+    /// A hotkey recorder or button on a Settings row, such as the Commands page hotkey cell.
+    static let compactFieldHeight: CGFloat = 24
     static let fieldRadius: CGFloat = 8
     static let fieldPadding: CGFloat = 8
+    /// An editable cell of the Commands table: bare text that fills under the pointer.
+    static let cellRadius: CGFloat = 6
+    static let cellPadding: CGFloat = 8
     static let focusRingWidth: CGFloat = 2
     /// A form's fields: white at 5 % in both appearances, radius 13, text 14 in from the edge [V helm-vm2]. The target
     /// fills only inside the edge, so its edge and ring read fg 20 % and 30 % over the panel; drawn over the fill, as a
@@ -84,6 +87,7 @@ enum Tokens {
 
     @MainActor static let bodyText = textAttributes(size: 13, color: textPrimary)
     @MainActor static let secondaryText = textAttributes(size: 13, color: textSecondary)
+    @MainActor static let placeholderText = textAttributes(size: 13, color: textPlaceholder)
     @MainActor static let sectionText = textAttributes(size: 11, color: textSecondary)
     @MainActor static let formLabelText = textAttributes(size: 11, color: textSecondary)
     @MainActor static let actionText = textAttributes(size: 12, color: textPrimary)

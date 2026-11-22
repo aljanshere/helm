@@ -18,6 +18,7 @@ public enum ItemKind: Sendable {
     case application(AppRecord)
     case command(CommandID)
     case quicklink(QuicklinkID)
+    case windowLayout(WindowLayoutID)
     /// The inline Calculator row; its title is the expression.
     case calculator(CalcResult)
     /// The inline row for a query that parses as a color. It is never ranked, so it has no type priority.
@@ -38,7 +39,7 @@ public enum ItemKind: Sendable {
     public var typeLabel: String {
         switch self {
         case .application: "Application"
-        case .command: "Command"
+        case .command, .windowLayout: "Command"
         case .quicklink: "Quicklink"
         case .calculator: "Calculator"
         case .color: "Color"
@@ -50,7 +51,7 @@ public enum ItemKind: Sendable {
     public var typePriority: Int {
         switch self {
         case .application: 5
-        case .command: 4
+        case .command, .windowLayout: 4
         case .quicklink: 3
         case .systemSetting: 2
         case .calculator, .color, .file, .snippet, .menuItem, .clipboard, .window: 0
@@ -153,6 +154,13 @@ public struct RootItem: Sendable {
         self.init(
             id: ItemID("window:\(window.windowNumber)"), title: window.title, subtitle: window.appName, keywords: [],
             icon: icon, kind: .window(window), bundleID: nil
+        )
+    }
+
+    public init(layout: WindowLayout) {
+        self.init(
+            id: layout.itemID, title: layout.name, subtitle: "Window Layout", keywords: [],
+            icon: .tile(symbol: "rectangle.3.group", group: .windows), kind: .windowLayout(layout.id), bundleID: nil
         )
     }
 
