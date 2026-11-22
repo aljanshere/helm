@@ -5,11 +5,10 @@ public enum Theme {
     // The notes window radius and the action panel radius.
     public static let windowRadius: CGFloat = 28
     public static let panelRadius: CGFloat = 18
-    /// Over the notes window's glass: deeper at the top, clear from the middle down.
+    /// Over the notes window's glass in dark mode: deeper at the top, clear from the middle down (measured).
     public static let windowShade = LinearGradient(
         colors: [Color(nsColor: NSColor(name: nil) { appearance in
-            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-                ? .black.withAlphaComponent(0.45) : .white.withAlphaComponent(0.45)
+            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .black.withAlphaComponent(0.64) : .clear
         }), .clear],
         startPoint: .top, endPoint: .center
     )

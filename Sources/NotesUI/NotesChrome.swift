@@ -9,6 +9,18 @@ enum NotesChrome {
     /// Fade in and out with the pointer.
     static let fade = Animation.easeOut(duration: 0.12)
 
+    /// An on button's fill: the accent at 39 % over a lighter (dark mode) or darker (light mode) base, which matches
+    /// the measured reference colour over the glass in both appearances.
+    private static var onFill: some View {
+        ZStack {
+            Circle().fill(Color(nsColor: NSColor(name: nil) { appearance in
+                appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                    ? .white.withAlphaComponent(0.27) : .black.withAlphaComponent(0.16)
+            }))
+            Circle().fill(Theme.accent.opacity(0.39))
+        }
+    }
+
     /// A borderless 32-point button with an SF Symbol, filled with the accent colour when `isOn`.
     static func button(
         _ icon: String, _ help: String, isOn: Bool = false, action: @escaping () -> Void
@@ -23,7 +35,7 @@ enum NotesChrome {
             label
                 .foregroundStyle(isOn ? Color.white : Theme.foreground.opacity(0.85))
                 .frame(width: size - 4, height: size - 4)
-                .background(isOn ? Theme.accent.opacity(0.55) : .clear, in: .circle)
+                .background { if isOn { onFill } }
                 .frame(width: size, height: size)
                 .contentShape(Rectangle())
         }

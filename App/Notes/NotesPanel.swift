@@ -29,6 +29,7 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
     /// Created on first open.
     private var actionPanel: NotesActionPanelWindow?
     private lazy var autoSizer = WindowAutoSizer(window: self, settings: settings)
+    private let shadowWindow = NotesShadowWindow()
     var onCreateQuicklink: (_ name: String, _ link: String) -> Void = { _, _ in }
 
     init(store: NoteStore, settings: NotesCore.Settings) {
@@ -45,7 +46,8 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
         title = "Notes"
         // Shows with a short fade (`show`) and hides at once.
         animationBehavior = .none
-        hasShadow = true
+        // `shadowWindow` draws the soft, wide shadow; the system shadow is tighter and darker.
+        hasShadow = false
         isMovableByWindowBackground = true
         isFloatingPanel = true
         level = .floating
@@ -66,16 +68,7 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
             self?.autoSizer.scheduleFit()
         })
         host.sizingOptions = []
-        let glass = StableGlass()
-        glass.style = .regular
-        glass.cornerRadius = Theme.windowRadius
-        glass.tintColor = NSColor(name: nil) { appearance in
-            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-                ? .black.withAlphaComponent(0.27) : .white.withAlphaComponent(0.27)
-        }
-        glass.contentView = host
-        // The surface's rounded mask shapes the window and its shadow; the glass alone leaves them square.
-        contentView = PanelSurface(cornerRadius: Theme.windowRadius, content: glass)
+        contentView = NotesSurface(content: host)
 
         // The saved position is the window's top-left corner. At first use: centred, 20 pt below the menu bar.
         if let origin = settings.windowOrigin {
@@ -123,12 +116,18 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
     func show() {
         moveToPointerScreen()
         let wasVisible = isVisible
-        if !wasVisible { alphaValue = 0 }
+        if !wasVisible {
+            alphaValue = 0
+            shadowWindow.alphaValue = 0
+        }
         makeKeyAndOrderFront(nil)
         if !wasVisible {
+            shadowWindow.follow(frame)
+            addChildWindow(shadowWindow, ordered: .below)
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = 0.07
                 animator().alphaValue = 1
+                shadowWindow.animator().alphaValue = 1
             }
         }
         log.notice("notes.shown")
@@ -149,6 +148,8 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
         actionPanel?.dismiss()
         store.commitEditorEdit()
         Task { _ = await store.flushForCriticalTransition() }
+        removeChildWindow(shadowWindow)
+        shadowWindow.orderOut(nil)
         orderOut(nil)
         saveFrame()
         log.notice("notes.hidden")
@@ -214,6 +215,7 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
     }
 
     func windowDidResize(_ notification: Notification) {
+        shadowWindow.follow(frame)
         autoSizer.windowDidResize()
     }
 

@@ -42,7 +42,7 @@ public struct NotesView: View {
             .overlay(alignment: .top) {
                 Text(Format.untitled((preview ?? store.currentNote)?.title))
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Theme.foreground.opacity(0.85))
+                    .foregroundStyle(Theme.foreground.opacity(0.66))
                     .lineLimit(1)
                     .padding(.horizontal, 124)
                     .frame(maxWidth: .infinity)
