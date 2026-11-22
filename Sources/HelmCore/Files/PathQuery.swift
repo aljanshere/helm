@@ -81,23 +81,38 @@ public enum PathLister {
     }
 }
 
-public enum PathRanker {
-    public static let limit = 50
+/// A folder's children, sorted and folded once off the main thread, so each typed key only walks them.
+public struct PathListing: Sendable {
+    /// About ten rows show in the panel, so a few more are enough to scroll to.
+    public static let limit = 12
 
-    /// Names that start with `prefix`, ignoring case and diacritics: the exact name first, then the newest, then by
-    /// name.
-    public static func rank(_ entries: [PathEntry], prefix: String) -> [PathEntry] {
-        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
-        let matches = prefix.isEmpty ? entries : entries.filter { entry in
-            entry.name.range(of: prefix, options: options.union(.anchored)) != nil
+    /// The newest first, then by name.
+    public let entries: [PathEntry]
+    private let folded: [String]
+    private let exact: [String: [Int]]
+
+    public init(_ entries: [PathEntry]) {
+        self.entries = entries.sorted { lhs, rhs in
+            let (left, right) = (lhs.modified ?? .distantPast, rhs.modified ?? .distantPast)
+            if left != right { return left > right }
+            return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
         }
-        let ranked = matches.map { (entry: $0, exact: $0.name.compare(prefix, options: options) == .orderedSame) }
-            .sorted { lhs, rhs in
-                if lhs.exact != rhs.exact { return lhs.exact }
-                let (left, right) = (lhs.entry.modified ?? .distantPast, rhs.entry.modified ?? .distantPast)
-                if left != right { return left > right }
-                return lhs.entry.name.localizedStandardCompare(rhs.entry.name) == .orderedAscending
-            }
-        return ranked.prefix(limit).map(\.entry)
+        let folded = self.entries.map { Self.fold($0.name) }
+        self.folded = folded
+        exact = Dictionary(grouping: folded.indices) { folded[$0] }
+    }
+
+    private static func fold(_ name: String) -> String {
+        name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+    }
+
+    /// Names that start with `prefix`, ignoring case and diacritics: the exact name first, then in listing order.
+    public func rank(prefix: String) -> [PathEntry] {
+        let key = Self.fold(prefix)
+        let exactRows = (exact[key] ?? []).map { entries[$0] }
+        let matches = folded.indices.lazy
+            .filter { folded[$0] != key && folded[$0].utf8.starts(with: key.utf8) }
+            .map { entries[$0] }
+        return Array((exactRows + matches.prefix(Self.limit)).prefix(Self.limit))
     }
 }

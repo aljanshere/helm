@@ -36,14 +36,15 @@ public struct RootSearch: Sendable {
     public func sections(
         for query: String, items: [RootItem], frecency: [ItemID: FrecencyRecord],
         preferences: [ItemID: ItemPreferences] = [:], now: Date,
-        pathListing: (URL) -> [PathEntry]? = { _ in nil },
+        pathListing: (URL) -> PathListing? = { _ in nil },
         home: URL = FileManager.default.homeDirectoryForCurrentUser
     ) -> [ResultSection] {
         let anyDisabled = preferences.values.contains { !$0.isEnabled }
         let enabled = anyDisabled ? items.filter { preferences[$0.id]?.isEnabled ?? true } : items
         // A typed path shows its matching children on top; the other items and the inline rows stay out.
         if let path = PathQuery(query, home: home) {
-            let rows = PathRanker.rank(pathListing(path.folder) ?? [], prefix: path.prefix).map { entry in
+            let listing = pathListing(path.folder)
+            let rows = (listing?.rank(prefix: path.prefix) ?? []).map { entry in
                 RootItem(file: FileResult(url: entry.url, lastUsed: entry.modified, home: home))
             }
             let term = query.trimmingCharacters(in: .whitespaces)

@@ -19,7 +19,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     let hud = HUDWindow()
     let guides = GuideLinesWindow()
     let quickLook = QuickLook()
-    let pathListing = PathListingCache()
+    lazy var pathListing = PathListingCache { [unowned self] in pathListingChanged(in: $0) }
     let log = Logger(subsystem: "com.aljan.helm", category: "panel")
     let perfLog = Logger(subsystem: "com.aljan.helm", category: "perf")
     var search = RootSearch()
@@ -90,7 +90,6 @@ final class PanelController: NSObject, NSWindowDelegate {
         header.onShortcut = { [unowned self] shortcut in handle(shortcut) }
         results.onSelectionChange = { [unowned self] in selectionChanged() }
         results.onClick = { [unowned self] in _ = handle(.primaryAction) }
-        pathListing.onChange = { [unowned self] in pathListingChanged(in: $0) }
         handleNumberKeys()
         let workspace = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
@@ -237,7 +236,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         shownQuery = header.field.stringValue
         let sections = search.sections(
             for: header.field.stringValue, items: items, frecency: frecency, preferences: preferences.all, now: Date(),
-            pathListing: { [pathListing] in pathListing.entries(for: $0) }
+            pathListing: { [pathListing] in pathListing.listing(for: $0) }
         )
         results.preferences = preferences.all
         showRootSections(sections, keeping: kept)

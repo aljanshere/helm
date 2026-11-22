@@ -7,38 +7,45 @@ import os
 /// with that folder. So a hung volume holds one read at most and never delays the reads of other folders.
 @MainActor
 final class PathListingCache {
-    var onChange: (URL) -> Void = { _ in }
+    private let onChange: (URL) -> Void
     private let perfLog = Logger(subsystem: "com.aljan.helm", category: "perf")
-    private var cached: (folder: URL, entries: [PathEntry]?)?
+    private var cached: (folder: URL, listing: PathListing?)?
     private var reading: Set<URL> = []
     /// The folder asked for last, so a slow read of a folder typed past never replaces the current one's listing.
     private var wanted: URL?
 
-    /// The cached children of `folder`, or nil until its first read lands or when it cannot be read.
-    func entries(for folder: URL) -> [PathEntry]? {
-        wanted = folder
-        if reading.insert(folder).inserted { read(folder) }
-        return cached?.folder == folder ? cached?.entries : nil
+    init(onChange: @escaping (URL) -> Void) {
+        self.onChange = onChange
     }
 
-    private func read(_ folder: URL) {
+    /// The cached children of `folder`, or nil until its first read lands or when it cannot be read.
+    func listing(for folder: URL) -> PathListing? {
+        wanted = folder
+        let shown = cached?.folder == folder ? cached?.listing : nil
+        if reading.insert(folder).inserted { read(folder, shown: shown) }
+        return shown
+    }
+
+    /// The compare and the sort run here too, because both take milliseconds in a folder of thousands.
+    private func read(_ folder: URL, shown: PathListing?) {
         DispatchQueue.global(qos: .userInitiated).async { [weak self, perfLog] in
             let start = ProcessInfo.processInfo.systemUptime
             let entries = PathLister.entries(in: folder)
             let elapsed = (ProcessInfo.processInfo.systemUptime - start) * 1000
             perfLog.notice("path_list_ms=\(elapsed, format: .fixed(precision: 2)) entries=\(entries?.count ?? 0)")
+            let listing = entries.map(PathListing.init)
+            let changed = listing?.entries != shown?.entries
             DispatchQueue.main.async {
-                MainActor.assumeIsolated { self?.land(entries, for: folder) }
+                MainActor.assumeIsolated { self?.land(listing, changed: changed, for: folder) }
             }
         }
     }
 
-    private func land(_ entries: [PathEntry]?, for folder: URL) {
+    private func land(_ listing: PathListing?, changed: Bool, for folder: URL) {
         reading.remove(folder)
-        guard folder == wanted else { return }
-        let shown = cached?.folder == folder ? cached?.entries : nil
-        cached = (folder, entries)
-        guard entries != shown else { return }
+        // `changed` compares with the listing shown when the read began, which another folder may have replaced since.
+        guard folder == wanted, changed || cached?.folder != folder else { return }
+        cached = (folder, listing)
         // The redraw asks for this folder again and gets the cache only, so a folder that keeps changing never
         // rereads in a loop.
         reading.insert(folder)

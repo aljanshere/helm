@@ -51,8 +51,8 @@ struct PathQueryTests {
 
     @Test func rankMatchesNamePrefixesIgnoringCaseAndAccents() {
         let entries = ["Résumé.pdf", "readme.md", "Archive", "pre-read"].map { Self.entry($0) }
-        #expect(PathRanker.rank(entries, prefix: "re").map(\.name).sorted() == ["Résumé.pdf", "readme.md"])
-        #expect(PathRanker.rank(entries, prefix: "").count == 4)
+        #expect(PathListing(entries).rank(prefix: "re").map(\.name).sorted() == ["Résumé.pdf", "readme.md"])
+        #expect(PathListing(entries).rank(prefix: "").count == 4)
     }
 
     @Test func rankPutsTheExactNameFirstThenTheNewestThenTheName() {
@@ -60,15 +60,15 @@ struct PathQueryTests {
             Self.entry("alpha-sub", modified: 10), Self.entry("Alpha Beta", modified: 30),
             Self.entry("alpha", modified: 1), Self.entry("alpha-b"), Self.entry("alpha-a")
         ]
-        #expect(PathRanker.rank(entries, prefix: "Alpha").map(\.name) == [
+        #expect(PathListing(entries).rank(prefix: "Alpha").map(\.name) == [
             "alpha", "Alpha Beta", "alpha-sub", "alpha-a", "alpha-b"
         ])
     }
 
     @Test func rankKeepsAtMostTheLimit() {
         let entries = (0..<80).map { Self.entry("file\($0)", modified: Double($0)) }
-        let ranked = PathRanker.rank(entries, prefix: "file")
-        #expect(ranked.count == PathRanker.limit)
+        let ranked = PathListing(entries).rank(prefix: "file")
+        #expect(ranked.count == PathListing.limit)
         #expect(ranked.first?.name == "file79")
     }
 
@@ -115,8 +115,9 @@ struct PathQueryTests {
             id: CommandID("helm.notes"), title: "Documents Notes", icon: .symbol("note"), fallback: .takesQuery
         ))
         let preferences = [notes.id: ItemPreferences(item: notes.id, fallbackOrder: 1)]
-        let listing: (URL) -> [PathEntry]? = { folder in
-            folder.path == "/Users/al" ? [Self.entry("Documents", in: "/Users/al", folder: true, modified: 1)] : nil
+        let listing: (URL) -> PathListing? = { folder in
+            folder.path == "/Users/al"
+                ? PathListing([Self.entry("Documents", in: "/Users/al", folder: true, modified: 1)]) : nil
         }
         let sections = RootSearch().sections(
             for: "~/Docu", items: [notes], frecency: [:], preferences: preferences, now: now,
@@ -137,7 +138,8 @@ struct PathQueryTests {
 
     @Test func aPathQueryLeavesOutTheCalculatorAndColor() {
         let sections = RootSearch().sections(
-            for: "/2", items: [], frecency: [:], now: now, pathListing: { _ in [Self.entry("2")] }, home: Self.home
+            for: "/2", items: [], frecency: [:], now: now, pathListing: { _ in PathListing([Self.entry("2")]) },
+            home: Self.home
         )
         #expect(sections.map(\.kind) == [.files])
     }
