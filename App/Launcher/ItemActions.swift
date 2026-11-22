@@ -54,17 +54,22 @@ enum ItemAction: String {
         }
     }
 
-    /// Open Recent Files shows only once its files are read and there is at least one; each file opens in the app.
-    private static func appSections(
-        for item: RootItem, app: AppRecord, isRunning: Bool, isFavorite: Bool, recentFiles: [URL]?
-    ) -> [ActionSection] {
-        let files = (recentFiles ?? []).map { url in
+    /// The Open Recent Files submenu: each file opens in the app.
+    static func recentFilesMenu(_ files: [URL]) -> Action {
+        let actions = files.map { url in
             Action(id: recentFilePrefix + url.path, title: url.lastPathComponent, icon: .file(url))
         }
-        let submenu = ActionKind.submenu([ActionSection(title: nil, actions: files)])
-        let recent = files.isEmpty ? [] : [openRecent.action(title: titles[openRecent] ?? "", kind: submenu)]
-        let general = [open.action(title: "Open Application"), newWindow.action()] + recent
-            + [showInFinder.action(), showPackageContents.action()]
+        let submenu = ActionKind.submenu([ActionSection(title: nil, actions: actions)])
+        return openRecent.action(title: titles[openRecent] ?? "", kind: submenu)
+    }
+
+    /// Open Recent Files reads its files only when run, because ⌘K and the footer build these actions often.
+    private static func appSections(
+        for item: RootItem, app: AppRecord, isRunning: Bool, isFavorite: Bool
+    ) -> [ActionSection] {
+        let recent: [ItemAction] = app.bundleID == nil ? [] : [.openRecent]
+        let general = [open.action(title: "Open Application")]
+            + ([.newWindow] + recent + [.showInFinder, .showPackageContents]).map { $0.action() }
         let favorite: [ItemAction] = [.toggleFavorite] + (isFavorite ? [.moveFavoriteUp, .moveFavoriteDown] : [])
         let copies: [ItemAction] = [.copyPath, .copyName] + (app.bundleID == nil ? [] : [.copyBundleID])
         let manage: [ItemAction] = (isRunning ? [.hide, .quit, .forceQuit, .restart] : []) + [.disable]
@@ -89,8 +94,7 @@ enum ItemAction: String {
     }
 
     static func sections(
-        for item: RootItem, isRunning: Bool, isFavorite: Bool, pastingTo destination: PasteDestination?,
-        recentFiles: [URL]? = nil
+        for item: RootItem, isRunning: Bool, isFavorite: Bool, pastingTo destination: PasteDestination?
     ) -> [ActionSection] {
         let main: [Action]
         switch item.kind {
@@ -98,9 +102,7 @@ enum ItemAction: String {
             // The Calculator row is no command, so it has nothing to favorite, configure, or rank.
             return [ActionSection(title: "Calculator", actions: [copyAnswer.action(), copyExpression.action()])]
         case .application(let app):
-            return appSections(
-                for: item, app: app, isRunning: isRunning, isFavorite: isFavorite, recentFiles: recentFiles
-            )
+            return appSections(for: item, app: app, isRunning: isRunning, isFavorite: isFavorite)
         case .command:
             main = [open.action(title: "Open Command")]
         case .quicklink, .windowLayout:

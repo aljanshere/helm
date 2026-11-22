@@ -14,24 +14,31 @@ extension PanelController {
         let running = app.bundleID.map(NSRunningApplication.runningApplications(withBundleIdentifier:)) ?? []
         let screen = panel.screen?.frame
         let showHUD = { [hud] (text: String) in if let screen { hud.show(text, on: screen) } }
-        let name = app.displayName
         switch itemAction {
         case .open: open(item, app)
         case .newWindow: newWindow(of: item, app, running: running.first)
+        case .openRecent: showRecentFiles(of: app, showHUD: showHUD)
         case .showInFinder, .showPackageContents:
             send(.commandRan(closesWindow: true, at: Date()))
             let url = itemAction == .showInFinder ? app.url : app.url.appendingPathComponent("Contents")
             NSWorkspace.shared.activateFileViewerSelecting([url])
         case .copyPath, .copyName, .copyBundleID:
-            let copied = [.copyPath: (app.url.path, "path"), .copyName: (name, "name")][itemAction]
+            let copied = [.copyPath: (app.url.path, "path"), .copyName: (app.displayName, "name")][itemAction]
                 ?? (app.bundleID ?? "", "bundle identifier")
             copy(copied.0, hud: "Copied \(copied.1) to clipboard")
-        case .hide, .quit, .forceQuit:
-            send(.commandRan(closesWindow: true, at: Date()))
-            if let message = Self.stop(running, by: itemAction, name: name) { showHUD(message) }
-        case .restart: restart(item, app, running: running, showHUD: showHUD)
+        case .hide, .quit, .forceQuit, .restart: manage(itemAction, item, app, running: running, showHUD: showHUD)
         default: runPreferenceAction(itemAction, on: item)
         }
+    }
+
+    /// The app-management section: Hide, Quit, Force Quit, and Restart.
+    private func manage(
+        _ action: ItemAction, _ item: RootItem, _ app: AppRecord, running: [NSRunningApplication],
+        showHUD: @escaping (String) -> Void
+    ) {
+        guard action != .restart else { return restart(item, app, running: running, showHUD: showHUD) }
+        send(.commandRan(closesWindow: true, at: Date()))
+        if let message = Self.stop(running, by: action, name: app.displayName) { showHUD(message) }
     }
 
     /// Hides, quits, or force quits every instance, and returns the HUD; a hide that works shows none.
@@ -41,6 +48,14 @@ extension PanelController {
         case .quit: running.allSatisfy { $0.terminate() } ? "Quit \(name)" : "Failed quitting \(name)"
         default: running.allSatisfy { $0.forceTerminate() } ? "Force quit \(name)" : "Failed force quitting \(name)"
         }
+    }
+
+    /// Opens ⌘K at the submenu of the app's recent files, which are read only now.
+    private func showRecentFiles(of app: AppRecord, showHUD: (String) -> Void) {
+        let files = app.bundleID.map { RecentDocuments.urls(for: $0) } ?? []
+        guard !files.isEmpty else { return showHUD("No Recent Files") }
+        if !actionPanel.isVisible { openActionPanel() }
+        actionList.run(ItemAction.recentFilesMenu(files))
     }
 
     private func openRecentFile(_ file: URL, in app: AppRecord) {

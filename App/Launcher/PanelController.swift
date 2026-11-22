@@ -265,33 +265,25 @@ final class PanelController: NSObject, NSWindowDelegate {
 }
 
 extension PanelController {
-    /// The footer asks on every selection change, so only ⌘K and a pressed shortcut read an app's recent files.
-    private func sections(for item: RootItem?, readsRecentFiles: Bool = true) -> [ActionSection] {
+    private func sections(for item: RootItem?) -> [ActionSection] {
         guard let item else { return [] }
-        let bundleID = if case .application(let app) = item.kind { app.bundleID } else { String?.none }
-        let isRunning = bundleID.map(runningBundleIDs.contains) ?? false
-        let recentFiles = readsRecentFiles ? bundleID.map { RecentDocuments.urls(for: $0) } : nil
+        let isRunning = if case .application(let app) = item.kind {
+            app.bundleID.map(runningBundleIDs.contains) ?? false
+        } else {
+            false
+        }
         let isFavorite = preferences[item.id].favoriteOrder != nil
-        return ItemAction.sections(
-            for: item, isRunning: isRunning, isFavorite: isFavorite, pastingTo: pasteDestination,
-            recentFiles: recentFiles
-        )
+        return ItemAction.sections(for: item, isRunning: isRunning, isFavorite: isFavorite, pastingTo: pasteDestination)
     }
 
     var selectedActions: [Action] {
-        sections(for: activeList?.selectedItem, readsRecentFiles: false).flatMap(\.actions)
+        sections(for: activeList?.selectedItem).flatMap(\.actions)
     }
 
-    /// A shortcut of a submenu action opens ⌘K at that submenu.
     func run(_ keys: KeyCombo, on item: RootItem?) -> Bool {
         guard let item, let action = sections(for: item).flatMap(\.actions).first(where: { $0.shortcut == keys })
         else { return false }
-        guard case .submenu = action.kind else {
-            run(action, on: item)
-            return true
-        }
-        if !actionPanel.isVisible { openActionPanel() }
-        actionList.run(action)
+        run(action, on: item)
         return true
     }
 
