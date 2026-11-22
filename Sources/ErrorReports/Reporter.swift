@@ -54,7 +54,7 @@ final class Reporter: @unchecked Sendable {
             self.idleWaiters.append(sent)
             self.flush()
         }
-        return sent.wait(timeout: .now() + timeout) == .success
+        return HangWatchdog.excusing { sent.wait(timeout: .now() + timeout) == .success }
     }
 
     /// Turns the crash a signal handler left on disk into a report.

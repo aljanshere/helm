@@ -11,22 +11,42 @@ enum HangWatchdog {
         let answered = Atomic(false)
     }
 
+    /// Bumped as a blocking wait starts and as it ends, so it is odd while one runs.
+    private static let waits = Atomic<UInt64>(0)
+
+    /// Runs `body`, which blocks its thread on purpose, such as the wait for reports before `exit`; on the main
+    /// thread, a ping that overlaps it is not a hang.
+    static func excusing<T>(_ body: () -> T) -> T {
+        guard Thread.isMainThread else { return body() }
+        waits.add(1, ordering: .sequentiallyConsistent)
+        defer { waits.add(1, ordering: .sequentiallyConsistent) }
+        return body()
+    }
+
+    /// Pings the main thread once and waits `threshold`. True when it did not answer, the Mac stayed awake, and no
+    /// excused wait overlapped.
+    static func missedPing(threshold: TimeInterval) -> Bool {
+        let ping = Ping()
+        let waitsBefore = waits.load(ordering: .sequentiallyConsistent)
+        let awake = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+        let wall = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)
+        DispatchQueue.main.async { ping.answered.store(true, ordering: .relaxed) }
+        Thread.sleep(forTimeInterval: threshold)
+        // The Mac slept during the wait when the clock that counts sleep ran well ahead of the one that does not;
+        // the main thread had no chance to answer then.
+        let slept = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) - wall
+            > clock_gettime_nsec_np(CLOCK_UPTIME_RAW) - awake + 500_000_000
+        let excused = !waitsBefore.isMultiple(of: 2) || waits.load(ordering: .sequentiallyConsistent) != waitsBefore
+        return !ping.answered.load(ordering: .relaxed) && !slept && !excused
+    }
+
     /// Call on the main thread.
     static func start() {
         let main = pthread_mach_thread_np(pthread_self())
         let thread = Thread {
             var reported = false
             while true {
-                let ping = Ping()
-                let awake = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
-                let wall = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)
-                DispatchQueue.main.async { ping.answered.store(true, ordering: .relaxed) }
-                Thread.sleep(forTimeInterval: threshold)
-                // The Mac slept during the wait when the clock that counts sleep ran well ahead of the one that
-                // does not; the main thread had no chance to answer then.
-                let slept = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) - wall
-                    > clock_gettime_nsec_np(CLOCK_UPTIME_RAW) - awake + 500_000_000
-                if ping.answered.load(ordering: .relaxed) || slept {
+                guard missedPing(threshold: threshold) else {
                     reported = false
                     continue
                 }

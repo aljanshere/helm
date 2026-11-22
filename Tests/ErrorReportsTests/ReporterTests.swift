@@ -164,7 +164,40 @@ struct CrashLogTests {
     }
 }
 
-struct HangWatchdogTests {
+/// Serialized, because each main-thread test blocks the main thread while the other pings it.
+@Suite(.serialized) struct HangWatchdogTests {
+    /// Blocks the main thread with `body` and pings it once while `body` runs.
+    private func pingWhileMainRuns(_ body: @escaping @Sendable () -> Void) -> Bool {
+        let started = DispatchSemaphore(value: 0)
+        let done = DispatchSemaphore(value: 0)
+        DispatchQueue.main.async {
+            started.signal()
+            body()
+            done.signal()
+        }
+        started.wait()
+        defer { done.wait() }
+        return HangWatchdog.missedPing(threshold: 0.3)
+    }
+
+    @Test func aBlockedMainThreadMissesThePing() {
+        #expect(pingWhileMainRuns { Thread.sleep(forTimeInterval: 1) })
+    }
+
+    @Test func theWaitForReportsBeforeExitIsNotAHang() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "error-reports-\(UUID())")
+        let reporter = Reporter(dsn: try #require(DSN("https://key@example.com/7")), directory: directory,
+                                app: .current(), send: FakeServer(status: 200, delay: 1).send)
+        reporter.record(ErrorReport(kind: .log, level: .fatal, message: "x",
+                                    frames: [.init(fileID: "Helm/A.swift", function: "f", line: 1)]))
+        // The fake server answers after 1 s, so the wait blocks the main thread past the 0.3 s ping.
+        let sent = Mutex(false)
+        let missed = pingWhileMainRuns { sent.withLock { $0 = reporter.waitUntilSent(timeout: 2) } }
+        let wasSent = sent.withLock { $0 }
+        #expect(wasSent)
+        #expect(!missed)
+    }
+
     @Test func aBlockedThreadsStackShowsWhereItWaits() {
         let blocked = DispatchSemaphore(value: 0)
         let port = Mutex<thread_t>(0)
