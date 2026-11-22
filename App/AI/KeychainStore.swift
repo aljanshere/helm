@@ -1,12 +1,14 @@
+import ErrorReports
 import Foundation
 import Security
 
 /// The API keys of every provider, as one JSON object of provider id to key, in one generic password item with
 /// service `<bundle identifier>` and account `ai`. No code path logs a key or writes it anywhere else.
 struct KeychainStore {
-    struct Failure: Error, CustomStringConvertible {
+    struct Failure: ReportableError, CustomStringConvertible {
         let status: OSStatus
         var description: String { SecCopyErrorMessageString(status, nil) as String? ?? "OSStatus \(status)" }
+        var reportedCause: ReportMessage { "OSStatus \(status)" }
     }
 
     let service: String

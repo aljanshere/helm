@@ -12,29 +12,44 @@ struct ClipboardPage: View {
     @State var skipSecrets: Bool
 
     var body: some View {
-        Form {
-            LabeledContent("Keep History For") {
-                PickerField(
-                    options: ClipboardRetention.choices.map { ($0, ClipboardRetention.title(days: $0)) },
-                    selection: $retentionDays, identifier: "helm.settings.clipboard.retention"
+        SettingsForm(header: .clipboard) {
+            SettingsCard {
+                SettingsRow(title: "Keep History For") {
+                    PickerField(
+                        options: ClipboardRetention.choices.map { ($0, ClipboardRetention.title(days: $0)) },
+                        selection: $retentionDays, identifier: "helm.settings.clipboard.retention"
+                    )
+                }
+                SettingsToggleRow(
+                    title: "Skip Copies That Look Like Secrets", isOn: $skipSecrets,
+                    identifier: "helm.settings.clipboard.skipSecrets"
                 )
             }
-            Toggle("Skip Copies That Look Like Secrets", isOn: $skipSecrets)
-                .accessibilityIdentifier("helm.settings.clipboard.skipSecrets")
-            Section("Ignored Applications") {
+            SettingsCard {
+                SettingsRow(title: "Ignored Applications", subtitle: "Helm does not save copies made in these apps.") {
+                    Button("Add Application…", systemImage: "plus", action: addApp)
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(SettingsButtonStyle(isIconOnly: true))
+                        .accessibilityIdentifier("helm.settings.clipboard.addApp")
+                }
                 ForEach(ignoredApps, id: \.self) { bundleID in
-                    LabeledContent(Self.appName(bundleID)) {
+                    SettingsRow(title: Self.appName(bundleID)) {
                         Button("Remove") { ignoredApps.removeAll { $0 == bundleID } }
+                            .buttonStyle(SettingsButtonStyle())
                             .accessibilityIdentifier("helm.settings.clipboard.remove.\(bundleID)")
                     }
                 }
-                Button("Add Application…", action: addApp)
-                    .accessibilityIdentifier("helm.settings.clipboard.addApp")
             }
-            LabeledContent("Pasteboard Access", value: Self.accessBehavior)
-                .accessibilityIdentifier("helm.settings.clipboard.access")
+            SettingsCard {
+                SettingsRow(title: "Pasteboard Access") {
+                    Text(Self.accessBehavior)
+                        .font(.settingsBody)
+                        .foregroundStyle(Color(nsColor: Tokens.textSecondary))
+                        .multilineTextAlignment(.trailing)
+                        .accessibilityIdentifier("helm.settings.clipboard.access")
+                }
+            }
         }
-        .formStyle(.grouped)
         .onChange(of: retentionDays) { _, days in setRetentionDays(days) }
         .onChange(of: ignoredApps) { _, apps in setIgnoredApps(apps) }
         .onChange(of: skipSecrets) { _, skip in setSkipSecrets(skip) }

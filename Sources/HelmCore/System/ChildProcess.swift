@@ -1,10 +1,27 @@
+import ErrorReports
 import Foundation
 
-public struct SystemCommandError: LocalizedError {
-    public let errorDescription: String?
+/// `errorDescription` is the HUD text, which may hold a script's stderr; a report sends only `reason` and `status`.
+public struct SystemCommandError: LocalizedError, ReportableError {
+    public enum Reason: String, CaseIterable, Sendable {
+        case failed, noMuteControl, readOutputDeviceFailed, readMuteFailed, setMuteFailed, lockScreenUnavailable
+        case lockScreenFailed, processFailed
+    }
 
-    public init(_ text: String) {
+    public let errorDescription: String?
+    public let reason: Reason
+    /// The OSStatus or exit status, when the failing call returned one.
+    public let status: Int32?
+
+    public init(_ text: String, reason: Reason = .failed, status: Int32? = nil) {
         errorDescription = text
+        self.reason = reason
+        self.status = status
+    }
+
+    public var reportedCause: ReportMessage {
+        guard let status else { return "\(code: reason)" }
+        return "\(code: reason) status=\(status)"
     }
 }
 
@@ -34,6 +51,6 @@ public enum ChildProcess {
         let reason = String(prefix.map { text[$0.upperBound...] } ?? Substring(text))
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let fallback = "\(executable.lastPathComponent) Stopped with Status \(status)"
-        throw SystemCommandError(reason.isEmpty ? fallback : reason)
+        throw SystemCommandError(reason.isEmpty ? fallback : reason, reason: .processFailed, status: status)
     }
 }

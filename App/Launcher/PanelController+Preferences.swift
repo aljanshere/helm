@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import HelmCore
 
 extension PanelController {
@@ -14,7 +15,7 @@ extension PanelController {
 
     func launch(_ id: ItemID) {
         guard let item = items.first(where: { $0.id == id }) else {
-            log.error("hotkey.launch unknown item=\(id.raw, privacy: .public)")
+            log.reportError("hotkey.launch unknown item=\(id.raw, privacy: .public)")
             return
         }
         log.notice("hotkey.launch item=\(id.raw, privacy: .public)")
@@ -24,9 +25,13 @@ extension PanelController {
         case .command(let command):
             if openCommand(command, byHotkey: true) { open() }
         case .quicklink(let quicklink):
-            guard let quicklink = quicklinks[quicklink] else { return }
             // shortcut: a hotkey opens a quicklink with its argument defaults; prompting for them waits for a request.
-            openQuicklink(quicklink, arguments: [], recordsVisit: false)
+            quicklinks[quicklink].map { openQuicklink($0, arguments: [], recordsVisit: false) }
+        case .systemSetting(let pane):
+            openSystemSetting(item, pane, recordsVisit: false)
+        case .windowLayout(let id):
+            guard let layout = windowLayouts[id] else { return }
+            if applyWindowLayout(layout, byHotkey: true) { open() }
         case .file, .calculator, .color, .snippet, .menuItem, .clipboard, .window:
             break
         }
@@ -34,6 +39,8 @@ extension PanelController {
 
     func runPreferenceAction(_ action: ItemAction, on item: RootItem) {
         switch action {
+        case .open:
+            if case .systemSetting(let pane) = item.kind { openSystemSetting(item, pane) }
         case .toggleFavorite:
             closeActionPanel()
             change(keeping: item.id) { try preferences.toggleFavorite(item.id) }
@@ -44,7 +51,7 @@ extension PanelController {
             change(keeping: item.id) { _ = try preferences.moveFavorite(item.id, by: offset, among: visible) }
         case .disable:
             closeActionPanel()
-            if setEnabled(false, for: item.id) { toast.show("Command Disabled", style: .success) }
+            if setEnabled(false, for: item.id) { toast.show("\(item.kind.typeLabel) Disabled", style: .success) }
         case .setAlias:
             showAliasEditor(for: item)
         case .setHotkey:
@@ -107,7 +114,9 @@ extension PanelController {
         return change { try preferences.save((released.map { [$0] } ?? []) + [changed]) }
     }
 
+    /// The desktop test build registers none, so no global key of its owner's goes to Helm.
     func registerItemHotkeys() {
+        guard !DesktopTestBuild.isActive else { return }
         let bound = preferences.all.values.filter(\.isEnabled).compactMap { item in
             item.hotkey.map { (item.item, $0) }
         }
@@ -123,7 +132,7 @@ extension PanelController {
         do {
             try body()
         } catch {
-            log.error("preferences.save failed: \(error, privacy: .public)")
+            log.reportError("preferences.save failed: \(error, privacy: .public)")
             toast.show("Failed to Save", style: .failure)
             return false
         }
