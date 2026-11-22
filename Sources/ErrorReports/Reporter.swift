@@ -48,16 +48,13 @@ final class Reporter: @unchecked Sendable {
     /// Turns the crash a signal handler left on disk into a report.
     func sendPendingCrash() {
         queue.async {
-            for name in [CrashHandler.exceptionFile, CrashHandler.signalFile] {
-                let url = self.directory.appending(path: name)
-                guard let text = try? String(contentsOf: url, encoding: .utf8) else { continue }
-                try? FileManager.default.removeItem(at: url)
-                self.store(CrashLog.report(from: text), date: Date())
-                // An uncaught exception ends in SIGABRT, so its signal file repeats it.
-                if name == CrashHandler.exceptionFile {
-                    try? FileManager.default.removeItem(at: self.directory.appending(path: CrashHandler.signalFile))
-                }
-            }
+            let url = self.directory.appending(path: CrashHandler.signalFile)
+            guard let data = try? Data(contentsOf: url) else { return }
+            // Removed before it is read as text, so an unreadable file cannot block every later crash.
+            try? FileManager.default.removeItem(at: url)
+            // Lossy on purpose: a crash mid-write can cut a UTF-8 character.
+            // swiftlint:disable:next optional_data_string_conversion
+            self.store(CrashLog.report(from: String(decoding: data, as: UTF8.self)), date: Date())
         }
     }
 
@@ -114,9 +111,9 @@ final class Reporter: @unchecked Sendable {
     }
 
     private func finish(_ file: URL, status: Int?) {
-        sending = false
         switch status {
         case .some(200..<300):
+            sending = false
             failures = 0
             try? FileManager.default.removeItem(at: file)
             flush()
@@ -124,8 +121,13 @@ final class Reporter: @unchecked Sendable {
             failures += 1
             let delay = min(Self.firstRetry * pow(2, Double(failures - 1)), Self.lastRetry)
             log.warning("error_reports.send failed status=\(status ?? 0) retry_in=\(delay)s")
-            queue.asyncAfter(deadline: .now() + delay) { self.flush() }
+            // `sending` stays set through the wait, so a new event joins this one backoff instead of starting its own.
+            queue.asyncAfter(deadline: .now() + delay) {
+                self.sending = false
+                self.flush()
+            }
         case .some(let status):
+            sending = false
             // The server will never take this event, such as one over its size limit; keep the rest moving.
             log.error("error_reports.send rejected status=\(status)")
             try? FileManager.default.removeItem(at: file)

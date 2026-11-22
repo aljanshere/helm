@@ -5,7 +5,6 @@ import Foundation
 /// only make async-signal-safe calls, so every buffer it touches is allocated by `install`.
 enum CrashHandler {
     static let signalFile = "crash.log"
-    static let exceptionFile = "exception.log"
     private static let signals: [Int32] = [SIGSEGV, SIGBUS, SIGILL, SIGTRAP, SIGABRT, SIGFPE]
     private static let maxFrames: Int32 = 128
     private static let contextCapacity = 512
@@ -70,7 +69,9 @@ enum CrashHandler {
         }
 
     private static func write(_ signal: Int32, to path: UnsafeMutablePointer<CChar>) {
-        let file = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0o600)
+        // O_EXCL: when two threads crash at once, the first writes the file and the second skips it, so the lines
+        // never interleave.
+        let file = open(path, O_WRONLY | O_CREAT | O_EXCL, 0o600)
         guard file >= 0 else { return }
         if let header { Darwin.write(file, header.baseAddress, header.count) }
         Darwin.write(file, context.baseAddress, contextLength)

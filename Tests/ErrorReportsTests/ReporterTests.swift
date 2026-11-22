@@ -63,6 +63,29 @@ struct ReporterTests {
         #expect(queued().isEmpty)
     }
 
+    @Test func offlineEventsWaitForOneSharedRetry() throws {
+        let server = FakeServer(status: nil)
+        let reporter = try reporter(server)
+        for line in 1...8 {
+            reporter.record(report(line: line))
+            reporter.drain()
+        }
+        #expect(server.requests.withLock { $0.count } == 1)
+        #expect(queued().count == 8)
+    }
+
+    @Test func aCrashFileThatIsNotTextIsStillSentAndRemoved() throws {
+        let server = FakeServer(status: 200)
+        let reporter = try reporter(server)
+        let file = directory.appending(path: CrashHandler.signalFile)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try (Data("release=helm@0.1.0+abc1234\nsignal=11\n".utf8) + [0xFF, 0xFE]).write(to: file)
+        reporter.sendPendingCrash()
+        reporter.drain()
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+        #expect(server.requests.withLock { $0.count } == 1)
+    }
+
     @Test func aCallSiteInALoopStopsAfterItsLimit() throws {
         let server = FakeServer(status: 200)
         let reporter = try reporter(server)
