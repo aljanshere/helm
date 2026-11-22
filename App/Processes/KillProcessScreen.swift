@@ -21,8 +21,8 @@ final class KillProcessScreen: ListScreenController, HeaderCustomizing, PanelSho
     private var isSampling = false
     private var timer: Timer?
     private var kills = 0
-    /// After a kill, a key pressed before a sample taken after it shows kills nothing, so a quick second ↵ never
-    /// kills the row that took the ended process's place.
+    /// After a kill, a key pressed before a sample taken after it shows runs nothing, so a quick second ↵ never signals
+    /// the same process again or asks about it twice.
     private(set) var killGate = AlertKeyGate(shownAt: 0)
 
     var headerAccessory: NSView { sortButton }
@@ -37,9 +37,12 @@ final class KillProcessScreen: ListScreenController, HeaderCustomizing, PanelSho
         }
     }
 
-    func killSent() {
+    /// The row the action ran on stays selected while listed. Once it ends nothing is selected until the user moves or
+    /// types, so ↵ never reaches a row that moved into its place.
+    func killSent(from record: ProcessRecord) {
         kills += 1
         killGate = AlertKeyGate(shownAt: .infinity)
+        results.hold(RootItem(process: record).id)
     }
 
     /// ⌘P opens and closes the sort dropdown.
@@ -96,7 +99,8 @@ final class KillProcessScreen: ListScreenController, HeaderCustomizing, PanelSho
 
     /// The first sample has no CPU yet, so the first load takes a second one 250 ms later. The selection follows the
     /// top row until the user moves it, then stays on the user's process. After the first load a refresh scrolls only
-    /// when the user's process ended, to the top row that replaced it, so the list never moves under the user.
+    /// when the user's process ended on its own, to the top row that replaced it, so the list never moves under the
+    /// user. A killed process leaves no selection behind (`killSent`).
     func refresh() {
         guard !isSampling else { return }
         isSampling = true

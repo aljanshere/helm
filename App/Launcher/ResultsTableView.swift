@@ -115,11 +115,6 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         if selectedItem?.id != before { onSelectionChange() }
     }
 
-    /// Leaves the rows where they are after `show`, instead of scrolling the selected row into view.
-    func keepScrollPosition() {
-        rowToReveal = nil
-    }
-
     func updateRunning(_ bundleIDs: Set<String>) {
         runningBundleIDs = bundleIDs
         table.enumerateAvailableRowViews { view, row in
@@ -135,17 +130,19 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
 
     func moveSelection(by offset: Int) {
         let items = rows.indices.filter { rows[$0].item != nil }
-        guard let current = items.firstIndex(of: table.selectedRow) else { return }
+        guard !items.isEmpty else { return }
+        // A held selection can leave no row selected; an arrow then starts like one from a row scrolled out of view.
+        let current = items.firstIndex(of: table.selectedRow)
         let hovered = hoveredRow
         // The key takes over from the pointer, so the hover goes before the selection scrolls under a still pointer.
         hoveredRow = nil
         let shown = shownRect
         let start = ListSelection.arrowStart(
-            selectionShows: shown.intersects(table.rect(ofRow: table.selectedRow)),
+            selectionShows: selectionShows,
             visible: items.filter { ListSelection.showsFully(table.rect(ofRow: $0), in: shown) }, hovered: hovered,
             down: offset > 0
         )
-        select(start ?? items[min(max(current + offset, 0), items.count - 1)])
+        select(start ?? current.map { items[min(max($0 + offset, 0), items.count - 1)] } ?? items[0])
     }
 
     /// While ⌘ is held alone, each numbered row that shows fully above the footer carries its number.
@@ -233,7 +230,10 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     private func select(_ row: Int?) {
         rowToReveal = nil
         guard let row else {
+            // deselectAll does nothing while empty selection is off, and a held selection can leave rows unselected.
+            table.allowsEmptySelection = true
             table.deselectAll(nil)
+            table.allowsEmptySelection = false
             if !isReloading { onSelectionChange() }
             return
         }
@@ -317,6 +317,21 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
 }
 
 extension ResultsTableView {
+    /// Leaves the rows where they are after `show`, instead of scrolling the selected row into view.
+    func keepScrollPosition() {
+        rowToReveal = nil
+    }
+
+    /// Whether a row is selected and any part of it shows above the footer.
+    var selectionShows: Bool {
+        table.selectedRow >= 0 && shownRect.intersects(table.rect(ofRow: table.selectedRow))
+    }
+
+    /// See `ListSelection.hold`. Later `show` calls must pass `pickedItem` as `kept`.
+    func hold(_ item: ItemID) {
+        selection.hold(item)
+    }
+
     /// Selects the top row, which the selection then follows as the rows change.
     func selectTopRow() {
         select(rows.firstIndex { $0.item != nil })

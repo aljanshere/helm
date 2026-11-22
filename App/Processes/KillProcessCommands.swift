@@ -47,22 +47,25 @@ extension PanelController {
     }
 
     /// A held key never kills twice: a key that began before the panel showed or before the list refreshed after a
-    /// kill, or a repeat, runs nothing.
+    /// kill, or a repeat, runs nothing. A key on the list runs only on a selected row that shows, because a refresh
+    /// can sort the selected row out of view.
     func runProcessAction(_ action: Action, on record: ProcessRecord) {
+        let fromList = !actionPanel.isVisible
         closeActionPanel()
         guard let screen = navigation.top?.content as? KillProcessScreen else { return }
         if let event = NSApp.currentEvent, event.type == .keyDown,
-           ![AlertKeyGate(shownAt: panel.shownAt), screen.killGate].allSatisfy({ gate in
-               gate.admits(pressedAt: event.timestamp, isRepeat: event.isARepeat)
-           }) {
+           fromList && !screen.results.selectionShows
+            || ![AlertKeyGate(shownAt: panel.shownAt), screen.killGate].allSatisfy({ gate in
+                gate.admits(pressedAt: event.timestamp, isRepeat: event.isARepeat)
+            }) {
             return
         }
         switch ProcessAction(rawValue: action.id) {
-        case .kill: plan(.one(record), signal: .terminate, on: screen)
-        case .forceKill: plan(.one(record), signal: .kill, on: screen)
+        case .kill: plan(.one(record), signal: .terminate, from: record, on: screen)
+        case .forceKill: plan(.one(record), signal: .kill, from: record, on: screen)
         case .killAll:
             let same = KillRules.sameName(record, in: screen.records, ownPID: getpid(), ownUID: getuid())
-            plan(.allNamed(record.name, same), signal: .terminate, on: screen)
+            plan(.allNamed(record.name, same), signal: .terminate, from: record, on: screen)
         case .copyPath: record.path.map { copy($0, hud: "Copied Path") }
         case .copyPID: copy(String(record.pid), hud: "Copied PID")
         case .showInFinder:
@@ -73,12 +76,13 @@ extension PanelController {
         }
     }
 
-    private func plan(_ target: KillTarget, signal: KillSignal, on screen: KillProcessScreen) {
+    /// `row` is the row the action ran on.
+    private func plan(_ target: KillTarget, signal: KillSignal, from row: ProcessRecord, on screen: KillProcessScreen) {
         switch KillRules.plan(target, signal: signal, ownPID: getpid(), ownUID: getuid()) {
         case .refuse(let title):
             toast.show(title, style: .failure)
         case .run:
-            kill(target, signal: signal, on: screen)
+            kill(target, signal: signal, from: row, on: screen)
         case .confirm(let title, let message, let confirmTitle):
             confirmAlert.onCancel = { [unowned self] in
                 dismissAlert()
@@ -87,7 +91,7 @@ extension PanelController {
             confirmAlert.onConfirm = { [unowned self, weak screen] in
                 dismissAlert()
                 guard let screen else { return }
-                kill(target, signal: signal, on: screen)
+                kill(target, signal: signal, from: row, on: screen)
             }
             confirmAlert.show(title: title, message: message, confirmTitle: confirmTitle, over: panel)
             log.notice("alert.shown title=\(title, privacy: .public)")
@@ -96,13 +100,13 @@ extension PanelController {
 
     /// Sends the signal, then after SIGTERM checks for up to 1 second off the main thread whether the processes
     /// ended, because a process can catch SIGTERM and keep running. The panel stays open and the list refreshes.
-    private func kill(_ target: KillTarget, signal: KillSignal, on screen: KillProcessScreen) {
+    private func kill(_ target: KillTarget, signal: KillSignal, from row: ProcessRecord, on screen: KillProcessScreen) {
         let (name, records) = switch target {
         case .one(let record): (record.name, [record])
         case .allNamed(let name, let records): (name, records)
         }
         let signalName = signal == .terminate ? "term" : "kill"
-        screen.killSent()
+        screen.killSent(from: row)
         let failures = records.compactMap { record -> KillFailure? in
             guard case .failure(let failure) = ProcessKiller.send(signal, to: record.pid) else { return nil }
             return failure

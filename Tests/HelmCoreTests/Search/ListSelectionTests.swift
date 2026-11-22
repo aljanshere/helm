@@ -40,6 +40,24 @@ struct ListSelectionTests {
         #expect(selection.show([smartCopy, copy, paste], keeping: selection.picked) == paste)
     }
 
+    @Test func aHeldRowThatLeavesSelectsNothingUntilTheUserMoves() {
+        var selection = ListSelection()
+        _ = selection.show([copy, smartCopy, paste], keeping: nil)
+        selection.hold(copy)
+        #expect(selection.show([copy, smartCopy, paste], keeping: selection.picked) == copy)
+        #expect(selection.show([smartCopy, paste], keeping: selection.picked) == nil)
+        #expect(selection.show([paste, smartCopy], keeping: selection.picked) == nil)
+        selection.userMoved(to: paste)
+        #expect(selection.show([smartCopy, paste], keeping: selection.picked) == paste)
+    }
+
+    @Test func aNewSearchEndsTheHold() {
+        var selection = ListSelection()
+        selection.hold(copy)
+        #expect(selection.show([smartCopy, paste], keeping: nil) == smartCopy)
+        #expect(selection.show([paste, smartCopy], keeping: selection.picked) == paste)
+    }
+
     @Test func anArrowMovesFromASelectionThatShows() {
         #expect(ListSelection.arrowStart(selectionShows: true, visible: [2, 3, 4], hovered: 4, down: true) == nil)
     }
