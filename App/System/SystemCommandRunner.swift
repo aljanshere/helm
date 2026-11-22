@@ -26,7 +26,7 @@ enum SystemCommandRunner {
         switch mechanism {
         case .volume(let change): return SystemCommand.volumeHUD(try AudioOutput.changeVolume(change))
         case .mediaKey(let key): try SystemActions.post(key)
-        case .apps(let action): try await SystemActions.run(action, frontmost: frontmost)
+        case .apps(let action): return try await SystemActions.run(action, frontmost: frontmost)
         case .toggleHiddenFiles: return SystemCommand.hiddenFilesHUD(shown: try await SystemActions.toggleHiddenFiles())
         case .toggleStageManager: SystemActions.toggleStageManager()
         case .ejectAllDisks: try await SystemActions.ejectAllDisks()
@@ -42,8 +42,9 @@ extension PanelController {
     func runSystemCommand(_ command: SystemCommand, query: String?, didRun: @escaping () -> Void = {}) {
         guard let mechanism = command.mechanism ?? typedMechanism(for: command, query: query) else { return }
         closeActionPanel()
-        let frontmost = NSWorkspace.shared.frontmostApplication?.processIdentifier
-        guard let message = command.confirmationMessage else {
+        let front = NSWorkspace.shared.frontmostApplication
+        let frontmost = front?.processIdentifier
+        guard let alert = command.confirmation?.naming(app: front?.localizedName ?? "the Frontmost App") else {
             didRun()
             return execute(command, mechanism, frontmost: frontmost)
         }
@@ -57,8 +58,8 @@ extension PanelController {
             didRun()
             execute(command, mechanism, frontmost: frontmost)
         }
-        confirmAlert.show(title: command.title, message: message, confirmTitle: command.title, over: panel)
-        log.notice("alert.shown title=\(command.title, privacy: .public)")
+        confirmAlert.show(title: alert.title, message: alert.message, confirmTitle: alert.button, over: panel)
+        log.notice("alert.shown title=\(alert.title, privacy: .public)")
     }
 
     /// Set Volume's mechanism from the fallback query or its argument field. Nil when the field is empty, which

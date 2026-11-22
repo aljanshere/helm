@@ -1,7 +1,7 @@
 import Foundation
 
 /// A no-view system command: one row of `allCases`. The App layer runs its `mechanism`, after a confirmation alert
-/// when `confirmationMessage` is set, and shows `successHUD` or the HUD its mechanism reports.
+/// when `confirmation` is set, and shows `successHUD` or the HUD its mechanism reports.
 public struct SystemCommand: Hashable, Sendable {
     public let rawValue: String
     public let title: String
@@ -9,26 +9,30 @@ public struct SystemCommand: Hashable, Sendable {
     public let keywords: [String]
     /// Nil only for Set Volume, whose mechanism comes from its typed volume (`setVolume(typed:)`).
     public let mechanism: Mechanism?
-    /// The question the confirmation alert asks before the command runs; nil runs it at once.
-    public let confirmationMessage: String?
+    /// The alert before the command runs; nil runs it at once.
+    public let confirmation: Confirmation?
     /// The HUD after a run, for a command whose mechanism reports no text of its own.
     public let successHUD: String?
     /// The one inline argument field, only on Set Volume.
     public let argument: LinkTemplate.Argument?
 
+    /// A `confirmation` question asks in an alert titled with the command, with a button of the same name.
     init(
         _ rawValue: String, _ title: String, symbol: String, keywords: [String] = [], mechanism: Mechanism?,
-        confirmation: String? = nil, successHUD: String? = nil, argument: LinkTemplate.Argument? = nil
+        confirmation: String? = nil, alert: Confirmation? = nil, successHUD: String? = nil,
+        argument: LinkTemplate.Argument? = nil
     ) {
         self.rawValue = rawValue
         self.title = title
         self.symbol = symbol
         self.keywords = keywords
         self.mechanism = mechanism
-        confirmationMessage = confirmation
+        self.confirmation = alert ?? confirmation.map { Confirmation(title: title, message: $0, button: title) }
         self.successHUD = successHUD
         self.argument = argument
     }
+
+    public var confirmationMessage: String? { confirmation?.message }
 
     public enum Mechanism: Hashable, Sendable {
         /// `SACLockScreenImmediate` from the private `login.framework`.
@@ -91,13 +95,12 @@ public struct SystemCommand: Hashable, Sendable {
         case stepUp
         case stepDown
 
-        /// The volume keys move in sixteenths, so a step lands on the next sixteenth in its direction.
+        /// A step moves the volume 5 points, from 0 to 1.
         public func applied(to volume: Double) -> Double {
-            let sixteenths = volume * 16
             switch self {
-            case .set(let percent): return Double(percent) / 100
-            case .stepUp: return min(1, ((sixteenths + 0.001).rounded(.down) + 1) / 16)
-            case .stepDown: return max(0, ((sixteenths - 0.001).rounded(.up) - 1) / 16)
+            case .set(let percent): Double(percent) / 100
+            case .stepUp: min(1, volume + 0.05)
+            case .stepDown: max(0, volume - 0.05)
             }
         }
     }
@@ -189,11 +192,11 @@ public struct SystemCommand: Hashable, Sendable {
         "set-volume", "Set Volume", symbol: "speaker.wave.2.fill", mechanism: nil,
         argument: LinkTemplate.Argument(name: "Volume (0-100)", defaultValue: nil)
     )
-    public static let setVolume0 = fixedVolume(0, symbol: "speaker.fill")
-    public static let setVolume25 = fixedVolume(25, symbol: "speaker.wave.1.fill")
+    public static let setVolume0 = fixedVolume(0, symbol: "speaker.slash.fill")
+    public static let setVolume25 = fixedVolume(25, symbol: "speaker.wave.2.fill")
     public static let setVolume50 = fixedVolume(50, symbol: "speaker.wave.2.fill")
-    public static let setVolume75 = fixedVolume(75, symbol: "speaker.wave.3.fill")
-    public static let setVolume100 = fixedVolume(100, symbol: "speaker.wave.3.fill")
+    public static let setVolume75 = fixedVolume(75, symbol: "speaker.wave.2.fill")
+    public static let setVolume100 = fixedVolume(100, symbol: "speaker.wave.2.fill")
     public static let hideAllAppsExceptFrontmost = Self(
         "hide-all-apps-except-frontmost", "Hide All Apps Except Frontmost", symbol: "eye.slash.fill",
         mechanism: .apps(.hideAllExceptFrontmost)
@@ -202,15 +205,20 @@ public struct SystemCommand: Hashable, Sendable {
         "unhide-all-hidden-apps", "Unhide All Hidden Apps", symbol: "eye.fill", mechanism: .apps(.unhideAll)
     )
     public static let quitAllApps = Self(
-        "quit-all-apps", "Quit All Apps", symbol: "xmark.circle.fill", mechanism: .apps(.quitAll),
-        confirmation: "Are you sure you want to quit all apps?"
+        "quit-all-apps", "Quit All Apps", symbol: "xmark", mechanism: .apps(.quitAll),
+        alert: Confirmation(
+            title: "Quit All Apps", message: "Are you sure you want to quit all apps?", button: "Quit All"
+        )
     )
     public static let quitAllAppsExceptFrontmost = Self(
-        "quit-all-apps-except-frontmost", "Quit All Apps Except Frontmost", symbol: "xmark.circle.fill",
-        mechanism: .apps(.quitAllExceptFrontmost), confirmation: "Are you sure you want to quit all apps?"
+        "quit-all-apps-except-frontmost", "Quit All Apps Except Frontmost", symbol: "xmark",
+        mechanism: .apps(.quitAllExceptFrontmost), alert: Confirmation(
+            title: "Quit All Apps", message: "Are you sure you want to quit all apps except {app}?",
+            button: "Quit All Except {app}"
+        )
     )
     public static let restartFrontmostApp = Self(
-        "restart-frontmost-app", "Restart Frontmost App", symbol: "arrow.clockwise.circle.fill",
+        "restart-frontmost-app", "Restart Frontmost App", symbol: "arrow.triangle.2.circlepath",
         keywords: ["application", "relaunch", "reopen", "reload", "active app", "current app", "quit and reopen"],
         mechanism: .apps(.restartFrontmost)
     )
@@ -222,7 +230,7 @@ public struct SystemCommand: Hashable, Sendable {
         )
     )
     public static let toggleHiddenFiles = Self(
-        "toggle-hidden-files", "Toggle Hidden Files", symbol: "eye.square.fill", mechanism: .toggleHiddenFiles
+        "toggle-hidden-files", "Toggle Hidden Files", symbol: "eye.circle", mechanism: .toggleHiddenFiles
     )
     public static let toggleStageManager = Self(
         "toggle-stage-manager", "Toggle Stage Manager", symbol: "squares.leading.rectangle",
@@ -258,8 +266,8 @@ public struct SystemCommand: Hashable, Sendable {
 
     public var command: Command {
         Command(
-            id: id, title: title, subtitle: "System", icon: .tile(symbol: symbol, group: .system), keywords: keywords,
-            arguments: argument.map { [$0] } ?? []
+            id: id, title: title, subtitle: "System Actions", icon: .tile(symbol: symbol, group: .system),
+            keywords: keywords, arguments: argument.map { [$0] } ?? []
         )
     }
 
@@ -279,6 +287,22 @@ public struct SystemCommand: Hashable, Sendable {
 
     public static func hiddenFilesHUD(shown: Bool) -> String {
         shown ? "Hidden files shown" : "Hidden files hidden"
+    }
+}
+
+extension SystemCommand {
+    public struct Confirmation: Hashable, Sendable {
+        public let title: String
+        public let message: String
+        public let button: String
+
+        /// Puts the front app's name where the text says `{app}`.
+        public func naming(app: String) -> Self {
+            Self(
+                title: title, message: message.replacingOccurrences(of: "{app}", with: app),
+                button: button.replacingOccurrences(of: "{app}", with: app)
+            )
+        }
     }
 }
 

@@ -22,7 +22,7 @@ enum SystemActions {
 
     /// `frontmost` is the app in front when the command started, before a confirmation alert could take focus.
     @MainActor
-    static func run(_ action: SystemCommand.AppGroupAction, frontmost: pid_t?) async throws {
+    static func run(_ action: SystemCommand.AppGroupAction, frontmost: pid_t?) async throws -> String? {
         let apps = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }
         let pids = Set(action.targets(
             among: apps.map { ($0.processIdentifier, $0.bundleIdentifier) }, frontmost: frontmost, helm: getpid()
@@ -32,13 +32,14 @@ enum SystemActions {
         case .hideAllExceptFrontmost: targets.forEach { $0.hide() }
         case .unhideAll: targets.forEach { $0.unhide() }
         case .quitAll, .quitAllExceptFrontmost: targets.forEach { $0.terminate() }
-        case .restartFrontmost: try await restart(targets.first)
+        case .restartFrontmost: return try await restart(targets.first)
         }
+        return nil
     }
 
     /// Waits up to 10 s for the app to quit, so one that asks to save keeps its window until the user answers.
     @MainActor
-    private static func restart(_ app: NSRunningApplication?) async throws {
+    private static func restart(_ app: NSRunningApplication?) async throws -> String {
         guard let app, let url = app.bundleURL else { throw SystemCommandError("No Frontmost App to Restart") }
         let name = app.localizedName ?? url.deletingPathExtension().lastPathComponent
         app.terminate()
@@ -47,6 +48,7 @@ enum SystemActions {
         }
         guard app.isTerminated else { throw SystemCommandError("\(name) Did Not Quit") }
         _ = try await NSWorkspace.shared.openApplication(at: url, configuration: .init())
+        return "Restarted \(name)"
     }
 
     /// Returns whether hidden files show now. Finder reads the preference only at launch, so it relaunches.

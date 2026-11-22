@@ -50,16 +50,16 @@ struct SystemCommandTests {
     }
 
     @Test(arguments: [
-        (0.5, SystemCommand.VolumeChange.stepUp, 0.5625), (0.5, .stepDown, 0.4375), (0.55, .stepUp, 0.5625),
-        (0.55, .stepDown, 0.5), (1, .stepUp, 1), (0, .stepDown, 0), (0.3, .set(80), 0.8)
+        (0.5, SystemCommand.VolumeChange.stepUp, 0.55), (0.5, .stepDown, 0.45), (0.97, .stepUp, 1),
+        (0.03, .stepDown, 0), (1, .stepUp, 1), (0, .stepDown, 0), (0.3, .set(80), 0.8)
     ])
-    func volumeStepsLandOnSixteenths(volume: Double, change: SystemCommand.VolumeChange, expected: Double) {
-        #expect(change.applied(to: volume) == expected)
+    func volumeStepsMoveFivePointsWithinRange(volume: Double, change: SystemCommand.VolumeChange, expected: Double) {
+        #expect(abs(change.applied(to: volume) - expected) < 1e-9)
     }
 
     @Test func volumeAndHiddenFilesHUDsMatchTheirState() {
-        #expect(SystemCommand.volumeHUD(0.5625) == "Volume set to 56%")
-        #expect(SystemCommand.volumeHUD(0.4375) == "Volume set to 44%")
+        #expect(SystemCommand.volumeHUD(0.55) == "Volume set to 55%")
+        #expect(SystemCommand.volumeHUD(0.4249) == "Volume set to 42%")
         #expect(SystemCommand.hiddenFilesHUD(shown: true) == "Hidden files shown")
         #expect(SystemCommand.hiddenFilesHUD(shown: false) == "Hidden files hidden")
         #expect(SystemCommand.nextTrack.successHUD == "Playing next track")
@@ -207,12 +207,25 @@ struct SystemCommandTests {
         #expect(compiled, "\(String(describing: error))")
     }
 
-    @Test func commandsCarrySystemSubtitleRedTileAndKeywords() {
+    @Test func commandsCarrySystemActionsSubtitleRedTileAndKeywords() {
         let mute = SystemCommand.toggleMute.command
-        #expect(mute.subtitle == "System")
+        #expect(SystemCommand.table.allSatisfy { $0.subtitle == "System Actions" })
         #expect(mute.icon == .tile(symbol: "speaker.slash.fill", group: .system))
         #expect(mute.keywords.contains("volume"))
         #expect(SystemCommand.restart.command.keywords == ["reboot"])
+        #expect(SystemCommand.restartFrontmostApp.command.keywords.contains("relaunch"))
         #expect(SystemCommand.lockScreen.command.keywords.isEmpty)
+    }
+
+    @Test func powerAlertsTakeTheCommandTitleAndQuitAlertsNameTheFrontApp() {
+        let restart = SystemCommand.restart.confirmation
+        #expect(restart?.title == "Restart" && restart?.button == "Restart")
+        let all = SystemCommand.quitAllApps.confirmation?.naming(app: "TextEdit")
+        #expect([all?.title, all?.message, all?.button]
+            == ["Quit All Apps", "Are you sure you want to quit all apps?", "Quit All"])
+        let others = SystemCommand.quitAllAppsExceptFrontmost.confirmation?.naming(app: "TextEdit")
+        #expect([others?.title, others?.message, others?.button] == [
+            "Quit All Apps", "Are you sure you want to quit all apps except TextEdit?", "Quit All Except TextEdit"
+        ])
     }
 }
