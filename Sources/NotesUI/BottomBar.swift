@@ -166,7 +166,7 @@ struct BottomBar: View {
         let isCodeBlock = if case .code = block { true } else { false }
         return HStack(spacing: 4) {
             menuButton(.heading, "Heading", active: isHeading) {
-                Text("H").font(.system(size: 16, weight: .bold))
+                Text("H").font(.system(size: 14, weight: .semibold))
             }
             menuButton(.format, "Text Style", active: !marks.isDisjoint(with: [.bold, .italic, .strike, .underline])) {
                 Image(systemName: "italic")
@@ -189,10 +189,21 @@ struct BottomBar: View {
                 Image(systemName: Self.listIcon(block))
             }
             divider
-            NotesChrome.button(Text("Aa").font(.system(size: 13)), toggleHelp, isOn: true, action: toggleBar)
-                .padding(.leading, -2)
+            Button(action: toggleBar) {
+                Text("Aa").font(.system(size: 13)).foregroundStyle(Theme.foreground.opacity(0.9))
+                    .frame(width: NotesChrome.size - 4, height: NotesChrome.size - 4)
+                    // Measured: the accent at about 40% over the glass, the label in the text colour.
+                    .glassEffect(.regular.tint(Theme.accent.opacity(0.4)).interactive(), in: .circle)
+                    .frame(width: NotesChrome.size, height: NotesChrome.size)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .focusable(false)
+            .help(toggleHelp)
+            .accessibilityLabel(toggleHelp)
+            .padding(.leading, -2)
         }
-        .font(.system(size: 14, weight: .medium))
+        .font(.system(size: 14))
         .padding(.leading, 3)
         .glassEffect(.regular.interactive(), in: .capsule)
     }
@@ -288,7 +299,7 @@ private struct FormatBarItem<Content: View>: View {
     var body: some View {
         content
             .frame(minWidth: BottomBar.itemSize, minHeight: BottomBar.itemSize)
-            .foregroundStyle(Theme.foreground)
+            .foregroundStyle(Theme.foreground.opacity(0.9))
             .background(
                 Theme.foreground.opacity(active ? 0.14 : isHovered ? 0.08 : 0),
                 in: .rect(cornerRadius: 8, style: .continuous)
