@@ -74,6 +74,7 @@ func hotkey(_ options: Options) {
 
 func key(_ options: Options) {
     guard options.words.count == 2 else { fail("usage: helmctl key <combo> [--into <bundle id>]") }
+    if onDesktop { refuseClipboardKeys(options.words[1]) }
     if options.words[1].contains(" ") || ModifierStep(options.words[1]) != nil { return keySteps(options) }
     let pressed = combo(options.words[1])
     let pid = helmPID(options)

@@ -130,3 +130,13 @@ func restorePasteboard() -> String {
     })
     return decision.rawValue
 }
+
+/// ⌘C, ⌘X and ⌘V would read or replace the owner's clipboard, and a shot would carry what was pasted to the host.
+func refuseClipboardKeys(_ steps: String) {
+    let clipboardKeys = Set(["c", "x", "v"].compactMap { KeyCombo.keyCodes[$0] })
+    for step in steps.split(separator: " ") {
+        guard let pressed = KeyCombo(String(step)), pressed.modifiers.contains(.cmd),
+              clipboardKeys.contains(pressed.keyCode) else { continue }
+        fail("\(step) is refused on a real Mac's desktop: it reaches the owner's clipboard")
+    }
+}

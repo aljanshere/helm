@@ -25,7 +25,7 @@ public enum DesktopTestBuild {
         case .command(let command) where action == "open": commands.contains(command)
         case .quicklink where quicklinkActions.contains(action): true
         case .command, .application, .quicklink: preferenceActions.contains(action)
-        case .calculator, .color, .file, .snippet, .menuItem, .clipboard, .window: false
+        case .calculator, .color, .file, .snippet, .menuItem, .clipboard, .window, .windowLayout: false
         }
     }
 }
