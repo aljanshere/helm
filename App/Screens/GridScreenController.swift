@@ -12,23 +12,26 @@ struct GridSection {
     let cells: [GridCell]
 }
 
-/// A pushed screen of large text cells in rows of 8, one block per section. The search field keeps focus, so the
-/// arrow keys reach the grid through `handle(_:)`.
-final class GridScreenController: NSViewController, PushedScreen, NSCollectionViewDataSource,
+/// A pushed screen of large text cells on tiles in rows of 8, one block per section, with a filter dropdown in the
+/// header. The search field keeps focus, so the arrow keys reach the grid through `handle(_:)`.
+final class GridScreenController: NSViewController, PushedScreen, HeaderCustomizing, NSCollectionViewDataSource,
     NSCollectionViewDelegate {
     static let columns = 8
     private static let log = Logger(subsystem: "com.aljan.helm", category: "grid")
-    private static let headerHeight = Tokens.sectionGapAbove + Tokens.sectionTitleHeight + Tokens.listPadding
 
     let navigationTitle: String
     let icon: HelmCore.IconRef
+    let searchPlaceholder: String
+    private let filterButton = PickerButton(identifier: "helm.grid.filter")
+    var headerAccessory: NSView { filterButton }
     /// The ⌘K sections for a cell, or for no cell; the first action is ↵. Read on every show, so a paste names the
     /// app that had the keyboard then.
     let actions: (GridCell?) -> [ActionSection]
     var primaryTitle: String? { primaryAction(on: selectedCell)?.title }
     /// Runs one of the cell's actions; returns whether it ran.
     var onAction: (GridCell, Action) -> Bool = { _, _ in false }
-    private let sectionsForQuery: (String) -> [GridSection]
+    /// The sections for a search and the dropdown's chosen value.
+    private let sectionsForQuery: (String, String) -> [GridSection]
     private let scroll = NSScrollView()
     private let collection = GridCollectionView()
     private let emptyState = EmptyStateView()
@@ -36,23 +39,35 @@ final class GridScreenController: NSViewController, PushedScreen, NSCollectionVi
     private var query = ""
     private var position: GridPosition?
 
+    /// The first of `filters` is the one the grid opens with.
     init(
-        command: Command, actions: @escaping (GridCell?) -> [ActionSection],
-        sections: @escaping (String) -> [GridSection]
+        command: Command, placeholder: String, filters: [PickerOption<String>],
+        actions: @escaping (GridCell?) -> [ActionSection], sections: @escaping (String, String) -> [GridSection]
     ) {
         navigationTitle = command.title
         icon = command.icon
+        searchPlaceholder = placeholder
         self.actions = actions
         sectionsForQuery = sections
         super.init(nibName: nil, bundle: nil)
+        filterButton.options = filters
+        filterButton.selected = filters.first?.value ?? ""
+        // The target's grid glyph is 14 points, 2 more than the shared trigger's [V helm-vm2].
+        filterButton.iconConfiguration = NSImage.SymbolConfiguration(pointSize: 15, weight: .regular)
+        filterButton.onPick = { [unowned self] _ in filter(query) }
+    }
+
+    /// ⌘P opens and closes the filter.
+    func openFilter() {
+        filterButton.toggle()
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     override func loadView() {
-        collection.collectionViewLayout = Self.layout()
-        collection.register(GridItem.self, forItemWithIdentifier: GridItem.identifier)
+        collection.collectionViewLayout = GridLayout.make(columns: Self.columns)
+        collection.register(GridCellItem.self, forItemWithIdentifier: GridCellItem.identifier)
         collection.register(
             GridHeader.self, forSupplementaryViewOfKind: NSCollectionView.elementKindSectionHeader,
             withIdentifier: GridHeader.identifier
@@ -69,6 +84,8 @@ final class GridScreenController: NSViewController, PushedScreen, NSCollectionVi
         scroll.scrollerStyle = .overlay
         scroll.automaticallyAdjustsContentInsets = false
         scroll.contentInsets = NSEdgeInsets(top: 0, left: 0, bottom: Tokens.footerHeight + Tokens.listPadding, right: 0)
+        scroll.wantsLayer = true
+        scroll.layer?.mask = ListFade()
         scroll.contentView.postsBoundsChangedNotifications = true
         NotificationCenter.default.addObserver(
             self, selector: #selector(contentScrolled), name: NSView.boundsDidChangeNotification,
@@ -92,22 +109,13 @@ final class GridScreenController: NSViewController, PushedScreen, NSCollectionVi
         view = container
     }
 
-    private static func layout() -> NSCollectionViewLayout {
-        let fraction = 1 / CGFloat(columns)
-        let item = NSCollectionLayoutItem(layoutSize: NSCollectionLayoutSize(
-            widthDimension: .fractionalWidth(fraction), heightDimension: .fractionalHeight(1)
-        ))
-        let group = NSCollectionLayoutGroup.horizontal(layoutSize: NSCollectionLayoutSize(
-            widthDimension: .fractionalWidth(1), heightDimension: .fractionalWidth(fraction)
-        ), subitems: [item])
-        let section = NSCollectionLayoutSection(group: group)
-        section.boundarySupplementaryItems = [NSCollectionLayoutBoundarySupplementaryItem(
-            layoutSize: NSCollectionLayoutSize(
-                widthDimension: .fractionalWidth(1), heightDimension: .absolute(headerHeight)
-            ),
-            elementKind: NSCollectionView.elementKindSectionHeader, alignment: .top
-        )]
-        return NSCollectionViewCompositionalLayout(section: section)
+    override func viewDidLayout() {
+        super.viewDidLayout()
+        fitFade()
+    }
+
+    private func fitFade() {
+        (scroll.layer?.mask as? ListFade)?.fit(scroll.bounds, scrolled: scroll.contentView.bounds.minY)
     }
 
     /// Reads the cells again for the same search, such as after a pick changed Frequently Used, and keeps the selected
@@ -127,7 +135,7 @@ final class GridScreenController: NSViewController, PushedScreen, NSCollectionVi
     func filter(_ text: String) {
         loadViewIfNeeded()
         query = text
-        sections = sectionsForQuery(text)
+        sections = sectionsForQuery(text, filterButton.selected)
         collection.reloadData()
         let count = sections.reduce(0) { $0 + $1.cells.count }
         scroll.isHidden = count == 0
@@ -221,7 +229,7 @@ final class GridScreenController: NSViewController, PushedScreen, NSCollectionVi
 
     private func updateNumbers() {
         for path in collection.indexPathsForVisibleItems() {
-            (collection.item(at: path) as? GridItem)?.numberHint.show(number(at: path))
+            (collection.item(at: path) as? GridCellItem)?.numberHint.show(number(at: path))
         }
     }
 
@@ -235,6 +243,7 @@ final class GridScreenController: NSViewController, PushedScreen, NSCollectionVi
     }
 
     @objc private func contentScrolled() {
+        fitFade()
         if showsNumbers { updateNumbers() }
     }
 
@@ -271,10 +280,10 @@ final class GridScreenController: NSViewController, PushedScreen, NSCollectionVi
 
     func collectionView(_ collectionView: NSCollectionView, itemForRepresentedObjectAt indexPath: IndexPath)
         -> NSCollectionViewItem {
-        let item = collectionView.makeItem(withIdentifier: GridItem.identifier, for: indexPath)
-        (item as? GridItem)?.configure(sections[indexPath.section].cells[indexPath.item])
+        let item = collectionView.makeItem(withIdentifier: GridCellItem.identifier, for: indexPath)
+        (item as? GridCellItem)?.configure(sections[indexPath.section].cells[indexPath.item])
         // A reused cell may still carry the number of the cell it showed before.
-        (item as? GridItem)?.numberHint.show(number(at: indexPath), animated: false)
+        (item as? GridCellItem)?.numberHint.show(number(at: indexPath), animated: false)
         return item
     }
 
@@ -283,7 +292,8 @@ final class GridScreenController: NSViewController, PushedScreen, NSCollectionVi
         let header = collectionView.makeSupplementaryView(
             ofKind: kind, withIdentifier: GridHeader.identifier, for: indexPath
         )
-        (header as? GridHeader)?.configure(sections[indexPath.section].title)
+        let section = sections[indexPath.section]
+        (header as? GridHeader)?.configure(section.title, count: section.cells.count)
         return header
     }
 
@@ -337,54 +347,5 @@ private final class GridCollectionView: NSCollectionView {
             return
         }
         onClick(path)
-    }
-}
-
-private final class GridItem: NSCollectionViewItem {
-    static let identifier = NSUserInterfaceItemIdentifier("helm.grid.cell")
-
-    private let label = NSTextField(labelWithString: "")
-    let numberHint = NumberHint()
-
-    override func loadView() {
-        let cellView = GridCellView()
-        label.font = .systemFont(ofSize: 32)
-        label.textColor = Tokens.textPrimary
-        label.alignment = .center
-        label.translatesAutoresizingMaskIntoConstraints = false
-        cellView.addSubview(label)
-        cellView.addSubview(numberHint)
-        NSLayoutConstraint.activate([
-            label.centerXAnchor.constraint(equalTo: cellView.centerXAnchor),
-            label.centerYAnchor.constraint(equalTo: cellView.centerYAnchor),
-            numberHint.topAnchor.constraint(equalTo: cellView.topAnchor, constant: 4),
-            numberHint.trailingAnchor.constraint(equalTo: cellView.trailingAnchor, constant: -4)
-        ])
-        view = cellView
-    }
-
-    func configure(_ cell: GridCell) {
-        label.stringValue = cell.value
-        view.setAccessibilityLabel(cell.name)
-    }
-
-    override var isSelected: Bool {
-        didSet {
-            (view as? GridCellView)?.isSelected = isSelected
-            view.setAccessibilitySelected(isSelected)
-        }
-    }
-}
-
-private final class GridCellView: NSView {
-    var isSelected = false {
-        didSet { needsDisplay = true }
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        guard isSelected else { return }
-        Tokens.selection10.setFill()
-        NSBezierPath(roundedRect: bounds.insetBy(dx: 2, dy: 2), xRadius: Tokens.rowRadius, yRadius: Tokens.rowRadius)
-            .fill()
     }
 }

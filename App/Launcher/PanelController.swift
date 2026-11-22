@@ -296,6 +296,7 @@ extension PanelController {
         case (is FormScreenController, .escape): escape(searchHasText: false)
         case (let screen as PermissionScreen, .primaryAction): screen.openSettings()
         case (let screen as ClipboardHistoryScreen, .filterDropdown): screen.openFilter()
+        case (let screen as GridScreenController, .filterDropdown): screen.openFilter()
         default: return false
         }
         return true
