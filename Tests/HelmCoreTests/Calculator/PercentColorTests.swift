@@ -4,7 +4,9 @@ import Testing
 /// Percent sentences, color conversions, and the Numi forms that PR 1 and PR 2 left out.
 struct PercentColorTests {
     static let answers: [(String, String)] = [
-        ("5% on 30", "31.5"), ("6% off 40", "37.6"), ("50 as a % of 100", "50%"), ("70 as a % on 20", "250%"),
+        ("5% on 30", "31.5"), ("-5% on 30", "28.5"), ("5% off 30", "28.5"), ("-5% off 30", "31.5"),
+        ("-5% of 30", "-1.5"), ("30 - 5%", "28.5"), ("30 + 5%", "31.5"), ("30 - -5%", "31.5"), ("(10+10)%", "0.2"),
+        ("6% off 40", "37.6"), ("50 as a % of 100", "50%"), ("70 as a % on 20", "250%"),
         ("20 as a % off 70", "71.4285714286%"), ("5% of what is 6", "120"), ("5% on what is 6", "5.71428571429"),
         ("5% off what is 6", "6.31578947368"), ("10 is what % of 50", "20%"), ("10 is what percent of 50", "20%"),
         ("10 is 20% of what", "50"), ("50 is 25% on what", "40"),
@@ -30,6 +32,7 @@ struct PercentColorTests {
 
     /// Words of the new forms, alone or in names, stay searches.
     static let searches = [
+        "-5%", "5%", "10%", "5 percent",
         "on", "off", "what", "is", "what is", "50 on", "5 on 30", "5% on", "on 30", "what % of 50", "10 is what",
         "is 5% of what", "5% of what", "as a %", "with", "Open with", "8 with", "Turn off 2", "Day 2 is on",
         "#ff6363", "#ff6363 in", "#ff6363 in cmyk", "#hashtag", "#hashtag in rgb", "rgb", "hex", "rgb(300,0,0) to hex",
