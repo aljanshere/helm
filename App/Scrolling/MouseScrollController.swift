@@ -25,11 +25,12 @@ final class MouseScrollController {
         engine = ScrollEngine(settings: settings)
     }
 
-    /// Returns whether Helm handles the wheel. Without Accessibility macOS refuses the tap, and nothing changes.
+    /// Returns whether Helm handles the wheel. Without Accessibility macOS refuses the tap, and nothing changes. The
+    /// desktop test build never installs the tap, which would change scrolling in every app on its owner's Mac.
     @discardableResult
     func apply(_ next: ScrollSettings) -> Bool {
         settings.value.withLock { $0 = next }
-        if next.isEnabled, tap == nil {
+        if next.isEnabled, tap == nil, !DesktopTestBuild.isActive {
             tap = thread.add(
                 [.scrollWheel, .leftMouseDown], at: .cgAnnotatedSessionEventTap, options: .defaultTap,
                 handler: engine.handle
