@@ -6,7 +6,7 @@ The recipes come from the merged H01 to H05 live lanes in `docs/plan.md`. Only t
 
 ## Baseline preconditions
 
-- You hold the lock (`scripts/verify/lock.sh acquire <lane>`), and the VM is up (`scripts/verify/vm up`).
+- You hold a VM's lock (`scripts/verify/lock.sh acquire-any <lane>` printed its name), every call runs with `HELM_VM=<name>`, and the VM is up (`scripts/verify/vm up`).
 - Helm Verify was launched by this run with `helmctl launch /tmp/helm-verify/<sha>/Helm.app --data /Users/admin/helm-verify/lanes/<lane>/data`, a fresh data folder.
 - TextEdit is frontmost with the scratch document, and the launcher panel is hidden.
 - `helmctl snap` lists one Helm process.

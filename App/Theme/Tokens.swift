@@ -20,6 +20,8 @@ enum Tokens {
     }
     static let green = appearanceColor(dark: 0x59D499, light: 0x006B4F)
     static let red = appearanceColor(dark: 0xFF6363, light: 0xB12424)
+    /// The placeholders in a form field's hint [V helm-vm2, the target's Create Quicklink hint].
+    static let link = appearanceColor(dark: 0x4FA3F8, light: 0x138AF2)
     // [U] The warning yellow is not measured live.
     static let yellow = appearanceColor(dark: 0xFFC531, light: 0x9A6700)
     /// Tile fills, the bottom of the tile's gradient; white glyphs stay readable on each in both appearances.
@@ -45,6 +47,8 @@ enum Tokens {
     static let rowIconSize: CGFloat = 22
     /// An app icon's artwork fills about 80 % of its image, so 27 shows it at the 22 of a command tile.
     static let fileIconSize: CGFloat = 27
+    /// A folder or document icon's artwork fills more of its image than an app's, so a file row draws it at 23.
+    static let documentIconSize: CGFloat = 23
     static let rowIconGap: CGFloat = 12
     static let sectionGapAbove: CGFloat = 12
     static let sectionTitleHeight: CGFloat = 12
@@ -58,15 +62,34 @@ enum Tokens {
     static let buttonTitlePadding: CGFloat = 4
 
     static let fieldHeight: CGFloat = 34
-    /// A field inside a table row, such as the Commands page hotkey cell.
-    static let compactFieldHeight: CGFloat = 28
+    /// A hotkey recorder or button on a Settings row, such as the Commands page hotkey cell.
+    static let compactFieldHeight: CGFloat = 24
     static let fieldRadius: CGFloat = 8
     static let fieldPadding: CGFloat = 8
+    /// An editable cell of the Commands table: bare text that fills under the pointer.
+    static let cellRadius: CGFloat = 6
+    static let cellPadding: CGFloat = 8
     static let focusRingWidth: CGFloat = 2
+    /// A form's fields: white at 5 % in both appearances, radius 13, text 14 in from the edge [V helm-vm2]. The target
+    /// fills only inside the edge, so its edge and ring read fg 20 % and 30 % over the panel; drawn over the fill, as a
+    /// layer border is, that takes white 15.5 % and 26.5 % in dark mode.
+    static let formFieldFill = NSColor.white.withAlphaComponent(0.05)
+    static let formFieldBorder = NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? NSColor.white.withAlphaComponent(0.155) : NSColor.black.withAlphaComponent(0.2)
+    }
+    static let formFocusRing = NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? NSColor.white.withAlphaComponent(0.265) : NSColor.black.withAlphaComponent(0.3)
+    }
+    static let formFieldRadius: CGFloat = 13
+    static let formFieldPadding: CGFloat = 14
 
     @MainActor static let bodyText = textAttributes(size: 13, color: textPrimary)
     @MainActor static let secondaryText = textAttributes(size: 13, color: textSecondary)
+    @MainActor static let placeholderText = textAttributes(size: 13, color: textPlaceholder)
     @MainActor static let sectionText = textAttributes(size: 11, color: textSecondary)
+    @MainActor static let formLabelText = textAttributes(size: 11, color: textSecondary)
     @MainActor static let actionText = textAttributes(size: 12, color: textPrimary)
     @MainActor static let keycapText = textAttributes(size: 10, color: textSecondary)
     @MainActor static let errorText = textAttributes(size: 13, color: red)
@@ -125,7 +148,7 @@ enum Tokens {
         }
     }
 
-    private static func appearanceColor(dark: Int, light: Int) -> NSColor {
+    static func appearanceColor(dark: Int, light: Int) -> NSColor {
         NSColor(name: nil) { appearance in
             let hex = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
             return NSColor(

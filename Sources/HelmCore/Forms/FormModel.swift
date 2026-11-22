@@ -4,15 +4,22 @@ public struct FormModel: Equatable, Sendable {
     public struct Option: Equatable, Sendable {
         public let title: String
         public let value: String
+        public let icon: IconRef?
+        /// The picker draws a line between groups.
+        public let group: Int
 
-        public init(title: String, value: String) {
+        public init(title: String, value: String, icon: IconRef? = nil, group: Int = 0) {
             self.title = title
             self.value = value
+            self.icon = icon
+            self.group = group
         }
     }
 
     public enum Kind: Equatable, Sendable {
         case text(placeholder: String)
+        /// One value that wraps over several lines, such as a long link; ↵ never starts a new line.
+        case longText(placeholder: String)
         /// Several lines; ↵ starts a new line.
         case textArea
         case dropdown([Option])
@@ -23,13 +30,23 @@ public struct FormModel: Equatable, Sendable {
         public let title: String
         public let kind: Kind
         public let isRequired: Bool
+        /// A line of help under the field, such as which placeholders a link takes.
+        public let hint: String?
+        /// Sits right of the field before it, in that field's row, and the two share the row's width. Its title is
+        /// for accessibility only.
+        public let sharesRow: Bool
         public fileprivate(set) var value: String
 
-        public init(id: String, title: String, kind: Kind, isRequired: Bool = false, value: String = "") {
+        public init(
+            id: String, title: String, kind: Kind, isRequired: Bool = false, hint: String? = nil,
+            sharesRow: Bool = false, value: String = ""
+        ) {
             self.id = id
             self.title = title
             self.kind = kind
             self.isRequired = isRequired
+            self.hint = hint
+            self.sharesRow = sharesRow
             self.value = value
         }
     }

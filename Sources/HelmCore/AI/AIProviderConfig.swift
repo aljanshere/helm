@@ -2,7 +2,7 @@ import Foundation
 
 /// One configured provider, as stored in the `ai_providers` setting. Its API key lives only in the Keychain.
 public struct AIProviderConfig: Codable, Equatable, Identifiable, Sendable {
-    public enum Kind: String, Codable, Sendable {
+    public enum Kind: String, Codable, CaseIterable, Sendable {
         case claudeCode, anthropic, openAICompatible
     }
 

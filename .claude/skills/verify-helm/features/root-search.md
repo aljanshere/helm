@@ -9,6 +9,8 @@ Typing in the launcher ranks installed applications by name and bundle id, Retur
 - `search-bundle-id` matches a bundle id such as `com.apple.calc`.
 - `search-empty` shows "No Results" for a query with no match.
 - `search-root` shows Suggestions then Applications for an empty query.
+- `search-settings` lists System Settings pages labeled "System Setting" with the subtitle "System Settings"; Return opens that page.
+- `search-files` lists at most 8 Spotlight files and folders under **Files**, after Results and before `Use "<term>" with…`, for a query of 3 or more characters; apps and `node_modules` stay out.
 
 ## How to get to it (user POV)
 
@@ -24,6 +26,8 @@ Preconditions:
 - **Proof.** Run `helmctl shot /tmp/helm-verify-evidence/<lane>/search-saf.png`.
 - **Open.** Clear with `helmctl key esc`, run `helmctl type calc`, then `helmctl key return`. `helmctl snap` shows `com.apple.calculator` frontmost within 1 s and the panel hidden.
 - **Empty state.** Reopen, clear, and run `helmctl type zzqxj`. `ax panel` shows "No Results".
+- **Settings page.** Clear, `helmctl type "login items"`, `helmctl key return`. `snap` shows `com.apple.systempreferences` frontmost, and `scripts/verify/vmssh -- "osascript -e 'tell application \"System Events\" to get name of front window of process \"System Settings\"'"` prints `Login Items`. `HELM_LANE=<lane> scripts/verify/settings-pages.sh` opens every page Helm lists and prints the window each reached.
+- **Files.** Spotlight must index the VM (see [search-files.md](./search-files.md)). Seed `~/<lane>/login.py` and `~/<lane>/login/`, run `mdimport ~/<lane>`, type `login`, wait a second, and `ax panel` lists them under the `Files` header row. The `perf` log category has `root_files_ms` from the keystroke to the drawn rows.
 - **Cleanup.** Run `scripts/verify/vm quit Calculator`.
 
 ## Gotchas

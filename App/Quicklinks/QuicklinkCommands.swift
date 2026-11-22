@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import HelmCore
 
 enum QuicklinkCommands {
@@ -51,19 +52,22 @@ extension PanelController {
         open()
     }
 
+    private static let linkHint =
+        "Include placeholders such as {argument} or {clipboard} to fill in text you type or copy when the link opens"
+
     private func makeQuicklinkForm(editing quicklink: Quicklink?, name: String = "", link: String = "")
         -> FormScreenController {
         let model = FormModel(fields: [
+            .init(id: "link", title: "Link", kind: .longText(placeholder: "https://www.google.com/search?q={argument}"),
+                  isRequired: true, hint: Self.linkHint, value: quicklink?.link ?? link),
             .init(id: "name", title: "Name", kind: .text(placeholder: "Quicklink name"), isRequired: true,
                   value: quicklink?.name ?? name),
-            .init(id: "link", title: "Link", kind: .text(placeholder: "https://google.com/search?q={argument}"),
-                  isRequired: true, value: quicklink?.link ?? link),
             .init(id: "openWith", title: "Open With", kind: .dropdown(openWithOptions(keeping: quicklink?.openWith)),
                   value: quicklink?.openWith ?? "")
         ])
         let form = FormScreenController(
             title: quicklink == nil ? "Create Quicklink" : "Edit Quicklink", icon: QuicklinkCommands.icon,
-            submitTitle: quicklink == nil ? "Create Quicklink" : "Save Quicklink", model: model
+            submitTitle: "Save Quicklink", model: model
         )
         form.onSubmit = { [unowned self] model in save(model, editing: quicklink?.id) }
         form.onEscape = { [unowned self] in escape(searchHasText: false) }
@@ -94,7 +98,8 @@ extension PanelController {
 
     private func save(_ model: FormModel, editing id: QuicklinkID?) {
         let name = model["name"].trimmingCharacters(in: .whitespaces)
-        let link = model["link"].trimmingCharacters(in: .whitespaces)
+        // The Link field wraps, so a pasted line break stays in its text.
+        let link = model["link"].trimmingCharacters(in: .whitespacesAndNewlines)
         let openWith = model["openWith"].isEmpty ? nil : model["openWith"]
         do {
             _ = try LinkTemplate(link)
@@ -106,7 +111,7 @@ extension PanelController {
             return
         }
         if let id, quicklinks[id] == nil {
-            log.error("quicklink.save missing id=\(id.raw, privacy: .public)")
+            log.reportError("quicklink.save missing id=\(id.raw, privacy: .public)")
             popScreen()
             toast.show("Quicklink No Longer Exists", style: .failure)
             return
@@ -123,7 +128,7 @@ extension PanelController {
                 saved = try quicklinks.insert(name: name, link: link, openWith: openWith)
             }
         } catch {
-            log.error("quicklink.save failed: \(error, privacy: .public)")
+            log.reportError("quicklink.save failed: \(error, privacy: .public)")
             toast.show("Failed to Save Quicklink", style: .failure)
             return
         }
@@ -165,7 +170,9 @@ extension PanelController {
             do {
                 try await QuicklinkOpener.open(quicklink, arguments: arguments)
             } catch {
-                log.error("quicklink.open failed id=\(quicklink.id.raw, privacy: .public): \(error, privacy: .public)")
+                log.reportError("""
+                    quicklink.open failed id=\(quicklink.id.raw, privacy: .public): \(error, privacy: .public)
+                    """)
                 if let screen { self?.hud.show("Failed to Open Quicklink", on: screen) }
                 return
             }
@@ -178,7 +185,7 @@ extension PanelController {
         do {
             copy = try quicklinks.duplicate(quicklink.id)
         } catch {
-            log.error("quicklink.duplicate failed: \(error, privacy: .public)")
+            log.reportError("quicklink.duplicate failed: \(error, privacy: .public)")
             toast.show("Failed to Duplicate Quicklink", style: .failure)
             return
         }
@@ -208,7 +215,7 @@ extension PanelController {
             try quicklinks.delete(quicklink.id)
             try preferences.remove(item)
         } catch {
-            log.error("quicklink.delete failed: \(error, privacy: .public)")
+            log.reportError("quicklink.delete failed: \(error, privacy: .public)")
             toast.show("Failed to Delete Quicklink", style: .failure)
             return
         }

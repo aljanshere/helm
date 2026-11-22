@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import Grammars
 import HelmCore
 import os
@@ -52,7 +53,9 @@ enum SnippetHighlighter {
             log.notice("snippet.grammar_loaded grammar=\(grammar.rawValue, privacy: .public)")
             return loaded
         } catch {
-            log.error("snippet.grammar_failed grammar=\(grammar.rawValue, privacy: .public) \(error, privacy: .public)")
+            log.reportError("""
+                snippet.grammar_failed grammar=\(grammar.rawValue, privacy: .public) \(error, privacy: .public)
+                """)
             return nil
         }
     }

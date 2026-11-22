@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import HelmCore
 import os
 
@@ -92,7 +93,7 @@ extension PanelController {
             do {
                 try await Task.detached { try body(clipboard) }.value
             } catch {
-                ClipboardCommands.log.error("clipboard.change failed: \(error, privacy: .public)")
+                ClipboardCommands.log.reportError("clipboard.change failed: \(error, privacy: .public)")
                 self?.toast.show("Failed to Change Entry", style: .failure)
             }
             screen?.isChanging = false
@@ -106,7 +107,7 @@ extension PanelController {
         do {
             text = try clipboard.plainText(of: entry.id) ?? ""
         } catch {
-            ClipboardCommands.log.error("clipboard.edit read failed: \(error, privacy: .public)")
+            ClipboardCommands.log.reportError("clipboard.edit read failed: \(error, privacy: .public)")
             return toast.show("Failed to Open Entry", style: .failure)
         }
         let model = FormModel(fields: [
@@ -121,7 +122,7 @@ extension PanelController {
                 do {
                     _ = try await Task.detached { try clipboard.update(entry.id, text: edited) }.value
                 } catch {
-                    ClipboardCommands.log.error("clipboard.edit failed: \(error, privacy: .public)")
+                    ClipboardCommands.log.reportError("clipboard.edit failed: \(error, privacy: .public)")
                     self?.toast.show("Failed to Save Entry", style: .failure)
                     return
                 }
@@ -177,7 +178,7 @@ extension PanelController {
             return
         }
         guard let target = pasteTarget, let clipboard else {
-            log.error("clipboard.paste no paste target")
+            log.reportError("clipboard.paste no paste target")
             return
         }
         send(.commandRan(closesWindow: true, at: Date()))
@@ -191,7 +192,7 @@ extension PanelController {
                     try await Task.detached { try clipboard.touch(entry.id) }.value
                 }
             } catch {
-                ClipboardCommands.log.error("clipboard.paste failed: \(error, privacy: .public)")
+                ClipboardCommands.log.reportError("clipboard.paste failed: \(error, privacy: .public)")
             }
         }
     }
@@ -213,7 +214,7 @@ extension PanelController {
                 })
                 if let screen { self?.hud.show("Copied to Clipboard", on: screen) }
             } catch {
-                ClipboardCommands.log.error("clipboard.copy failed: \(error, privacy: .public)")
+                ClipboardCommands.log.reportError("clipboard.copy failed: \(error, privacy: .public)")
             }
         }
     }

@@ -1,6 +1,6 @@
 # Window management
 
-Root search lists the Window Management commands (halves, thirds, two thirds, quarters, Maximize, Center, Reasonable Size, Next Display, Previous Display, Restore). ↵ on one hides the panel and moves the focused window of the frontmost app, here the scratch TextEdit window, inside its screen's visible frame. A command's own hotkey runs it with the panel hidden. Without Accessibility, the command pushes a permission screen instead and runs once trust arrives.
+Root search lists the Window Management commands (halves, thirds, fourths, quarters, sixths, the Maximize family, Center, Reasonable Size, Make Larger and Smaller, the four moves, Toggle Fullscreen, Next Display, Previous Display, Restore). ↵ on one hides the panel and moves the focused window of the frontmost app, here the scratch TextEdit window, inside its screen's visible frame. A command's own hotkey runs it with the panel hidden. Without Accessibility, the command pushes a permission screen instead and runs once trust arrives.
 
 ## Sub-features
 
@@ -33,6 +33,8 @@ Preconditions:
 - **Trust arrives.** With the permission screen on screen, run `scripts/verify/grant-tcc.sh <noperm Helm.app>`, then post the distributed notification that System Settings posts on a change: `scripts/verify/vmssh -- "osascript -l JavaScript -e 'ObjC.import(\"Foundation\"); \$.NSDistributedNotificationCenter.defaultCenter.postNotificationNameObjectUserInfoDeliverImmediately(\"com.apple.accessibility.api\", \$(), \$(), true)'"`. The log shows `permission.granted Accessibility` and `window_command_ms`. Revoke the grant afterwards, because the noperm build stays ungranted: `scripts/verify/vmssh -- "sudo sqlite3 '/Library/Application Support/com.apple.TCC/TCC.db' \"DELETE FROM access WHERE client = 'com.aljan.helm.verify-noperm'\" && sudo killall tccd"`.
 - **Settings.** `helmctl key cmd+,` in the launcher, `helmctl press Permissions`, then `ax panel` shows `helm.settings.permission.accessibility` with "Granted". `scripts/verify/vm shot` captures it.
 - **Perf.** Twenty Left Half and Right Half runs at the head, read from `window_command_ms`. Then `helmctl perf idle --seconds 20` at trunk and head, interleaved, with the panel hidden.
+
+- **Window layouts.** `helmctl hotkey --type "create window layout" --gap-ms 20`, `key return`, type the name, then for each dropdown `key tab`, `key space`, type the app or position (such as `chess`, `top right quarter`), and `key return`. `ax panel` reads each dropdown's value from `helm.form.app<i>` and `helm.form.place<i>`, and the preview's tiles from the label of `helm.layout.preview`. `key cmd+return` saves. In root search, type the layout name and `key return` to apply, then read each app's frame with `ax app <bundle id>` and the result from the `layout.applied` log line or `hud` in `ax panel`. To test a missing app or display, seed a row into `window_layouts` with `sqlite3` in the VM, then relaunch Helm, because it reads layouts at launch. Quit the apps the layout launched before teardown.
 
 ## Gotchas
 

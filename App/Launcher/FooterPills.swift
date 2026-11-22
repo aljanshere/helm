@@ -60,9 +60,9 @@ final class FooterPills: NSView {
         }
     }
 
-    var showsActions: Bool {
-        get { !actionsButton.isHidden }
-        set { actionsButton.isHidden = !newValue }
+    /// A form's footer, and an empty list's, shows only its submit or create button.
+    var showsActions = true {
+        didSet { actionsButton.isHidden = !showsActions }
     }
 
     /// ↵ for a row's primary action, ⌘↵ for a form's submit.

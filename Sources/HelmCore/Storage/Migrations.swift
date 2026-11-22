@@ -15,7 +15,8 @@ enum Migrations {
         ("clipboard_v1", ClipboardRepository.createTables),
         ("ai_v3", ChatRepository.addInstructionsAndArchive),
         ("ai_v4", ChatRepository.allowThinkingRows),
-        ("clipboard_v2", ClipboardRepository.allowEmails)
+        ("clipboard_v2", ClipboardRepository.allowEmails),
+        ("window_layouts_v1", WindowLayoutsRepository.createTable)
     ]
 
     static var migrator: DatabaseMigrator {
