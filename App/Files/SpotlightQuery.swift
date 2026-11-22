@@ -1,4 +1,5 @@
 import CoreServices
+import ErrorReports
 import Foundation
 import HelmCore
 import os
@@ -63,7 +64,7 @@ final class SpotlightQuery: @unchecked Sendable {
         let joined = predicates.joined(separator: " ; ")
         let queries = predicates.compactMap { MDQueryCreate(kCFAllocatorDefault, $0 as CFString, nil, nil) }
         guard queries.count == predicates.count else {
-            log.error("mdquery.create failed predicate=\(joined, privacy: .public)")
+            log.reportError("mdquery.create failed created=\(queries.count) of=\(predicates.count)")
             return then([], false)
         }
         running = Search(queries: queries, found: queries.map { _ in nil }, predicates: joined, then: then)
@@ -73,7 +74,7 @@ final class SpotlightQuery: @unchecked Sendable {
             MDQuerySetSearchScope(query, [home.path, "/Applications"] as CFArray, 0)
             MDQuerySetDispatchQueue(query, queue)
             guard MDQueryExecute(query, 0) else {
-                log.error("mdquery.execute failed predicate=\(joined, privacy: .public)")
+                log.reportError("mdquery.execute failed queries=\(queries.count)")
                 stopRunning()
                 return then([], false)
             }

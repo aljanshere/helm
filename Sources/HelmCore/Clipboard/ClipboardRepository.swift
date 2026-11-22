@@ -1,3 +1,4 @@
+import ErrorReports
 import Foundation
 import GRDB
 import os
@@ -290,7 +291,7 @@ public final class ClipboardRepository: Sendable {
         do {
             _ = try db.checkpoint(.truncate)
         } catch {
-            log.error("clipboard.checkpoint failed: \(error, privacy: .public)")
+            log.reportError("clipboard.checkpoint failed: \(error, privacy: .public)")
         }
     }
 }

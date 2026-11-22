@@ -175,7 +175,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     private func show() {
         if let target = PasteService.currentTarget() { pasteTarget = target }
         guard let screen = NSScreen.under(NSEvent.mouseLocation) else {
-            log.error("panel.show failed: no screen")
+            log.reportError("panel.show failed: no screen")
             return
         }
         panel.setFrame(sizedOpeningFrame(on: screen), display: false)

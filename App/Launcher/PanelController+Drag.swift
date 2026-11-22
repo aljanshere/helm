@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import HelmCore
 
 enum PanelPositionCommand {
@@ -54,13 +55,13 @@ extension PanelController {
         }
         guides.orderOut(nil)
         guard let screen = droppedOn else { return }
-        guard let id = screen.displayUUID else { return log.error("panel.dragged failed: screen has no UUID") }
+        guard let id = screen.displayUUID else { return log.reportError("panel.dragged failed: screen has no UUID") }
         var positions = settings.value(.panelPositions)
         positions[id] = PanelFrame.offset(of: panel.frame, on: screen.frame)
         do {
             try settings.set(positions, for: .panelPositions)
         } catch {
-            log.error("panel.dragged failed to save: \(String(describing: error), privacy: .public)")
+            log.reportError("panel.dragged failed to save: \(error, privacy: .public)")
         }
         log.notice("panel.dragged frame=\(NSStringFromRect(self.panel.frame), privacy: .public)")
     }
@@ -69,7 +70,7 @@ extension PanelController {
         do {
             try settings.set([:], for: .panelPositions)
         } catch {
-            log.error("panel.reset_position failed: \(String(describing: error), privacy: .public)")
+            log.reportError("panel.reset_position failed: \(error, privacy: .public)")
             return toast.show("Failed to Reset Panel Position", style: .failure)
         }
         log.notice("panel.reset_position")
