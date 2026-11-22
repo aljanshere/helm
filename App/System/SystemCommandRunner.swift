@@ -16,7 +16,9 @@ enum SystemCommandRunner {
         case .openApplication(let url):
             _ = try await NSWorkspace.shared.openApplication(at: url, configuration: .init())
         case .open(let url):
-            guard NSWorkspace.shared.open(url) else { throw SystemCommandError("Failed to Open \(url.path)") }
+            guard NSWorkspace.shared.open(url) else {
+                throw SystemCommandError("Failed to Open \(url.path)", reason: .openFailed)
+            }
         default: return try await runAction(mechanism, frontmost: frontmost)
         }
         return nil

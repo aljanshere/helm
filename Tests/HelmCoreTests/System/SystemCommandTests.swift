@@ -159,6 +159,25 @@ struct SystemCommandTests {
         #expect(ReportedError(error) == ReportedError(type: "HelmCore.SystemCommandError", value: "noMuteControl"))
     }
 
+    /// The same template as the runner's failure line.
+    @Test(arguments: SystemCommandError.Reason.allCases)
+    func eachReasonReachesTheReportAsItsCode(reason: SystemCommandError.Reason) {
+        let error = SystemCommandError("Could not eject Secret Disk: in use", reason: reason, status: -47)
+        let message: ReportMessage = "system_command.failed id=\(code: SystemCommand.ejectAllDisks): \(error)"
+        let reported = ReportedError(type: "HelmCore.SystemCommandError", value: "\(reason.rawValue) status=-47")
+        #expect(message.errors == [reported])
+        #expect(!message.reported.contains("Secret"))
+    }
+
+    @Test func aPartialEjectReportsCountsAndNoDiskName() {
+        let error = SystemCommandError(
+            "Could not eject Secret Disk: in use", reason: .ejectFailed, status: -47, count: (failed: 1, of: 3)
+        )
+        #expect(ReportedError(error).value == "ejectFailed status=-47 failed=1 of=3")
+        let withoutStatus = SystemCommandError("Could not eject Secret Disk", reason: .ejectFailed, count: (2, 2))
+        #expect(ReportedError(withoutStatus).value == "ejectFailed failed=2 of=2")
+    }
+
     /// The pipe holds 64 KB, so the child writes more; its alarm ends a child blocked on a full pipe after 10 s.
     @Test func aChildWritingMoreThanAPipeOfStderrExitsWithAllOfIt() async {
         let error = await #expect(throws: SystemCommandError.self) {

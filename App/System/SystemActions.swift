@@ -15,7 +15,9 @@ enum SystemActions {
             guard let event = NSEvent.otherEvent(
                 with: .systemDefined, location: .zero, modifierFlags: NSEvent.ModifierFlags(rawValue: UInt(state << 8)),
                 timestamp: 0, windowNumber: 0, context: nil, subtype: 8, data1: Int(code) << 16 | state << 8, data2: -1
-            )?.cgEvent else { throw SystemCommandError("Failed to Create the Media Key Event") }
+            )?.cgEvent else {
+                throw SystemCommandError("Failed to Create the Media Key Event", reason: .mediaKeyEventFailed)
+            }
             event.post(tap: .cghidEventTap)
         }
     }
@@ -40,13 +42,15 @@ enum SystemActions {
     /// Waits up to 10 s for the app to quit, so one that asks to save keeps its window until the user answers.
     @MainActor
     private static func restart(_ app: NSRunningApplication?) async throws -> String {
-        guard let app, let url = app.bundleURL else { throw SystemCommandError("No Frontmost App to Restart") }
+        guard let app, let url = app.bundleURL else {
+            throw SystemCommandError("No Frontmost App to Restart", reason: .noFrontmostApp)
+        }
         let name = app.localizedName ?? url.deletingPathExtension().lastPathComponent
         app.terminate()
         for _ in 0..<100 where !app.isTerminated {
             try await Task.sleep(for: .milliseconds(100))
         }
-        guard app.isTerminated else { throw SystemCommandError("\(name) Did Not Quit") }
+        guard app.isTerminated else { throw SystemCommandError("\(name) Did Not Quit", reason: .appDidNotQuit) }
         _ = try await NSWorkspace.shared.openApplication(at: url, configuration: .init())
         return "Restarted \(name)"
     }
@@ -76,19 +80,24 @@ enum SystemActions {
         }
         guard !ejectable.isEmpty else { return "No disks to eject" }
         let failures = await Task.detached {
-            ejectable.compactMap { volume -> String? in
+            ejectable.compactMap { volume -> (text: String, error: NSError)? in
                 do {
                     try NSWorkspace.shared.unmountAndEjectDevice(at: volume)
                     return nil
                 } catch {
                     let name = (try? volume.resourceValues(forKeys: [.volumeNameKey]))?.volumeName
                         ?? volume.lastPathComponent
-                    return "Could not eject \(name): \(reason(error))"
+                    return ("Could not eject \(name): \(reason(error))", error as NSError)
                 }
             }
         }.value
-        guard failures.isEmpty else { throw SystemCommandError(failures.joined(separator: "; ")) }
-        return nil
+        guard let first = failures.first?.error else { return nil }
+        // The HUD names each disk; the report holds only the counts and the first OSStatus, such as fBsyErr.
+        throw SystemCommandError(
+            failures.map(\.text).joined(separator: "; "), reason: .ejectFailed,
+            status: first.domain == NSOSStatusErrorDomain ? Int32(truncatingIfNeeded: first.code) : nil,
+            count: (failures.count, ejectable.count)
+        )
     }
 
     /// The plain reason for a failed eject; a disk with open files fails with `fBsyErr`.

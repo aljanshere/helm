@@ -311,3 +311,11 @@ extension SystemCommand {
 extension SystemCommand: CustomStringConvertible {
     public var description: String { rawValue }
 }
+
+/// A closed set of ids, so a failure report keeps the command as `\(code: command)`.
+extension SystemCommand: RawRepresentable, CaseIterable {
+    public init?(rawValue: String) {
+        guard let command = Self.allCases.first(where: { $0.rawValue == rawValue }) else { return nil }
+        self = command
+    }
+}
