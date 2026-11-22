@@ -10,6 +10,9 @@ final class RootSources {
     private let spotlight = SpotlightQuery()
     private var fileTerm: String?
     private var generation = 0
+    /// Spotlight starts once typing pauses this long. A query on every keystroke competed with the keystrokes for
+    /// the CPU and made their p95 about 7 ms slower in a VM without a Spotlight index.
+    private static let typingPause: TimeInterval = 0.1
 
     /// Reading the settings extensions takes about 160 ms cold, so it runs once off the main thread at launch.
     init(onSettingsLoad: @escaping @MainActor () -> Void) {
@@ -20,21 +23,27 @@ final class RootSources {
         }
     }
 
-    /// Starts Spotlight for `term` unless it already runs for it; nil stops it. `onLand` gets the results and the
-    /// keystroke's time, when a keystroke asked.
+    /// Starts Spotlight for `term` after a typing pause unless it already runs for it; nil stops it. `onLand` gets the
+    /// results and the keystroke's time, when a keystroke asked.
     func searchFiles(_ term: String?, onLand: @escaping @MainActor ([FileResult], TimeInterval?) -> Void) {
         guard term != fileTerm else { return }
         fileTerm = term
         generation += 1
-        guard let term, let predicates = QueryEscaping.fileNamePredicates(for: term) else { return spotlight.stop() }
+        spotlight.stop()
+        guard let term, let predicates = QueryEscaping.fileNamePredicates(for: term) else { return }
         let ticket = generation
         let event = NSApp.currentEvent
         let start = event?.type == .keyDown ? event?.timestamp : nil
-        spotlight.start(predicates) { found in
-            DispatchQueue.main.async {
-                MainActor.assumeIsolated { [weak self] in
-                    guard ticket == self?.generation else { return }
-                    onLand(found, start)
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.typingPause) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, ticket == self.generation else { return }
+                self.spotlight.start(predicates) { found in
+                    DispatchQueue.main.async {
+                        MainActor.assumeIsolated { [weak self] in
+                            guard ticket == self?.generation else { return }
+                            onLand(found, start)
+                        }
+                    }
                 }
             }
         }
