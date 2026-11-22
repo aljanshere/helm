@@ -21,8 +21,7 @@ final class PickerButton: NSView {
     /// Made on first open, so a screen with a dropdown opens without building a window.
     private var popover: PickerWindow?
 
-    /// In a form the trigger fills its field: the title in `textPrimary`, a small chevron at the field's right edge,
-    /// and no fill of its own while open.
+    /// In a form the trigger fills its field: a `textPrimary` title, a chevron at the right edge, no fill while open.
     private let fillsField: Bool
 
     init(identifier: String, fillsField: Bool = false) {
@@ -43,9 +42,7 @@ final class PickerButton: NSView {
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
         // The header's search field gives way to the trigger, never the other way round.
-        for view in [icon, title, chevron] {
-            view.setContentCompressionResistancePriority(.required, for: .horizontal)
-        }
+        [icon, title, chevron].forEach { $0.setContentCompressionResistancePriority(.required, for: .horizontal) }
         // A field has a fixed width, so a long title there, such as in a half-width field, ends in an ellipsis.
         title.lineBreakMode = .byTruncatingTail
         if fillsField { title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal) }
