@@ -8,7 +8,9 @@ final class ChatSettingsPane: NSViewController, NSTextFieldDelegate, NSTextViewD
     /// Returns why the folder was not saved, or nil.
     var onFolder: (String) -> String? = { _ in nil }
     var onInstructions: (String) -> Void = { _ in }
-    let modelButton = NSButton()
+    private let modelButton = NSButton()
+    /// The Model button's box, which the model picker opens under.
+    private(set) lazy var modelBox = FieldBox(modelButton)
     private let folderLabel = ChatSettingsPane.label("Working Folder")
     private let folderField = NSTextField()
     private lazy var folderBox = FieldBox(folderField)
@@ -32,7 +34,6 @@ final class ChatSettingsPane: NSViewController, NSTextFieldDelegate, NSTextViewD
         close.controlSize = .large
         close.setAccessibilityIdentifier("helm.ai.settings.close")
         configureControls()
-        let modelBox = FieldBox(modelButton)
         let instructionsBox = makeInstructions()
         let stack = NSStackView(views: [
             Self.label("Model"), modelBox, folderLabel, folderBox, folderError,
@@ -71,8 +72,7 @@ final class ChatSettingsPane: NSViewController, NSTextFieldDelegate, NSTextViewD
         modelButton.isBordered = false
         modelButton.font = Tokens.inter(size: 13, weight: 400)
         modelButton.contentTintColor = Tokens.textSecondary
-        modelButton.image = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: nil)?
-            .withSymbolConfiguration(.init(pointSize: 10, weight: .semibold))
+        showPickerOpen(false)
         modelButton.imagePosition = .imageTrailing
         modelButton.imageHugsTitle = false
         modelButton.alignment = .left
@@ -124,6 +124,14 @@ final class ChatSettingsPane: NSViewController, NSTextFieldDelegate, NSTextViewD
 
     private static func label(_ text: String) -> NSTextField {
         NSTextField(labelWithAttributedString: NSAttributedString(string: text, attributes: Tokens.sectionText))
+    }
+
+    /// While the model picker is open the chevron points up and the box shows its focus ring.
+    func showPickerOpen(_ open: Bool) {
+        let chevron = open ? "chevron.up" : "chevron.down"
+        modelButton.image = NSImage(systemSymbolName: chevron, accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 10, weight: .semibold))
+        modelBox.showsRing = open
     }
 
     /// The folder rows show only for Claude Code, which is the one provider that runs in a folder.

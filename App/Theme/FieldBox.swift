@@ -28,6 +28,10 @@ final class FieldBox: NSView {
     private var isFocused = false {
         didSet { if isFocused != oldValue { needsDisplay = true } }
     }
+    /// Shows the ring without focus, as a dropdown's box does while its picker is open.
+    var showsRing = false {
+        didSet { if showsRing != oldValue { needsDisplay = true } }
+    }
 
     /// With a height, `content` is one line centered in the box; without one, it fills the box, as a text area does.
     /// Search fields and the AI Chat input bar pass a radius of half their height, so they draw as pills.
@@ -76,16 +80,17 @@ final class FieldBox: NSView {
 
     override func updateLayer() {
         layer?.backgroundColor = style.fill.cgColor
-        layer?.borderColor = (isFocused ? style.focusRing : style.border).cgColor
+        let ringShows = isFocused || showsRing
+        layer?.borderColor = (ringShows ? style.focusRing : style.border).cgColor
         guard let outerRing = style.outerRing else {
-            layer?.borderWidth = isFocused ? Tokens.focusRingWidth : 1
+            layer?.borderWidth = ringShows ? Tokens.focusRingWidth : 1
             return
         }
         layer?.masksToBounds = false
         // A layer AppKit does not own fades on change; the ring switches in one frame, as the edge does.
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        outerRingLayer.isHidden = !isFocused
+        outerRingLayer.isHidden = !ringShows
         outerRingLayer.borderColor = outerRing.cgColor
         CATransaction.commit()
     }

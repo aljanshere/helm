@@ -53,7 +53,7 @@ extension AIChatWindowController {
         }
     }
 
-    /// Quick AI lists models in place of the picker, because a popover would take the keyboard and hide the launcher.
+    /// Quick AI lists models in place of the picker, because its cards would take the keyboard and hide the launcher.
     /// Archive and Delete stay in the window, where the chat list shows what they change.
     var quickAIActionSections: [ActionSection] {
         let hasReply = messages.contains { $0.role == .assistant }
@@ -217,7 +217,7 @@ extension AIChatWindowController {
         confirmAlert.dismiss()
         guard let window else { return }
         window.makeKeyAndOrderFront(nil)
-        // The model picker's search field closes with its popover as the alert shows, so its focus goes to the input.
+        // The model picker's search field closes with its cards as the alert shows, so its focus goes to the input.
         let restored = (focus as? NSView)?.window === window && window.makeFirstResponder(focus)
         if !restored { window.makeFirstResponder(input) }
     }
@@ -287,17 +287,11 @@ extension AIChatWindowController {
     }
 
     func showModelPicker() {
-        // At once, so the popover's arrow lands on the Model button where it ends up.
+        // At once, so the cards open under the Model button where it ends up.
         if let item = split.splitViewItems.last { setPane(item, shown: true, animated: false) }
-        let picker = ModelPickerController(providers: providers, current: currentChoice) { [unowned self] choice in
-            pick(choice)
-        }
-        modelPicker.contentViewController = picker
-        modelPicker.behavior = .transient
-        modelPicker.animates = false
         split.view.layoutSubtreeIfNeeded()
-        let button = chatSettings.modelButton
-        modelPicker.show(relativeTo: button.bounds, of: button, preferredEdge: button.isFlipped ? .maxY : .minY)
+        modelPicker.show(providers: providers, current: currentChoice, below: chatSettings.modelBox)
+        chatSettings.showPickerOpen(true)
         log.notice("ai.model_picker.shown models=\(AIModelChoice.all(self.providers).count)")
     }
 
