@@ -84,6 +84,14 @@ struct RootSettingsFilesTests {
         ]
         #expect(sections("login", files: found).first { $0.kind == .files }?.rows.map(\.title) == ["login.ts"])
     }
+
+    @Test func libraryFilesStayOutOfFiles() {
+        let found = [
+            Self.file("/Users/al/Library/Caches/login.db"), Self.file("/Users/al/Library/login.plist"),
+            Self.file("/Users/al/LibraryNotes/login.md")
+        ]
+        #expect(sections("login", files: found).first { $0.kind == .files }?.rows.map(\.title) == ["login.md"])
+    }
 }
 
 struct SystemSettingsCatalogTests {

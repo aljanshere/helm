@@ -56,13 +56,14 @@ public struct RootSearch: Sendable {
 
     /// Spotlight matched `*term*` on the name, so a result for an earlier, shorter query still shows when its name
     /// holds the new term, and the section never empties while the next query runs. An app is already a Results row,
-    /// and a package's `node_modules` would bury the files the user wrote.
+    /// and a package's `node_modules` and the caches and logs in `~/Library` would bury the files the user wrote.
     private func fileSection(for query: String) -> ResultSection {
         let section = { ResultSection(kind: .files, title: "Files", rows: $0) }
         guard let term = Self.fileTerm(for: query) else { return section([]) }
         let held = files.filter { file in
             file.name.range(of: term, options: [.caseInsensitive, .diacriticInsensitive]) != nil
                 && file.url.pathExtension != "app" && !file.url.pathComponents.contains("node_modules")
+                && file.parentPath != "~/Library" && !file.parentPath.hasPrefix("~/Library/")
         }
         return section(FileRanker.rank(held, query: term).prefix(Self.fileLimit).map(RootItem.init(file:)))
     }
