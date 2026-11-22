@@ -94,7 +94,8 @@ public struct ReportedError: Sendable, Equatable {
     }
 
     public init(_ error: any Error) {
-        let bridged = error is CocoaError || error is URLError || error is POSIXError
+        // CustomNSError: a type such as GRDB's DatabaseError names its domain and a code (the SQLite result code).
+        let bridged = error is CocoaError || error is URLError || error is POSIXError || error is CustomNSError
         if Swift.type(of: error as Any) is NSError.Type || bridged {
             let error = error as NSError
             type = "\(error.domain) \(error.code)"

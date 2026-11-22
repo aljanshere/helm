@@ -29,6 +29,13 @@ struct CanaryTests {
         let errorDescription: String?
     }
 
+    private struct Custom: CustomNSError {
+        let text: String
+        static let errorDomain = "Test.Custom"
+        var errorCode: Int { 1 }
+        var errorUserInfo: [String: Any] { [NSLocalizedDescriptionKey: text] }
+    }
+
     private enum WithPayload: Error {
         case failed(String)
     }
@@ -57,6 +64,7 @@ struct CanaryTests {
         return [
             DescribedStruct(description: probe),
             Localized(errorDescription: probe),
+            Custom(text: probe),
             WithPayload.failed(probe),
             Described.failed,
             NSError(domain: "Test", code: 7, userInfo: [
@@ -119,5 +127,14 @@ struct ReportedCodeTests {
         let error = CocoaError(.fileReadNoSuchFile, userInfo: [NSUnderlyingErrorKey: underlying])
         #expect(ReportedError(error) == ReportedError(type: "NSCocoaErrorDomain 260",
                                                       value: "underlying NSPOSIXErrorDomain 2"))
+    }
+
+    private struct Custom: CustomNSError {
+        static let errorDomain = "GRDB.DatabaseError"
+        var errorCode: Int { 1 }
+    }
+
+    @Test func aCustomNSErrorKeepsItsDomainAndCode() {
+        #expect(ReportedError(Custom()).type == "GRDB.DatabaseError 1")
     }
 }
