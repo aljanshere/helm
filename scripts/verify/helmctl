@@ -17,7 +17,7 @@
 #   activate <bundle id>             bring an app to the front and time how long the panel takes to hide
 #   ax panel | ax app <bundle id>    the Accessibility tree of Helm's windows, menu bar item, and open menus, or of an app, as JSON
 #   press <ax id or title>           AX-press a Helm element, such as helm.statusItem or a Settings switch
-#   shot <out.png> [--into <id>]     capture Helm's on-screen windows (or the app's front window) and copy to <out.png> here
+#   shot <out.png> [--into <id>]     capture Helm's on-screen windows (or the app's front window) and copy to <out.png> here; on a desktop each further Helm window goes to <out>-1.png and on, never a screen area
 #   pb get | pb set <text>           read or write the general pasteboard's string
 #   pb set <text> --type <uti>       write the string with an empty <uti> beside it, such as org.nspasteboard.ConcealedType
 #   pb set-image | pb set-rtf | pb set-long --count <bytes>  write a 64x32 PNG, rich text, or <bytes> of text ending in "zebracorn"
@@ -95,6 +95,12 @@ if [ "${1:-}" = "launch" ] && [ -d "${2:-}" ]; then
 fi
 # The driver writes the picture in the lane's folder; only this Mac's copy lands at the path the caller gave.
 [ "${1:-}" = "shot" ] && [ $# -ge 2 ] && args[1]=$lane_dir/shots/$(basename "$2")
+# On a desktop each further Helm window has its own file, <name>-1.png and on, so an older shot's extras go first.
+if [ "${1:-}" = "shot" ] && [ $# -ge 2 ] && [ -n "$desktop" ]; then
+  stem=$(basename "$2")
+  stem=${stem%.*}
+  guest "rm -f $(quote "$lane_dir/shots/$stem")-[0-9]*.png"
+fi
 quoted=""
 previous=""
 for arg in "${args[@]}"; do
@@ -117,5 +123,10 @@ fi
 if [ "$status" = 0 ] && [ "${1:-}" = "shot" ]; then
   mkdir -p "$(dirname "$2")"
   guest "cat $(quote "${args[1]}")" > "$2"
+  extra=1
+  while [ -n "$desktop" ] && guest "test -f $(quote "$lane_dir/shots/$stem-$extra.png")"; do
+    guest "cat $(quote "$lane_dir/shots/$stem-$extra.png")" > "$(dirname "$2")/$stem-$extra.png"
+    extra=$((extra + 1))
+  done
 fi
 exit "$status"
