@@ -2,6 +2,8 @@ import Foundation
 
 public enum SectionKind: Equatable, Sendable {
     case calculator, color, favorites, suggestions, commands, applications, results
+    /// Spotlight's files and folders whose name holds the query.
+    case files
     case fallback(term: String)
 }
 
@@ -19,10 +21,15 @@ public struct ResultSection: Sendable {
 
 public struct RootSearch: Sendable {
     static let suggestionLimit = 5
+    public static let fileLimit = 8
+    /// Shorter queries match too many names to be worth a Spotlight query.
+    public static let fileQueryMinLength = 3
 
     private let matcher: Matcher
     /// The cached currency rates the Calculator row converts with. Nil hides currency rows.
     public var rates: CurrencyRates?
+    /// Spotlight's results for this query or an earlier one; only the names that hold the query show.
+    public var files: [FileResult] = []
 
     public init(matcher: Matcher = Matcher(), rates: CurrencyRates? = nil) {
         self.matcher = matcher
@@ -41,6 +48,28 @@ public struct RootSearch: Sendable {
             : results(for: query, items: enabled, frecency: frecency, preferences: preferences, now: now)
     }
 
+    /// The text root search asks Spotlight for, or nil when the query is too short.
+    public static func fileTerm(for query: String) -> String? {
+        let term = query.trimmingCharacters(in: .whitespaces)
+        return term.count >= fileQueryMinLength ? term : nil
+    }
+
+    /// Spotlight matched `*term*` on the name, so a result for an earlier, shorter query still shows when its name
+    /// holds the new term, and the section never empties while the next query runs. An app is already a Results row,
+    /// and a package's `node_modules` and the caches and logs in `~/Library` would bury the files the user wrote.
+    /// iCloud Drive lives in `~/Library/Mobile Documents`, so that folder stays in.
+    private func fileSection(for query: String) -> ResultSection {
+        let section = { ResultSection(kind: .files, title: "Files", rows: $0) }
+        guard let term = Self.fileTerm(for: query) else { return section([]) }
+        let held = files.filter { file in
+            file.name.range(of: term, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+                && file.url.pathExtension != "app" && !file.url.pathComponents.contains("node_modules")
+                && (!"\(file.parentPath)/".hasPrefix("~/Library/")
+                    || file.parentPath.hasPrefix("~/Library/Mobile Documents/"))
+        }
+        return section(FileRanker.rank(held, query: term).prefix(Self.fileLimit).map(RootItem.init(file:)))
+    }
+
     private func rootSections(
         items: [RootItem], frecency: [ItemID: FrecencyRecord], preferences: [ItemID: ItemPreferences], now: Date
     ) -> [ResultSection] {
@@ -56,10 +85,12 @@ public struct RootSearch: Sendable {
         let shown = favored.union(suggestions.map(\.id))
         let rest = items.filter { !shown.contains($0.id) }.sorted(by: isAlphabetical)
         let isApplication: (RootItem) -> Bool = { if case .application = $0.kind { true } else { false } }
+        // System Settings pages show only once used or typed for, so they never bury the commands.
+        let isCommand: (RootItem) -> Bool = { if case .systemSetting = $0.kind { false } else { !isApplication($0) } }
         return [
             ResultSection(kind: .favorites, title: "Favorites", rows: favorites),
             ResultSection(kind: .suggestions, title: "Suggestions", rows: suggestions),
-            ResultSection(kind: .commands, title: "Commands", rows: rest.filter { !isApplication($0) }),
+            ResultSection(kind: .commands, title: "Commands", rows: rest.filter(isCommand)),
             ResultSection(kind: .applications, title: "Applications", rows: rest.filter(isApplication))
         ].filter { !$0.rows.isEmpty }
     }
@@ -104,8 +135,8 @@ public struct RootSearch: Sendable {
         let fallbacks = Fallbacks.section(term: term, items: items, preferences: preferences, results: ranked)
         let calculation = calculator(for: term, results: ranked, items: items, preferences: preferences, now: now)
         let color = ColorValue(query).map { ResultSection(kind: .color, title: "Color", rows: [RootItem(color: $0)]) }
-        return ([calculation, color, ResultSection(kind: .results, title: "Results", rows: ranked), fallbacks]
-            .compactMap { $0 })
+        let resultSection = ResultSection(kind: .results, title: "Results", rows: ranked)
+        return ([calculation, color, resultSection, fileSection(for: query), fallbacks].compactMap { $0 })
             .filter { !$0.rows.isEmpty }
     }
 

@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import HelmCore
 
 enum SystemCommandRunner {
@@ -108,7 +109,9 @@ extension PanelController {
                 if let text, let screen { self?.hud.show(text, on: screen) }
             } catch {
                 let reason = error.localizedDescription
-                log.error("system_command.failed id=\(command.rawValue, privacy: .public): \(reason, privacy: .public)")
+                log.reportError("""
+                    system_command.failed id=\(code: command): \(error, privacy: .public)
+                    """)
                 if let screen { self?.hud.show(reason, on: screen) }
             }
         }

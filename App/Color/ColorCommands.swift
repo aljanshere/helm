@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import HelmCore
 import os
 
@@ -52,7 +53,7 @@ extension PanelController {
         guard let color = ColorValue(
             unitRed: srgb.redComponent, green: srgb.greenComponent, blue: srgb.blueComponent
         ) else {
-            log.error("color.sampler unreadable color=\(srgb.description, privacy: .public)")
+            log.reportError("color.sampler unreadable color=\(srgb.description, privacy: .public)")
             return
         }
         copyColor(color, on: PanelFrame.screen(under: NSEvent.mouseLocation, in: NSScreen.screens.map(\.frame)))

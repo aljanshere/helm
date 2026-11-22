@@ -1,5 +1,6 @@
 import Carbon.HIToolbox
 import CoreGraphics
+import ErrorReports
 import HelmCore
 import IOKit.hidsystem
 import os
@@ -71,7 +72,7 @@ private final class CapsLock {
         let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching(kIOHIDSystemClass))
         defer { IOObjectRelease(service) }
         let result = IOServiceOpen(service, mach_task_self_, UInt32(kIOHIDParamConnectType), &connect)
-        if result != KERN_SUCCESS { Self.log.error("caps_lock.open failed kern_return=\(result)") }
+        if result != KERN_SUCCESS { Self.log.reportError("caps_lock.open failed kern_return=\(result)") }
     }
 
     deinit { IOServiceClose(connect) }
