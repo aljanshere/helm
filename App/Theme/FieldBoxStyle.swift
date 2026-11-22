@@ -12,21 +12,6 @@ struct FieldBoxStyle: @preconcurrency TextFieldStyle {
     }
 }
 
-/// A grouped Form row for a field-high control. The Form lines a row's label up with the top of a 34-point control,
-/// so the label is made as tall as the field and centers on it.
-struct FieldRow<Content: View>: View {
-    let title: String
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        LabeledContent {
-            content
-        } label: {
-            Text(title).frame(height: Tokens.fieldHeight)
-        }
-    }
-}
-
 private struct FieldBoxFrame<Field: View>: View {
     let field: Field
     let isSearch: Bool

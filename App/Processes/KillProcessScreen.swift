@@ -43,7 +43,7 @@ final class KillProcessScreen: ListScreenController, HeaderCustomizing, PanelSho
     }
 
     /// ⌘P opens and closes the sort dropdown.
-    func openSort() {
+    func openFilter() {
         sortButton.toggle()
     }
 

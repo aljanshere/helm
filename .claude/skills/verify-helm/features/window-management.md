@@ -34,6 +34,8 @@ Preconditions:
 - **Settings.** `helmctl key cmd+,` in the launcher, `helmctl press Permissions`, then `ax panel` shows `helm.settings.permission.accessibility` with "Granted". `scripts/verify/vm shot` captures it.
 - **Perf.** Twenty Left Half and Right Half runs at the head, read from `window_command_ms`. Then `helmctl perf idle --seconds 20` at trunk and head, interleaved, with the panel hidden.
 
+- **Window layouts.** `helmctl hotkey --type "create window layout" --gap-ms 20`, `key return`, type the name, then for each dropdown `key tab`, `key space`, type the app or position (such as `chess`, `top right quarter`), and `key return`. `ax panel` reads each dropdown's value from `helm.form.app<i>` and `helm.form.place<i>`, and the preview's tiles from the label of `helm.layout.preview`. `key cmd+return` saves. In root search, type the layout name and `key return` to apply, then read each app's frame with `ax app <bundle id>` and the result from the `layout.applied` log line or `hud` in `ax panel`. To test a missing app or display, seed a row into `window_layouts` with `sqlite3` in the VM, then relaunch Helm, because it reads layouts at launch. Quit the apps the layout launched before teardown.
+
 ## Gotchas
 
 - The TextEdit window keeps its frame across Helm relaunches, so read the start frame at the top of each run.
