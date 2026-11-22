@@ -29,6 +29,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     let frecencyStore: FrecencyRepository
     let preferences: PreferencesRepository
     let quicklinks: QuicklinksRepository
+    let windowLayouts: WindowLayoutsRepository
     let snippets: SnippetsRepository
     var onSnippetsChange: () -> Void = {}
     let hotkeys: HotkeyCenter
@@ -56,9 +57,10 @@ final class PanelController: NSObject, NSWindowDelegate {
 
     init(
         frecencyStore: FrecencyRepository, frecency: [ItemID: FrecencyRecord], preferences: PreferencesRepository,
-        quicklinks: QuicklinksRepository, snippets: SnippetsRepository, hotkeys: HotkeyCenter, settings: SettingsStore,
-        policy: ActivationPolicy, clipboard: ClipboardRepository?
+        quicklinks: QuicklinksRepository, windowLayouts: WindowLayoutsRepository, snippets: SnippetsRepository,
+        hotkeys: HotkeyCenter, settings: SettingsStore, policy: ActivationPolicy, clipboard: ClipboardRepository?
     ) {
+        self.windowLayouts = windowLayouts
         self.clipboard = clipboard
         self.frecencyStore = frecencyStore
         self.preferences = preferences
@@ -119,8 +121,7 @@ final class PanelController: NSObject, NSWindowDelegate {
 
     /// Opening ⌘K or the confirm alert orders the child in before it takes key, so a launcher resign while a child
     /// shows is a resign to its own child. A child's resign is read on the next turn, once AppKit has picked the new
-    /// key window. The preview would cover a child, so it closes; with no child, a resign while the preview shows
-    /// may be to the preview.
+    /// key window. The preview would cover a child, so it closes; with no child, the resign may be to the preview.
     func windowDidResignKey(_ notification: Notification) {
         guard let child = notification.object as? NSWindow, child !== panel else {
             let toOwnChildWindow = actionPanel.isVisible || confirmAlert.isVisible || PickerWindow.isShown(over: panel)
@@ -224,7 +225,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 
     func rebuildItems() {
-        items = commands + apps + quicklinkRootItems
+        items = commands + apps + quicklinkRootItems + windowLayoutRootItems
     }
 
     private func runningAppsChanged() {
@@ -362,6 +363,7 @@ extension PanelController {
         if case .menuItem = item.kind { return runMenuItem(item) }
         if case .clipboard(let entry) = item.kind { return runClipboardAction(action, on: entry) }
         if case .window = item.kind { return runWindowAction(action, on: item) }
+        if case .windowLayout(let id) = item.kind { return runWindowLayoutAction(action, on: item, id: id) }
         guard case .file(let file) = item.kind else { return runItemAction(action, on: item) }
         runFileAction(action, on: file)
     }

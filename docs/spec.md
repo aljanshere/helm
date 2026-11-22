@@ -773,23 +773,37 @@ H12 ships these choices, each [U], not measured live:
 - Settings has a Permissions tab with Accessibility's status, read again each time Helm becomes active rather than polled.
 - The tiles of the added commands draw their region like the others. Almost Maximize draws Maximize's diagonal arrows 1.5 points shorter at each end. Maximize Height and Width draw a vertical or horizontal two-headed arrow, the moves a plain arrow, Make Larger and Smaller a plus and a minus, and Toggle Fullscreen two corner arrows.
 
-### Window layouts (planned)
+### Window layouts
 
-A layout places several apps at once. Its data shape is a name and an ordered list of entries, and each entry is an app and a region:
+A layout places several apps' windows at once, each on its own display. Its data shape, in `HelmCore/Windows/WindowLayout.swift`:
 
 ```swift
-public struct WindowLayout: Codable, Hashable, Sendable {
-    public struct Entry: Codable, Hashable, Sendable {
-        public let bundleID: String
-        public let region: WindowCommand   // a tiling command: its `tile` is the region
+public struct DisplayRef: Codable, Hashable, Sendable {
+    public let uuid: String   // CGDisplayCreateUUIDFromDisplayID; survives display reordering
+    public let name: String   // NSScreen.localizedName, for the editor and errors
+}
+
+public struct WindowLayout: Equatable, Sendable {
+    public struct Entry: Codable, Equatable, Sendable {
+        public var bundleID: String
+        public var appName: String        // so an error can name an app that is gone
+        public var region: WindowCommand  // a tiling command or Maximize
+        public var display: DisplayRef
     }
-    public let id: UUID
+    public let id: WindowLayoutID         // a ULID
     public var name: String
-    public var entries: [Entry]
+    public var entries: [Entry]           // in list order; the first ends frontmost
 }
 ```
 
-A region reuses `WindowCommand.tile`, so a layout entry lands on exactly the frame the matching command gives. A region that is not a tile cannot be stored: the editor offers only tiling commands and Maximize.
+- **Storage.** A `window_layouts` table (migration `window_layouts_v1`) in the data folder: `id`, `name`, `entries` (the entries as a JSON blob), `created_at`, `updated_at`. `WindowLayoutsRepository` reads it once at launch and writes through, like quicklinks. An entry whose region is not a tiling command or Maximize does not decode.
+- **Display matching.** An entry finds its display by UUID only, so rearranging displays or plugging them in another order keeps each app on its display. A display with another UUID is a different display, even with the same name.
+- **Placement.** An entry's frame is `region.frame(window:screens:)` with the display's visible frame as the only screen, so it lands on exactly the frame the matching command gives there. Helm sets it through `AXWindow.setFrame`, then `AXWindow.place(given:screens:)`, so a window with a minimum or fixed size lands by the same share rule as a single command.
+- **Root search.** **Create Window Layout** (subtitle "Window Management", indigo tile) opens the editor. Each saved layout is a root item with its name, the subtitle "Window Layout", and the same tile. ↵ **Apply Window Layout**; ⌘K adds **Edit Window Layout** (⌘E) and **Delete Window Layout** (⌃X, with a confirm alert), and favorites, alias, and hotkey through Configure Command.
+- **Editor.** A form with **Name**, then five rows **Window 1** to **Window 5**. Each row is two half-width dropdowns: the app (**None**, then running apps, then the other installed apps, each with its icon) and the position (every tiling command and Maximize, each with its tile glyph). With more than one display, the position list repeats once per display, grouped, and each title ends in " · <display name>", so each app picks its display. A saved entry on a display that is not connected keeps its option. Rows set to **None** are left out; saving with none set shows "Pick at least one app" under Window 1. Five rows is what fits the 475-point panel.
+- **Preview.** Right of the fields, a 140-point-tall map of the connected displays, in their arrangement, with each entry's tile in the system accent color at 25% with an accent edge and the app's icon in the middle. It redraws on every dropdown change. Its accessibility label lists each tile, such as "Preview: TextEdit Left Half, Chess Top Right Quarter".
+- **Apply.** Without Accessibility, the permission screen shows and the layout applies once trust arrives. Otherwise the panel hides, Helm launches each app that is not running without activating it, then for each entry in list order waits up to 5 s for the app's focused window and places it. Then it activates and raises the placed windows last to first, so the first entry ends in front. Applying twice gives the same frames. An entry is skipped with a reason, and the others still apply: "<App> Is Not Installed", "<Display> Is Not Connected", "<App> Has No Window", or "Could Not Move <App>". The HUD shows the first reason, with "(+N More)" when there are more, or "Layout Applied". Helm logs `layout.applied` and `layout_apply_ms`.
+- Two entries for one app both move its focused window; one entry per window of the same app waits for a request.
 
 What the other launcher does, from its manual and changelog (its layout feature needs its paid plan, so it was not run live):
 
@@ -799,15 +813,7 @@ What the other launcher does, from its manual and changelog (its layout feature 
 - Layouts span several displays (each entry names its display) and get a hotkey like any command. Applying moves the windows to the current Space.
 - In root search, it lists Create Layout and Save Current Layout with the subtitle "Window Management", and each saved layout as a command of its own (inferred from the manual's hotkey advice).
 
-Helm's plan, in its own PR after the commands:
-
-1. **Root search.** **Create Window Layout** opens the editor. Each saved layout is a root item with its name, the subtitle "Window Layout", the blue window tile, and its own hotkey and alias through Configure Command.
-2. **Editor.** A form with the name, then one row per entry: an app picker (running apps first, then installed apps) and a region picker over the tiling commands, each shown with its tile glyph. At most eight entries.
-3. **Preview.** While the editor is open, a borderless click-through overlay covers the visible frame of the screen under the pointer, below the editor. It draws each entry's region as a rounded rectangle, 8 points inset, in the system accent color at 25% with a 2 point border, with the app's icon and name in the middle. The entry whose row has focus draws at 45%. It redraws on every change without animation and orders out when the editor closes, saves, or loses focus, so no window stays behind.
-4. **Apply.** On the screen under the pointer. Helm first launches every app that is not running, without activating it, and waits up to 5 seconds for each to report a window. Then it places the entries in list order, each through the same `AXWindow.setFrame` path as a command, and raises them in reverse order so the first entry ends frontmost. An app with no window in time is skipped, and the HUD names it. The HUD reads "Layout Applied" otherwise.
-5. **Storage.** Layouts live in a `window_layouts` table in the data folder, one JSON row per layout.
-
-Left out of the first layout PR: per-display entries, what each app opens, Other Windows, and Save Current Layout. Each can follow once the base is in use.
+Aljan chose a preview and a display per app. The preview is a map beside the editor rather than an overlay on the real screens, because the map shows every display at once, needs no extra window, and leaves nothing behind when the editor closes. Left out for now: free size and offset per entry, what each app opens, Other Windows, Save Current Layout, and more than five entries. Each can follow once the base is in use. Aljan checks layouts across several displays by hand, because the VMs have one screen.
 
 ### Window switcher
 
