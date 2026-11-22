@@ -151,8 +151,11 @@ final class SearchHeader: NSView, NSTextFieldDelegate {
 
     private func layoutQuickAIHint() {
         if let label = quickAIHint.views.first as? NSTextField {
-            label.font = Tokens.inter(size: 13, weight: 400)
-            label.textColor = Tokens.textTertiary
+            // The target's hint reads 1 wider and 0.5 higher [V m1-vm1]; a 1-point baseline offset centers 0.5 higher.
+            label.attributedStringValue = NSAttributedString(string: "Quick AI", attributes: [
+                .font: Tokens.inter(size: 13, weight: 400), .foregroundColor: Tokens.textTertiary, .kern: 0.12,
+                .baselineOffset: 1
+            ])
         }
         quickAIHint.spacing = 8
         quickAIHint.isHidden = true

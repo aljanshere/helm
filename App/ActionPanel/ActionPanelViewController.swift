@@ -78,7 +78,9 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
             hairline.bottomAnchor.constraint(equalTo: surface.bottomAnchor, constant: -Self.fieldHeight),
             field.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: Self.fieldPadding),
             field.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -Self.fieldPadding),
-            field.centerYAnchor.constraint(equalTo: surface.bottomAnchor, constant: -Self.fieldHeight / 2)
+            field.centerYAnchor.constraint(
+                equalTo: surface.bottomAnchor, constant: -Self.fieldHeight / 2 - Tokens.rowTextRise
+            )
         ])
         view = PanelSurface(cornerRadius: ActionPanelWindow.cornerRadius, content: surface, popover: true, edge: .lit)
     }
