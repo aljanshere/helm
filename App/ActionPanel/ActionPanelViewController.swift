@@ -27,6 +27,7 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
 
     private var stack: [Level] = []
     private var rows: [ActionRowView] = []
+    private var pendingViews: (() -> Void)?
     private var selection = 0
     private var editor: NSView?
 
@@ -172,6 +173,7 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
                 setPlaceholder(stack.count > 1 ? "Search…" : "Search for actions…")
                 field.stringValue = level.query
                 refilter()
+                addPendingViews()
                 scroll.contentView.scroll(to: level.scrollOrigin)
                 if let row = rows.firstIndex(where: { $0.action.id == level.openedRow }) { select(row) }
             } else {
@@ -201,38 +203,65 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
         setPlaceholder("Search…")
         refilter()
     }
+}
 
+extension ActionPanelViewController {
+    /// Builds the views that fit the panel now and the rest on the next turn of the run loop: building every row of
+    /// an app's 17 actions at once made each ⌘K open about 15 ms slower.
     private func render(_ visible: [ActionSection]) -> CGFloat {
         list.arrangedSubviews.forEach { $0.removeFromSuperview() }
         rows = []
-        var height = Tokens.listPadding * 2
         // One row's icon indents every title, so the titles stay in one column.
         let hasIcons = visible.contains { section in
             section.actions.contains { $0.icon != nil || ActionIcons.symbol(for: $0.id) != nil }
         }
-        for (index, section) in visible.enumerated() {
-            if let title = section.title {
-                add(SectionTitle(title), height: Self.sectionHeight)
-                height += Self.sectionHeight
-            } else if index > 0 {
-                add(Separator(), height: Self.separatorHeight)
-                height += Self.separatorHeight
-            }
-            for action in section.actions {
-                let row = ActionRowView(action, hasIconColumn: hasIcons)
-                let rowIndex = rows.count
-                row.onClick = { [unowned self] in
-                    select(rowIndex)
-                    run(action)
-                }
-                rows.append(row)
-                add(row, height: Self.rowHeight)
-                height += Self.rowHeight
-            }
+        let views = listViews(for: visible, hasIcons: hasIcons)
+        var height = Tokens.listPadding * 2
+        var firstCount = 0
+        for view in views {
+            if height < ActionPanelWindow.maximumHeight { firstCount += 1 }
+            height += view.height
         }
+        views.prefix(firstCount).forEach { add($0.make(), height: $0.height) }
+        pendingViews = { [unowned self] in views.dropFirst(firstCount).forEach { add($0.make(), height: $0.height) } }
+        DispatchQueue.main.async { [weak self] in self?.addPendingViews() }
         scroll.contentView.scroll(to: .zero)
         select(0)
         return min(height + 1 + Self.fieldHeight, ActionPanelWindow.maximumHeight)
+    }
+
+    /// A later render can run first and leave its own views pending; adding them early is harmless.
+    private func addPendingViews() {
+        let pending = pendingViews
+        pendingViews = nil
+        pending?()
+    }
+
+    /// Each header, separator, and row of the list, with its height; a row joins `rows` once it is made.
+    private func listViews(
+        for visible: [ActionSection], hasIcons: Bool
+    ) -> [(height: CGFloat, make: () -> NSView)] {
+        visible.enumerated().flatMap { index, section in
+            let top: [(height: CGFloat, make: () -> NSView)] = if let title = section.title {
+                [(Self.sectionHeight, { SectionTitle(title) })]
+            } else if index > 0 {
+                [(Self.separatorHeight, { Separator() })]
+            } else {
+                []
+            }
+            return top + section.actions.map { action in
+                (Self.rowHeight, { [unowned self] in
+                    let row = ActionRowView(action, hasIconColumn: hasIcons)
+                    let rowIndex = rows.count
+                    row.onClick = { [unowned self] in
+                        select(rowIndex)
+                        run(action)
+                    }
+                    rows.append(row)
+                    return row
+                })
+            }
+        }
     }
 
     private func add(_ subview: NSView, height: CGFloat) {
