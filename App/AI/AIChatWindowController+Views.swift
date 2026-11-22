@@ -30,7 +30,7 @@ extension AIChatWindowController: NSToolbarDelegate {
         let inspector = NSSplitViewItem(inspectorWithViewController: chatSettings)
         inspector.minimumThickness = Self.chatSettingsWidth
         inspector.maximumThickness = Self.chatSettingsWidth
-        split.onToggleSidebar = { [unowned self] in setPane(sidebarItem, shown: sidebarItem.isCollapsed) }
+        split.onToggleSidebar = { [unowned self] in setPane(.sidebar, shown: !panes.showsSidebar) }
         let layout = settings.value(.aiChatLayout)
         sidebarItem.isCollapsed = !layout.showsSidebar
         inspector.isCollapsed = !layout.showsChatSettings
@@ -101,6 +101,9 @@ extension AIChatWindowController: NSToolbarDelegate {
         title.font = Tokens.inter(size: 13, weight: 400)
         title.textColor = Tokens.textSecondary
         title.lineBreakMode = .byTruncatingTail
+        // A title that held its width would make the chat wider than `chatMinWidth`, and a pane that opens in a narrow
+        // window would then widen the window.
+        title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         title.setAccessibilityIdentifier("helm.ai.windowTitle")
         windowPane.onChatShown = { name, _ in title.stringValue = name }
         windowPane.onChatShown(window?.title ?? ChatThread.untitled, modelTitle)
