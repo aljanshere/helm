@@ -16,7 +16,9 @@ struct ShortcutTableTests {
         ("return", Shortcut.primaryAction), ("cmd+return", .secondaryAction), ("ctrl+p", .previousRow),
         ("ctrl+n", .nextRow), ("cmd+k", .toggleActionPanel), ("shift+cmd+k", .toggleAboutMenu),
         ("shift+cmd+c", .copy), ("cmd+w", .closeWindow), ("cmd+q", .closeWindow), ("ctrl+shift+x", .deleteAll),
-        ("cmd+esc", .popToRoot)
+        ("cmd+esc", .popToRoot), ("cmd+o", .openRecent), ("opt+cmd+i", .showPackageContents),
+        ("opt+cmd+c", .copySecondary), ("ctrl+cmd+c", .copyName), ("shift+cmd+h", .hide), ("ctrl+shift+q", .quit),
+        ("ctrl+opt+shift+q", .forceQuit), ("cmd+r", .refresh)
     ])
     func readsTheSpecTable(_ text: String, _ shortcut: Shortcut) throws {
         #expect(ShortcutTable.shortcut(for: try #require(KeyCombo(text))) == shortcut)

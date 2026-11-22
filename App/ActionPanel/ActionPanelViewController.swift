@@ -188,7 +188,7 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
         return true
     }
 
-    private func run(_ action: Action) {
+    func run(_ action: Action) {
         guard case .submenu(let sections) = action.kind else {
             onRun(action)
             return

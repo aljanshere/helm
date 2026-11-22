@@ -265,25 +265,33 @@ final class PanelController: NSObject, NSWindowDelegate {
 }
 
 extension PanelController {
-    private func sections(for item: RootItem?) -> [ActionSection] {
+    /// The footer asks on every selection change, so only ⌘K and a pressed shortcut read an app's recent files.
+    private func sections(for item: RootItem?, readsRecentFiles: Bool = true) -> [ActionSection] {
         guard let item else { return [] }
-        let isRunning = if case .application(let app) = item.kind {
-            app.bundleID.map(runningBundleIDs.contains) ?? false
-        } else {
-            false
-        }
+        let bundleID = if case .application(let app) = item.kind { app.bundleID } else { String?.none }
+        let isRunning = bundleID.map(runningBundleIDs.contains) ?? false
+        let recentFiles = readsRecentFiles ? bundleID.map { RecentDocuments.urls(for: $0) } : nil
         let isFavorite = preferences[item.id].favoriteOrder != nil
-        return ItemAction.sections(for: item, isRunning: isRunning, isFavorite: isFavorite, pastingTo: pasteDestination)
+        return ItemAction.sections(
+            for: item, isRunning: isRunning, isFavorite: isFavorite, pastingTo: pasteDestination,
+            recentFiles: recentFiles
+        )
     }
 
     var selectedActions: [Action] {
-        sections(for: activeList?.selectedItem).flatMap(\.actions)
+        sections(for: activeList?.selectedItem, readsRecentFiles: false).flatMap(\.actions)
     }
 
+    /// A shortcut of a submenu action opens ⌘K at that submenu.
     func run(_ keys: KeyCombo, on item: RootItem?) -> Bool {
         guard let item, let action = sections(for: item).flatMap(\.actions).first(where: { $0.shortcut == keys })
         else { return false }
-        run(action, on: item)
+        guard case .submenu = action.kind else {
+            run(action, on: item)
+            return true
+        }
+        if !actionPanel.isVisible { openActionPanel() }
+        actionList.run(action)
         return true
     }
 
@@ -362,6 +370,7 @@ extension PanelController {
         if case .clipboard(let entry) = item.kind { return runClipboardAction(action, on: entry) }
         if case .window = item.kind { return runWindowAction(action, on: item) }
         if case .windowLayout(let id) = item.kind { return runWindowLayoutAction(action, on: item, id: id) }
+        if case .application(let app) = item.kind { return runAppAction(action, on: item, app: app) }
         guard case .file(let file) = item.kind else { return runItemAction(action, on: item) }
         runFileAction(action, on: file)
     }
@@ -369,8 +378,6 @@ extension PanelController {
     private func runItemAction(_ action: Action, on item: RootItem) {
         guard let itemAction = ItemAction(rawValue: action.id) else { return }
         switch (itemAction, item.kind) {
-        case (.open, .application(let app)):
-            open(item, app)
         case (.open, .command(let command)):
             let term = rootSearchTerm
             let query = navigation.top == nil && fallbackIDs.contains(item.id) ? header.field.stringValue : nil
@@ -382,17 +389,8 @@ extension PanelController {
             runQuicklinkAction(itemAction, on: id)
         case (.open, .color(let color)):
             copyColor(color, on: panel.screen?.frame)
-        case (.showInFinder, .application(let app)):
-            send(.commandRan(closesWindow: true, at: Date()))
-            NSWorkspace.shared.activateFileViewerSelecting([app.url])
-        case (.copyPath, .application(let app)):
-            copy(app.url.path, hud: "Copied Path")
         case (.copyAnswer, .calculator(let result)), (.copyExpression, .calculator(let result)):
             copyCalculation(itemAction, result: result, expression: item.title)
-        case (.quit, .application(let app)), (.forceQuit, .application(let app)):
-            let running = app.bundleID.map(NSRunningApplication.runningApplications(withBundleIdentifier:)) ?? []
-            running.forEach { _ = itemAction == .quit ? $0.terminate() : $0.forceTerminate() }
-            send(.commandRan(closesWindow: true, at: Date()))
         default:
             runPreferenceAction(itemAction, on: item)
         }
