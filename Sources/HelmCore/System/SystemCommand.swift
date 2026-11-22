@@ -276,8 +276,10 @@ public struct SystemCommand: Hashable, Sendable {
     public static func setVolume(typed text: String) -> Mechanism? {
         var number = text.trimmingCharacters(in: .whitespaces)
         if number.hasSuffix("%") { number = String(number.dropLast()).trimmingCharacters(in: .whitespaces) }
-        guard number.wholeMatch(of: /\d+(\.\d+)?/) != nil, let value = Double(number) else { return nil }
-        return .volume(.set(min(100, Int(value.rounded()))))
+        guard number.wholeMatch(of: /\d+(\.\d+)?/) != nil, let value = Double(number), value.isFinite else {
+            return nil
+        }
+        return .volume(.set(Int(min(100, value).rounded())))
     }
 
     /// The HUD after a volume change, with the volume from 0 to 1 read back from the device.
