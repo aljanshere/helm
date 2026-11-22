@@ -116,6 +116,7 @@ final class FormScreenController: NSViewController, PushedScreen, NSTextFieldDel
             let area = FormTextArea(text: field.value, height: boxHeight - Tokens.focusRingWidth * 2)
             area.textView.delegate = self
             area.textView.identifier = NSUserInterfaceItemIdentifier(field.id)
+            if layout == .columns { area.textView.textContainerInset.height -= Tokens.formColumnLineRaise }
             return area
         case .text(let placeholder):
             let text = makeTextField(value: field.value, placeholder: placeholder)
