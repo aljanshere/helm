@@ -32,12 +32,13 @@ enum CrashLog {
         )
     }
 
+    /// The reason is never sent: it is free text that may describe an object holding user data. The name and the
+    /// stack say where it came from.
     static func report(exception: NSException, fatal: Bool) -> ErrorReport {
-        let name = exception.name.rawValue
-        let reason = Scrubber.scrub(exception.reason ?? "")
+        let name = ErrorReport.safeTag(exception.name.rawValue)
         return ErrorReport(
-            kind: .crash, level: fatal ? .fatal : .error, message: "\(name): \(reason)",
-            errors: [ReportedError(type: name, value: reason)], frames: frames(from: exception.callStackSymbols),
+            kind: .crash, level: fatal ? .fatal : .error, message: name,
+            errors: [ReportedError(type: name, value: "<redacted>")], frames: frames(from: exception.callStackSymbols),
             tags: ErrorReports.currentContext()
         )
     }

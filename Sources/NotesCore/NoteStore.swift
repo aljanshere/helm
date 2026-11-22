@@ -39,7 +39,7 @@ public final class NoteStore {
     /// A Recently Deleted note shown read-only in place of the current note; switching notes clears it.
     public var previewingDeletedNote: Note?
 
-    public var onToast: (_ title: String, _ message: String?, _ variant: ToastVariant) -> Void = { _, _, _ in }
+    public var onToast: (_ title: ReportMessage, _ message: String?, _ variant: ToastVariant) -> Void = { _, _, _ in }
     /// A server row replaced local content (conflict dropped while the user had not typed); reload the editor.
     public var onReloadContent: (Note) -> Void = { _ in }
 
@@ -310,7 +310,7 @@ public final class NoteStore {
     }
 
     /// Runs `action`, then reloads window data (notes.ts invalidates the notes query) and toasts.
-    private func mutate(success: String, failure: String, _ action: () throws -> Void) {
+    private func mutate(success: ReportMessage, failure: ReportMessage, _ action: () throws -> Void) {
         do {
             try action()
         } catch {

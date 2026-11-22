@@ -2,6 +2,7 @@ import Foundation
 
 /// One problem to report. Every text in it is already safe to send: `message` is a `ReportMessage.reported`
 /// rendering or a fixed string, `errors` are `ReportedError`s, and `tags` hold identifiers checked by `safeTag`.
+/// `EventBuilder` still scrubs the message and codes, as a second line.
 public struct ErrorReport: Sendable, Equatable {
     public enum Kind: String, Sendable {
         /// A `.error` or `.fault` log line.
@@ -44,7 +45,9 @@ public struct ErrorReport: Sendable, Equatable {
     /// The release that crashed, when it is not the one sending.
     public let release: String?
 
-    public init(
+    /// Internal, so code outside this module reports only through a `ReportMessage` or an exception, never a
+    /// runtime string.
+    init(
         kind: Kind, level: Level, message: String, errors: [ReportedError] = [], frames: [Frame],
         tags: [String: String] = [:], release: String? = nil
     ) {

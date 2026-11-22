@@ -42,13 +42,16 @@ public enum EventBuilder {
 
     public static func event(_ report: ErrorReport, app: AppInfo, id: UUID, date: Date) -> Data {
         let frames = report.frames.prefix(maxFrames).reversed().map { frame($0, executable: app.executable) }
+        let message = Scrubber.scrub(report.message)
         let main: [String: Any] = [
             "type": report.errors.first?.type ?? defaultType[report.kind, default: "Error"],
-            "value": report.message,
+            "value": message,
             "mechanism": ["type": report.kind.rawValue, "handled": report.kind != .crash],
             "stacktrace": ["frames": Array(frames)]
         ]
-        let chained = report.errors.reversed().map { ["type": $0.type, "value": $0.value] as [String: Any] }
+        let chained = report.errors.reversed().map {
+            ["type": $0.type, "value": Scrubber.scrub($0.value)] as [String: Any]
+        }
         var event: [String: Any] = [
             "event_id": hex(id),
             "timestamp": date.timeIntervalSince1970,
@@ -59,7 +62,7 @@ public enum EventBuilder {
             "environment": app.environment,
             // Bugsink fails to digest an event without `sdk`.
             "sdk": ["name": "helm.error-reports", "version": "1.0.0"],
-            "message": ["formatted": report.message],
+            "message": ["formatted": message],
             "exception": ["values": chained + [main]],
             "tags": report.tags.merging(["kind": report.kind.rawValue, "commit": app.commit]) { $1 },
             "contexts": [
@@ -71,7 +74,7 @@ public enum EventBuilder {
             // One issue per call site, whatever numbers a log line holds; notes toasts share one site, so their text
             // tells them apart.
             event["fingerprint"] = [report.kind.rawValue, "\(site.file ?? site.image):\(site.line ?? 0)"]
-                + (report.kind == .toast ? [report.message] : [])
+                + (report.kind == .toast ? [message] : [])
         }
         // Every value is a string, number, bool, array, or dictionary, so encoding cannot fail.
         return (try? JSONSerialization.data(withJSONObject: event, options: .sortedKeys)) ?? Data()

@@ -4,23 +4,25 @@ import Foundation
 /// `private`, because a string may hold text the user typed.
 public enum LogPrivacy: Sendable {
     case `public`, `private`
-    /// Public, and also sent in reports when it is a code identifier such as a parser or command name.
+    /// Public, and also sent in reports when it is a code identifier, the same rule as a tag. Prefer `code:`, which
+    /// takes only a value from a fixed set.
     case reported
 }
 
 /// A log line or toast text with three renderings: `shown` with every value (the toast on screen), `logged` with
-/// private values as `<private>` (the local log), and `reported` with only the literal text, numbers, and error
-/// types (the error report). Interpolated strings and other values become `<redacted>` in `reported`.
+/// private values as `<private>` (the local log), and `reported` (the error report). `reported` holds only the
+/// literal text written at the call site, numbers, `code:` values, `reported` identifiers, and error types; every
+/// other value becomes `<redacted>`. The literal parts are `StaticString`s, so no runtime string can become one.
 public struct ReportMessage: ExpressibleByStringInterpolation, Sendable, Equatable {
     public private(set) var shown = ""
     public private(set) var logged = ""
     public private(set) var reported = ""
     public private(set) var errors: [ReportedError] = []
 
-    public init(stringLiteral value: String) {
-        shown = value
-        logged = value
-        reported = value
+    public init(stringLiteral value: StaticString) {
+        var interpolation = StringInterpolation(literalCapacity: 0, interpolationCount: 0)
+        interpolation.appendLiteral(value)
+        self = interpolation.message
     }
 
     public init(stringInterpolation: StringInterpolation) {
@@ -28,18 +30,25 @@ public struct ReportMessage: ExpressibleByStringInterpolation, Sendable, Equatab
     }
 
     public struct StringInterpolation: StringInterpolationProtocol {
-        var message = ReportMessage(stringLiteral: "")
+        var message = ReportMessage()
 
         public init(literalCapacity: Int, interpolationCount: Int) {}
 
-        public mutating func appendLiteral(_ literal: String) {
-            append(literal, privacy: .public, reported: literal)
+        public mutating func appendLiteral(_ literal: StaticString) {
+            let text = literal.description
+            append(text, privacy: .public, reported: text)
         }
 
         public mutating func appendInterpolation(_ error: any Error, privacy: LogPrivacy = .private) {
             let reported = ReportedError(error)
             message.errors.append(reported)
             append(String(describing: error), privacy: privacy, reported: "<\(reported.type)>")
+        }
+
+        /// A value from a fixed set of string cases, such as a failure cause, which the report keeps.
+        public mutating func appendInterpolation<Code: RawRepresentable & CaseIterable>(code: Code)
+            where Code.RawValue == String {
+            append(code.rawValue, privacy: .public, reported: code.rawValue)
         }
 
         public mutating func appendInterpolation(_ value: some BinaryInteger, privacy: LogPrivacy = .public) {
@@ -65,10 +74,16 @@ public struct ReportMessage: ExpressibleByStringInterpolation, Sendable, Equatab
             message.reported += reported
         }
     }
+
+    private init() {}
 }
 
-/// An error as a report holds it: its type and a description that cannot hold user text. A Swift enum keeps only its
-/// case name, because its payload may be user text; an `NSError` keeps its domain, code, and scrubbed description.
+/// An error as a report holds it: its type and a stable code in `value`, never its description, which may hold user
+/// text such as a file name or a filled-in link. A Swift enum's value is its case name; an `NSError`'s type is its
+/// domain and code, and its value its underlying error's domain and code; any other error's value is `<redacted>`.
+///
+/// No `NSError` domain is trusted to keep its description: even system domains (Cocoa, POSIX, URL) put file names,
+/// paths, or URLs in it, and the domain and code already name the cause.
 public struct ReportedError: Sendable, Equatable {
     public let type: String
     public let value: String
@@ -83,8 +98,8 @@ public struct ReportedError: Sendable, Equatable {
         if Swift.type(of: error as Any) is NSError.Type || bridged {
             let error = error as NSError
             type = "\(error.domain) \(error.code)"
-            let underlying = (error.userInfo[NSUnderlyingErrorKey] as? NSError).map { " (\($0.domain) \($0.code))" }
-            value = Scrubber.scrub(error.localizedDescription + (underlying ?? ""))
+            let underlying = error.userInfo[NSUnderlyingErrorKey] as? NSError
+            value = underlying.map { "underlying \($0.domain) \($0.code)" } ?? "<redacted>"
             return
         }
         // A private type's name holds "(unknown context at $…)", an address that would split one issue per build.
@@ -92,22 +107,32 @@ public struct ReportedError: Sendable, Equatable {
         if let decoding = error as? DecodingError {
             value = Self.describe(decoding)
         } else if Mirror(reflecting: error).displayStyle == .enum {
-            value = String(String(describing: error).prefix { $0 != "(" })
+            value = Self.caseName(error)
         } else {
-            value = Scrubber.scrub(String(describing: error))
+            value = "<redacted>"
         }
     }
 
-    /// A decoding error names the keys it walked, which are field names in Helm's own types, never values.
+    /// A case with a payload is the mirror's one child, labeled with the case name. A case without one prints its
+    /// name, unless the enum describes itself, so anything but an identifier is dropped.
+    private static func caseName(_ error: any Error) -> String {
+        if let label = Mirror(reflecting: error).children.first?.label { return label }
+        return identifier(String(describing: error))
+    }
+
+    /// The kind, and the missing key, which is a field of one of Helm's types. The coding path is left out: it may
+    /// hold a dictionary key, which can be user text.
     private static func describe(_ error: DecodingError) -> String {
-        let (kind, context): (String, DecodingError.Context?) = switch error {
-        case .typeMismatch(_, let context): ("typeMismatch", context)
-        case .valueNotFound(_, let context): ("valueNotFound", context)
-        case .keyNotFound(let key, let context): ("keyNotFound \(key.stringValue)", context)
-        case .dataCorrupted(let context): ("dataCorrupted", context)
-        @unknown default: ("unknown", nil)
+        switch error {
+        case .typeMismatch: "typeMismatch"
+        case .valueNotFound: "valueNotFound"
+        case .keyNotFound(let key, _): "keyNotFound \(identifier(key.stringValue))"
+        case .dataCorrupted: "dataCorrupted"
+        @unknown default: "unknown"
         }
-        let path = context?.codingPath.map(\.stringValue).joined(separator: ".") ?? ""
-        return Scrubber.scrub(path.isEmpty ? kind : "\(kind) at \(path)")
+    }
+
+    private static func identifier(_ text: String) -> String {
+        text.wholeMatch(of: /[A-Za-z_][A-Za-z0-9_]{0,63}/) == nil ? "<redacted>" : text
     }
 }

@@ -3,10 +3,10 @@ import SystemConfiguration
 
 /// Removes what could identify the user or hold their content from text that leaves the Mac: URLs, paths under the
 /// home folder, quoted names, emails, IP addresses, and the user's and Mac's names.
-public enum Scrubber {
-    public static let maxLength = 1000
+enum Scrubber {
+    static let maxLength = 1000
 
-    public static func scrub(_ text: String) -> String {
+    static func scrub(_ text: String) -> String {
         scrub(text, names: identityNames)
     }
 
