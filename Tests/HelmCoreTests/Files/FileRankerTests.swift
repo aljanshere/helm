@@ -30,6 +30,15 @@ struct FileRankerTests {
         #expect(Self.paths(results, query: "plan") == ["/Users/al/plan.md", "/Users/al/my-plan-draft.md"])
     }
 
+    @Test func aNameThatIsTheQueryComesFirstEvenWhenUsedEarlier() {
+        let results = [
+            Self.file("/Users/al/a/my-login.js", usedDaysAgo: 0),
+            Self.file("/Users/al/b/npm-login.md", usedDaysAgo: 0),
+            Self.file("/Users/al/c/Login.py", usedDaysAgo: 9)
+        ]
+        #expect(Self.paths(results, query: "login").first == "/Users/al/c/Login.py")
+    }
+
     @Test func equalScoresGoToTheMostRecentlyUsed() {
         let results = [
             Self.file("/Users/al/a/plan.md"),

@@ -59,19 +59,28 @@ public enum SystemSettingsCatalog {
               settings["allowsXAppleSystemPreferencesURLScheme"] as? Bool == true
         else { return [] }
         let representations = settings["representations"] as? [[String: Any]] ?? []
-        let sidebarNames = representations.compactMap { $0["sidebar-name"] as? String }.map { name in
-            bundle.localizedString(forKey: name, value: name, table: nil)
-        }
+        // A page that a hidden default turns on, such as Game Controllers, would open nothing on most Macs.
+        guard !representations.contains(where: { $0["values_from_preferences"] != nil }) else { return [] }
+        let localize = { (key: String) in bundle.localizedString(forKey: key, value: key, table: nil) }
+        let sidebarNames = representations.compactMap { $0["sidebar-name"] as? String }.map(localize)
         let localized = bundle.localizedInfoDictionary?["CFBundleDisplayName"] as? String
         let titles = sidebarNames.isEmpty ? [localized ?? info["CFBundleDisplayName"] as? String].compactMap { $0 }
             : sidebarNames
         let altName = settings["alt_name"] as? String
         // A page shown only under a device's own name, such as Headphones, has no title of its own.
-        return titles.filter { !$0.hasSuffix("Extension") }.map { title in
+        let pages = titles.filter { !$0.hasSuffix("Extension") }.map { title in
             // "Wi‑Fi" is spelled with a non-breaking hyphen, which a typed "-" would not match.
             let keywords = [altName, title.replacingOccurrences(of: "\u{2011}", with: "-")]
                 .compactMap { $0 }.filter { $0 != title }
             return SystemSettingsPane(id: id, title: title, keywords: keywords, bundle: url)
         }
+        // A scene is a sidebar page that another page's extension draws, such as iCloud in Apple Account.
+        let scenes = (settings["scenes"] as? [String: [String: Any]] ?? [:]).sorted { $0.key < $1.key }
+            .compactMap { key, scene in
+                (scene["label"] as? String).map {
+                    SystemSettingsPane(id: "\(id):\(key)", title: localize($0), bundle: url)
+                }
+            }
+        return pages + scenes
     }
 }

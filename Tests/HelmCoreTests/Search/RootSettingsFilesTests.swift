@@ -96,6 +96,39 @@ struct SystemSettingsCatalogTests {
         return bundle
     }
 
+    private static func openable(_ extra: [String: Any] = [:]) -> [String: Any] {
+        extra.merging(["allowsXAppleSystemPreferencesURLScheme": true]) { $1 }
+    }
+
+    private static func writeFixtures(in folder: URL) throws {
+        let pages: [String: (id: String, settings: [String: Any])] = [
+            "Login Items": (
+                "com.apple.LoginItems-Settings.extension", openable(["alt_name": "Login Items & Extensions"])
+            ),
+            "Wi\u{2011}Fi": ("com.apple.wifi-settings-extension", openable()),
+            "PowerPreferences": (
+                "com.apple.Battery-Settings.extension",
+                openable(["representations": [["sidebar-name": "Energy"], ["sidebar-name": "Battery"]]])
+            ),
+            "Apple Account": (
+                "com.apple.systempreferences.AppleIDSettings", openable(["scenes": ["icloud": ["label": "iCloud"]]])
+            ),
+            "Game Controllers": (
+                "com.apple.Game-Controller-Settings.extension",
+                openable(["representations": [["values_from_preferences": [["key": "show"]]]]])
+            ),
+            "Home": ("com.apple.Home.PrivacySettingsExtension", [:]),
+            "HeadphoneSettingsExtension": ("com.apple.HeadphoneSettings", openable())
+        ]
+        for (title, page) in pages {
+            _ = try makeExtension(in: folder, name: page.id, id: page.id, displayName: title, settings: page.settings)
+        }
+        _ = try makeExtension(
+            in: folder, name: "Other", id: "com.apple.other", displayName: "Other", settings: openable(),
+            point: "com.apple.extensionkit.app-extension-settings"
+        )
+    }
+
     @Test func listsEveryOpenableSettingsExtensionByItsSidebarNames() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let elsewhere = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -103,35 +136,10 @@ struct SystemSettingsCatalogTests {
             try? FileManager.default.removeItem(at: folder)
             try? FileManager.default.removeItem(at: elsewhere)
         }
-        let openable: [String: Any] = ["allowsXAppleSystemPreferencesURLScheme": true]
-        _ = try Self.makeExtension(
-            in: folder, name: "LoginItems", id: "com.apple.LoginItems-Settings.extension", displayName: "Login Items",
-            settings: openable.merging(["alt_name": "Login Items & Extensions"]) { $1 }
-        )
-        _ = try Self.makeExtension(
-            in: folder, name: "Wi-Fi", id: "com.apple.wifi-settings-extension", displayName: "Wi\u{2011}Fi",
-            settings: openable
-        )
-        _ = try Self.makeExtension(
-            in: folder, name: "Power", id: "com.apple.Battery-Settings.extension", displayName: "PowerPreferences",
-            settings: openable.merging(["representations": [["sidebar-name": "Energy"], ["sidebar-name": "Battery"]]]) {
-                $1
-            }
-        )
-        _ = try Self.makeExtension(
-            in: folder, name: "Home", id: "com.apple.Home.PrivacySettingsExtension", displayName: "Home", settings: [:]
-        )
-        _ = try Self.makeExtension(
-            in: folder, name: "Headphones", id: "com.apple.HeadphoneSettings",
-            displayName: "HeadphoneSettingsExtension", settings: openable
-        )
-        _ = try Self.makeExtension(
-            in: folder, name: "Other", id: "com.apple.other", displayName: "Other", settings: openable,
-            point: "com.apple.extensionkit.app-extension-settings"
-        )
+        try Self.writeFixtures(in: folder)
         let passwords = try Self.makeExtension(
             in: elsewhere, name: "Passwords", id: "com.apple.Passwords-Settings.extension", displayName: "Passwords",
-            settings: openable
+            settings: Self.openable()
         )
         let list = ["AppExtensions": [passwords.path: [String: Any]()]]
         try PropertyListSerialization.data(fromPropertyList: list, format: .xml, options: 0)
@@ -139,7 +147,10 @@ struct SystemSettingsCatalogTests {
 
         let panes = SystemSettingsCatalog.panes(in: folder).sorted { $0.title < $1.title }
 
-        #expect(panes.map(\.title) == ["Battery", "Energy", "Login Items", "Passwords", "Wi\u{2011}Fi"])
+        #expect(panes.map(\.title) == [
+            "Apple Account", "Battery", "Energy", "Login Items", "Passwords", "Wi\u{2011}Fi", "iCloud"
+        ])
+        #expect(panes.first { $0.title == "iCloud" }?.id == "com.apple.systempreferences.AppleIDSettings:icloud")
         let loginItems = panes.first { $0.title == "Login Items" }
         #expect(loginItems?.url.absoluteString == "x-apple.systempreferences:com.apple.LoginItems-Settings.extension")
         #expect(loginItems?.keywords == ["Login Items & Extensions"])
