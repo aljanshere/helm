@@ -151,6 +151,7 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
         orderFront(nil)
         makeKey()
         makeFirstResponder(field)
+        (field.currentEditor() as? NSTextView)?.insertionPointColor = Tokens.textPrimary  // not the accent color
     }
 
     /// Shown and not fading out.

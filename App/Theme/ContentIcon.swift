@@ -27,10 +27,10 @@ enum ContentIcon {
         }
     }
 
-    /// A letter in the serif face, as a glyph cut to its ink: the Text Only option's "T", 12 points tall as the
-    /// target's [V helm-vm2].
+    /// A letter in the regular serif face, as a glyph cut to its ink: the Text Only option's "T", 12 points tall and
+    /// as light as the target's [V helm-vm2].
     static func letter(_ text: String) -> NSImage {
-        let base = NSFont.systemFont(ofSize: 17, weight: .semibold)
+        let base = NSFont.systemFont(ofSize: 17, weight: .regular)
         let font = base.fontDescriptor.withDesign(.serif).flatMap { NSFont(descriptor: $0, size: 17) } ?? base
         let string = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: NSColor.black])
         let ink = string.boundingRect(with: .zero, options: [.usesDeviceMetrics])
