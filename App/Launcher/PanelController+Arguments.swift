@@ -52,6 +52,7 @@ extension PanelController {
             pathListing: { [pathListing] in pathListing.listing(for: $0) }
         )
         results.preferences = preferences.all
+        startFileQuery()
         showRootSections(sections, keeping: kept)
         // A preference change on a pushed screen refreshes root search, which stays hidden under the screen.
         let isPushed = navigation.top != nil

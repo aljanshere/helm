@@ -44,6 +44,11 @@ for odd in '../c' '.' '..' 'a/b' 'a b' '-rf'; do
   check "teardown refuses lane '$odd'" "$refused" yes
   check "teardown of '$odd' stops at the name check" "$(grep -c 'is not a plain name' "$scratch/teardown.err")" 1
 done
+for command in launch shot hotkey; do
+  HELM_LANE='../c' "$(dirname "$lock_sh")/helmctl" "$command" /x 2> "$scratch/$command.err" && refused=no || refused=yes
+  check "$command refuses lane '../c'" "$refused" yes
+  check "$command with lane '../c' stops at the name check" "$(grep -c 'is not a plain name' "$scratch/$command.err")" 1
+done
 check "refused teardowns keep the owner" "$("$lock_sh" status)" c
 
 # A crashed lane leaves no process to check, so only the idle time frees its lock.

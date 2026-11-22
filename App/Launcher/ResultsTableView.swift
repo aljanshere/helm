@@ -22,9 +22,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         }
     }
 
-    private enum RowShape {
-        case header, calculator, color, result
-    }
+    private enum RowShape { case header, calculator, color, result }
 
     private let table = NSTableView()
     private var rows: [Row] = []
@@ -41,6 +39,8 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     private var isReloading = false
     /// The row a reload selected, which the next layout scrolls into view.
     private var rowToReveal: Int?
+    /// The kept row a reload moved, and its old distance from the list's top, which the next layout scrolls back to.
+    private var rowToPin: (row: Int, offset: CGFloat)?
     private var selection = ListSelection()
     /// The one row under the pointer. Rows never track the pointer themselves: a row that scrolls or hides away
     /// from under a still pointer gets no exit event, which left several rows lit at once.
@@ -91,6 +91,12 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
             rowToReveal = nil
             reveal(row)
         }
+        if let (row, offset) = rowToPin {
+            rowToPin = nil
+            let bottom = max(table.frame.height - contentView.bounds.height, 0)
+            contentView.scroll(to: NSPoint(x: 0, y: min(max(table.rect(ofRow: row).minY - offset, 0), bottom)))
+            reflectScrolledClipView(contentView)
+        }
         fitFade()
     }
 
@@ -117,13 +123,14 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     func show(_ sections: [ResultSection], keeping kept: ItemID? = nil) {
         let before = selectedItem?.id
         let old = rows
+        let keptOffset = rows.firstIndex { kept != nil && $0.item?.id == kept }
+            .map { table.rect(ofRow: $0).minY - contentView.bounds.minY }
         rows = sections.flatMap { [.header($0.title)] + $0.rows.map(Row.item) }
         // reloadData can move the selection to the first row before the kept item is selected again, so the reload
         // reports one change at the end, and only for another item.
         isReloading = true
         hoveredRow = nil
-        // reloadData drops and adds back every row view, and each added view costs a layout pass, so rows of the
-        // same shapes as before show in their views.
+        // reloadData re-adds every row view at a layout pass each, so rows of the old shapes refill their views.
         if rows.map(\.shape) == old.map(\.shape) {
             table.enumerateAvailableRowViews { view, row in fill(view, row: row) }
         } else {
@@ -131,6 +138,11 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         }
         let shown = selection.show(rows.compactMap(\.item?.id), keeping: kept)
         select(rows.firstIndex { shown != nil && $0.item?.id == shown })
+        // Rows that land above a kept row would push it down under the pointer, so it keeps its place on screen.
+        if let keptOffset, shown == kept, let row = rowToReveal {
+            rowToReveal = nil
+            rowToPin = (row, keptOffset)
+        }
         isReloading = false
         if showsNumbers { updateNumbers() }
         if selectedItem?.id != before { onSelectionChange() }
@@ -264,20 +276,6 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         reveal(row)
     }
 
-    func numberOfRows(in tableView: NSTableView) -> Int {
-        rows.count
-    }
-
-    func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
-        switch rows[row].item?.kind {
-        case nil where row == 0: SectionHeaderView.firstHeight
-        case nil: Tokens.sectionHeaderHeight
-        case .calculator: CalculatorRowView.height
-        case .color: ColorRowView.height
-        default: Tokens.rowHeight
-        }
-    }
-
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
         let view: NSTableRowView = switch rows[row].shape {
         case .header: spareHeaders.popLast() ?? SectionHeaderView()
@@ -312,6 +310,20 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
 }
 
 extension ResultsTableView {
+    func numberOfRows(in tableView: NSTableView) -> Int {
+        rows.count
+    }
+
+    func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
+        switch rows[row].item?.kind {
+        case nil where row == 0: SectionHeaderView.firstHeight
+        case nil: Tokens.sectionHeaderHeight
+        case .calculator: CalculatorRowView.height
+        case .color: ColorRowView.height
+        default: Tokens.rowHeight
+        }
+    }
+
     /// `view` is of the row's shape.
     private func fill(_ view: NSTableRowView, row: Int) {
         switch rows[row] {

@@ -8,9 +8,11 @@ enum LockScreen {
 
     static func lock() throws {
         guard let handle = dlopen(framework, RTLD_NOW), let symbol = dlsym(handle, "SACLockScreenImmediate") else {
-            throw SystemCommandError("Lock Screen Is Not Available on This macOS")
+            throw SystemCommandError("Lock Screen Is Not Available on This macOS", reason: .lockScreenUnavailable)
         }
         let status = unsafeBitCast(symbol, to: LockFunction.self)()
-        guard status == 0 else { throw SystemCommandError("Lock Screen Failed (\(status))") }
+        guard status == 0 else {
+            throw SystemCommandError("Lock Screen Failed (\(status))", reason: .lockScreenFailed, status: status)
+        }
     }
 }

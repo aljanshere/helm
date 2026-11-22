@@ -1,3 +1,4 @@
+import ErrorReports
 import Foundation
 import Observation
 import os
@@ -67,7 +68,7 @@ public final class Settings {
         do {
             try repository.settingsSet(key: key, value: value)
         } catch {
-            log.error("Could not save setting \(key, privacy: .public): \(String(describing: error), privacy: .public)")
+            log.reportError("Could not save setting \(key, privacy: .public): \(error, privacy: .public)")
         }
     }
 }

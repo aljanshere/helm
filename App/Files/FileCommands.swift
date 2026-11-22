@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import HelmCore
 
 enum FileCommands {
@@ -98,7 +99,7 @@ extension PanelController {
                     try await NSWorkspace.shared.open(file.url, configuration: .init())
                 }
             } catch {
-                log.error("file.open failed: \(error, privacy: .public)")
+                log.reportError("file.open failed: \(error, privacy: .public)")
                 if let screen { self?.hud.show("Failed to Open File", on: screen) }
             }
         }
@@ -124,7 +125,7 @@ extension PanelController {
         do {
             try FileManager.default.trashItem(at: file.url, resultingItemURL: nil)
         } catch {
-            log.error("file.trash failed: \(error, privacy: .public)")
+            log.reportError("file.trash failed: \(error, privacy: .public)")
             toast.show("Failed to Move to Trash", style: .failure)
             return
         }
@@ -133,5 +134,7 @@ extension PanelController {
         pathListing.rereadNext()
         if navigation.top == nil { showResults(keeping: results.pickedItem) }
         (navigation.top?.content as? SearchFilesScreen)?.filter(header.field.stringValue)
+        search.files.removeAll { $0.url == file.url || $0.url.path.hasPrefix(file.url.path + "/") }
+        if navigation.top == nil { showResults() }
     }
 }
