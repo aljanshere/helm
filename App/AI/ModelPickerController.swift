@@ -146,9 +146,10 @@ final class ModelPickerController: NSResponder, NSTextFieldDelegate {
                 ])
                 let header = NSTextField(labelWithAttributedString: text)
                 // An 11-point label's caps start 2.5 under its top and its text 2 in, so the caps sit 15 down and the
-                // first glyph 16 in.
+                // first glyph 16 in. Its intrinsic width cuts off the last letter, so it takes the row's width.
                 header.frame = NSRect(
-                    origin: NSPoint(x: 14 - text.inkOffset, y: top + 12.5), size: header.intrinsicContentSize
+                    x: 14 - text.inkOffset, y: top + 12.5,
+                    width: width - 28, height: header.intrinsicContentSize.height
                 )
                 rows.addSubview(header)
             case .row(let index, let top):

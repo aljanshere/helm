@@ -66,7 +66,7 @@ final class ChatSettingsPane: NSViewController, NSTextFieldDelegate, NSTextViewD
             close.heightAnchor.constraint(equalToConstant: 36),
             title.centerXAnchor.constraint(equalTo: content.centerXAnchor),
             title.centerYAnchor.constraint(equalTo: close.centerYAnchor),
-            stack.topAnchor.constraint(equalTo: content.topAnchor, constant: 64),
+            stack.topAnchor.constraint(equalTo: content.topAnchor, constant: 68),
             stack.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 16),
             stack.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -16),
             instructionsBox.heightAnchor.constraint(equalToConstant: 80)
