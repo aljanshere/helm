@@ -2,9 +2,9 @@ import AppKit
 import HelmCore
 
 /// The model picker: two glass cards under the Model button. The list card holds a search field over every configured
-/// provider's models under the provider's name; the detail card beside it describes the highlighted model, and the
-/// info button shows or hides it. ↑ and ↓ move from the field, ↵ or a click picks, Esc clears the search and then
-/// closes, and a click outside both cards only closes them.
+/// provider's models under the provider's name, the first provider's with none; the detail card beside it describes
+/// the highlighted model, and the info button shows or hides it. ↑ and ↓ move from the field, ↵ or a click picks, Esc
+/// clears the search and then closes, and a click outside both cards only closes them.
 final class ModelPickerController: NSResponder, NSTextFieldDelegate {
     private enum Phase: Equatable {
         case closed, open
@@ -141,13 +141,15 @@ final class ModelPickerController: NSResponder, NSTextFieldDelegate {
                 line.frame = NSRect(x: 0, y: top + ModelPickerLayout.padding, width: width, height: 1)
                 rows.addSubview(line)
             case .header(let group, let top):
-                let header = NSTextField(labelWithAttributedString: NSAttributedString(
-                    string: providers[group].name, attributes: [
-                        .font: Tokens.inter(size: 11, weight: 600), .foregroundColor: Tokens.textSecondary
-                    ]
-                ))
-                // An 11-point label's caps start 2.5 under its top and 2.5 in, so they sit 15 down and 16 in.
-                header.frame = NSRect(origin: NSPoint(x: 13.5, y: top + 12.5), size: header.intrinsicContentSize)
+                let text = NSAttributedString(string: providers[group].name, attributes: [
+                    .font: Tokens.inter(size: 11, weight: 600), .foregroundColor: Tokens.textSecondary
+                ])
+                let header = NSTextField(labelWithAttributedString: text)
+                // An 11-point label's caps start 2.5 under its top and its text 2 in, so the caps sit 15 down and the
+                // first glyph 16 in.
+                header.frame = NSRect(
+                    origin: NSPoint(x: 14 - text.inkOffset, y: top + 12.5), size: header.intrinsicContentSize
+                )
                 rows.addSubview(header)
             case .row(let index, let top):
                 let row = makeRow(model.shown[index])
@@ -288,7 +290,7 @@ extension ModelPickerController {
     }
 
     /// Helm has no provider logos, so each kind has a symbol.
-    private static func symbol(for kind: AIProviderConfig.Kind) -> String {
+    static func symbol(for kind: AIProviderConfig.Kind) -> String {
         switch kind {
         case .claudeCode: "terminal"
         case .anthropic, .openAICompatible: "cpu"

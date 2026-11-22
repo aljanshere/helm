@@ -11,7 +11,7 @@ public enum ModelPickerLayout {
     public static let rowHeight: CGFloat = 36
     /// A section's header slot: its title 15 under the slot's top, 7 above the first row.
     public static let headerHeight: CGFloat = 32
-    static let buttonGap: CGFloat = 7
+    static let buttonGap: CGFloat = 8
     static let cardGap: CGFloat = 6
 
     public enum Item: Equatable, Sendable {
@@ -22,18 +22,16 @@ public enum ModelPickerLayout {
         case row(index: Int, top: CGFloat)
     }
 
-    /// The items for shown options of these groups, in order, and the height of the list under the search row. Each
-    /// new group opens with its header; every group but the first has a line 8 under the last row, and the header's
-    /// slot starts under that line.
+    /// The items for shown options of these groups, in order, and the height of the list under the search row. The
+    /// first group has no header, so its rows start right under the padding; every later group opens with a line 8
+    /// under the last row and its header's slot under that line.
     public static func items(groups: [Int]) -> (items: [Item], height: CGFloat) {
         var items: [Item] = []
         var top = padding
         for (index, group) in groups.enumerated() {
-            if index == 0 || group != groups[index - 1] {
-                if index > 0 {
-                    items.append(.separator(top: top))
-                    top += padding + 1
-                }
+            if index > 0, group != groups[index - 1] {
+                items.append(.separator(top: top))
+                top += padding + 1
                 items.append(.header(group: group, top: top))
                 top += headerHeight
             }
@@ -49,8 +47,9 @@ public enum ModelPickerLayout {
     }
 
     /// In screen points, y up. `box` is the Model button's box: the list card's left edge sits 1 left of it and its top
-    /// 7 under it, and the detail card sits 6 to the list's right with the tops aligned. Both move as one to stay in
-    /// `visible`: left so the detail card ends inside it, up when either would cross its bottom.
+    /// 8 under it, flush with the open ring's left edge and 7 under its bottom, and the detail card sits 6 to the
+    /// list's right with the tops aligned. Both move as one to stay in `visible`: left so the detail card ends inside
+    /// it, up when either would cross its bottom.
     public static func cards(below box: CGRect, listHeight: CGFloat, detailHeight: CGFloat, visible: CGRect) -> Cards {
         let top = box.minY - buttonGap
         let list = CGRect(x: box.minX - 1, y: top - listHeight, width: listWidth, height: listHeight)

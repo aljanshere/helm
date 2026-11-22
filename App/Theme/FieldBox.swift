@@ -20,6 +20,11 @@ final class FieldBox: NSView {
             fill: Tokens.formFieldFill, border: Tokens.formFieldBorder, focusRing: Tokens.formFocusRing,
             outerRing: Tokens.focusRing, padding: Tokens.formFieldPadding
         )
+        /// The Model dropdown in Chat Settings: the standard fill under a form's edge and half-outside ring.
+        static let dropdown = Style(
+            fill: Tokens.selection5, border: Tokens.formFieldBorder, focusRing: Tokens.formFocusRing,
+            outerRing: Tokens.focusRing, padding: Tokens.fieldPadding
+        )
     }
 
     private let style: Style

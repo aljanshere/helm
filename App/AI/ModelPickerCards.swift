@@ -60,7 +60,7 @@ final class ModelRow: NSView {
     var isHighlighted = false {
         didSet {
             effectiveAppearance.performAsCurrentDrawingAppearance {
-                layer?.backgroundColor = (isHighlighted ? Tokens.selection10 : .clear).cgColor
+                layer?.backgroundColor = (isHighlighted ? Tokens.selection15 : .clear).cgColor
             }
             setAccessibilitySelected(isHighlighted)
         }
@@ -75,9 +75,8 @@ final class ModelRow: NSView {
         icon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
             .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 14, weight: .regular))
         icon.contentTintColor = Tokens.textSecondary
-        let titleLabel = NSTextField(labelWithAttributedString: NSAttributedString(
-            string: title, attributes: Tokens.secondaryText
-        ))
+        let titleText = NSAttributedString(string: title, attributes: Tokens.secondaryText)
+        let titleLabel = NSTextField(labelWithAttributedString: titleText)
         titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         let right = NSMutableParagraphStyle()
         right.alignment = .right
@@ -88,16 +87,15 @@ final class ModelRow: NSView {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
-        // The row starts 8 in from the card. A 14-point symbol's image pads its glyph 2 at the left, and a 13-point
-        // label's text starts 3 in and, right-aligned, ends 2.5 short of its edge, so the glyph starts 17 in, the title
-        // 40, and the provider's name ends 17 from the right.
+        // The row starts 8 in from the card. A label's anchors sit where its text starts and ends, so the symbol is
+        // centered 24 in, the title's first glyph starts 40 in, and the provider's name ends 17 from the right.
         NSLayoutConstraint.activate([
-            icon.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 7),
+            icon.centerXAnchor.constraint(equalTo: leadingAnchor, constant: 16),
             icon.centerYAnchor.constraint(equalTo: centerYAnchor),
-            titleLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 29),
+            titleLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 32 - titleText.inkOffset),
             titleLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
             providerLabel.leadingAnchor.constraint(greaterThanOrEqualTo: titleLabel.trailingAnchor, constant: 12),
-            providerLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6.5),
+            providerLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8.5),
             providerLabel.centerYAnchor.constraint(equalTo: centerYAnchor)
         ])
         setAccessibilityElement(true)
@@ -169,5 +167,12 @@ final class ModelDetailView: NSView {
         let textHeight = text.fittingSize.height
         text.frame = NSRect(x: 10, y: capTop + 10 + 10 - 2.5, width: Self.labelWidth, height: textHeight)
         height = (text.frame.maxY + 12).rounded(.up)
+    }
+}
+
+extension NSAttributedString {
+    /// How far the first glyph's ink starts right of where the text starts, so a label can be placed by its glyphs.
+    var inkOffset: CGFloat {
+        CTLineGetImageBounds(CTLineCreateWithAttributedString(self), nil).minX
     }
 }
