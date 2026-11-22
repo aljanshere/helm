@@ -22,6 +22,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Keep .build and DerivedData from the last run, so a run compiles only what changed.
+          clean: false
       - run: scripts/lint.sh
       - run: scripts/test.sh
       # The runner holds no signing key, so CI signs ad hoc; test builds for the VMs are still made on my Mac.
