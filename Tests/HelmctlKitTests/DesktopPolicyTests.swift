@@ -1,3 +1,4 @@
+import Foundation
 import HelmctlKit
 import Testing
 
@@ -18,6 +19,25 @@ struct DesktopPolicyTests {
         #expect(!DesktopPolicy.isInside("\(lane)/../two/Helm.app", lane))
         #expect(!DesktopPolicy.isInside("\(lane)-evil/Helm.app", lane))
         #expect(!DesktopPolicy.isInside("/Applications/Helm.app", lane))
+    }
+
+    @Test func refusesASymlinkThatLeadsOutOfTheLaneFolder() throws {
+        let files = FileManager.default
+        let scratch = files.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
+        defer { try? files.removeItem(atPath: scratch) }
+        let lane = "\(scratch)/lanes/one"
+        try files.createDirectory(atPath: "\(lane)/real/Helm.app", withIntermediateDirectories: true)
+        try files.createDirectory(atPath: "\(scratch)/outside/Helm.app", withIntermediateDirectories: true)
+        try files.createSymbolicLink(atPath: "\(lane)/app", withDestinationPath: "\(scratch)/outside")
+
+        #expect(!DesktopPolicy.isInside("\(lane)/app/Helm.app", lane))
+        #expect(!DesktopPolicy.isInside("\(lane)/app/NotYet.app", lane))
+        #expect(!DesktopPolicy.isInside("\(lane)/app/../lanes/one-evil", lane))
+        #expect(!DesktopPolicy.isInside("\(lane)/missing/../app/Helm.app", lane))
+        #expect(DesktopPolicy.isInside("\(lane)/real/Helm.app", lane))
+        #expect(DesktopPolicy.isInside("\(lane)/data/not-made-yet", lane))
+        // The temporary folder sits behind a /private symlink (/var or /tmp), and both sides resolve through it.
+        #expect(DesktopPolicy.isInside("/private\(lane)/real/Helm.app", lane))
     }
 
     @Test func allowsOnlyHelmOnlyCommands() {
