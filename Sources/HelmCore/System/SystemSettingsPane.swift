@@ -31,6 +31,8 @@ public struct SystemSettingsPane: Hashable, Sendable {
 public enum SystemSettingsCatalog {
     public static let extensionsFolder = URL(fileURLWithPath: "/System/Library/ExtensionKit/Extensions")
     static let extensionPoint = "com.apple.Settings.extension.ui"
+    /// Extensions that draw no page of their own under their name, such as the setup reminders above the sidebar.
+    static let hidden: Set = ["com.apple.FollowUpSettings.FollowUpSettingsExtension"]
 
     public static func panes(in folder: URL = extensionsFolder) -> [SystemSettingsPane] {
         let entries = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
@@ -57,7 +59,7 @@ public enum SystemSettingsCatalog {
     /// One pane per sidebar name, so Battery and Energy, which one extension draws by power source, both show.
     private static func panes(of url: URL) -> [SystemSettingsPane] {
         guard let bundle = Bundle(url: url), let info = bundle.infoDictionary, let id = bundle.bundleIdentifier,
-              let extensionInfo = info["EXAppExtensionAttributes"] as? [String: Any],
+              !hidden.contains(id), let extensionInfo = info["EXAppExtensionAttributes"] as? [String: Any],
               extensionInfo["EXExtensionPointIdentifier"] as? String == extensionPoint,
               let settings = extensionInfo["SettingsExtensionAttributes"] as? [String: Any],
               settings["allowsXAppleSystemPreferencesURLScheme"] as? Bool == true

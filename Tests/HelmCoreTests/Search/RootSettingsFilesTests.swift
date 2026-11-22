@@ -171,4 +171,14 @@ struct SystemSettingsCatalogTests {
         let loginItemsRow = RootItem(systemSetting: try #require(loginItems))
         #expect(loginItemsRow.id == ItemID("setting:com.apple.LoginItems-Settings.extension"))
     }
+
+    @Test func leavesOutTheSetupReminders() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        _ = try Self.makeExtension(
+            in: folder, name: "FollowUpSettingsExtension", id: "com.apple.FollowUpSettings.FollowUpSettingsExtension",
+            displayName: "FollowUps", settings: Self.openable()
+        )
+        #expect(SystemSettingsCatalog.panes(in: folder).isEmpty)
+    }
 }
