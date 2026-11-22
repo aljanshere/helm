@@ -103,7 +103,8 @@ fi
 if [ "${1:-}" = "shot" ] && [ $# -ge 2 ] && [ -n "$desktop" ]; then
   stem=$(basename "$2")
   stem=${stem%.*}
-  guest "rm -f $(quote "$lane_dir/shots/$stem")-[0-9]*.png"
+  # find, not a shell glob: the guest's zsh fails a glob that matches nothing.
+  guest "find $(quote "$lane_dir/shots") -name $(quote "$stem-[0-9]*.png") -delete 2> /dev/null || true"
 fi
 quoted=""
 previous=""
