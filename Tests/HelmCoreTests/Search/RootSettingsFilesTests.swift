@@ -92,6 +92,13 @@ struct RootSettingsFilesTests {
         ]
         #expect(sections("login", files: found).first { $0.kind == .files }?.rows.map(\.title) == ["login.md"])
     }
+
+    @Test func iCloudDriveFilesShowInFiles() {
+        let drive = "/Users/al/Library/Mobile Documents/com~apple~CloudDocs"
+        let found = [Self.file(drive + "/Documents/login.pdf"), Self.file(drive + "/login-notes.txt")]
+        #expect(sections("login", files: found).first { $0.kind == .files }?.rows.map(\.title)
+            == ["login.pdf", "login-notes.txt"])
+    }
 }
 
 struct SystemSettingsCatalogTests {
