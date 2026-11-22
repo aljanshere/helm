@@ -4,7 +4,8 @@ import HelmCore
 extension PanelController {
     private func sections(for item: RootItem?) -> [ActionSection] {
         guard let item else { return [] }
-        let isRunning = if case .application(let app) = item.kind {
+        // Helm's own row offers no Hide, Quit, or Restart: Helm cannot reopen itself once it quits.
+        let isRunning = if case .application(let app) = item.kind, app.bundleID != Bundle.main.bundleIdentifier {
             app.bundleID.map(runningBundleIDs.contains) ?? false
         } else {
             false
