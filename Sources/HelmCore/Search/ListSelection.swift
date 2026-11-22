@@ -8,6 +8,9 @@ public struct ListSelection: Equatable, Sendable {
     /// Set by `hold`: the held row stays picked even after it leaves the rows, and nothing else is selected, until the
     /// user moves or a new search starts.
     public private(set) var isHeld = false
+    /// Set where ↵ acts on a row that must be the user's own: the user's row that leaves the rows is then held, as
+    /// `hold` holds it, so the top row never takes its place.
+    public var holdsLeftRows = false
 
     public init() {}
 
