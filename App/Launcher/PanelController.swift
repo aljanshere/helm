@@ -44,7 +44,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     private(set) var items: [RootItem] = []
     /// The rows of root search's `Use "<term>" with…` section.
     var fallbackIDs: Set<ItemID> = []
-    private(set) var shownQuery = ""
+    var shownQuery = ""
     var navigation = NavigationStack<any PushedScreen>()
     private var runningBundleIDs: Set<String> = []
     private var state = PanelState.initial
@@ -231,20 +231,6 @@ final class PanelController: NSObject, NSWindowDelegate {
     private func runningAppsChanged() {
         runningBundleIDs = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
         results.updateRunning(runningBundleIDs)
-    }
-
-    func showResults(keeping kept: ItemID? = nil) {
-        shownQuery = header.field.stringValue
-        let sections = search.sections(
-            for: header.field.stringValue, items: items, frecency: frecency, preferences: preferences.all, now: Date(),
-            pathListing: { [pathListing] in pathListing.listing(for: $0) }
-        )
-        results.preferences = preferences.all
-        showRootSections(sections, keeping: kept)
-        // A preference change on a pushed screen refreshes root search, which stays hidden under the screen.
-        let isPushed = navigation.top != nil
-        results.isHidden = sections.isEmpty || isPushed
-        emptyState.isHidden = !sections.isEmpty || isPushed
     }
 
     private func refreshSearch() {

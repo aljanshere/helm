@@ -45,6 +45,20 @@ extension PanelController {
         }
     }
 
+    func showResults(keeping kept: ItemID? = nil) {
+        shownQuery = header.field.stringValue
+        let sections = search.sections(
+            for: header.field.stringValue, items: items, frecency: frecency, preferences: preferences.all, now: Date(),
+            pathListing: { [pathListing] in pathListing.listing(for: $0) }
+        )
+        results.preferences = preferences.all
+        showRootSections(sections, keeping: kept)
+        // A preference change on a pushed screen refreshes root search, which stays hidden under the screen.
+        let isPushed = navigation.top != nil
+        results.isHidden = sections.isEmpty || isPushed
+        emptyState.isHidden = !sections.isEmpty || isPushed
+    }
+
     /// The table reports a selection change only for another item, so the same item moving between Results and the
     /// fallback section reports its own, as that shows or hides its argument fields. The panel then takes the size
     /// the query asks for, and an empty query refreshes the compact search bar's favorites.
