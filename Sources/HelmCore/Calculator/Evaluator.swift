@@ -15,7 +15,8 @@ public enum Calculator {
             return date() ?? ColorFormat.conversion(query) ?? rates?.convert(query, at: now)
         }
         switch parsed.expression {
-        case .number, .quantity, .negate(.number), .negate(.quantity): return nil
+        case .number, .quantity, .negate(.number), .negate(.quantity), .percent(.number), .percent(.negate(.number)):
+            return nil
         default: break
         }
         do {
