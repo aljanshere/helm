@@ -1,4 +1,5 @@
 import Foundation
+import ErrorReports
 import HelmCore
 import Testing
 
@@ -42,6 +43,12 @@ struct SystemCommandTests {
             try await ChildProcess.run(URL(fileURLWithPath: "/bin/sh"), ["-c", "echo '\(stderr)' >&2; exit 1"])
         }
         #expect(error?.errorDescription == "System Events got an error: Not authorized. (-1743)")
+        #expect(error.map { ReportedError($0).value } == "processFailed status=1")
+    }
+
+    @Test func aFailureReportsItsReasonAndNoText() {
+        let error = SystemCommandError("The Output Device Has No Mute Control", reason: .noMuteControl)
+        #expect(ReportedError(error) == ReportedError(type: "HelmCore.SystemCommandError", value: "noMuteControl"))
     }
 
     /// The pipe holds 64 KB, so the child writes more; its alarm ends a child blocked on a full pipe after 10 s.

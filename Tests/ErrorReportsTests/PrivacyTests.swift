@@ -77,6 +77,35 @@ struct ReportMessageTests {
         #expect(!reported.value.contains("aljan"))
     }
 
+    @Test(arguments: [
+        ("Canary7731 /Users/admin/Canary Dir", "<redacted>"),
+        ("notes.txt", "<redacted>"),
+        ("aljan@example.com", "<redacted>"),
+        (NSCocoaErrorDomain, NSCocoaErrorDomain),
+        (NSOSStatusErrorDomain, NSOSStatusErrorDomain),
+        ("kCFErrorDomainCFNetwork", "kCFErrorDomainCFNetwork"),
+        ("GRDB.DatabaseError", "GRDB.DatabaseError"),
+        ("com.apple.coreaudio.avfaudio", "com.apple.coreaudio.avfaudio")
+    ])
+    func anErrorDomainIsSentOnlyWhenItHasAConstantShape(domain: String, sent: String) {
+        let underlying = NSError(domain: domain, code: 2)
+        let reported = ReportedError(NSError(domain: domain, code: 1, userInfo: [NSUnderlyingErrorKey: underlying]))
+        #expect(reported.type == "\(sent) 1")
+        #expect(reported.value == "underlying \(sent) 2")
+    }
+
+    private struct HotkeyFailure: ReportableError {
+        let call: String
+        let status: Int32
+        var reportedCause: ReportMessage { "\(call) OSStatus \(status)" }
+    }
+
+    @Test func aReportableErrorSendsItsCauseAndNoString() {
+        let reported = ReportedError(HotkeyFailure(call: "Canary7731", status: -9878))
+        #expect(reported.type == "ErrorReportsTests.ReportMessageTests.HotkeyFailure")
+        #expect(reported.value == "<redacted> OSStatus -9878")
+    }
+
     @Test func aDecodingErrorNamesItsKeysButNoValues() throws {
         struct Line: Decodable { let type: String }
         let error = try #require(throws: DecodingError.self) {

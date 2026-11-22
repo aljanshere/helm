@@ -6,15 +6,20 @@ import Testing
 /// The fake `send` answers with a fixed status and never touches the network.
 private final class FakeServer: Sendable {
     let status: Int?
+    /// When set, the answer comes this late from another thread, as a real network answers.
+    let delay: TimeInterval?
     let requests = Mutex<[URLRequest]>([])
 
-    init(status: Int?) {
+    init(status: Int?, delay: TimeInterval? = nil) {
         self.status = status
+        self.delay = delay
     }
 
     func send(_ request: URLRequest, _ done: @escaping @Sendable (Int?) -> Void) {
         requests.withLock { $0.append(request) }
-        done(status)
+        guard let delay else { return done(status) }
+        let status = status
+        DispatchQueue.global().asyncAfter(deadline: .now() + delay) { done(status) }
     }
 }
 
@@ -93,6 +98,25 @@ struct ReporterTests {
             reporter.record(report())
         }
         #expect(server.requests.withLock { $0.count } == Reporter.maxPerSite)
+    }
+
+    @Test func theWaitBeforeExitReturnsOnceEveryQueuedEventIsSent() throws {
+        let server = FakeServer(status: 200, delay: 0.3)
+        let reporter = try reporter(server)
+        reporter.record(report(line: 1))
+        reporter.record(report(line: 2))
+        #expect(reporter.waitUntilSent(timeout: 2))
+        #expect(queued().isEmpty)
+        #expect(server.requests.withLock { $0.count } == 2)
+    }
+
+    @Test func theWaitBeforeExitGivesUpAtItsTimeout() throws {
+        let reporter = try reporter(FakeServer(status: 200, delay: 30))
+        reporter.record(report())
+        let start = Date()
+        #expect(!reporter.waitUntilSent(timeout: 0.2))
+        #expect(Date().timeIntervalSince(start) < 1)
+        #expect(queued().count == 1)
     }
 }
 
