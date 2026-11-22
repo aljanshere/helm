@@ -113,7 +113,9 @@ func pasteboard(_ options: Options) {
     if options.words.dropFirst().first != "get" { snapshotPasteboard() }
     switch (options.words.dropFirst().first, options.words.count) {
     case ("get", 2): break
-    case ("set", 3): setPasteboardText(options.words[2], mark: options.thenType)
+    case ("set", 3):
+        setPasteboardText(options.words[2], mark: options.thenType)
+        recordPasteboardWrite()
     case ("set-image", 2), ("set-rtf", 2), ("set-long", 2): return pasteboardWrite(options)
     default: fail("usage: helmctl pb get | pb set <text> [--type <uti>] | pb set-image | pb set-rtf | pb set-long")
     }

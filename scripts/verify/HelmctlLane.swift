@@ -5,6 +5,7 @@ let lane = ProcessInfo.processInfo.environment["HELM_VERIFY_LANE"].flatMap { $0.
 /// A real Mac's desktop, where the driver must not reach its owner's apps, files, clipboard, or settings.
 let onDesktop = ProcessInfo.processInfo.environment["HELM_VERIFY_DESKTOP"] == "1"
 let pasteboardSave = "pasteboard.plist"
+let pasteboardWriteSave = "pasteboard-write.plist"
 let appearanceSave = "appearance.plist"
 
 func requireDesktopSafe(_ name: String, _ options: Options) {
@@ -47,23 +48,44 @@ func save(_ name: String, _ payload: [String: Any]) {
     ) else { fail("could not write \(name)") }
 }
 
-/// Keeps every item's types in the order its owner wrote them, so rich content reads back as it was.
-func snapshotPasteboard() {
-    guard loadSave(pasteboardSave) == nil else { return }
-    let board = NSPasteboard.general
-    let items: [[String: Any]] = (board.pasteboardItems ?? []).map { item in
-        let types = item.types.filter { item.data(forType: $0) != nil }
-        return ["types": types.map(\.rawValue), "data": types.compactMap { item.data(forType: $0) }]
+/// Every item's types in the order its owner wrote them, so rich content reads back as it was.
+func boardItems() -> [[(type: String, data: Data)]] {
+    (NSPasteboard.general.pasteboardItems ?? []).map { item in
+        item.types.compactMap { type in item.data(forType: type).map { (type.rawValue, $0) } }
     }
-    save(pasteboardSave, ["items": items, "change_count": board.changeCount])
 }
 
-/// "unchanged" leaves the board alone when nothing wrote it since the save, so its owner's copy stays byte for byte.
+func snapshotPasteboard() {
+    guard loadSave(pasteboardSave) == nil else { return }
+    let items: [[String: Any]] = boardItems().map { ["types": $0.map(\.type), "data": $0.map(\.data)] }
+    save(pasteboardSave, ["items": items, "change_count": NSPasteboard.general.changeCount])
+}
+
+/// Every lane write to the board calls this, so teardown can tell the lane's last write from a later copy.
+func recordPasteboardWrite() {
+    save(pasteboardWriteSave, [
+        "change_count": NSPasteboard.general.changeCount, "digest": PasteboardRestore.digest(boardItems())
+    ])
+}
+
+/// Puts the saved board back only while the board still holds the lane's last write, byte for byte.
 func restorePasteboard() -> String {
-    guard let saved = loadSave(pasteboardSave), let items = saved["items"] as? [[String: Any]] else { return "none" }
-    try? FileManager.default.removeItem(atPath: "\(laneFolder())/\(pasteboardSave)")
+    defer {
+        for name in [pasteboardSave, pasteboardWriteSave] {
+            try? FileManager.default.removeItem(atPath: "\(laneFolder())/\(name)")
+        }
+    }
+    guard let saved = loadSave(pasteboardSave), let items = saved["items"] as? [[String: Any]],
+          let savedChangeCount = saved["change_count"] as? Int else { return "none" }
+    let written = loadSave(pasteboardWriteSave)
+    let lastWrite = (written?["change_count"] as? Int).flatMap { count in
+        (written?["digest"] as? String).map { PasteboardRestore.Write(changeCount: count, digest: $0) }
+    }
     let board = NSPasteboard.general
-    guard board.changeCount != saved["change_count"] as? Int else { return "unchanged" }
+    let decision = PasteboardRestore.decide(
+        savedChangeCount: savedChangeCount, lastWrite: lastWrite, changeCount: board.changeCount
+    ) { PasteboardRestore.digest(boardItems()) }
+    guard decision == .restored else { return decision.rawValue }
     board.clearContents()
     board.writeObjects(items.map { entry in
         let item = NSPasteboardItem()
@@ -71,5 +93,5 @@ func restorePasteboard() -> String {
         zip(types, entry["data"] as? [Data] ?? []).forEach { item.setData($1, forType: .init($0)) }
         return item
     })
-    return "restored"
+    return decision.rawValue
 }
