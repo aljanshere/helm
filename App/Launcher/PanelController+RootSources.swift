@@ -65,7 +65,8 @@ extension PanelController {
         // An app is already a Results row, so its bundle never shows again under Files.
         search.files = found.filter { $0.url.pathExtension != "app" }
         guard navigation.top == nil else { return }
-        showResults(keeping: results.pickedItem)
+        // Files land above the fallbacks, so with no Results the ↵ target stays the fallback the user sees.
+        showResults(keeping: results.pickedItem ?? results.selectedItem?.id)
         results.displayIfNeeded()
         guard let start else { return }
         let elapsed = (ProcessInfo.processInfo.systemUptime - start) * 1000

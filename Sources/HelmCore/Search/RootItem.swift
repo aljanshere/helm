@@ -89,10 +89,10 @@ public struct RootItem: Sendable {
         )
     }
 
-    /// The title keeps the id unique, because one extension can draw two pages, such as Battery and Energy.
+    /// The id comes from the page's key, not its title, so a favorite or hotkey outlives a macOS renaming the page.
     public init(systemSetting pane: SystemSettingsPane) {
         self.init(
-            id: ItemID("setting:\(pane.id):\(pane.title)"), title: pane.title, subtitle: "System Settings",
+            id: ItemID("setting:\(pane.key)"), title: pane.title, subtitle: "System Settings",
             keywords: pane.keywords, icon: .file(pane.bundle), kind: .systemSetting(pane), bundleID: nil
         )
     }

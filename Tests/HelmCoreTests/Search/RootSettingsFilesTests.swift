@@ -155,6 +155,12 @@ struct SystemSettingsCatalogTests {
         #expect(loginItems?.url.absoluteString == "x-apple.systempreferences:com.apple.LoginItems-Settings.extension")
         #expect(loginItems?.keywords == ["Login Items & Extensions"])
         #expect(panes.first { $0.title == "Wi\u{2011}Fi" }?.keywords == ["Wi-Fi"])
-        #expect(Set(panes.filter { $0.title == "Battery" || $0.title == "Energy" }.map(\.id)).count == 1)
+        let power = panes.filter { $0.title == "Battery" || $0.title == "Energy" }
+        #expect(Set(power.map(\.id)) == ["com.apple.Battery-Settings.extension"])
+        #expect(Set(power.map(\.key)) == [
+            "com.apple.Battery-Settings.extension#Energy", "com.apple.Battery-Settings.extension#Battery"
+        ])
+        let loginItemsRow = RootItem(systemSetting: try #require(loginItems))
+        #expect(loginItemsRow.id == ItemID("setting:com.apple.LoginItems-Settings.extension"))
     }
 }

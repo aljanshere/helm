@@ -4,13 +4,17 @@ import Foundation
 public struct SystemSettingsPane: Hashable, Sendable {
     /// The extension's bundle identifier, which the `x-apple.systempreferences` URL opens.
     public let id: String
+    /// Unique per page and kept across macOS releases: the id, plus the sidebar key when one extension draws two
+    /// pages, such as Battery and Energy.
+    public let key: String
     public let title: String
     public let keywords: [String]
     /// The extension bundle, whose icon is the page's sidebar icon.
     public let bundle: URL
 
-    public init(id: String, title: String, keywords: [String] = [], bundle: URL) {
+    public init(id: String, key: String? = nil, title: String, keywords: [String] = [], bundle: URL) {
         self.id = id
+        self.key = key ?? id
         self.title = title
         self.keywords = keywords
         self.bundle = bundle
@@ -39,7 +43,7 @@ public enum SystemSettingsCatalog {
             }
         }
         var seen = Set<String>()
-        return bundles.flatMap(panes(of:)).filter { seen.insert($0.id + "\u{0}" + $0.title).inserted }
+        return bundles.flatMap(panes(of:)).filter { seen.insert($0.key).inserted }
     }
 
     private static func listedBundles(in list: URL) -> [URL] {
@@ -62,23 +66,25 @@ public enum SystemSettingsCatalog {
         // A page that a hidden default turns on, such as Game Controllers, would open nothing on most Macs.
         guard !representations.contains(where: { $0["values_from_preferences"] != nil }) else { return [] }
         let localize = { (key: String) in bundle.localizedString(forKey: key, value: key, table: nil) }
-        let sidebarNames = representations.compactMap { $0["sidebar-name"] as? String }.map(localize)
+        // Each title keeps the key it was read from, which stays the same when a macOS renames the page.
+        let sidebarNames = representations.compactMap { $0["sidebar-name"] as? String }
+            .map { (key: "\(id)#\($0)", title: localize($0)) }
         let localized = bundle.localizedInfoDictionary?["CFBundleDisplayName"] as? String
-        let titles = sidebarNames.isEmpty ? [localized ?? info["CFBundleDisplayName"] as? String].compactMap { $0 }
-            : sidebarNames
+        let displayName = (localized ?? info["CFBundleDisplayName"] as? String).map { (key: id, title: $0) }
+        let titles = sidebarNames.isEmpty ? [displayName].compactMap { $0 } : sidebarNames
         let altName = settings["alt_name"] as? String
         // A page shown only under a device's own name, such as Headphones, has no title of its own.
-        let pages = titles.filter { !$0.hasSuffix("Extension") }.map { title in
+        let pages = titles.filter { !$0.title.hasSuffix("Extension") }.map { key, title in
             // "Wi‑Fi" is spelled with a non-breaking hyphen, which a typed "-" would not match.
             let keywords = [altName, title.replacingOccurrences(of: "\u{2011}", with: "-")]
                 .compactMap { $0 }.filter { $0 != title }
-            return SystemSettingsPane(id: id, title: title, keywords: keywords, bundle: url)
+            return SystemSettingsPane(id: id, key: key, title: title, keywords: keywords, bundle: url)
         }
         // A scene is a sidebar page that another page's extension draws, such as iCloud in Apple Account.
         let scenes = (settings["scenes"] as? [String: [String: Any]] ?? [:]).sorted { $0.key < $1.key }
             .compactMap { key, scene in
                 (scene["label"] as? String).map {
-                    SystemSettingsPane(id: "\(id):\(key)", title: localize($0), bundle: url)
+                    SystemSettingsPane(id: "\(id):\(key)", key: "\(id):\(key)", title: localize($0), bundle: url)
                 }
             }
         return pages + scenes
