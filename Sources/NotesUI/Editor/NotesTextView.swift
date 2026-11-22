@@ -6,6 +6,9 @@ import SwiftUI
 final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelegate {
     // NSTextLayoutManager holds its content manager weakly.
     private let contentStorage: NSTextContentStorage
+    var folds = EditorFolds()
+    /// Called with the folded headings' keys after the user folds or opens one.
+    var onFoldChange: (Set<String>) -> Void = { _ in }
 
     init() {
         let contentStorage = NSTextContentStorage()
@@ -28,6 +31,8 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
         maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
         typingAttributes = typingAttributes(for: .paragraph)
         layoutManager.delegate = self
+        contentStorage.delegate = self
+        addTrackingArea(NSTrackingArea(rect: .zero, options: Self.foldTracking, owner: self))
     }
 
     @available(*, unavailable)
@@ -119,6 +124,7 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
     /// paragraph each side (numbering continues across empty paragraphs and restarts at any other undecorated one).
     override func didChangeText() {
         super.didChangeText()
+        updateFolds()
         guard let storage = textStorage as? NotesTextStorage, let edited = storage.takeEditedRange() else { return }
         let string = string as NSString
         let continues = { (paragraph: NSRange) -> Bool in
@@ -159,7 +165,9 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
 
     /// A click in a task's gutter toggles its checkbox instead of moving the caret; a click on a link: `clickLink`.
     override func mouseDown(with event: NSEvent) {
-        guard !toggleTask(at: convert(event.locationInWindow, from: nil)), !clickLink(event) else { return }
+        let point = convert(event.locationInWindow, from: nil)
+        if let heading = chevronHit(point) { return toggleFold(at: heading) }
+        guard !toggleTask(at: point), !clickLink(event) else { return }
         super.mouseDown(with: event)
     }
 
@@ -217,6 +225,7 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
         drawEmptyLastItemMarker()
+        drawChevrons()
         guard let placeholder, let origin = caretLineOrigin() else { return }
         var attributes = typingAttributes
         attributes[.foregroundColor] = NSColor.tertiaryLabelColor
@@ -263,18 +272,6 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
     }
 }
 
-extension Notification.Name {
-    static let commitEditorEdit = Self("notesEditor:commitEdit")
-}
-
-public extension NoteStore {
-    /// The editor hands edits to the store after a typing pause; whatever flushes the store from outside the
-    /// editor (hide, quit, keymap actions) calls this first so the latest keystrokes are included.
-    func commitEditorEdit() {
-        NotificationCenter.default.post(name: .commitEditorEdit, object: self)
-    }
-}
-
 /// Hosts `NotesTextView` and syncs it with `NoteStore`: markdown in on note change, markdown out on edit.
 struct NotesEditor: NSViewRepresentable {
     /// Title area above, bottom bar below; the text scrolls underneath both.
@@ -292,6 +289,7 @@ struct NotesEditor: NSViewRepresentable {
         let scrollView = Self.scrollView(for: textView)
         let coordinator = context.coordinator
         coordinator.textView = textView
+        textView.onFoldChange = { [weak coordinator] in coordinator?.saveFolds($0) }
         FindController.shared.textView = textView
         store.onReloadContent = { [weak coordinator] note in coordinator?.load(note) }
         coordinator.load(store.currentNote)
@@ -344,7 +342,9 @@ struct NotesEditor: NSViewRepresentable {
             isLoading = true
             defer { isLoading = false }
             noteId = note?.id
+            textView.folds = EditorFolds(folded: Set(note.flatMap { Self.collapsedHeadings()[$0.id] } ?? []))
             textStorage.setAttributedString(Bridge.fromMarkdown(note?.text ?? "", zoom: textView.zoom))
+            textView.updateFolds()
             // An empty note has no text to take typing attributes from; it must not keep the last note's.
             textView.typingAttributes = textView.typingAttributes(for: .paragraph)
             let caret = min(max(note?.caretPosition ?? 0, 0), textStorage.length)

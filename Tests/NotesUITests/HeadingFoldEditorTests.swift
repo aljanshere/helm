@@ -1,0 +1,50 @@
+import AppKit
+import NotesCore
+import Testing
+@testable import NotesUI
+
+@MainActor
+struct HeadingFoldEditorTests {
+    private func editor(_ markdown: String) -> NotesTextView {
+        let view = NotesTextView()
+        view.frame = NSRect(x: 0, y: 0, width: 400, height: 400)
+        view.textStorage!.setAttributedString(Bridge.fromMarkdown(markdown, zoom: 1))
+        view.updateFolds()
+        return view
+    }
+
+    private func laidOutParagraphStarts(_ view: NotesTextView) -> [Int] {
+        let manager = view.textLayoutManager!
+        let content = manager.textContentManager!
+        manager.ensureLayout(for: content.documentRange)
+        var starts: [Int] = []
+        manager.enumerateTextLayoutFragments(from: content.documentRange.location) { fragment in
+            starts.append(content.offset(from: content.documentRange.location, to: fragment.rangeInElement.location))
+            return true
+        }
+        return starts
+    }
+
+    @Test func foldingAHeadingSkipsItsSectionAndReportsTheKey() {
+        // Storage "A\none\nB\ntwo\nC": paragraphs start at 0, 2, 6, 8, 12.
+        let view = editor("# A\n\none\n\n## B\n\ntwo\n\n# C")
+        var reported: Set<String>?
+        view.onFoldChange = { reported = $0 }
+        view.toggleFold(at: 0)
+        #expect(reported == ["0:A"])
+        #expect(view.folds.hidden == [2, 6, 8])
+        #expect(laidOutParagraphStarts(view) == [0, 12])
+        view.toggleFold(at: 0)
+        #expect(reported == [])
+        #expect(laidOutParagraphStarts(view) == [0, 2, 6, 8, 12])
+    }
+
+    @Test func aFoldFollowsItsHeadingThroughEdits() {
+        let view = editor("# A\n\none\n\n# C\n\ntwo")
+        view.toggleFold(at: 0)
+        view.setSelectedRange(NSRange(location: 0, length: 0))
+        view.insertText("x", replacementRange: NSRange(location: 4, length: 0))
+        // Typing inside the hidden "one" keeps the heading and its key, so the fold stays.
+        #expect(view.folds.hidden == [2])
+    }
+}
