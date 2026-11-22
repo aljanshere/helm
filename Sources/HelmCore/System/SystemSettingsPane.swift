@@ -20,9 +20,15 @@ public struct SystemSettingsPane: Hashable, Sendable {
         self.bundle = bundle
     }
 
+    /// A scene opens through the anchor of its page's extension, because `<bundle id>:<scene>` opens General. Anchors
+    /// are case-sensitive, and Apple Account spells its iCloud scene's anchor `iCloud`.
+    private static let sceneAnchors = ["icloud": "iCloud"]
+
     public var url: URL {
+        let parts = id.split(separator: ":", maxSplits: 1).map(String.init)
+        let target = parts.count == 2 ? "\(parts[0])?\(Self.sceneAnchors[parts[1]] ?? parts[1])" : id
         // swiftlint:disable:next force_unwrapping
-        URL(string: "x-apple.systempreferences:\(id)")!
+        return URL(string: "x-apple.systempreferences:\(target)")!
     }
 }
 

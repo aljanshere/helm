@@ -172,6 +172,13 @@ struct SystemSettingsCatalogTests {
         #expect(loginItemsRow.id == ItemID("setting:com.apple.LoginItems-Settings.extension"))
     }
 
+    @Test func opensAScenePageThroughItsAnchor() {
+        let bundle = URL(fileURLWithPath: "/System/Library/ExtensionKit/Extensions/AppleIDSettings.appex")
+        let id = "com.apple.systempreferences.AppleIDSettings"
+        let iCloud = SystemSettingsPane(id: "\(id):icloud", title: "iCloud", bundle: bundle)
+        #expect(iCloud.url.absoluteString == "x-apple.systempreferences:\(id)?iCloud")
+    }
+
     @Test func leavesOutTheSetupReminders() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
