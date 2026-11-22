@@ -64,8 +64,8 @@ extension PanelController {
     private func landFiles(_ found: [FileResult], start: TimeInterval?) {
         search.files = found
         guard navigation.top == nil else { return }
-        // Files land above the fallbacks, so with no Results the ↵ target stays the fallback the user sees.
-        showResults(keeping: results.pickedItem ?? results.selectedItem?.id)
+        // Until the user moves the selection after a keystroke, it follows the best row, so ↵ opens what tops the list.
+        showResults(keeping: results.pickedItem)
         results.displayIfNeeded()
         guard let start else { return }
         let elapsed = (ProcessInfo.processInfo.systemUptime - start) * 1000
