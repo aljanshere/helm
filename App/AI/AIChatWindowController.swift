@@ -58,7 +58,7 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
     let chatSettings = ChatSettingsPane()
     let split = ChatSplitViewController()
     let actionPanel = ActionPanelWindow()
-    let actionList = ActionPanelViewController()
+    let actionList = ActionPanelViewController(style: .aiChat)
     var actionPanelClickMonitor: Any?
     let modelPicker = NSPopover()
     let confirmAlert = ConfirmAlert()
@@ -263,12 +263,14 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
 
     /// Another app or Helm window took the keyboard: the actions list closes, or it would float over that app.
     func windowDidResignKey(_ notification: Notification) {
-        guard notification.object as? NSWindow === actionPanel, actionPanel.isVisible else { return }
+        guard notification.object as? NSWindow === actionPanel, actionPanel.isOpen else { return }
         dismissActionPanel()
     }
 
     func windowWillClose(_ notification: Notification) {
         closeActionPanel()
+        // The list goes with the window, not after its fade.
+        actionPanel.orderOut(nil)
         confirmAlert.dismiss()
         modelPicker.close()
         stopReply()

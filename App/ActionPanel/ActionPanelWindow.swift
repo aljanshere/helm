@@ -6,8 +6,15 @@ final class ActionPanelWindow: NSPanel {
     static let maximumHeight: CGFloat = 280
     static let cornerRadius: CGFloat = 18
     static let inset: CGFloat = 8
+    static let chatWidth: CGFloat = 500
+    static let chatMaximumHeight: CGFloat = 375
+    static let chatCornerRadius: CGFloat = 16
+    /// How far the AI Chat list's top edge sits below the window's.
+    static let chatTop: CGFloat = 90
 
     var onKeys: (KeyCombo) -> Bool = { _ in false }
+    /// False from the start of a fade-out, so a reopen while it fades brings the panel back.
+    private(set) var isOpen = false
 
     init() {
         super.init(
@@ -41,6 +48,30 @@ final class ActionPanelWindow: NSPanel {
         let composing = (firstResponder as? NSTextView)?.hasMarkedText() == true
         guard !composing, onKeys(KeyCombo(event: event)) else { return super.performKeyEquivalent(with: event) }
         return true
+    }
+
+    /// Fades in over 70 ms or out over 120 ms, at once under Reduce Motion. A fade-out orders the panel out unless a
+    /// fade-in started meanwhile.
+    func fade(in shows: Bool) {
+        isOpen = shows
+        // A fading-out list takes no clicks.
+        ignoresMouseEvents = !shows
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+            alphaValue = 1
+            if !shows { orderOut(nil) }
+            return
+        }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = shows ? 0.07 : 0.12
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            animator().alphaValue = shows ? 1 : 0
+        } completionHandler: { [weak self] in
+            // AppKit runs the completion on the main thread.
+            MainActor.assumeIsolated {
+                guard let self, !self.isOpen else { return }
+                self.orderOut(nil)
+            }
+        }
     }
 
     static func frame(in launcher: NSRect, height: CGFloat) -> NSRect {

@@ -112,7 +112,7 @@ extension AIChatWindowController {
     }
 
     @objc func openActionPanel() {
-        guard let window, !actionPanel.isVisible else { return }
+        guard let window, !actionPanel.isOpen else { return }
         actionPanel.contentViewController = actionList
         actionList.onRun = { [unowned self] action in
             if let command = AIChatAction(rawValue: action.id) { run(command, on: selected) }
@@ -129,16 +129,16 @@ extension AIChatWindowController {
             return false
         }
         let height = actionList.show(actionSections(for: selected))
-        // The list is centered on the window, above the input bar, and shrinks toward it as the search filters.
-        let origin = NSPoint(
-            x: window.frame.midX - ActionPanelWindow.width / 2,
-            y: window.frame.minY + ChatPaneController.inputBarBottom + 44
-        )
-        actionPanel.setFrame(
-            NSRect(origin: origin, size: NSSize(width: ActionPanelWindow.width, height: height)), display: false
-        )
+        // The list is centered on the window and hangs from a fixed top, so it shrinks upward as the search filters.
+        let width = ActionPanelWindow.chatWidth
+        actionPanel.setFrame(NSRect(
+            x: window.frame.midX - width / 2, y: window.frame.maxY - ActionPanelWindow.chatTop - height,
+            width: width, height: height
+        ), display: false)
+        if !actionPanel.isVisible { actionPanel.alphaValue = 0 }
         window.addChildWindow(actionPanel, ordered: .above)
         actionPanel.makeKeyAndOrderFront(nil)
+        actionPanel.fade(in: true)
         // A click in the chat window leaves the list key, so it would stay up. Like the model picker, a click outside
         // only closes the list, so a second click on ⌘ or + toggles it.
         actionPanelClickMonitor = NSEvent.addLocalMonitorForEvents(
@@ -152,7 +152,7 @@ extension AIChatWindowController {
     }
 
     func closeActionPanel() {
-        guard actionPanel.isVisible else { return }
+        guard actionPanel.isOpen else { return }
         dismissActionPanel()
         window?.makeKeyAndOrderFront(nil)
     }
@@ -162,7 +162,7 @@ extension AIChatWindowController {
         if let actionPanelClickMonitor { NSEvent.removeMonitor(actionPanelClickMonitor) }
         actionPanelClickMonitor = nil
         window?.removeChildWindow(actionPanel)
-        actionPanel.orderOut(nil)
+        actionPanel.fade(in: false)
         log.notice("ai.actions.closed")
     }
 

@@ -14,7 +14,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     let aboutPill = AboutPill()
     let screenPill = ScreenPill()
     let actionPanel = ActionPanelWindow()
-    let actionList = ActionPanelViewController()
+    let actionList = ActionPanelViewController(style: .launcher)
     let confirmAlert = ConfirmAlert()
     let hud = HUDWindow()
     let guides = GuideLinesWindow()
