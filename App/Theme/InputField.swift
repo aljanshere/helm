@@ -16,6 +16,13 @@ final class InputField: NSTextField {
             stringValue = stringValue
         }
     }
+
+    /// The field editor drops the tracking from the text it inserts after the first character.
+    override func textDidChange(_ notification: Notification) {
+        super.textDidChange(notification)
+        guard let editor = currentEditor() else { return }
+        (cell as? InputFieldCell)?.track(editor)
+    }
 }
 
 /// In single-line mode AppKit draws a non-system font on the baseline of a 13-point system font, in the cell and in the
@@ -57,7 +64,7 @@ private final class InputFieldCell: NSTextFieldCell {
         track(textObj)
     }
 
-    private func track(_ editor: NSText) {
+    func track(_ editor: NSText) {
         guard tracking != 0, let editor = editor as? NSTextView, let storage = editor.textStorage else { return }
         editor.typingAttributes[.kern] = tracking
         storage.addAttribute(.kern, value: tracking, range: NSRange(location: 0, length: storage.length))
