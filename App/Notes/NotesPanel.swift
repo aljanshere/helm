@@ -39,11 +39,11 @@ final class NotesPanel: ClosablePanel, NSWindowDelegate {
         self.settings = settings
         super.init(
             contentRect: NSRect(origin: .zero, size: Self.initialSize(saved: settings.windowSize)),
-            styleMask: [.borderless, .resizable, .nonactivatingPanel],
+            styleMask: NotesWindowStyle.mask,
             backing: .buffered,
             defer: false
         )
-        minSize = Self.minimumSize
+        NotesWindowStyle.apply(to: self)
         // The title names the window in the window list, where helmctl finds it.
         title = "Notes"
         // Shows and hides with a short fade (`fade`).
@@ -87,13 +87,11 @@ final class NotesPanel: ClosablePanel, NSWindowDelegate {
         }
     }
 
-    /// The actions panel's width plus margins, and the auto-size floor. A drag by hand stops at 162 pt tall (measured).
-    static let minimumSize = NSSize(width: ActionPanelView.width + 16, height: 128)
-
     /// The size the window had when last saved, or one line of text at first use, never under the minimum.
     private static func initialSize(saved: NSSize?) -> NSSize {
         let size = saved ?? NSSize(width: Theme.windowWidth, height: 181)
-        return NSSize(width: max(size.width, minimumSize.width), height: max(size.height, minimumSize.height))
+        let minimum = NotesWindowStyle.minSize
+        return NSSize(width: max(size.width, minimum.width), height: max(size.height, minimum.height))
     }
 
     override var canBecomeKey: Bool { true }
