@@ -34,12 +34,12 @@ struct SnippetsRepositoryTests {
     @Test func rejectsAKeywordAnotherSnippetHolds() throws {
         let repository = try SnippetsRepository(database)
         try repository.insert(name: "Sig", text: "Best, Aljan", keyword: ";sig", language: .plain)
-        #expect(throws: SnippetError.keywordTaken(owner: "Sig")) {
+        #expect(throws: SnippetError.keywordTaken) {
             try repository.insert(name: "Other", text: "x", keyword: ";sig", language: .plain)
         }
         var other = try repository.insert(name: "Other", text: "x", keyword: nil, language: .plain)
         other.keyword = ";sig"
-        #expect(throws: SnippetError.keywordTaken(owner: "Sig")) { try repository.update(other) }
+        #expect(throws: SnippetError.keywordTaken) { try repository.update(other) }
         #expect(try SnippetsRepository(database).all.compactMap(\.keyword) == [";sig"])
     }
 

@@ -6,6 +6,23 @@ final class InputField: NSTextField {
         get { InputFieldCell.self }
         set { _ = newValue }
     }
+
+    /// Extra space after each character, in points, for typed text both while and after editing. Set `font` and
+    /// `textColor` first.
+    var tracking: CGFloat {
+        get { (cell as? InputFieldCell)?.tracking ?? 0 }
+        set {
+            (cell as? InputFieldCell)?.tracking = newValue
+            stringValue = stringValue
+        }
+    }
+
+    /// The field editor drops the tracking from the text it inserts after the first character.
+    override func textDidChange(_ notification: Notification) {
+        super.textDidChange(notification)
+        guard let editor = currentEditor() else { return }
+        (cell as? InputFieldCell)?.track(editor)
+    }
 }
 
 /// In single-line mode AppKit draws a non-system font on the baseline of a 13-point system font, in the cell and in the
@@ -13,6 +30,46 @@ final class InputField: NSTextField {
 /// typed or pasted line breaks into spaces, which the field editor asks for while editing and outside drawing, so only
 /// that question gets single-line mode.
 private final class InputFieldCell: NSTextFieldCell {
+    var tracking: CGFloat = 0
+
+    /// Ending an edit sets the plain string, so the tracking is applied here rather than once.
+    override var stringValue: String {
+        get { super.stringValue }
+        set {
+            guard tracking != 0, let font else {
+                super.stringValue = newValue
+                return
+            }
+            var attributes: [NSAttributedString.Key: Any] = [.font: font, .kern: tracking]
+            attributes[.foregroundColor] = textColor
+            attributedStringValue = NSAttributedString(string: newValue, attributes: attributes)
+        }
+    }
+
+    /// The field editor gets the plain string, so its text and typing attributes take the tracking here.
+    override func select(
+        withFrame rect: NSRect, in controlView: NSView, editor textObj: NSText, delegate: Any?, start selStart: Int,
+        length selLength: Int
+    ) {
+        super.select(
+            withFrame: rect, in: controlView, editor: textObj, delegate: delegate, start: selStart, length: selLength
+        )
+        track(textObj)
+    }
+
+    override func edit(
+        withFrame rect: NSRect, in controlView: NSView, editor textObj: NSText, delegate: Any?, event: NSEvent?
+    ) {
+        super.edit(withFrame: rect, in: controlView, editor: textObj, delegate: delegate, event: event)
+        track(textObj)
+    }
+
+    func track(_ editor: NSText) {
+        guard tracking != 0, let editor = editor as? NSTextView, let storage = editor.textStorage else { return }
+        editor.typingAttributes[.kern] = tracking
+        storage.addAttribute(.kern, value: tracking, range: NSRange(location: 0, length: storage.length))
+    }
+
     override var usesSingleLineMode: Bool {
         get {
             super.usesSingleLineMode && NSGraphicsContext.current == nil

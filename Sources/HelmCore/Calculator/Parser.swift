@@ -154,7 +154,9 @@ struct Parser {
     private mutating func unary() -> Expression? {
         guard next == .minus else { return postfix() }
         position += 1
-        return nested { $0.unary() }.map(Expression.negate)
+        guard let operand = nested({ $0.unary() }) else { return nil }
+        if case .percent(let rate) = operand { return .percent(.negate(rate)) }
+        return .negate(operand)
     }
 
     private mutating func postfix() -> Expression? {
