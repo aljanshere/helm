@@ -14,6 +14,11 @@ final class NotesActionPanelWindow: NSPanel, NSWindowDelegate {
     private var isShowing = false
     /// The local mouse-down monitor while the panel shows.
     private var clickOutside: Any?
+    /// The view the last `show` opened.
+    private var shownView: String?
+    /// The view a mouse-down outside the panel closed, until that click ends: when the click was on the top button
+    /// that opened this view, its action must leave the panel closed, so a second click toggles it.
+    private var closedByClick: String?
 
     /// `onAction` runs a leaf action in the notes window once the panel is hidden.
     init(store: NoteStore, settings: NotesCore.Settings, onAction: @escaping (String) -> Void) {
@@ -61,6 +66,8 @@ final class NotesActionPanelWindow: NSPanel, NSWindowDelegate {
     }
 
     func show(_ view: String, over parent: NSWindow, context: ActionContext) {
+        guard view != closedByClick else { return }
+        shownView = view
         model.show(view, context: context)
         model.notesWindow = parent
         // Lays the new view out now so its height is reported before the frame is placed.
@@ -70,7 +77,11 @@ final class NotesActionPanelWindow: NSPanel, NSWindowDelegate {
         isShowing = true
         // A click on the notes window leaves this panel key (it shares the parent's key state), so no resign closes it.
         clickOutside = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
-            if let self, event.window !== self { hide() }
+            if let self, event.window !== self {
+                closedByClick = shownView
+                hide()
+                forgetClosedViewWhenTheClickEnds()
+            }
             return event
         }
         // It closes in one frame: closing resets its views, which a fade would show.
@@ -81,6 +92,16 @@ final class NotesActionPanelWindow: NSPanel, NSWindowDelegate {
         Task { [weak self] in
             self?.isShowing = false
             self?.focusSearchField()
+        }
+    }
+
+    /// A button acts on mouse-up, so the closed view is forgotten on the turn after it.
+    private func forgetClosedViewWhenTheClickEnds() {
+        var monitor: Any?
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseUp) { [weak self] event in
+            monitor.map(NSEvent.removeMonitor)
+            DispatchQueue.main.async { self?.closedByClick = nil }
+            return event
         }
     }
 
