@@ -128,13 +128,13 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         // update reports one change at the end, and only for another item.
         isReloading = true
         hoveredRow = nil
-        // A re-added row view costs a full layout, so only the rows between the shapes both ends share are replaced.
+        // A re-added row view costs a full layout, so only the rows between the shapes both ends share are replaced. A
+        // row with no view keeps its old Accessibility row in NSTableView, so those are replaced too (2.5 ms for 700).
         let (removed, inserted) = RowDiff.replaced(old.map(\.shape), rows.map(\.shape))
-        table.beginUpdates()
-        table.removeRows(at: IndexSet(integersIn: removed), withAnimation: [])
-        table.insertRows(at: IndexSet(integersIn: inserted), withAnimation: [])
-        table.endUpdates()
-        table.enumerateAvailableRowViews { view, row in if !inserted.contains(row) { fill(view, row: row) } }
+        table.replaceRows(IndexSet(integersIn: removed), with: IndexSet(integersIn: inserted))
+        var stale = IndexSet(integersIn: rows.indices).subtracting(IndexSet(integersIn: inserted))
+        table.enumerateAvailableRowViews { view, row in if stale.remove(row) != nil { fill(view, row: row) } }
+        table.replaceRows(stale, with: stale)
         let shown = selection.show(rows.compactMap(\.item?.id), keeping: kept)
         select(rows.firstIndex { shown != nil && $0.item?.id == shown })
         // Rows that land above a kept row would push it down under the pointer, so it keeps its place on screen.
