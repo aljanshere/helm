@@ -217,10 +217,10 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
         drawEmptyLastItemMarker()
-        guard let placeholder, let origin = caretLineOrigin() else { return }
+        guard let placeholder, let line = caretLineRect() else { return }
         var attributes = typingAttributes
         attributes[.foregroundColor] = NSColor.tertiaryLabelColor
-        (placeholder as NSString).draw(at: origin, withAttributes: attributes)
+        (placeholder as NSString).draw(at: line.origin, withAttributes: attributes)
     }
 
     /// "Start writing…" for an empty note; "Heading N" for an empty heading paragraph at the caret.
@@ -242,20 +242,20 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
         return end
     }
 
-    func caretLineOrigin() -> NSPoint? {
+    func caretLineRect() -> NSRect? {
         guard let textLayoutManager, let contentStorage = textLayoutManager.textContentManager,
               let location = contentStorage.location(
                   contentStorage.documentRange.location, offsetBy: selectedRange().location
               )
         else { return nil }
-        var origin: NSPoint?
+        var line: NSRect?
         textLayoutManager.enumerateTextSegments(
             in: NSTextRange(location: location), type: .standard, options: .rangeNotRequired
         ) { _, segment, _, _ in
-            origin = NSPoint(x: segment.minX + textContainerOrigin.x, y: segment.minY + textContainerOrigin.y)
+            line = segment.offsetBy(dx: textContainerOrigin.x, dy: textContainerOrigin.y)
             return false
         }
-        return origin
+        return line
     }
 
     func typingAttributes(for block: BlockAttr) -> [NSAttributedString.Key: Any] {

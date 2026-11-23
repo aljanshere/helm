@@ -140,7 +140,7 @@ struct BlockLayoutFragmentTests {
             default: view.insertText(String(key), replacementRange: NSRange(location: NSNotFound, length: 0))
             }
         }
-        let gutter = try view.textContainerOrigin.x + #require(caretX(view))
+        let gutter = try #require(caretRect(view)).minX
         let shown = markerRects(view, leftOf: gutter)
         #expect(shown.count == shapes)
         try #require(shown.count == shapes)
@@ -152,6 +152,27 @@ struct BlockLayoutFragmentTests {
         // An emptied note draws its placeholder instead.
         #expect(Array(after.prefix(shapes - 1)) == shown.dropLast())
         #expect(!after.contains(shown[shapes - 1]))
+    }
+
+    /// Every list marker, typed-in or on the empty last item, shares the caret's vertical centre at every zoom.
+    @Test(arguments: [
+        ("x\n- a", ""), ("x\n1. a", ""), ("x\n- [ ] a", ""), ("x\n- [x] a", ""),
+        ("x", "- "), ("x", "1. "), ("x", "[ ] "), ("x", "[x] ")
+    ], [0.75, 1, 1.5, 2])
+    func markerCentresOnCaretLine(_ edit: (markdown: String, typed: String), _ zoom: Double) throws {
+        let view = editor(edit.markdown, zoom: zoom)
+        let end = view.textStorage!.length
+        view.setSelectedRange(NSRange(location: edit.typed.isEmpty ? end - 1 : end, length: 0))
+        if !edit.typed.isEmpty { view.insertNewline(nil) }
+        for key in edit.typed {
+            view.insertText(String(key), replacementRange: NSRange(location: NSNotFound, length: 0))
+        }
+        let origin = view.textContainerOrigin
+        let line = try #require(lineBounds(view, at: view.selectedRange().location))
+            .offsetBy(dx: origin.x, dy: origin.y)
+        let caret = try #require(caretRect(view))
+        let marker = try #require(markerRects(view, leftOf: caret.minX).last)
+        #expect(abs(marker.midY - line.midY) <= 0.5, "marker \(marker) line \(line)")
     }
 
     /// A code block's padding sits on its outer paragraphs, inside their fragments, and follows the block's edges.
@@ -181,32 +202,41 @@ struct BlockLayoutFragmentTests {
 
     /// Top of the line holding `offset` (the empty line after a trailing newline included), in container coordinates.
     private func lineTop(_ view: NotesTextView, at offset: Int) -> CGFloat? {
+        lineBounds(view, at: offset)?.minY
+    }
+
+    /// Bounds of the line holding `offset`, as `lineTop` finds it, in container coordinates: the caret's height.
+    private func lineBounds(_ view: NotesTextView, at offset: Int) -> CGRect? {
         let content = view.textLayoutManager!.textContentManager!
-        var top: CGFloat?
+        var bounds: CGRect?
         view.textLayoutManager!.enumerateTextLayoutFragments(from: nil, options: .ensuresLayout) { fragment in
             let start = content.offset(from: content.documentRange.location, to: fragment.rangeInElement.location)
             let line = fragment.textLineFragments.first { line in
                 NSLocationInRange(offset - start, line.characterRange)
                     || line.characterRange.length == 0 && line.characterRange.location == offset - start
             }
-            if let line { top = fragment.layoutFragmentFrame.minY + line.typographicBounds.minY }
+            if let line {
+                let origin = fragment.layoutFragmentFrame.origin
+                bounds = line.typographicBounds.offsetBy(dx: origin.x, dy: origin.y)
+            }
             return line == nil
         }
-        return top
+        return bounds
     }
 
-    private func caretX(_ view: NotesTextView) -> CGFloat? {
+    /// The caret's line segment, in view points.
+    private func caretRect(_ view: NotesTextView) -> CGRect? {
         let content = view.textLayoutManager!.textContentManager!
         guard let location = content.location(content.documentRange.location, offsetBy: view.selectedRange().location)
         else { return nil }
-        var caretX: CGFloat?
+        var caret: CGRect?
         view.textLayoutManager!.enumerateTextSegments(
             in: NSTextRange(location: location), type: .standard, options: .rangeNotRequired
         ) { _, segment, _, _ in
-            caretX = segment.minX
+            caret = segment.offsetBy(dx: view.textContainerOrigin.x, dy: view.textContainerOrigin.y)
             return false
         }
-        return caretX
+        return caret
     }
 
     /// Bounds of each run of rows with drawn pixels left of `maxX`, top to bottom, in view points.
