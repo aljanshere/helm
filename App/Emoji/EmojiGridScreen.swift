@@ -10,7 +10,9 @@ enum EmojiCommands {
     static let table = [search]
     /// A category's value is its title, which no "all" can match.
     static let filters = [PickerOption(value: "all", title: "All Categories", icon: .symbol("square.grid.3x3.square"))]
-        + EmojiCategory.allCases.map { PickerOption(value: $0.rawValue, title: $0.rawValue, group: 1) }
+        + EmojiCategory.allCases.map {
+            PickerOption(value: $0.rawValue, title: $0.rawValue, icon: .symbol($0.symbol), group: 1)
+        }
 
     static func item(_ value: String) -> ItemID {
         ItemID("emoji:\(value)")
