@@ -22,7 +22,7 @@ Each row lists the plan PR that builds it.
 | Command configuration | Per-command alias, per-command hotkey, favorites, enable and disable | H05 |
 | Quicklinks | Create, search, open, edit, delete; inline arguments; fallback commands | H06, H07 |
 | Color picker | Pick Color from the screen; color values typed in root search | H08 |
-| System commands | Lock, sleep, restart, shut down, log out, screen saver, empty trash, appearance, mute | H09 |
+| System commands | Lock, sleep, restart, shut down, log out, screen saver, empty and open trash, appearance, mute, volume, media keys, hide, unhide, quit, and restart apps, show desktop, hidden files, Stage Manager, eject disks | H09, system-commands-batch |
 | Floating notes | The standalone notes app's window, absorbed as a module | H10 |
 | Calculator | Arithmetic, percentages, functions, unit conversion, time zones, and dates inline in root search | H11 |
 | Window management | Halves, thirds, fourths, quarters, sixths, maximize (also almost, height, width), center, reasonable size, larger and smaller, move to an edge, fullscreen, displays, restore; layouts with a preview | H12, window-layouts |
@@ -646,8 +646,21 @@ With a typed query, the sections are the inline results (**Calculator**, then **
 | Empty Trash | Apple Event to Finder | Yes |
 | Toggle System Appearance | Apple Event to System Events, `appearance preferences` | No |
 | Toggle Mute | Core Audio mute property of the default output device | No |
+| Open Trash | Open `~/.Trash`, which Finder shows as the Trash window | No |
+| Play / Pause, Next Track, Previous Track | The keyboard's media key event (`NX_KEYTYPE_PLAY`, `NEXT`, `PREVIOUS`), which the system sends to the app that plays | No |
+| Turn Volume Up, Turn Volume Down | Core Audio main volume of the default output device, 5 points up or down | No |
+| Set Volume, Set Volume to 0%, 25%, 50%, 75%, 100% | The same volume property, set to the percent | No |
+| Hide All Apps Except Frontmost, Unhide All Hidden Apps | `NSRunningApplication` hide and unhide of every regular app but Helm and the front app | No |
+| Quit All Apps, Quit All Apps Except Frontmost | `NSRunningApplication` terminate of every regular app but Helm and Finder (and the front app) | Yes |
+| Restart Frontmost App | Terminate the front app, wait up to 10 s for it to quit, then open it again | No |
+| Show Desktop | Run `Mission Control.app` with the argument `1` | No |
+| Toggle Hidden Files | Flip Finder's `AppleShowAllFiles` preference, then `killall Finder`, as Finder reads it only at launch | No |
+| Toggle Stage Manager | Flip `com.apple.WindowManager` `GloballyEnabled`, which the Window Manager follows at once | No |
+| Eject All Disks | `NSWorkspace.unmountAndEjectDevice` for every visible ejectable or removable volume | No |
 
-All are no-view commands. Each hides the panel and runs. A failure shows a failure toast with the error text. Because the panel is already hidden, that toast is the HUD pill, as for a quicklink that fails to open [U, not measured live]. The four confirmed commands ask in the confirm alert, titled with the command and with a red button of the same name, also when run from their own hotkey, which shows the panel under the alert [U, not measured live]. Every system command's icon tile is red [U, not measured live]. Apple Events go through `/usr/bin/osascript` in a child process, so a slow Finder never blocks the main thread. Apple Events need the Automation permission, which macOS asks for on first use. `Info.plist` carries `NSAppleEventsUsageDescription`. Every mechanism is [U] on 27.2.1 until H09 runs it.
+The front app is the one in front when the command starts, before a confirmation alert, so Quit All Apps Except Frontmost keeps the app the user was in. Both quit commands ask in an alert titled "Quit All Apps": "Are you sure you want to quit all apps?" with the button "Quit All", and "Are you sure you want to quit all apps except <app>?" with "Quit All Except <app>". Set Volume shows one required inline argument field, "Volume (0-100)", like a quicklink argument, and it can be a fallback. It takes a number from 0 with an optional `%`, rounds it, and caps it at 100, however long the number is. ↵ with the field empty shakes the panel, and other text shows the failure toast "Invalid volume". Its hotkey opens the panel on the Set Volume row with the caret in the field. The volume commands show the HUD "Volume set to N%" with the volume read back from the device. Next Track and Previous Track show "Playing next track" and "Playing previous track", Toggle Hidden Files shows "Hidden files shown" or "Hidden files hidden", Restart Frontmost App shows "Restarted <app>", and Eject All Disks shows "Disks ejected", or "No disks to eject" when none is mounted. Eject All Disks tries every disk; when some stay, the HUD names each, such as "Could not eject V76A: in use", and the others are still ejected [V, 2026-11-22 in `helm-vm2`]. Every system command row has the subtitle "System Actions". Measured on 2026-11-22 in `m1-vm2`: each command did what it says (volume, hidden and front apps, process ids, the Finder preference and pid, the Stage Manager strip, the mounted volumes, the MediaRemote command log) [V]. Toggle Bluetooth and Dismiss Notifications are left out: setting the Bluetooth power needs a private API, and closing notifications needs scripting of Notification Center's private interface.
+
+All are no-view commands. Each hides the panel and runs. A failure shows a failure toast with the error text. Because the panel is already hidden, that toast is the HUD pill, as for a quicklink that fails to open [U, not measured live]. The power and Empty Trash commands ask in the confirm alert, titled with the command and with a red button of the same name, and the quit commands use the alert text above, all also when run from their own hotkey, which shows the panel under the alert [U, not measured live]. Every system command's icon tile is red [U, not measured live]. Apple Events go through `/usr/bin/osascript` in a child process, so a slow Finder never blocks the main thread. Apple Events need the Automation permission, which macOS asks for on first use. `Info.plist` carries `NSAppleEventsUsageDescription`. Every mechanism is [U] on 27.2.1 until H09 runs it.
 
 ### Floating notes
 
