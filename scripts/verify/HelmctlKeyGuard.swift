@@ -8,6 +8,8 @@ nonisolated(unsafe) var guardedTarget: pid_t?
 let guardSaw = DispatchSemaphore(value: 0)
 /// Set by the tap thread when macOS turned the tap off; a key posted then reached its target unchecked.
 nonisolated(unsafe) var guardWasOff = false
+/// Set by the tap thread to the process of the last marked key it dropped.
+nonisolated(unsafe) var guardDropped: pid_t?
 let guardLock = NSLock()
 nonisolated(unsafe) var guardTap: CFMachPort?
 let guardMark: Int64 = 0x48_45_4C_4D
@@ -51,7 +53,18 @@ func guardCallback(
     let target = pid_t(event.getIntegerValueField(.eventTargetUnixProcessID))
     guardedTarget = target
     guardSaw.signal()
-    return target == keyTargetPID ? Unmanaged.passUnretained(event) : nil
+    guard target == keyTargetPID else {
+        guardLock.withLock { guardDropped = target }
+        return nil
+    }
+    return Unmanaged.passUnretained(event)
+}
+
+/// Fails once the guard dropped a key, for keys posted without waiting on it.
+func requireNothingDropped() {
+    requireGuardOn()
+    guard let dropped = guardLock.withLock({ guardDropped }) else { return }
+    fail("stopped: a key was bound for pid \(dropped), not the target \(keyTargetPID ?? 0); the guard dropped it")
 }
 
 func requireGuardOn() {
@@ -61,12 +74,14 @@ func requireGuardOn() {
 }
 
 /// Posts one key event, and with a key target set, fails once the guard dropped it. A key the guard never sees within
-/// 0.2 s was taken before any app, such as a registered hotkey, so it reached no one.
-func deliver(_ event: CGEvent) {
+/// 0.2 s was taken before any app, such as a registered hotkey, so it reached no one. A timed hotkey skips that wait,
+/// and its caller checks `requireNothingDropped` instead; the guard drops a stray key either way.
+func deliver(_ event: CGEvent, waitForGuard: Bool = true) {
     guard let target = keyTargetPID else { return event.post(tap: .cghidEventTap) }
     _ = keyGuard
     requireGuardOn()
     event.setIntegerValueField(.eventSourceUserData, value: guardMark)
+    guard waitForGuard else { return event.post(tap: .cghidEventTap) }
     // A late signal from an earlier key that timed out must not stand in for this one.
     while guardSaw.wait(timeout: .now()) == .success {}
     guardedTarget = nil

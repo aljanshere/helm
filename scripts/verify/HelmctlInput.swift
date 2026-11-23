@@ -10,7 +10,7 @@ let functionKeyCodes = Set((1...20).compactMap { KeyCombo.keyCodes["f\($0)"] })
 /// Function keys carry the fn flag, as a real keyboard sends them; without it Carbon never matches an F19 hotkey.
 func postKey(
     _ keyCode: UInt16, modifiers: Modifiers = [], text: String? = nil, directions: [Bool] = [true, false],
-    isRepeat: Bool = false
+    isRepeat: Bool = false, waitForGuard: Bool = true
 ) {
     var flags = [(Modifiers.ctrl, CGEventFlags.maskControl), (.opt, .maskAlternate), (.shift, .maskShift),
                  (.cmd, .maskCommand)].filter { modifiers.contains($0.0) }.reduce(CGEventFlags()) { $0.union($1.1) }
@@ -30,12 +30,12 @@ func postKey(
             let units = Array(text.utf16)
             event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
         }
-        deliver(event)
+        deliver(event, waitForGuard: waitForGuard)
     }
 }
 
-func post(_ combo: KeyCombo) {
-    postKey(combo.keyCode, modifiers: combo.modifiers)
+func post(_ combo: KeyCombo, waitForGuard: Bool = true) {
+    postKey(combo.keyCode, modifiers: combo.modifiers, waitForGuard: waitForGuard)
 }
 
 func postText(_ text: String) {
@@ -211,6 +211,7 @@ func perfKeystroke(_ options: Options) {
         fail("usage: helmctl perf keystroke --script <file> [--gap-ms <n>]")
     }
     guard let pid = helmPID(options) else { fail("\(options.bundleID) is not running") }
+    guardPerfKeys(pid)
     let lines = script.split(separator: "\n").map(String.init).filter { !$0.isEmpty }
     let gap = options.gap > 0 ? options.gap : 0.05
     if !panelOnScreen(pid) {
@@ -267,6 +268,7 @@ func logMessages(since start: Date, category: String, pid: Int) -> [String] {
 
 func perfCmdK(_ options: Options) {
     guard let pid = helmPID(options), panelOnScreen(pid) else { fail("show the launcher with a row selected first") }
+    guardPerfKeys(pid)
     let cmdK = combo("cmd+k")
     func waitForActionPanel(onScreen: Bool) -> Bool {
         waitUntil(timeout: 1) { (actionPanel(of: pid)?.isOnScreen ?? false) == onScreen }
@@ -346,6 +348,7 @@ func perfSettings(_ options: Options) {
 
 func perfHotkey(_ options: Options) {
     guard let pid = helmPID(options), let window = panel(of: pid) else { fail("Helm and its panel are not running") }
+    guardPerfKeys(pid)
     let hotkey = combo(launcherHotkey)
     func isOnScreen() -> Bool {
         windowRecords(.optionIncludingWindow, CGWindowID(window.number)).first?.isOnScreen ?? false
@@ -353,21 +356,25 @@ func perfHotkey(_ options: Options) {
     guard waitUntil(timeout: 1, { !isOnScreen() }) else { fail("the panel is on screen before the run") }
     var samples: [Double] = []
     var pollCosts: [Double] = []
+    // The hotkey never reaches the guard when Helm takes it, so a wait on the guard would add 0.2 s to each sample.
     for _ in 0..<options.count {
         Thread.sleep(forTimeInterval: 0.25)
         let start = DispatchTime.now().uptimeNanoseconds
-        post(hotkey)
+        post(hotkey, waitForGuard: false)
         while true {
             let pollStart = DispatchTime.now().uptimeNanoseconds
             let visible = isOnScreen()
             pollCosts.append(elapsedMS(since: pollStart))
             if visible { break }
+            requireNothingDropped()
             guard elapsedMS(since: start) < 2000 else { fail("the panel did not show within 2 s") }
             usleep(250)
         }
         samples.append(elapsedMS(since: start))
-        post(hotkey)
-        guard waitUntil(timeout: 1, { !isOnScreen() }) else { fail("the panel did not hide within 1 s") }
+        post(hotkey, waitForGuard: false)
+        let hidden = waitUntil(timeout: 1) { !isOnScreen() }
+        requireNothingDropped()
+        guard hidden else { fail("the panel did not hide within 1 s") }
     }
     emit([
         "n": samples.count,
