@@ -91,6 +91,10 @@ extension PanelController {
         actionPanel.orderOut(nil)
         // Dropping the editor stops its recorder's pending save, so hidden keys never save later.
         actionList.closeEditor()
+        // After the hide reaches the screen; a ⌘K reopen before then has rendered its own list.
+        DispatchQueue.main.async { [self] in
+            if !actionPanel.isVisible { actionList.clearList() }
+        }
     }
 
     func run(_ action: Action, on item: RootItem) {

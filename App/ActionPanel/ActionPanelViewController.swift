@@ -227,10 +227,8 @@ extension ActionPanelViewController {
             if height < style.maximumHeight { firstCount += 1 }
             height += view.height
         }
-        views.prefix(firstCount).forEach { add($0.make(), height: $0.height, inset: $0.inset) }
-        pendingViews = { [unowned self] in
-            views.dropFirst(firstCount).forEach { add($0.make(), height: $0.height, inset: $0.inset) }
-        }
+        views.prefix(firstCount).forEach { $0.add() }
+        pendingViews = { views.dropFirst(firstCount).forEach { $0.add() } }
         DispatchQueue.main.async { [weak self] in self?.addPendingViews() }
         scroll.contentView.scroll(to: .zero)
         select(0)
@@ -244,23 +242,31 @@ extension ActionPanelViewController {
         pending?()
     }
 
-    /// Each header, separator, and row of the list, with its height and inset; a row joins `rows` once it is made.
-    private func listViews(
-        for visible: [ActionSection], hasIcons: Bool
-    ) -> [(height: CGFloat, inset: CGFloat, make: () -> NSView)] {
+    /// Removes the hidden panel's views, so the next ⌘K open does not pay for it: removing an app's 21 views took
+    /// about 5 ms of each open.
+    func clearList() {
+        pendingViews = nil
+        list.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        rows = []
+    }
+
+    /// Each header, separator, and row of the list, with its height and a step that adds it; a row joins `rows` then.
+    private func listViews(for visible: [ActionSection], hasIcons: Bool) -> [(height: CGFloat, add: () -> Void)] {
         visible.enumerated().flatMap { index, section in
-            let top: [(height: CGFloat, inset: CGFloat, make: () -> NSView)] = if let title = section.title {
-                [(Self.sectionHeight, Tokens.listPadding, { SectionTitle(title) })]
+            let top: [(height: CGFloat, add: () -> Void)] = if let title = section.title {
+                [(Self.sectionHeight, { [unowned self] in add(SectionTitle(title), height: Self.sectionHeight) })]
             } else if index > 0, style == .launcher {
-                [(Self.separatorHeight, Tokens.listPadding, { Separator() })]
+                [(Self.separatorHeight, { [unowned self] in add(Separator(), height: Self.separatorHeight) })]
             } else if index > 0 {
                 // AI Chat's group line spans the panel and fades out toward its edges.
-                [(Self.separatorHeight, 0, { FadedSeparator() })]
+                [(Self.separatorHeight, { [unowned self] in
+                    add(FadedSeparator(), height: Self.separatorHeight, inset: 0)
+                })]
             } else {
                 []
             }
             return top + section.actions.map { action in
-                (Self.rowHeight, Tokens.listPadding, { [unowned self] in
+                (Self.rowHeight, { [unowned self] in
                     let row = ActionRowView(action, hasIconColumn: hasIcons, metrics: style.rowMetrics)
                     let rowIndex = rows.count
                     row.onClick = { [unowned self] in
@@ -268,7 +274,7 @@ extension ActionPanelViewController {
                         run(action)
                     }
                     rows.append(row)
-                    return row
+                    add(row, height: Self.rowHeight)
                 })
             }
         }
@@ -377,44 +383,4 @@ private final class OverlayScrollView: NSScrollView {
         get { .overlay }
         set { _ = newValue }
     }
-}
-
-private final class SectionTitle: NSView {
-    init(_ text: String) {
-        super.init(frame: .zero)
-        let label = NSTextField(
-            labelWithAttributedString: NSAttributedString(string: text, attributes: Tokens.sectionText)
-        )
-        label.setAccessibilityIdentifier("helm.actionPanel.section")
-        label.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(label)
-        NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Tokens.rowPadding),
-            label.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -6)
-        ])
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
-}
-
-private final class Separator: NSView {
-    init() {
-        super.init(frame: .zero)
-        let line = NSBox()
-        line.boxType = .custom
-        line.borderWidth = 0
-        line.fillColor = Tokens.separator
-        line.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(line)
-        NSLayoutConstraint.activate([
-            line.leadingAnchor.constraint(equalTo: leadingAnchor),
-            line.trailingAnchor.constraint(equalTo: trailingAnchor),
-            line.centerYAnchor.constraint(equalTo: centerYAnchor),
-            line.heightAnchor.constraint(equalToConstant: 1)
-        ])
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 }
