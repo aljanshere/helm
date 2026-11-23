@@ -259,25 +259,29 @@ struct BottomBar: View {
 }
 
 /// A format pill button: primary and filled when the caret has its format, and lit in one frame under the pointer.
-private struct FormatButtonStyle: ButtonStyle {
+/// The notes window's other pill buttons use the same fill, `inset` points inside their larger hit area.
+struct FormatButtonStyle: ButtonStyle {
     let active: Bool
+    var inset: CGFloat = 0
 
     func makeBody(configuration: Configuration) -> some View {
-        Hoverable(label: configuration.label, active: active)
+        Hoverable(label: configuration.label, active: active, inset: inset)
     }
 
     private struct Hoverable: View {
         let label: ButtonStyleConfiguration.Label
         let active: Bool
+        let inset: CGFloat
         @State private var isHovered = false
 
         var body: some View {
             label
                 .foregroundStyle(active || isHovered ? Theme.foreground : Theme.secondary)
-                .background(
-                    active ? Theme.selection : isHovered ? Theme.hover : .clear,
-                    in: .rect(cornerRadius: 8, style: .continuous)
-                )
+                .background {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(active ? Theme.selection : isHovered ? Theme.hover : .clear)
+                        .padding(inset)
+                }
                 .onHover { isHovered = $0 }
         }
     }

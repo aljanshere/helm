@@ -39,7 +39,8 @@ enum NotesChrome {
                 .frame(width: size, height: size)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        // The format bar's 24-point chip, 4 points inside the 32-point button, as the pills are the same height.
+        .buttonStyle(FormatButtonStyle(active: false, inset: (size - 24) / 2))
         .focusable(false)
         .help(help)
         .accessibilityLabel(help)
