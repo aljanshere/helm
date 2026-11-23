@@ -80,21 +80,12 @@ extension PanelController {
     /// Returns whether it logged `root_files_ms`: the time from the keystroke to the first file rows of its search
     /// that show, or to the end of a search that shows none.
     private func landFiles(_ found: [FileResult], isLast: Bool, start: TimeInterval?) -> Bool {
-        let earlier = search.files
-        search.files = found
-        let showsFound = start != nil
-            && (isLast || !search.fileSection(for: header.field.stringValue).rows.isEmpty)
-        if !isLast {
-            // The first rows of a search are few, so the rows that showed before stay until its last rows land.
-            // The section then never shrinks and grows again while rows arrive.
-            let urls = Set(found.map(\.url))
-            search.files += earlier.filter { !urls.contains($0.url) }
-        }
+        let listsFound = search.land(found, isLast: isLast, for: header.field.stringValue)
         guard navigation.top == nil else { return false }
         // Until the user moves the selection after a keystroke, it follows the best row, so ↵ opens what tops the list.
         showResults(keeping: results.pickedItem)
         results.displayIfNeeded()
-        guard let start, showsFound else { return false }
+        guard let start, isLast || listsFound else { return false }
         let elapsed = (ProcessInfo.processInfo.systemUptime - start) * 1000
         perfLog.notice("root_files_ms=\(elapsed, format: .fixed(precision: 2)) files=\(found.count)")
         return true

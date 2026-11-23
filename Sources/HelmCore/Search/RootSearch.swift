@@ -58,16 +58,31 @@ public struct RootSearch: Sendable {
     /// holds the new term, and the section never empties while the next query runs. An app is already a Results row,
     /// and a package's `node_modules` and the caches and logs in `~/Library` would bury the files the user wrote.
     /// iCloud Drive lives in `~/Library/Mobile Documents`, so that folder stays in.
-    public func fileSection(for query: String) -> ResultSection {
-        let section = { ResultSection(kind: .files, title: "Files", rows: $0) }
-        guard let term = Self.fileTerm(for: query) else { return section([]) }
+    private func listedFiles(for query: String) -> [FileResult] {
+        guard let term = Self.fileTerm(for: query) else { return [] }
         let held = files.filter { file in
             file.name.range(of: term, options: [.caseInsensitive, .diacriticInsensitive]) != nil
                 && file.url.pathExtension != "app" && !file.url.pathComponents.contains("node_modules")
                 && (!"\(file.parentPath)/".hasPrefix("~/Library/")
                     || file.parentPath.hasPrefix("~/Library/Mobile Documents/"))
         }
-        return section(FileRanker.rank(held, query: term).prefix(Self.fileLimit).map(RootItem.init(file:)))
+        return Array(FileRanker.rank(held, query: term).prefix(Self.fileLimit))
+    }
+
+    private func fileSection(for query: String) -> ResultSection {
+        ResultSection(kind: .files, title: "Files", rows: listedFiles(for: query).map(RootItem.init(file:)))
+    }
+
+    /// Takes the files the running search found so far, and returns whether the section lists one of them. The first
+    /// rows of a search are few, so until its last rows land, the files the section listed before stay with them:
+    /// the section never shrinks and grows again while rows arrive.
+    public mutating func land(_ found: [FileResult], isLast: Bool, for query: String) -> Bool {
+        let listed = isLast ? [] : listedFiles(for: query)
+        files = found
+        let listsFound = !listedFiles(for: query).isEmpty
+        let urls = Set(found.map(\.url))
+        files += listed.filter { !urls.contains($0.url) }
+        return listsFound
     }
 
     private func rootSections(
