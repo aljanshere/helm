@@ -66,7 +66,7 @@ public struct RootItem: Sendable {
     public let keywords: [String]
     public let icon: IconRef
     public let kind: ItemKind
-    /// The arguments of a quicklink's link; empty for other items and for a link that does not parse.
+    /// The arguments of a quicklink's link or of a command; empty for other items and for a link that does not parse.
     public let arguments: [LinkTemplate.Argument]
     /// A quicklink with exactly one argument, or a command that takes the query, can be a fallback, which receives
     /// the query.
@@ -86,7 +86,7 @@ public struct RootItem: Sendable {
         self.init(
             id: ItemID("cmd:\(command.id.raw)"), title: command.title, subtitle: command.subtitle,
             keywords: command.keywords, icon: command.icon, kind: .command(command.id), bundleID: nil,
-            takesQuery: command.fallback == .takesQuery
+            arguments: command.arguments, takesQuery: command.fallback == .takesQuery
         )
     }
 
