@@ -178,7 +178,7 @@ final class ChatPaneController: NSViewController {
     private func button(
         _ symbol: String, label: String, toolTip: String, id: String, action: Selector, size: CGFloat = 18
     ) -> NSButton {
-        let button = NSButton(
+        let button = HoverButton(
             image: NSImage(systemSymbolName: symbol, accessibilityDescription: label) ?? NSImage(),
             target: self, action: action
         )

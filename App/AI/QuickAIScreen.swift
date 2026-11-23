@@ -74,7 +74,7 @@ final class QuickAIScreen: NSViewController, PushedScreen, PanelShowObserver {
     private func headerButton(
         _ symbol: String, label: String, toolTip: String, id: String, action: Selector
     ) -> NSButton {
-        let button = NSButton(
+        let button = HoverButton(
             image: NSImage(systemSymbolName: symbol, accessibilityDescription: label) ?? NSImage(),
             target: self, action: action
         )

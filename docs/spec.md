@@ -308,7 +308,8 @@ The target surface reads 76 over a white backdrop and 20 over a black one in dar
 | Search field | Height 32, Inter 18 at weight 350, letter spacing −0.1, line height 32 |
 | Placeholder | "Search for apps or commands…" in `textPlaceholder`; when the selected item has arguments, the item's title |
 | Caret | `textPrimary` in every panel field, not the system accent color |
-| Back button | Pushed screens only, 22 by 22 `chevron.left`, `textSecondary`, tooltip "Esc to go back, ⌘Esc to go to root search" |
+| Back button | Pushed screens only, 22 by 22 `chevron.left`, `textSecondary`, tooltip "Esc to go back, ⌘Esc to go to root search"; under the pointer a round `fg5` fill and a `textPrimary` glyph, within one frame |
+| Icon buttons | Every borderless icon button outside Settings (`HoverButton`: the back button, the compact favorites, Quick AI's header buttons, AI Chat's round + and ⌘) lights like the back button. A button that hides, or whose window hides, under the pointer drops the hover. The Notes format pills take the 5 % fill and a primary glyph under the pointer; the onboarding buttons add half their own light on top (`HoverHighlightStyle`). All switch within one frame, as the footer buttons do |
 | Loading bar | 1-point line at the header bottom, a moving gradient, 1.5 s per cycle |
 | List padding | 8 on every side |
 | Scroll padding | 64 at the start, 52 at the end, so rows never hide under the footer pills |
