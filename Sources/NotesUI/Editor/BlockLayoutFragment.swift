@@ -145,10 +145,15 @@ final class BlockLayoutFragment: NSTextLayoutFragment {
             let text = NSAttributedString(
                 string: "\(number).", attributes: [.font: markerFont, .foregroundColor: NSColor(Theme.accent)]
             )
-            // Digits stand cap-height tall on their baseline.
+            // Digits stand cap-height tall on their baseline. The text system moves a baseline that falls between
+            // device pixels down to the next one, so round it to the nearest one here.
+            var baseline = CGPoint(x: 0, y: gutter.midY + markerFont.capHeight / 2)
+            if let context = NSGraphicsContext.current?.cgContext {
+                let device = context.convertToDeviceSpace(baseline)
+                baseline = context.convertToUserSpace(CGPoint(x: device.x, y: device.y.rounded()))
+            }
             text.draw(at: CGPoint(
-                x: gutter.maxX - 4 * scale - text.size().width,
-                y: gutter.midY + markerFont.capHeight / 2 - markerFont.ascender
+                x: gutter.maxX - 4 * scale - text.size().width, y: baseline.y - markerFont.ascender
             ))
         case let .task(_, checked): drawCheckbox(checked, in: cell, scale: scale)
         default: break
