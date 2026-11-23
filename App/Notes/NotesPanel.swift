@@ -5,7 +5,7 @@ import NotesCore
 import NotesUI
 import SwiftUI
 
-final class NotesPanel: NSPanel, NSWindowDelegate {
+final class NotesPanel: ClosablePanel, NSWindowDelegate {
     private let log = Logger(subsystem: "com.aljan.helm", category: "notes")
     private let store: NoteStore
     private let settings: NotesCore.Settings
@@ -60,6 +60,7 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
         backgroundColor = .clear
         isOpaque = false
         delegate = self
+        onClose = { [weak self] in self?.hide() }
 
         let host = NSHostingView(rootView: NotesView(store: store, settings: settings) { [weak self] id in
             guard let self else { return }
@@ -236,10 +237,5 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
 
     func windowDidEndLiveResize(_ notification: Notification) {
         saveFrame()
-    }
-
-    func windowShouldClose(_ sender: NSWindow) -> Bool {
-        hide()
-        return false
     }
 }
