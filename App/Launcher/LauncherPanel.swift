@@ -105,9 +105,15 @@ final class LauncherPanel: NSPanel {
         onNumberHints(true)
     }
 
+    override func becomeKey() {
+        super.becomeKey()
+        updateCaret()
+    }
+
     override func resignKey() {
         super.resignKey()
         holdCommand(alone: false)
+        updateCaret()
     }
 
     /// The search bar and the bottom bar move the panel, unless what is under the pointer takes the click.

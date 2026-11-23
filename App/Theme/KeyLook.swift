@@ -7,4 +7,11 @@ extension NSWindow {
     var keepsKeyLook: Bool {
         isKeyWindow || childWindows?.contains(where: \.canBecomeKey) == true
     }
+
+    /// AppKit turns the text caret on and off when the key look changes, and `keepsKeyLook` holds the look through a
+    /// child's key turn. So a window that keeps its look calls this when it becomes or resigns key, and its caret stops
+    /// blinking beside the child's.
+    func updateCaret() {
+        (firstResponder as? NSTextView)?.updateInsertionPointStateAndRestartTimer(true)
+    }
 }
