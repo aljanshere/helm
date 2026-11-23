@@ -96,7 +96,9 @@ extension PanelController {
             submitTitle: "Save Snippet", model: model, layout: .columns
         )
         form.styleTextArea = { storage, model in
-            SnippetHighlighter.highlight(storage, language: SnippetLanguage(rawValue: model["language"]) ?? .plain)
+            SnippetHighlighter.highlight(
+                storage, language: SnippetLanguage(rawValue: model["language"]) ?? .plain, textColor: Tokens.textPrimary
+            )
         }
         form.onSubmit = { [unowned self, unowned form] model in save(model, editing: snippet?.id, in: form) }
         form.onEscape = { [unowned self] in escape(searchHasText: false) }
