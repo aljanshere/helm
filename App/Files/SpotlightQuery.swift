@@ -17,6 +17,7 @@ final class SpotlightQuery: @unchecked Sendable {
 
     /// The queries of one search, the closest first, which all run at once.
     private struct Search {
+        let ticket: Int
         let queries: [MDQuery]
         /// How many rows of each query are read, or nil once the query has finished or stopped.
         var read: [Int?]
@@ -32,6 +33,9 @@ final class SpotlightQuery: @unchecked Sendable {
     private let trash = FileManager.default.homeDirectoryForCurrentUser.path + "/.Trash/"
     /// Read and written only on `queue`.
     private var running: Search?
+    /// The number of the newest search asked for. `start` and `stop` raise it from the caller's thread, so a read
+    /// of a batch on `queue`, which takes about 1 ms a row in the test VM, can give up for a search nobody wants.
+    private let wanted = OSAllocatedUnfairLock(initialState: 0)
     private var observers: [NSObjectProtocol] = []
 
     init() {
@@ -53,8 +57,14 @@ final class SpotlightQuery: @unchecked Sendable {
     func start(
         _ predicates: [String], text: String, onRows: @escaping @Sendable (FileMatches, _ isLast: Bool) -> Void
     ) {
+        let ticket = wanted.withLock { number in
+            number += 1
+            return number
+        }
         queue.async { [self] in
             stopRunning()
+            // A search that a newer start or stop already replaced makes no queries.
+            guard isWanted(ticket) else { return }
             let joined = predicates.joined(separator: " ; ")
             let matches = FileMatches(text: text, limit: Self.maxCount)
             let queries = predicates.compactMap { MDQueryCreate(kCFAllocatorDefault, $0 as CFString, nil, nil) }
@@ -63,7 +73,8 @@ final class SpotlightQuery: @unchecked Sendable {
                 return onRows(matches, true)
             }
             running = Search(
-                queries: queries, read: queries.map { _ in 0 }, matches: matches, predicates: joined, onRows: onRows
+                ticket: ticket, queries: queries, read: queries.map { _ in 0 }, matches: matches,
+                predicates: joined, onRows: onRows
             )
             log.notice("mdquery.start predicate=\(joined, privacy: .public)")
             for query in queries {
@@ -85,7 +96,12 @@ final class SpotlightQuery: @unchecked Sendable {
     }
 
     func stop() {
+        wanted.withLock { $0 += 1 }
         queue.async { [self] in stopRunning() }
+    }
+
+    private func isWanted(_ ticket: Int) -> Bool {
+        wanted.withLock { $0 == ticket }
     }
 
     /// On `queue`: adds the rows the query found since its last notification. A query that reaches the cap stops,
@@ -95,7 +111,10 @@ final class SpotlightQuery: @unchecked Sendable {
               let from = search.read[index] else { return }
         let query = search.queries[index]
         let count = max(MDQueryGetResultCount(query), from)
-        let grew = search.matches.add(results(of: query, in: from..<count))
+        let found = results(of: query, in: from..<count, ticket: search.ticket)
+        // The read gave up for a replaced search. Its `stopRunning` waits on `queue` and stops the queries.
+        guard isWanted(search.ticket) else { return }
+        let grew = search.matches.add(found)
         search.read[index] = count
         let ended = count >= Self.maxCount ? Array(index..<search.queries.count) : finished ? [index] : []
         for ended in ended where search.read[ended] != nil {
@@ -107,16 +126,20 @@ final class SpotlightQuery: @unchecked Sendable {
         if grew || isLast { search.onRows(search.matches, isLast) }
     }
 
-    private func results(of query: MDQuery, in range: Range<Int>) -> [FileResult] {
-        range.compactMap { index -> FileResult? in
-            guard let raw = MDQueryGetResultAtIndex(query, index) else { return nil }
+    /// Stops early once `ticket` is no longer the wanted search, so a new search does not wait for this read.
+    private func results(of query: MDQuery, in range: Range<Int>, ticket: Int) -> [FileResult] {
+        var found: [FileResult] = []
+        for index in range {
+            guard isWanted(ticket) else { break }
+            guard let raw = MDQueryGetResultAtIndex(query, index) else { continue }
             let item = Unmanaged<MDItem>.fromOpaque(raw).takeUnretainedValue()
             guard let path = MDItemCopyAttribute(item, kMDItemPath) as? String, !path.hasPrefix(trash) else {
-                return nil
+                continue
             }
             let lastUsed = MDItemCopyAttribute(item, kMDItemLastUsedDate) as? Date
-            return FileResult(url: URL(fileURLWithPath: path), lastUsed: lastUsed, home: home)
+            found.append(FileResult(url: URL(fileURLWithPath: path), lastUsed: lastUsed, home: home))
         }
+        return found
     }
 
     private func stopRunning() {
