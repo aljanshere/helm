@@ -91,13 +91,10 @@ extension PanelController {
     func closeActionPanel() {
         guard actionPanel.isShown else { return }
         panel.makeKey()
-        actionPanel.dismiss()
+        // Cleared after the fade, off screen; a ⌘K reopen during the fade keeps the list it rendered.
+        actionPanel.dismiss { [self] in actionList.clearList() }
         // Dropping the editor stops its recorder's pending save, so hidden keys never save later.
         actionList.closeEditor()
-        // After the hide reaches the screen; a ⌘K reopen before then has rendered its own list.
-        DispatchQueue.main.async { [self] in
-            if !actionPanel.isVisible { actionList.clearList() }
-        }
     }
 
     func run(_ action: Action, on item: RootItem) {
