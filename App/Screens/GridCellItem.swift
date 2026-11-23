@@ -139,6 +139,11 @@ private final class GridCellView: NSView {
     override var wantsUpdateLayer: Bool { true }
 
     override func updateLayer() {
+        // The ring and fill are plain sublayers, so a change would fade in over 0.25 s and show the border's color
+        // through the new tile's fill.
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
         ring.isHidden = !isSelected
         guard isSelected, let layer else {
             layer?.backgroundColor = Tokens.selection5.cgColor
