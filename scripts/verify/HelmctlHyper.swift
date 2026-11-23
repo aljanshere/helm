@@ -80,17 +80,23 @@ func modifierEvent(_ modifier: ModifierStep) -> CGEvent {
     return event
 }
 
-/// The modifiers this call holds down: a `cmd:down` step's, and a combo's between its key-down and key-up. A call that
-/// stops early, by fail() or a signal, releases them, so none stays held in the session.
+/// The modifiers a `cmd:down` step of this call holds down. A call that stops early, by fail() or a signal, releases
+/// them, so none stays held in the session.
 nonisolated(unsafe) var heldByCall: Set<String> = []
 let heldLock = NSLock()
 nonisolated(unsafe) var signalSources: [DispatchSourceSignal] = []
 
-/// Posts each modifier's key-up. Each up carries no flags, so the session's flags read clear after the last one.
+/// Posts each modifier's key-up. Each up carries no flags, so the session's flags read clear after the last one. With
+/// a key target, or on a desktop, the up carries the guard's mark, so only the target receives it; one bound for any
+/// other process is dropped and still clears the session's flags. It never fails, since fail() releases through it.
 func releaseModifiers(_ names: Set<String>) {
+    let marked = onDesktop || keyTargetPID != nil
+    if marked { _ = keyGuard }
     for name in names.sorted() {
         guard let step = ModifierStep("\(name):up") else { continue }
-        modifierEvent(step).post(tap: .cghidEventTap)
+        let event = modifierEvent(step)
+        if marked { event.setIntegerValueField(.eventSourceUserData, value: guardMark) }
+        event.post(tap: .cghidEventTap)
     }
     heldLock.withLock { heldByCall.subtract(names) }
 }
@@ -108,11 +114,6 @@ func modifiersHeldInSession() -> Set<String> {
     let held = CGEventSource.flagsState(.combinedSessionState)
     let names = ["cmd": CGEventFlags.maskCommand, "shift": .maskShift, "opt": .maskAlternate, "ctrl": .maskControl]
     return Set(names.filter { held.contains($0.value) }.keys)
-}
-
-func modifierNames(_ modifiers: Modifiers) -> Set<String> {
-    Set([(Modifiers.ctrl, "ctrl"), (.opt, "opt"), (.shift, "shift"), (.cmd, "cmd")]
-        .filter { modifiers.contains($0.0) }.map(\.1))
 }
 
 /// A lane's Ctrl-C, a closed SSH session, or a kill would otherwise end the call with a modifier still down.

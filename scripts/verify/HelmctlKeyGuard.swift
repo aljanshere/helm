@@ -35,7 +35,11 @@ let keyGuard: CFMachPort = {
     thread.qualityOfService = .userInteractive
     thread.start()
     ready.wait()
-    guard let guardTap else { fail("macOS refused the key guard tap") }
+    // Not fail(): its modifier release reads this guard, and with no guard nothing may post.
+    guard let guardTap else {
+        FileHandle.standardError.write(Data("helmctl: macOS refused the key guard tap\n".utf8))
+        exit(1)
+    }
     return guardTap
 }()
 
@@ -76,8 +80,10 @@ func requireGuardOn() {
 /// Posts one key event, and with a key target set, fails once the guard dropped it. A key the guard never sees within
 /// 0.2 s was taken before any app, such as a registered hotkey, so it reached no one. A timed hotkey skips that wait,
 /// and its caller checks `requireNothingDropped` instead; the guard drops a stray key either way.
+/// On a desktop a key with no target is still marked, so the guard drops it wherever it is bound.
 func deliver(_ event: CGEvent, waitForGuard: Bool = true) {
-    guard let target = keyTargetPID else { return event.post(tap: .cghidEventTap) }
+    guard onDesktop || keyTargetPID != nil else { return event.post(tap: .cghidEventTap) }
+    let target = keyTargetPID ?? 0
     _ = keyGuard
     requireGuardOn()
     event.setIntegerValueField(.eventSourceUserData, value: guardMark)

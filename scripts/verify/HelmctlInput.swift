@@ -15,16 +15,15 @@ func postKey(
     var flags = [(Modifiers.ctrl, CGEventFlags.maskControl), (.opt, .maskAlternate), (.shift, .maskShift),
                  (.cmd, .maskCommand)].filter { modifiers.contains($0.0) }.reduce(CGEventFlags()) { $0.union($1.1) }
     if functionKeyCodes.contains(keyCode) { flags.insert(.maskSecondaryFn) }
-    let held = modifierNames(modifiers).subtracting(heldLock.withLock { heldByCall })
-    heldLock.withLock { heldByCall.formUnion(held) }
-    // A key event's flags stay in the session's flags state until the next event, so a combo's own modifiers go up
-    // after its key, as a keyboard releases them; a modifier a `cmd:down` step holds stays down.
-    defer { if directions.last == false { releaseModifiers(held) } }
+    // A key event's flags stay in the session's flags state until the next event. The key-up carries only the
+    // modifiers a `cmd:down` step holds, as when a person lets go of ⌘ before K, so a combo posts no modifier events.
+    let held = heldLock.withLock { heldByCall }.compactMap { ModifierStep("\($0):down")?.flags }
+    let upFlags = flags.intersection(CGEventFlags(held).union(.maskSecondaryFn))
     for isDown in directions {
         guard let event = CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: isDown) else {
             fail("could not create a key event")
         }
-        event.flags = flags
+        event.flags = isDown ? flags : upFlags
         if isRepeat { event.setIntegerValueField(.keyboardEventAutorepeat, value: 1) }
         if let text {
             let units = Array(text.utf16)
@@ -57,6 +56,7 @@ func waitForPanelChange(_ pid: Int?, from before: Bool, timeout: TimeInterval) -
 func hotkey(_ options: Options) {
     guard let pid = helmPID(options) else { fail("\(options.bundleID) is not running") }
     let before = panelOnScreen(pid)
+    guardPerfKeys(pid)
     post(combo(launcherHotkey))
     if let text = options.thenType {
         Thread.sleep(forTimeInterval: options.gap)

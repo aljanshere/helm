@@ -17,8 +17,8 @@ func requireDesktopSafe(_ name: String, _ options: Options) {
     guard options.environment.isEmpty else { fail("--env is refused on a desktop") }
 }
 
-/// On a desktop every key of a perf run goes through the guard, bound for Helm Verify, so the run stops on the first
-/// key macOS would route to another app, and the guard drops that key.
+/// On a desktop every key of a perf run or a `hotkey` call goes through the guard, bound for Helm Verify, so the run
+/// stops on the first key macOS would route to another app, and the guard drops that key.
 func guardPerfKeys(_ pid: Int) {
     if onDesktop { keyTargetPID = pid_t(pid) }
 }
