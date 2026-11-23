@@ -87,11 +87,14 @@ final class NotesPanel: ClosablePanel, NSWindowDelegate {
         }
     }
 
-    /// The size the window had when last saved, or one line of text at first use, never under the minimum.
+    /// The size the window had when last saved, or one line of text at first use, within the sizes a drag allows.
     private static func initialSize(saved: NSSize?) -> NSSize {
         let size = saved ?? NSSize(width: Theme.windowWidth, height: 181)
         let minimum = NotesWindowStyle.minSize
-        return NSSize(width: max(size.width, minimum.width), height: max(size.height, minimum.height))
+        return NSSize(
+            width: min(max(size.width, minimum.width), NotesWindowStyle.maxSize.width),
+            height: max(size.height, minimum.height)
+        )
     }
 
     override var canBecomeKey: Bool { true }
