@@ -162,6 +162,7 @@ final class ResultRowView: ListRowView {
         kindLabel = item.kind.typeLabel
         showTypeLabel()
         showIcon(item.icon)
+        if case .file = item.kind { iconSize.constant = Tokens.documentIconSize }
     }
 
     private func showIcon(_ itemIcon: HelmCore.IconRef) {

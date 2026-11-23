@@ -12,7 +12,9 @@
 #   click <x> <y>                    click at global coordinates (origin top left) on a Helm, TextEdit, or swatch window only
 #   dclick <x> <y>                   double click there (click state 1, then 2 after 80 ms), with the same window rule as click
 #   move <x> <y>                     move the pointer to global coordinates (origin top left) in mouse-moved steps, so hover fires
-#   scroll <lines>                   post one-line wheel steps at the pointer; positive shows later rows
+#   scroll <lines> [--axis v|h] [--continuous] [--block-main] [--gap-ms <n>]  post wheel ticks at the pointer (positive shows later rows) and print what apps receive: count, Helm's marked events, point and line sums, span, per-tick latency; --continuous posts trackpad-like phased pixel events, --block-main first sleeps Helm's main thread 2 s
+#   debug block-main                 sleep Helm's main thread for 2 s; Helm must run with --env HELM_DEBUG_HOOKS=1
+#   seed scrolling --data <dir> --json '<json>'  write the mouse_scrolling setting into a data folder Helm opened once (relaunch to read it)
 #   warp <screen>                  move the pointer to the center of screen <screen> (0 is the primary screen)
 #   activate <bundle id>             bring an app to the front and time how long the panel takes to hide
 #   ax panel | ax app <bundle id>    the Accessibility tree of Helm's windows, menu bar item, and open menus, or of an app, as JSON

@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import HelmCore
 import os
 
@@ -100,7 +101,7 @@ struct AXWindow {
     private func set(_ attribute: CFString, _ value: CFTypeRef, on element: AXUIElement) -> Bool {
         let error = AXUIElementSetAttributeValue(element, attribute, value)
         guard error != .success else { return true }
-        Self.log.error("ax.set \(attribute as String, privacy: .public) failed: \(error.rawValue)")
+        Self.log.reportError("ax.set \(attribute as String, privacy: .public) failed: \(error.rawValue)")
         return false
     }
 

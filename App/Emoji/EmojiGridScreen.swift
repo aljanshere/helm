@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import HelmCore
 
 enum EmojiCommands {
@@ -125,7 +126,7 @@ extension PanelController {
             return
         }
         guard let target = pasteTarget else {
-            log.error("emoji.paste no paste target")
+            log.reportError("emoji.paste no paste target")
             return
         }
         send(.commandRan(closesWindow: true, at: Date()))

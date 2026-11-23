@@ -22,7 +22,7 @@ Each row lists the plan PR that builds it.
 | Command configuration | Per-command alias, per-command hotkey, favorites, enable and disable | H05 |
 | Quicklinks | Create, search, open, edit, delete; inline arguments; fallback commands | H06, H07 |
 | Color picker | Pick Color from the screen; color values typed in root search | H08 |
-| System commands | Lock, sleep, restart, shut down, log out, screen saver, empty trash, appearance, mute | H09 |
+| System commands | Lock, sleep, restart, shut down, log out, screen saver, empty and open trash, appearance, mute, volume, media keys, hide, unhide, quit, and restart apps, show desktop, hidden files, Stage Manager, eject disks | H09, system-commands-batch |
 | Floating notes | The standalone notes app's window, absorbed as a module | H10 |
 | Calculator | Arithmetic, percentages, functions, unit conversion, time zones, and dates inline in root search | H11 |
 | Window management | Halves, thirds, fourths, quarters, sixths, maximize (also almost, height, width), center, reasonable size, larger and smaller, move to an edge, fullscreen, displays, restore; layouts with a preview | H12, window-layouts |
@@ -31,6 +31,7 @@ Each row lists the plan PR that builds it.
 | Emoji and symbols | Grid picker that pastes into the previous app | H15 |
 | File search | Search Files command over Spotlight | H16 |
 | Hyper key | Caps Lock as ⌃⌥⌘⇧ | H17 |
+| Mouse scrolling | Smooth and reverse a mouse wheel system-wide, with per-app rules | After v1 |
 | Clipboard history | Text, links, colors, images, files; pin; paste; plain-text paste | H18 |
 | Snippets | Create, search, paste, and keyword expansion in any app | H19 |
 | AI chat | Chat window, Quick AI from root search, Ask AI fallback | H20 |
@@ -42,7 +43,6 @@ Each row lists the plan PR that builds it.
 - Custom themes, Theme Studio, and Interface Size.
 - The "screen with active window" and "primary screen" presentation modes. Helm always opens on the screen under the mouse.
 - Search history on ↑ at the list edge, number hints beside the rows, and auto-switching the input source.
-- File results inside root search. Files live in the Search Files command.
 - Clipboard OCR, snippet and quicklink import, and a quicklink library.
 
 ## Core data shapes
@@ -260,7 +260,7 @@ The main actor owns `PanelState`, `NavigationStack`, the visible results, and ev
 
 - The `AppIndex` actor scans application folders and hands the main actor an immutable `[AppRecord]` snapshot.
 - File search runs one `MDQuery` at a time on its own serial queue. Each keystroke stops the running query before it starts the next one.
-- Event taps for snippets and the Hyper key run on one dedicated thread with its own run loop, so a busy main thread never times a tap out.
+- Event taps for snippets, the Hyper key, and mouse scrolling run on one dedicated thread with its own run loop, so a busy main thread never times a tap out. The mouse scrolling smoother's 120 Hz timer runs on the same run loop, and its settings reach that thread as one value under a lock, so a smooth scroll never waits on main.
 - GRDB's `DatabasePool` serializes writes and runs reads concurrently. No other code opens the database file.
 
 ## Window and visual tokens
@@ -288,7 +288,7 @@ All values are points at zoom 1.
 | Size | 750 by 475 |
 | Corner radius | 26, continuous curve |
 
-The app is `LSUIElement`, so it starts with the `.accessory` activation policy. Only the AI chat window takes a `.regular` policy token, so Helm shows a Dock icon and its menus while it is open. Closing it releases the token. Settings, onboarding, and Notes never switch the policy: switching back to `.accessory` makes macOS slide the whole menu bar up and back for about 0.13 s, which a recording measured at about 9 px on every Settings close. They open with no Dock icon, the menu bar keeps showing the app the user came from, and their keys (⌘W, ⌘Q, ⌘Z, ⌘X, ⌘C, ⌘V, ⌘A) still work through the main menu's key equivalents. Settings and onboarding activate Helm as they open. When a Helm window that had the keyboard closes, the keyboard goes to the front one of Settings, onboarding, AI chat, and the notes window still on screen, and Helm activates for it; with none left, it goes back to the app that was frontmost before the window opened, or, if that app quit meanwhile, to the app owning the frontmost window (Finder when there is none), so Helm never stays active with no window. Closing the AI chat window over Settings drops the policy to `.accessory`, which makes macOS deactivate Helm, so without this step the app behind would take the keyboard from Settings. While the launcher shows over a `.regular` Helm, Helm switches to `.accessory` for as long as the panel shows, so the panel never pulls the user to the AI chat window's Space.
+The app is `LSUIElement`, so it starts with the `.accessory` activation policy, and it never switches the policy. Switching from `.regular` back to `.accessory` makes macOS slide the whole menu bar up and back for about 0.13 s, which a recording measured at about 9 px on every Settings close and on about 1 in 10 AI chat closes. So Settings, onboarding, AI chat, and Notes open with no Dock icon and no ⌘Tab entry, the menu bar keeps showing the app the user came from, and their keys (⌘N, ⌘W, ⌘Q, ⌘Z, ⌘X, ⌘C, ⌘V, ⌘A) still work through the main menu's key equivalents. Settings, onboarding, and AI chat activate Helm as they open. An `.accessory` app stays active after its window closes, so when a Helm window that had the keyboard closes, the keyboard goes to the front one of Settings, onboarding, AI chat, and the notes window still on screen, and Helm activates for it; with none left, it goes back to the app that was frontmost before the window opened, or, if that app quit meanwhile, to the app owning the frontmost window (Finder when there is none), so Helm never stays active with no window.
 
 ### Material
 
@@ -515,6 +515,8 @@ Holding ⌘ alone for 0.25 s shows which number opens which result. Each of the 
 - **Applications.** The `AppIndex` actor scans `/Applications`, `/Applications/Utilities`, `/System/Applications`, `/System/Applications/Utilities`, `~/Applications`, and `/System/Library/CoreServices/Applications`. It reads the bundle identifier, `CFBundleName`, and the localized display name. Duplicates by bundle identifier keep the first path. On each panel show it compares the modification dates of those folders and rescans only the ones that changed.
 - **Commands.** Every enabled command in `CommandRegistry`.
 - **Quicklinks.** Every quicklink from the database.
+- **System Settings pages.** `SystemSettingsCatalog` reads the settings extensions of the running macOS in `/System/Library/ExtensionKit/Extensions` once at launch, off the main thread, so a new macOS brings its own pages. It keeps each extension of the `com.apple.Settings.extension.ui` point that opens by `x-apple.systempreferences:<bundle id>`, with its localized display name as the title and its `alt_name` as a keyword. An extension that names several sidebar pages, such as Battery and Energy, gives one row per name, and a scene, such as iCloud in Apple Account, gives a row with the id `<bundle id>:<scene>` that opens `<bundle id>?<anchor>`, such as `…AppleIDSettings?iCloud`; on a Mac with no Apple Account it shows the Apple Account sign-in page. Pages that only a hidden default shows, such as Game Controllers, and the setup reminders extension (`FollowUpSettings`) stay out. A row's subtitle is "System Settings", its accessory "System Setting", its icon the extension's own, and ↵ (**Open System Setting**) opens that page. Pages do not show in the empty-query lists. `scripts/verify/settings-pages.sh` opens every page in a VM and prints the window it reached. Pages for hardware or an account the Mac lacks, such as Trackpad on a Mac without one, open System Settings without moving to the page.
+- **Files.** Once typing pauses for 100 ms, a typed query of at least 3 characters starts the Search Files query on `kMDItemFSName` (same predicates and scope) off the main thread, because a query on every keystroke slowed the keystrokes. A new keystroke stops the running query, and only the newest query's results land. When they land, the selection moves to the top row unless the user moved it since the last keystroke; a row the user picked stays selected and keeps its place on screen. Until they land, the last results whose names still hold the query keep showing, so typing never empties or reorders the section. App bundles are left out, because they are already Results rows, and so is anything inside a `node_modules` folder or `~/Library`.
 
 ### Matching
 
@@ -542,14 +544,14 @@ Helm uses this model [V].
 5. Stored search term prefix match.
 6. Higher fuzzy score.
 7. Higher frecency score.
-8. Higher type priority (Application 5, Command 4, Quicklink 3).
+8. Higher type priority (Application 5, Command 4, Quicklink 3, System Setting 2).
 9. Title in localized, numeric collation order.
 
 ### Sections
 
 With an empty query, the sections are **Favorites** (by favorite order), **Suggestions** (at most 5 items with a score above 1 that are neither favorites nor bound to a hotkey, by frecency), **Commands** (A to Z), and **Applications** (A to Z). No item shows twice.
 
-With a typed query, the sections are the inline results (**Calculator**, then **Color** [U]; no query parses as both today), then **Results**, then `Use “<term>” with…`, in curly quotes, with a gear after it that opens the Commands settings. The fallback section lists every enabled fallback command, by fallback order, that is not already in Results. The Calculator row is hidden when a Results title or alias starts with the query.
+With a typed query, the sections are the inline results (**Calculator**, then **Color** [U]; no query parses as both today), then **Results**, then **Files** (at most 8, a name equal to the query first, then the query plus an extension, shortest first, then by fuzzy score on the name, then by last use), then `Use “<term>” with…`, in curly quotes, with a gear after it that opens the Commands settings. A file row shows the name, the parent folder with `~`, and the file's icon; ↵ opens it and ⌘K has the Search Files actions. The fallback section lists every enabled fallback command, by fallback order, that is not already in Results. The Calculator row is hidden when a Results title or alias starts with the query.
 
 ## Command configuration
 
@@ -644,8 +646,21 @@ With a typed query, the sections are the inline results (**Calculator**, then **
 | Empty Trash | Apple Event to Finder | Yes |
 | Toggle System Appearance | Apple Event to System Events, `appearance preferences` | No |
 | Toggle Mute | Core Audio mute property of the default output device | No |
+| Open Trash | Open `~/.Trash`, which Finder shows as the Trash window | No |
+| Play / Pause, Next Track, Previous Track | The keyboard's media key event (`NX_KEYTYPE_PLAY`, `NEXT`, `PREVIOUS`), which the system sends to the app that plays | No |
+| Turn Volume Up, Turn Volume Down | Core Audio main volume of the default output device, 5 points up or down | No |
+| Set Volume, Set Volume to 0%, 25%, 50%, 75%, 100% | The same volume property, set to the percent | No |
+| Hide All Apps Except Frontmost, Unhide All Hidden Apps | `NSRunningApplication` hide and unhide of every regular app but Helm and the front app | No |
+| Quit All Apps, Quit All Apps Except Frontmost | `NSRunningApplication` terminate of every regular app but Helm and Finder (and the front app) | Yes |
+| Restart Frontmost App | Terminate the front app, wait up to 10 s for it to quit, then open it again | No |
+| Show Desktop | Run `Mission Control.app` with the argument `1` | No |
+| Toggle Hidden Files | Flip Finder's `AppleShowAllFiles` preference, then `killall Finder`, as Finder reads it only at launch | No |
+| Toggle Stage Manager | Flip `com.apple.WindowManager` `GloballyEnabled`, which the Window Manager follows at once | No |
+| Eject All Disks | `NSWorkspace.unmountAndEjectDevice` for every visible ejectable or removable volume | No |
 
-All are no-view commands. Each hides the panel and runs. A failure shows a failure toast with the error text. Because the panel is already hidden, that toast is the HUD pill, as for a quicklink that fails to open [U, not measured live]. The four confirmed commands ask in the confirm alert, titled with the command and with a red button of the same name, also when run from their own hotkey, which shows the panel under the alert [U, not measured live]. Every system command's icon tile is red [U, not measured live]. Apple Events go through `/usr/bin/osascript` in a child process, so a slow Finder never blocks the main thread. Apple Events need the Automation permission, which macOS asks for on first use. `Info.plist` carries `NSAppleEventsUsageDescription`. Every mechanism is [U] on 27.2.1 until H09 runs it.
+The front app is the one in front when the command starts, before a confirmation alert, so Quit All Apps Except Frontmost keeps the app the user was in. Both quit commands ask in an alert titled "Quit All Apps": "Are you sure you want to quit all apps?" with the button "Quit All", and "Are you sure you want to quit all apps except <app>?" with "Quit All Except <app>". Set Volume shows one required inline argument field, "Volume (0-100)", like a quicklink argument, and it can be a fallback. It takes a number from 0 with an optional `%`, rounds it, and caps it at 100, however long the number is. ↵ with the field empty shakes the panel, and other text shows the failure toast "Invalid volume". Its hotkey opens the panel on the Set Volume row with the caret in the field. The volume commands show the HUD "Volume set to N%" with the volume read back from the device. Next Track and Previous Track show "Playing next track" and "Playing previous track", Toggle Hidden Files shows "Hidden files shown" or "Hidden files hidden", Restart Frontmost App shows "Restarted <app>", and Eject All Disks shows "Disks ejected", or "No disks to eject" when none is mounted. Eject All Disks tries every disk; when some stay, the HUD names each, such as "Could not eject V76A: in use", and the others are still ejected [V, 2026-11-22 in `helm-vm2`]. Every system command row has the subtitle "System Actions". Measured on 2026-11-22 in `m1-vm2`: each command did what it says (volume, hidden and front apps, process ids, the Finder preference and pid, the Stage Manager strip, the mounted volumes, the MediaRemote command log) [V]. Toggle Bluetooth and Dismiss Notifications are left out: setting the Bluetooth power needs a private API, and closing notifications needs scripting of Notification Center's private interface.
+
+All are no-view commands. Each hides the panel and runs. A failure shows a failure toast with the error text. Because the panel is already hidden, that toast is the HUD pill, as for a quicklink that fails to open [U, not measured live]. The power and Empty Trash commands ask in the confirm alert, titled with the command and with a red button of the same name, and the quit commands use the alert text above, all also when run from their own hotkey, which shows the panel under the alert [U, not measured live]. Every system command's icon tile is red [U, not measured live]. Apple Events go through `/usr/bin/osascript` in a child process, so a slow Finder never blocks the main thread. Apple Events need the Automation permission, which macOS asks for on first use. `Info.plist` carries `NSAppleEventsUsageDescription`. Every mechanism is [U] on 27.2.1 until H09 runs it.
 
 ### Floating notes
 
@@ -837,7 +852,7 @@ Aljan chose a preview and a display per app. The preview is a map beside the edi
 ### File search
 
 - **Search Files** is its own command, not part of root search. It is also a fallback command.
-- Each keystroke stops the running query and starts `MDQueryCreate` with `kMDItemFSName == "*<query>*"cd`, `MDQuerySetMaxCount(200)`, scoped to the home folder and `/Applications`. The query runs off the main thread.
+- Each keystroke stops the running query and starts `MDQueryCreate` with `kMDItemFSName == "*<query>*"cd`, `MDQuerySetMaxCount(200)`, scoped to the home folder and `/Applications`. The query runs off the main thread. When it stops at the cap, which drops matches in no set order, two narrower queries run too, `kMDItemFSName == "<query>"cd || kMDItemFSName == "<query>.*"cd` and `kMDItemFSName == "<query>*"cd`, and their results come first, so the exact and prefix names always arrive.
 - Helm reranks the candidates with FuzzyMatch on the file name, then by `kMDItemLastUsedDate`.
 - With an empty query the list shows up to 50 files used in the last 7 days.
 - Row: file icon, name, the parent path with `~` for the home folder.
@@ -855,6 +870,19 @@ Aljan chose a preview and a display per app. The preview is a map beside the edi
 - During Secure Input (password fields) the tap gets no events, so the Hyper key does nothing there.
 - Shortcut labels show the Hyper combination as "Hyper".
 - Permission: Accessibility, for the active event tap.
+
+### Mouse scrolling
+
+- **Settings, Mouse Scrolling page** (a Helm page): a **Mouse Scrolling** switch (default off); **Smooth Vertical Scrolling** and **Smooth Horizontal Scrolling** (default on); **Reverse Vertical Scrolling** and **Reverse Horizontal Scrolling** (default off); **Step**, the least distance one wheel tick scrolls (1 to 100 points, default 40); **Speed**, a gain on the tick's own distance (1× to 10×, default 1×); **Duration**, the time a smooth scroll takes to cover 95% of its distance (100 to 1,000 ms, default 350 ms); the **Modifier Keys** pickers **Speed Up** (default Option), **No Smoothing** (default Command), and **Scroll Horizontally** (default Shift), each Control, Option, Shift, Command, or None; and **Applications**, a list with **Add Application…**.
+- **Which events.** Only a notched mouse wheel: an event with no scroll phase, no momentum phase, and no continuous flag. Trackpad, Magic Mouse, and a scroll another machine already smoothed (a remote desktop) carry one of those and pass untouched, reverse included.
+- **Smoothing.** Each tick's point distance times **Speed**, at least **Step**, times 3 while **Speed Up** is held, joins the distance still left on that axis. A tick the other way drops what was left on that axis. Every 1/120 s Helm posts a pixel scroll event that moves a fixed share of what is left, rounded to whole points with the remainder carried, so the scroll eases out. The first step posts from the tick itself. Holding **No Smoothing** passes the tick as it came, reverse still applied. Smoothing off for an axis passes that axis.
+- **Reverse** flips the axis the user turns, for mouse wheel events only.
+- **Scroll Horizontally** turns the vertical wheel into horizontal scrolling. The flags of the wheel the user turns apply, and Helm removes that key from the event, so the app does not turn it again.
+- **Per-app rules.** Keyed by the bundle identifier of the app under the pointer, which the wheel event goes to (`eventTargetUnixProcessID`), not the frontmost app. A rule is a whole copy of the global smoothing, reverse, and tuning, made when the app is added, so the app gets its own values and others keep the global ones. Each row opens to the same switches and sliders, and **Remove**.
+- **Stops.** A left click, or a tick aimed at another app, stops the running smooth scroll at once.
+- **Commands.** **Toggle Smooth Scrolling** (`helm.toggle-smooth-scrolling`) and **Toggle Reverse Scrolling** (`helm.toggle-reverse-scrolling`) flip both wheels of the global profile, turn mouse scrolling on when they turn something on, and show the HUD "Smooth Scrolling On" or "Off" ("Reverse Scrolling …"). **Mouse Scrolling Settings** opens the page.
+- **The tap.** An active `CGEventTap` at the annotated session tap, on the event-tap thread, sees scroll wheel and left mouse down events. Every event Helm posts carries `0x48454C4D` ("HELM") in `eventSourceUserData`, and the tap passes those first. A tap macOS turns off for a slow callback or for user input goes back on at once, Helm logs `scroll_tap.reenabled reason=timeout` or `reason=user_input`, and the running scroll stops. Helm logs `scroll_tap_us=<n>` per wheel event at the perf category. On quit Helm removes the tap.
+- Permission: Accessibility, for the active event tap. Without it macOS refuses the tap and nothing changes. The setting stores only what is applied, so a launch without access saves mouse scrolling as off; the page then shows the switch off with the note "Helm needs Accessibility access", which shows whenever Helm lacks the access when the page opens. A toggle command that macOS refuses saves nothing and shows the HUD "Helm Needs Accessibility Access". A grant made while Helm runs did not reach the running Helm's tap in helm-vm2 (grant written to TCC.db, 2026-11-22): turning the switch on was still refused until Helm restarted, and after the restart it turned on.
 
 ### Clipboard history
 
@@ -926,6 +954,7 @@ Aljan chose a preview and a display per app. The preview is a map beside the edi
 | Paste in emoji, clipboard history, and snippets | Accessibility | First Paste | Permission screen; Copy still works |
 | Snippet expansion | Input Monitoring and Accessibility | Turning on **Expand Keywords** | No expansion; the Snippets page shows why |
 | Hyper key | Accessibility | Turning on the Hyper key | The switch stays off |
+| Mouse scrolling | Accessibility | Turning on **Mouse Scrolling** or a toggle command | The switch stays off; scrolling is unchanged |
 | Clipboard history | None; macOS allows background reads on 27.2 [V] | Never | See Clipboard history |
 | AI chat | Network only | Never | Failure toast |
 
@@ -1041,6 +1070,7 @@ Each table lands in the migration of the PR that first uses it. Notes keep the a
 | `snippetExpansionEnabled` | `true` |
 | `hyperKeyEnabled` | `false` |
 | `hyperKeyIncludeShift` | `true` |
+| `mouseScrolling` (`mouse_scrolling`, sorted-keys JSON of `ScrollSettings`) | Off; smoothing on for both wheels, reverse off, step 40, speed 1, duration 0.35 s; keys Option, Command, Shift; no apps |
 | `aiProviders` | `[{kind: "claudeCode"}]`; Anthropic and OpenAI-compatible entries are added in Settings |
 | `aiDefaultModel` | The first model of the first provider |
 
@@ -1076,6 +1106,7 @@ These hooks exist so the verify driver can run Helm without touching Aljan's own
 - `HELM_LAUNCHER_HOTKEY` overrides the launcher hotkey for that process, with the same canonical format as the `launcherHotkey` setting. Verify runs use `ctrl+opt+cmd+f19`, because another app may own ⌥Space on Aljan's Mac.
 - Every control the driver reads has an accessibility identifier: `helm.search`, `helm.results`, `helm.row.<n>`, `helm.footer.primary`, `helm.footer.actions`, `helm.toast`, `helm.actionPanel`, `helm.actionPanel.search`, `helm.actionPanel.section`, `helm.actionPanel.row`, and `helm.hud`.
 - Helm logs `launcher.ready`, `panel.shown`, and `panel.hidden` at notice level.
+- `HELM_DEBUG_HOOKS=1` makes Helm observe the distributed notification `com.aljan.helm.debug.block-main`, which sleeps the main thread for 2 s between the log lines `debug.block_main start` and `end`. `helmctl debug block-main` and `helmctl scroll --block-main` post it, so a lane shows that mouse scrolling keeps up while main is busy. Release builds have the hook too, because verify builds are Release; it does nothing without the variable.
 - Verify builds use the bundle identifier `com.aljan.helm.verify`, so their defaults and permissions never mix with the daily app's `com.aljan.helm`.
 
 ## Decisions (Aljan, 2026-11-17)

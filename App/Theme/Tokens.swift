@@ -47,6 +47,8 @@ enum Tokens {
     static let rowIconSize: CGFloat = 22
     /// An app icon's artwork fills about 80 % of its image, so 27 shows it at the 22 of a command tile.
     static let fileIconSize: CGFloat = 27
+    /// A folder or document icon's artwork fills more of its image than an app's, so a file row draws it at 23.
+    static let documentIconSize: CGFloat = 23
     static let rowIconGap: CGFloat = 12
     /// Inter centered in a row or the ⌘K field sits 0.5 below the target's text in root search, ⌘K, and the picker
     /// [V helm-vm2].

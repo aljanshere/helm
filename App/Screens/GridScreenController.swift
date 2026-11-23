@@ -265,6 +265,12 @@ final class GridScreenController: NSViewController, PushedScreen, HeaderCustomiz
         let path = IndexPath(item: next.item, section: next.section)
         collection.selectionIndexPaths = [path]
         collection.scrollToItems(at: [path], scrollPosition: .nearestHorizontalEdge)
+        // A cell in its section's first row brings the section's title into view with it.
+        if next.item < Self.columns, let header = collection.layoutAttributesForSupplementaryElement(
+            ofKind: NSCollectionView.elementKindSectionHeader, at: IndexPath(item: 0, section: next.section)
+        ) {
+            collection.scrollToVisible(header.frame)
+        }
         Self.log.notice("""
             grid.selected section=\(next.section) item=\(next.item) value=\(self.cell(at: next).value, privacy: .public)
             """)

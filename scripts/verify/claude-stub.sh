@@ -5,7 +5,8 @@
 # --resume starts a new session id. CLAUDE_STUB_EXIT=<n> makes it print an error to stderr and exit n instead.
 # CLAUDE_STUB_DELTAS=<n> sends a long turn instead: n thinking deltas, n text deltas, a tool call, a subagent line,
 # then n more text deltas, CLAUDE_STUB_DELAY_MS (default 50) apart. CLAUDE_STUB_TOOLS=<n> makes the short turn call n
-# tools in a row (Bash, Read, Grep, ...).
+# tools in a row (Bash, Read, Grep, ...). CLAUDE_STUB_SYSTEM_EVENT=<name> adds a system line whose "event" is that
+# string, which the parser could not read (the ui.render line of a newer CLI).
 set -euo pipefail
 log=$(cd "$(dirname "$0")/.." && pwd)/claude-stub.log
 session=""
@@ -29,6 +30,9 @@ event() {
 }
 delta() { event "{\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"$1\"}}"; }
 line "{\"type\":\"system\",\"subtype\":\"init\",\"cwd\":\"$PWD\",\"session_id\":\"$session\",\"tools\":[\"Bash\"]}"
+if [ -n "${CLAUDE_STUB_SYSTEM_EVENT:-}" ]; then
+  line "{\"type\":\"system\",\"subtype\":\"status\",\"event\":\"$CLAUDE_STUB_SYSTEM_EVENT\",\"session_id\":\"$session\"}"
+fi
 if [ -n "${CLAUDE_STUB_DELTAS:-}" ]; then
   n=$CLAUDE_STUB_DELTAS
   event '{"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant","content":[]}}'

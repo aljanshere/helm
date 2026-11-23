@@ -25,6 +25,8 @@ targets:
         product: HelmCore
       - package: Helm
         product: NotesUI
+      - package: Helm
+        product: ErrorReports
       - package: Grammars
         product: Grammars
     settings:
@@ -42,3 +44,8 @@ targets:
         ENABLE_HARDENED_RUNTIME: YES
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
+        HELM_COMMIT: unknown
+      configs:
+        # Debug builds report nothing; test builds (com.aljan.helm.verify*) ignore it (ErrorReports.dsn).
+        Release:
+          HELM_ERROR_REPORTS_DSN: "https://51dea6f4f71c4f33b1d8920d69ad1c6d@bugsink.159-195-199-130.sslip.io/4"

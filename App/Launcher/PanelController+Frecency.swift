@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import HelmCore
 
 extension PanelController {
@@ -9,7 +10,7 @@ extension PanelController {
             do {
                 try await frecencyStore.delete(item)
             } catch {
-                log.error("frecency.delete failed item=\(item.raw, privacy: .public): \(error, privacy: .public)")
+                log.reportError("frecency.delete failed item=\(item.raw, privacy: .public): \(error, privacy: .public)")
                 self?.toast.show("Failed to Reset Ranking", style: .failure)
                 return
             }
@@ -28,7 +29,7 @@ extension PanelController {
             do {
                 try await frecencyStore.delete(item)
             } catch {
-                log.error("frecency.delete failed item=\(item.raw, privacy: .public): \(error, privacy: .public)")
+                log.reportError("frecency.delete failed item=\(item.raw, privacy: .public): \(error, privacy: .public)")
             }
         }
     }
@@ -43,7 +44,7 @@ extension PanelController {
             do {
                 try await frecencyStore.save(record)
             } catch {
-                log.error("frecency.save failed item=\(item.raw, privacy: .public): \(error, privacy: .public)")
+                log.reportError("frecency.save failed item=\(item.raw, privacy: .public): \(error, privacy: .public)")
             }
         }
     }
@@ -56,7 +57,7 @@ extension PanelController {
             do {
                 try await NSWorkspace.shared.openApplication(at: app.url, configuration: .init())
             } catch {
-                log.error("open \(app.url.path, privacy: .public) failed: \(error, privacy: .public)")
+                log.reportError("open \(app.url.path, privacy: .public) failed: \(error, privacy: .public)")
                 return
             }
             guard recordsVisit else { return }

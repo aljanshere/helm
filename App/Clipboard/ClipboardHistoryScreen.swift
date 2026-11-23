@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import HelmCore
 import SwiftUI
 
@@ -98,7 +99,7 @@ final class ClipboardHistoryScreen: ListScreenController, HeaderCustomizing {
         do {
             entries = try repository.entries(matching: text, kind: kind)
         } catch {
-            ClipboardCommands.log.error("clipboard.search failed: \(error, privacy: .public)")
+            ClipboardCommands.log.reportError("clipboard.search failed: \(error, privacy: .public)")
             entries = []
         }
         let row = { [repository] (entry: ClipboardEntry) in

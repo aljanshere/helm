@@ -195,7 +195,7 @@ private extension SettingsPage {
         case .aiChat: "Chat with models from the providers you add."
         case .clipboard: "Search what you copied before and paste it again."
         case .snippets: "Type a keyword in any app to insert saved text."
-        case .general, .commands, .hyperKey, .permissions: ""
+        case .general, .commands, .hyperKey, .mouseScrolling, .permissions: ""
         }
     }
 }

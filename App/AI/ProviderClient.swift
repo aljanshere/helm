@@ -1,9 +1,13 @@
+import ErrorReports
 import Foundation
 import HelmCore
+import os
 
 /// Runs one invocation off the main actor and yields its parsed events as each chunk arrives, with the uptime the
 /// chunk arrived at.
 enum ProviderClient {
+    private static let log = Logger(subsystem: "com.aljan.helm", category: "ai")
+
     struct Batch: Sendable {
         let events: [ChatEvent]
         let arrived: TimeInterval
@@ -14,6 +18,12 @@ enum ProviderClient {
         /// The HTTP status, or nil when the connection itself failed.
         let status: Int?
         let reason: String
+        /// The error behind a failed connection, for the error report.
+        var cause: (any Error)?
+
+        static func unreachable(_ error: any Error) -> RequestFailure {
+            RequestFailure(status: nil, reason: error.localizedDescription, cause: error)
+        }
     }
 
     static func stream(_ invocation: ChatInvocation, parser: any StreamParser) -> AsyncThrowingStream<Batch, Error> {
@@ -33,7 +43,7 @@ enum ProviderClient {
                 do {
                     (bytes, response) = try await URLSession.shared.bytes(for: request)
                 } catch {
-                    continuation.finish(throwing: RequestFailure(status: nil, reason: error.localizedDescription))
+                    continuation.finish(throwing: RequestFailure.unreachable(error))
                     return
                 }
                 let status = (response as? HTTPURLResponse)?.statusCode ?? 0
@@ -50,7 +60,8 @@ enum ProviderClient {
                         line.removeAll(keepingCapacity: true)
                     }
                 } catch {
-                    let events = parser.parse(line) + parser.finish() + [.failed(error.localizedDescription)]
+                    let lost = ReplyFailure(.connectionLost, error.localizedDescription, error: error)
+                    let events = parser.parse(line) + parser.finish() + [.failed(lost)]
                     yield(events, to: continuation)
                     continuation.finish()
                     return
@@ -86,7 +97,7 @@ enum ProviderClient {
             do {
                 try process.run()
             } catch {
-                continuation.finish(throwing: RequestFailure(status: nil, reason: error.localizedDescription))
+                continuation.finish(throwing: RequestFailure.unreachable(error))
                 return
             }
             let errors = ErrorText()
@@ -105,10 +116,11 @@ enum ProviderClient {
                     yield(parser.parse(chunk), to: continuation)
                 }
                 process.waitUntilExit()
+                reportFailedExit(process)
                 stderrDone.wait()
                 stdinDone.wait()
                 let exit = ClaudeCodeStreamParser.exited(status: process.terminationStatus, stderr: errors.text)
-                    ?? errors.writeFailure.map { ChatEvent.failed("Failed to Send the Prompt: \($0)") }
+                    ?? errors.writeFailure.map(ChatEvent.failed)
                 yield(parser.finish() + [exit].compactMap { $0 }, to: continuation)
                 continuation.finish()
             }
@@ -116,6 +128,15 @@ enum ProviderClient {
                 if process.isRunning { process.terminate() }
             }
         }
+    }
+
+    /// The CLI's stderr may echo the prompt, so the report holds only the status. SIGTERM is Helm stopping the reply.
+    private static func reportFailedExit(_ process: Process) {
+        let stopped = process.terminationReason == .uncaughtSignal && process.terminationStatus == SIGTERM
+        guard process.terminationStatus != 0, !stopped else { return }
+        log.reportError("""
+            ai.process.exited status=\(process.terminationStatus) reason=\(process.terminationReason.rawValue)
+            """)
     }
 
     /// Writes on its own queue, so a CLI that reads slowly never blocks the caller; signals once the pipe is closed.
@@ -127,7 +148,9 @@ enum ProviderClient {
             do {
                 try writer.write(contentsOf: input)
             } catch {
-                errors.writeFailure = error.localizedDescription
+                errors.writeFailure = ReplyFailure(
+                    .promptNotSent, "Failed to Send the Prompt: \(error.localizedDescription)", error: error
+                )
             }
             try? writer.close()
             done.signal()
@@ -144,5 +167,5 @@ enum ProviderClient {
 /// Each field is written once by its stdin or stderr thread before it signals, and read only after both waits.
 private final class ErrorText: @unchecked Sendable {
     var text = ""
-    var writeFailure: String?
+    var writeFailure: ReplyFailure?
 }

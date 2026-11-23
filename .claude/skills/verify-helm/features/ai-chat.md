@@ -11,7 +11,7 @@ AI Chat is one window, and every picker and list opens inside it: a sidebar (Sea
 - `retry` shows a yellow "<provider> Error 500, Retrying" toast, then a red "<provider> Error 500" toast.
 - `keychain` keeps API keys only in the Keychain item with service `com.aljan.helm.verify` and account `ai`.
 - `claude-code` resumes the CLI session on the second message and shows `▸ Bash` collapsed.
-- `policy` makes Helm `regular` while AI Chat is open and `accessory` after it closes.
+- `policy` keeps Helm `accessory` while AI Chat is open, so it has no Dock icon and no ⌘Tab entry.
 - `model-picker` (⇧⌘M) filters models as you type and picks one with ↵, saved as `ai_default_model`.
 - `instructions` saves Additional Instructions per chat and sends them as the system prompt.
 - `folder` refuses a path that is no folder with "No Such Folder" and saves a real one.
@@ -46,7 +46,7 @@ Preconditions:
 - **Retry.** `ai-stub.sh start --fail 2` and an HTTP provider. The log shows `ai.toast style=warning` and then `ai.toast style=failure text=<provider> Error 500`. `ai-stub.sh log` shows two `status=500` requests.
 - **Key.** In Settings, AI tab, Add Provider, Anthropic, type the key into `helm.ai.provider.key.<id>`, and press Save Key. `scripts/verify/vmssh -- "security find-generic-password -s com.aljan.helm.verify -a ai"` finds the item. The stub logs `key_ok=true`. Search Helm's log for the key afterwards: it must not match.
 - **Claude Code.** Send two messages in one chat. `scripts/verify/vmssh -- "cat /Users/admin/helm-verify/claude-stub.log"` shows `resumed=none` for the first call and the first call's session id for the second.
-- **Policy.** `helmctl snap` reports the activation policy, and the log has `activation_policy=regular` on open and `accessory` after `helmctl key cmd+w --into com.aljan.helm.verify`.
+- **Policy.** `helmctl snap` reports `"activation_policy":"accessory"` with the window open and after `helmctl key cmd+w --into com.aljan.helm.verify`.
 - **Model picker.** `helmctl key shift+cmd+m --into ...`, `helmctl type large --into ...`, `helmctl key return --into ...`. `helmctl shot --into` captures only the window, so capture the popover with `scripts/verify/vm shot <png>`. Read the pick with `sqlite3 <dir>/helm.sqlite "SELECT value FROM settings WHERE key='ai_default_model'"`.
 - **Instructions and folder.** Find `helm.ai.instructions` and `helm.ai.folder` frames in `ax app`, `helmctl click` into them, and type. A Claude Code call then logs `--append-system-prompt <text>` and `cwd=<folder>` in `claude-stub.log`; `ai_chats` holds `instructions` and `folder`. `helm.ai.folder.error` reads "No Such Folder" for a bad path.
 - **Actions.** `helmctl key cmd+k --into ...` shows `helm.actionPanel.row` rows in `ax app` (their `description` is the title). Type to filter and Return to run.
