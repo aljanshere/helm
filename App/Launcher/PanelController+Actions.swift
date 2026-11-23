@@ -19,8 +19,11 @@ extension PanelController {
     }
 
     func run(_ keys: KeyCombo, on item: RootItem?) -> Bool {
-        guard let item, let action = sections(for: item).flatMap(\.actions).first(where: { $0.shortcut == keys })
-        else { return false }
+        run(keys, among: sections(for: item).flatMap(\.actions), on: item)
+    }
+
+    private func run(_ keys: KeyCombo, among actions: [Action], on item: RootItem?) -> Bool {
+        guard let item, let action = actions.first(where: { $0.shortcut == keys }) else { return false }
         run(action, on: item)
         return true
     }
@@ -56,7 +59,8 @@ extension PanelController {
         return true
     }
 
-    /// An inline editor gets every key first, and its recorder refuses the reserved combos itself.
+    /// An inline editor gets every key first, and its recorder refuses the reserved combos itself. A row's keys
+    /// match the rows ⌘K shows, so Quit still runs, and says the app is gone, after the app quits under it.
     func handleActionPanelKeys(_ keys: KeyCombo) -> Bool {
         guard !actionList.isEditing else { return false }
         switch ShortcutTable.shortcut(for: keys) {
@@ -68,7 +72,8 @@ extension PanelController {
             return true
         default: break
         }
-        return runAbout(keys) || runOnGrid(keys) || runOnQuickAI(keys) || run(keys, on: actionPanelItem)
+        return runAbout(keys) || runOnGrid(keys) || runOnQuickAI(keys)
+            || run(keys, among: actionList.rootActions, on: actionPanelItem)
     }
 
     /// ⌘K keeps the item it opened on, because an app rescan while it shows resets the launcher's selection.

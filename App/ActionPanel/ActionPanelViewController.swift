@@ -141,6 +141,9 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
 
     var isEditing: Bool { editor != nil }
 
+    /// The rows the panel opened with, whatever submenu or search shows now.
+    var rootActions: [Action] { stack.first?.sections.flatMap(\.actions) ?? [] }
+
     func closeEditor() {
         guard let editor else { return }
         editor.removeFromSuperview()
