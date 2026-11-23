@@ -3,7 +3,7 @@ import HelmCore
 
 final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
     private enum Row {
-        case header(String)
+        case header(String, SectionKind)
         case item(RootItem)
 
         var item: RootItem? {
@@ -125,7 +125,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         let old = rows
         let keptOffset = rows.firstIndex { kept != nil && $0.item?.id == kept }
             .map { table.rect(ofRow: $0).minY - contentView.bounds.minY }
-        rows = sections.flatMap { [.header($0.title)] + $0.rows.map(Row.item) }
+        rows = sections.flatMap { [.header($0.title, $0.kind)] + $0.rows.map(Row.item) }
         // reloadData can move the selection to the first row before the kept item is selected again, so the reload
         // reports one change at the end, and only for another item.
         isReloading = true
@@ -327,8 +327,9 @@ extension ResultsTableView {
     /// `view` is of the row's shape.
     private func fill(_ view: NSTableRowView, row: Int) {
         switch rows[row] {
-        case .header(let title):
-            (view as? SectionHeaderView)?.configure(title)
+        case .header(let title, let kind):
+            let isFallback = if case .fallback = kind { true } else { false }
+            (view as? SectionHeaderView)?.configure(title, showsSettings: isFallback)
         case .item(let item):
             switch (item.kind, view) {
             case (.calculator(let result), let view as CalculatorRowView):

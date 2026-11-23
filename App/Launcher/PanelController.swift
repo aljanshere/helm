@@ -14,7 +14,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     let aboutPill = AboutPill()
     let screenPill = ScreenPill()
     let actionPanel = ActionPanelWindow()
-    let actionList = ActionPanelViewController()
+    let actionList = ActionPanelViewController(style: .launcher)
     let confirmAlert = ConfirmAlert()
     let hud = HUDWindow()
     let guides = GuideLinesWindow()
@@ -35,6 +35,8 @@ final class PanelController: NSObject, NSWindowDelegate {
     let hotkeys: HotkeyCenter
     var onNotesCommand: (NotesCommand) -> Void = { _ in }
     var onOpenSettings: (SettingsPage?) -> Void = { _ in }
+    /// Flips the setting and returns the HUD text.
+    var onScrollToggle: (ScrollToggle) -> String = { _ in "" }
     var aiChat: () -> AIChatWindowController? = { nil }
     let settings: SettingsStore
     var frecency: [ItemID: FrecencyRecord]

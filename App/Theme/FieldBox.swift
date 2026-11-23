@@ -20,6 +20,11 @@ final class FieldBox: NSView {
             fill: Tokens.formFieldFill, border: Tokens.formFieldBorder, focusRing: Tokens.formFocusRing,
             outerRing: Tokens.focusRing, padding: Tokens.formFieldPadding
         )
+        /// The Model dropdown in Chat Settings: the standard fill under a form's edge and half-outside ring.
+        static let dropdown = Style(
+            fill: Tokens.selection5, border: Tokens.formFieldBorder, focusRing: Tokens.formFocusRing,
+            outerRing: Tokens.focusRing, padding: Tokens.fieldPadding
+        )
     }
 
     private let style: Style
@@ -27,6 +32,10 @@ final class FieldBox: NSView {
     private var focusObservation: NSKeyValueObservation?
     private var isFocused = false {
         didSet { if isFocused != oldValue { needsDisplay = true } }
+    }
+    /// Shows the ring without focus, as a dropdown's box does while its picker is open.
+    var showsRing = false {
+        didSet { if showsRing != oldValue { needsDisplay = true } }
     }
 
     /// With a height, `content` is one line centered in the box; without one, it fills the box, as a text area does.
@@ -76,16 +85,17 @@ final class FieldBox: NSView {
 
     override func updateLayer() {
         layer?.backgroundColor = style.fill.cgColor
-        layer?.borderColor = (isFocused ? style.focusRing : style.border).cgColor
+        let ringShows = isFocused || showsRing
+        layer?.borderColor = (ringShows ? style.focusRing : style.border).cgColor
         guard let outerRing = style.outerRing else {
-            layer?.borderWidth = isFocused ? Tokens.focusRingWidth : 1
+            layer?.borderWidth = ringShows ? Tokens.focusRingWidth : 1
             return
         }
         layer?.masksToBounds = false
         // A layer AppKit does not own fades on change; the ring switches in one frame, as the edge does.
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        outerRingLayer.isHidden = !isFocused
+        outerRingLayer.isHidden = !ringShows
         outerRingLayer.borderColor = outerRing.cgColor
         CATransaction.commit()
     }

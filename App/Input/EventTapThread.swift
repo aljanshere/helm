@@ -35,12 +35,16 @@ final class EventTapThread: @unchecked Sendable {
         self.runLoop = runLoop!
     }
 
-    /// Returns nil when macOS refuses the tap, which happens without Accessibility.
-    func add(_ events: [CGEventType], options: CGEventTapOptions, handler: @escaping Handler) -> Tap? {
+    /// Returns nil when macOS refuses the tap, which happens without Accessibility. A tap at
+    /// `.cgAnnotatedSessionEventTap` sees each event's target process.
+    func add(
+        _ events: [CGEventType], at location: CGEventTapLocation = .cgSessionEventTap, options: CGEventTapOptions,
+        handler: @escaping Handler
+    ) -> Tap? {
         let tap = Tap(handler: handler)
         let mask = events.reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }
         guard let port = CGEvent.tapCreate(
-            tap: .cgSessionEventTap, place: .headInsertEventTap, options: options, eventsOfInterest: mask,
+            tap: location, place: .headInsertEventTap, options: options, eventsOfInterest: mask,
             callback: tapCallback, userInfo: Unmanaged.passUnretained(tap).toOpaque()
         ) else { return nil }
         tap.port = port

@@ -10,7 +10,7 @@ Search Files is its own command over Spotlight; root search shows the same rows,
 - `files-escape` escapes `\`, `"`, `*`, and `?` before the text enters the predicate (`mdquery.start predicate=...`).
 - `files-actions` are ↵ Open, ⌘↵ Show in Finder, Open With… (submenu of apps), ⇧⌘C Copy Path, ⌘Y Quick Look, and ⌃X Move to Trash with a confirm alert.
 - `files-quicklook` opens the Quick Look panel above the launcher. The launcher stays key; Esc, ⌘Y, another row, a pop, ⌘K, ⌃X, or hiding the panel closes the preview.
-- `files-fallback` makes Search Files a fallback. ↵ on it in `Use "<term>" with…` opens Search Files with the term in its field.
+- `files-fallback` makes Search Files a fallback. ↵ on it in `Use “<term>” with…` opens Search Files with the term in its field.
 
 ## How to get to it (user POV)
 
@@ -38,7 +38,7 @@ Preconditions:
 - **Reveal and copy.** Select the row, then `helmctl key cmd+return` (Finder becomes frontmost, and `helmctl ax app com.apple.finder` shows an `AXWindow` titled `docs` with the `spec.md` image `selected`) or `helmctl key shift+cmd+c` (`helmctl pb get` reads the full path). Asking Finder through `osascript` over SSH times out, so read it through AX. Close the Finder window before the next lane.
 - **Quick Look.** `helmctl key cmd+y`, then `scripts/verify/vm shot <path.png>`, because `helmctl shot` captures only Helm's windows. `snap` lists an extra on-screen Helm window at layer 9 above the panel's layer 8. `helmctl key esc` closes it; the panel stays with its text and rows.
 - **Actions and trash.** `helmctl key cmd+k` lists Open, Show in Finder, Open With…, Copy Path, Quick Look, and Move to Trash; type `open with` and Return for the app list. On `trash-me.txt`, `helmctl key ctrl+x` shows `helm.alert`, Return confirms, the toast reads `Moved to Trash`, and the row goes away. Move the file back with `mv ~/.Trash/trash-me.txt ~/h16-lane/` in the VM.
-- **Fallback.** Quit Helm, set the fallback in the data folder, relaunch: `echo "INSERT INTO item_preferences (item_id, is_enabled, fallback_order) VALUES ('cmd:helm.search-files', 1, 0) ON CONFLICT(item_id) DO UPDATE SET fallback_order = 0;" | scripts/verify/vmssh -- "sqlite3 <data dir>/helm.sqlite"`. Type `spec.md` at root, select the Search Files row in `Use "spec.md" with…`, press Return. `helm.search` reads `spec.md` on the Search Files screen.
+- **Fallback.** Quit Helm, set the fallback in the data folder, relaunch: `echo "INSERT INTO item_preferences (item_id, is_enabled, fallback_order) VALUES ('cmd:helm.search-files', 1, 0) ON CONFLICT(item_id) DO UPDATE SET fallback_order = 0;" | scripts/verify/vmssh -- "sqlite3 <data dir>/helm.sqlite"`. Type `spec.md` at root, select the Search Files row in `Use “spec.md” with…`, press Return. `helm.search` reads `spec.md` on the Search Files screen.
 - **Perf.** Open Search Files first, then `helmctl perf keystroke --script <abs path of scripts/verify/file-queries.txt> --gap-ms 400`. Its JSON gives the field echo (`keystroke_render_ms`). Read `file_results_ms` for the same window from the `perf` log category, because `perf keystroke` reports only `keystroke_render_ms`.
 
 ## Gotchas

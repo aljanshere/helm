@@ -49,7 +49,9 @@ final class ChatPaneController: NSViewController {
         emptyMark.image = NSImage(systemSymbolName: "helm", accessibilityDescription: nil)
         emptyMark.imageScaling = .scaleProportionallyUpOrDown
         emptyMark.contentTintColor = Tokens.textTertiary
-        emptyMark.alphaValue = 0.5
+        // The window's mark is a faint watermark, about 10% white over the chat.
+        emptyMark.alphaValue = style == .window ? 0.25 : 0.5
+        let markSize: CGFloat = style == .window ? 60 : 56
         for subview in [transcript, emptyMark, bar, toast] as [NSView] {
             subview.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(subview)
@@ -61,8 +63,8 @@ final class ChatPaneController: NSViewController {
             transcript.bottomAnchor.constraint(equalTo: bar.topAnchor, constant: -8),
             emptyMark.centerXAnchor.constraint(equalTo: transcript.centerXAnchor),
             emptyMark.centerYAnchor.constraint(equalTo: transcript.centerYAnchor),
-            emptyMark.widthAnchor.constraint(equalToConstant: 56),
-            emptyMark.heightAnchor.constraint(equalToConstant: 56),
+            emptyMark.widthAnchor.constraint(equalToConstant: markSize),
+            emptyMark.heightAnchor.constraint(equalToConstant: markSize),
             bar.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: Self.inputBarBottom),
             bar.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -Self.inputBarBottom),
             bar.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -Self.inputBarBottom),
@@ -72,22 +74,33 @@ final class ChatPaneController: NSViewController {
         view = content
     }
 
-    /// An edged pill with + inside it, bottom-aligned so the pill grows upward.
+    /// A glass pill, as the toolbar's buttons, with + inside it, bottom-aligned so the pill grows upward.
     private func makeInputBar() -> NSView {
         let plus = button(
             "plus", label: "Actions", toolTip: "Actions (⌘K)", id: "helm.ai.plus", action: #selector(plusPressed)
         )
         // Draws the glyph 14 points wide.
         plus.image = plus.image?.withSymbolConfiguration(.init(pointSize: 17, weight: .regular))
+        plus.contentTintColor = Tokens.textPrimary
         configureInput()
-        let pill = ControlFill(radius: Self.inputMinHeight / 2)
-        pill.setAccessibilityIdentifier("helm.ai.inputBar")
+        let pill = NSView()
+        let glass = NSGlassEffectView()
+        glass.cornerRadius = Self.inputMinHeight / 2
+        glass.contentView = pill
+        glass.setAccessibilityIdentifier("helm.ai.inputBar")
+        pill.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            pill.topAnchor.constraint(equalTo: glass.topAnchor),
+            pill.bottomAnchor.constraint(equalTo: glass.bottomAnchor),
+            pill.leadingAnchor.constraint(equalTo: glass.leadingAnchor),
+            pill.trailingAnchor.constraint(equalTo: glass.trailingAnchor)
+        ])
         for subview in [plus, inputScroll, placeholder] as [NSView] {
             subview.translatesAutoresizingMaskIntoConstraints = false
             pill.addSubview(subview)
         }
         NSLayoutConstraint.activate([
-            plus.leadingAnchor.constraint(equalTo: pill.leadingAnchor, constant: 8),
+            plus.leadingAnchor.constraint(equalTo: pill.leadingAnchor, constant: 10),
             plus.bottomAnchor.constraint(equalTo: pill.bottomAnchor, constant: -9),
             inputScroll.leadingAnchor.constraint(equalTo: plus.trailingAnchor, constant: 8),
             inputScroll.trailingAnchor.constraint(equalTo: pill.trailingAnchor, constant: -16),
@@ -97,7 +110,7 @@ final class ChatPaneController: NSViewController {
             placeholder.leadingAnchor.constraint(equalTo: inputScroll.leadingAnchor),
             placeholder.centerYAnchor.constraint(equalTo: plus.centerYAnchor)
         ])
-        return pill
+        return glass
     }
 
     /// A round + (New Chat), the input pill, and a round ⌘ (actions), bottom-aligned so the pill grows upward.

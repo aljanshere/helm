@@ -12,7 +12,9 @@
 #   click <x> <y>                    click at global coordinates (origin top left) on a Helm, TextEdit, or swatch window only
 #   dclick <x> <y>                   double click there (click state 1, then 2 after 80 ms), with the same window rule as click
 #   move <x> <y>                     move the pointer to global coordinates (origin top left) in mouse-moved steps, so hover fires
-#   scroll <lines>                   post one-line wheel steps at the pointer; positive shows later rows
+#   scroll <lines> [--axis v|h] [--continuous] [--block-main] [--gap-ms <n>]  post wheel ticks at the pointer (positive shows later rows) and print what apps receive: count, Helm's marked events, point and line sums, span, per-tick latency; --continuous posts trackpad-like phased pixel events, --block-main first sleeps Helm's main thread 2 s
+#   debug block-main                 sleep Helm's main thread for 2 s; Helm must run with --env HELM_DEBUG_HOOKS=1
+#   seed scrolling --data <dir> --json '<json>'  write the mouse_scrolling setting into a data folder Helm opened once (relaunch to read it)
 #   warp <screen>                  move the pointer to the center of screen <screen> (0 is the primary screen)
 #   activate <bundle id>             bring an app to the front and time how long the panel takes to hide
 #   ax panel | ax app <bundle id>    the Accessibility tree of Helm's windows, menu bar item, and open menus, or of an app, as JSON
@@ -36,6 +38,7 @@
 #   perf argfocus --n <count> [--type <alias>]  type <alias> (default fb0) and a space, then Esc, <count> times; p50 and p95 argument_focus_ms
 #   perf ai --n <count> [--type <query>]  type <query> (default hello) and Tab <count> times; Tab to AI Chat on screen, ai_window_ms, ai_first_token_ms
 #   watch panel --key <combo> [--seconds <n>]  post the key, then sample the panel's x every 5 ms (a shake moves it and brings it back)
+#   frames <ax id> --key <combo> [--seconds <n>]  post the key, then read the element's frame every 5 ms for n s (at most 3) and list each change with its time
 #   drag <x1> <y1> <x2> <y2> [--gap-ms <n>]  press on a Helm window, move in steps, hold n ms, and release, such as a drag to reorder in Settings
 #   swatch <RRGGBB> <x> <y> [--seconds <n>]  show a solid 160-point sRGB square at global top-left x,y from this process for n s (default 120); run it in the background
 #   windows                          every on-screen window with its owner process name, as JSON
