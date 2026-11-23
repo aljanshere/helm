@@ -241,6 +241,8 @@ final class SearchHeader: NSView, NSTextFieldDelegate {
 
     func controlTextDidChange(_ notification: Notification) {
         guard notification.object as? NSTextField === field else { return }
+        // A hidden field, as on an empty list, keeps the keyboard but takes no text, so Esc pops at once.
+        guard !field.isHidden else { return field.stringValue = "" }
         onChange()
         fitField()
     }

@@ -66,7 +66,7 @@ final class FooterPills: NSView {
         }
     }
 
-    /// A form's footer shows only its submit button.
+    /// A form's footer, and an empty list's, shows only its submit or create button.
     var showsActions = true {
         didSet { actionsButton.isHidden = !showsActions }
     }
@@ -234,6 +234,11 @@ final class ScreenPill: NSView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    /// Dimmed to `textSecondary`, which is `textPrimary` at 60 %, while the screen shows its empty list.
+    var isDimmed = false {
+        didSet { title.alphaValue = isDimmed ? 0.6 : 1 }
+    }
 
     func show(_ screen: any PushedScreen) {
         title.attributedStringValue = NSAttributedString(string: screen.navigationTitle, attributes: Tokens.actionText)

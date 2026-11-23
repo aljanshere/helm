@@ -6,10 +6,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         case header(String, SectionKind)
         case item(RootItem)
 
-        var item: RootItem? {
-            guard case .item(let item) = self else { return nil }
-            return item
-        }
+        var item: RootItem? { if case .item(let item) = self { item } else { nil } }
     }
 
     private let table = NSTableView()

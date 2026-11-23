@@ -331,6 +331,7 @@ The target surface reads 76 over a white backdrop and 20 over a black one in dar
 | Section header | 32 high: 13 above the 12-high title, 7 below it, Inter 11 `textSecondary`. The first header is 16 high, with no gap above, so its title starts 5 below the search bar and the first row 24 below it |
 | Separator | 1 point, 8 above and below, `separator` |
 | Empty state | Centered image 100 by 78, 24 gap, then "No Results" in Inter 13 `textSecondary` |
+| Empty list | A list screen that holds no items at all (Search Snippets, Search Quicklinks) shows one `EmptyStateView` across the whole width instead, centered on the panel: a window shape (80 by 52, radius 4, `surface`) under a 40-point `magnifyingglass` in `textSecondary` with a `border` tint inside its ring, then 36 below it the title in Inter 13 medium `textSecondary` ("No Snippets Found"), 8 below a description in Inter 13 `textTertiary` on 16-point lines, and 22 below a create button (36 high, 17.5 padding, radius 10, `surface` fill with the 2-point `focusRing`, Inter 13 medium `textPrimary`). The header hides its field and drops typed keys, so the first Esc goes back. The footer shows only the create pill, such as **Create Snippet** ↵ or **Create Quicklink** ⌘N. ↵, the pill, or the button opens the create form [V helm-vm, 2026-11-21] |
 
 ### Footer and toasts
 
@@ -500,6 +501,7 @@ When the panel hides, Helm schedules a pop to root. The delay starts as the time
 | ⌃⇧X | Delete all |
 | ⌘Y | Quick Look |
 | ⌘P | Open the filter dropdown |
+| ⌘N | Create Quicklink from Search Quicklinks, Create Snippet from Search Snippets |
 | Tab | Quick AI from root search, or the next argument field |
 | ⇧Tab | The previous argument field |
 
@@ -870,8 +872,9 @@ Aljan chose a preview and a display per app. The preview is a map beside the edi
 - **Search Files** is its own command, not part of root search. It is also a fallback command.
 - Each keystroke stops the running query and starts `MDQueryCreate` with `kMDItemFSName == "*<query>*"cd`, `MDQuerySetMaxCount(200)`, scoped to the home folder and `/Applications`. The query runs off the main thread. When it stops at the cap, which drops matches in no set order, two narrower queries run too, `kMDItemFSName == "<query>"cd || kMDItemFSName == "<query>.*"cd` and `kMDItemFSName == "<query>*"cd`, and their results come first, so the exact and prefix names always arrive.
 - Helm reranks the candidates with FuzzyMatch on the file name, then by `kMDItemLastUsedDate`.
-- With an empty query the list shows up to 50 files used in the last 7 days.
+- With an empty query the list shows up to 50 files used in the last 7 days (`kMDItemLastUsedDate`) under **Recently Used**. The placeholder is "Search files…".
 - Row: file icon, name, the parent path with `~` for the home folder.
+- The type filter sits at the header's right end and is the shared picker: **All Types**, then Directory, File, Archive, Document, Image, Video, Audio, Text, and Other, each with its icon. A type adds a `kMDItemContentTypeTree` clause to the query, so it also filters the recent list: Directory is `public.folder`, File is anything but a folder, Archive is `public.archive`, Document is `public.composite-content` or `com.adobe.pdf`, Image, Video, and Audio are `public.image`, `public.movie`, and `public.audio`, Text is `public.text` or `public.source-code`, and Other is neither a folder nor any of those types. ⌘P or a click opens it. The picked type stays when Search Files opens again and after a relaunch.
 - Actions: ↵ **Open**, ⌘↵ **Show in Finder**, **Open With…**, ⇧⌘C **Copy Path**, ⌘Y **Quick Look**, ⌃X **Move to Trash** (with confirmation).
 - Measured on 2026-11-17 on 27.2.1 (M4 Pro) with the synchronous C API [V]: 13 to 35 ms for 1 or 2 letter queries, 100 to 250 ms for rarer names such as "read" or "package.json", and 1.6 s for the first cold query. `NSMetadataQuery` took 5.1 s for "re" and has no maximum count.
 - Permissions: none. Spotlight returns only what Helm can read.
