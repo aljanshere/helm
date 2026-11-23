@@ -79,7 +79,12 @@ private struct SelectedTile {
         border: (0xFFFFFF, 0.43), ring: (0x000000, 0.06), base: 0x212224,
         center: CGPoint(x: 0.5, y: 0.7), radius: 0.7, glow: [(0, 0.28), (0.5, 0.23), (0.8, 0.21), (1, 0.14)]
     )
-    static let light = dark
+    /// Fitted on the target's one light selected tile, a red emoji's [V helm-vm2].
+    static let light = SelectedTile(
+        border: (0x000000, 0.51), ring: (0xFFFFFF, 0.1), base: 0xFFFFFF,
+        center: CGPoint(x: 0.5, y: 0.5), radius: 0.55,
+        glow: [(0, 0.315), (0.45, 0.3), (0.64, 0.28), (0.82, 0.26), (1, 0.235)]
+    )
 
     /// A fixed color and the tint's share in it.
     let border: (hex: Int, tint: CGFloat)
