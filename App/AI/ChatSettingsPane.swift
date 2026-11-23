@@ -149,16 +149,8 @@ final class ChatSettingsPane: NSViewController, NSTextFieldDelegate, NSTextViewD
         scroll.autohidesScrollers = true
         instructionsPlaceholder.font = Tokens.inter(size: 13, weight: 400)
         instructionsPlaceholder.textColor = Tokens.textPlaceholder
-        let box = FieldBox(scroll, height: nil)
-        instructionsPlaceholder.translatesAutoresizingMaskIntoConstraints = false
-        box.addSubview(instructionsPlaceholder)
-        // The text view's line padding is 5 points, so the placeholder starts where typed text starts.
-        NSLayoutConstraint.activate([
-            instructionsPlaceholder.topAnchor.constraint(equalTo: box.topAnchor, constant: 9),
-            instructionsPlaceholder.leadingAnchor.constraint(equalTo: scroll.leadingAnchor, constant: 5),
-            instructionsPlaceholder.trailingAnchor.constraint(equalTo: scroll.trailingAnchor)
-        ])
-        return box
+        instructionsPlaceholder.show(in: instructions)
+        return FieldBox(scroll, height: nil)
     }
 
     private static func label(_ text: String) -> NSTextField {

@@ -95,7 +95,7 @@ final class ChatPaneController: NSViewController {
             pill.leadingAnchor.constraint(equalTo: glass.leadingAnchor),
             pill.trailingAnchor.constraint(equalTo: glass.trailingAnchor)
         ])
-        for subview in [plus, inputScroll, placeholder] as [NSView] {
+        for subview in [plus, inputScroll] as [NSView] {
             subview.translatesAutoresizingMaskIntoConstraints = false
             pill.addSubview(subview)
         }
@@ -106,9 +106,7 @@ final class ChatPaneController: NSViewController {
             inputScroll.trailingAnchor.constraint(equalTo: pill.trailingAnchor, constant: -16),
             inputScroll.topAnchor.constraint(equalTo: pill.topAnchor, constant: Tokens.focusRingWidth),
             inputScroll.bottomAnchor.constraint(equalTo: pill.bottomAnchor, constant: -Tokens.focusRingWidth),
-            inputHeight,
-            placeholder.leadingAnchor.constraint(equalTo: inputScroll.leadingAnchor),
-            placeholder.centerYAnchor.constraint(equalTo: plus.centerYAnchor)
+            inputHeight
         ])
         return glass
     }
@@ -131,10 +129,8 @@ final class ChatPaneController: NSViewController {
         configureInput()
         let pill = ControlFill(radius: Self.inputMinHeight / 2)
         pill.setAccessibilityIdentifier("helm.ai.inputBar")
-        for subview in [inputScroll, placeholder] as [NSView] {
-            subview.translatesAutoresizingMaskIntoConstraints = false
-            pill.addSubview(subview)
-        }
+        inputScroll.translatesAutoresizingMaskIntoConstraints = false
+        pill.addSubview(inputScroll)
         for subview in [plus, pill, actions] as [NSView] {
             subview.translatesAutoresizingMaskIntoConstraints = false
             row.addSubview(subview)
@@ -146,8 +142,6 @@ final class ChatPaneController: NSViewController {
             inputScroll.topAnchor.constraint(equalTo: pill.topAnchor, constant: Tokens.focusRingWidth),
             inputScroll.bottomAnchor.constraint(equalTo: pill.bottomAnchor, constant: -Tokens.focusRingWidth),
             inputHeight,
-            placeholder.leadingAnchor.constraint(equalTo: inputScroll.leadingAnchor),
-            placeholder.bottomAnchor.constraint(equalTo: inputScroll.bottomAnchor, constant: -9),
             plus.leadingAnchor.constraint(equalTo: row.leadingAnchor),
             plus.bottomAnchor.constraint(equalTo: row.bottomAnchor),
             pill.leadingAnchor.constraint(equalTo: plus.trailingAnchor, constant: 8),
@@ -217,6 +211,7 @@ final class ChatPaneController: NSViewController {
 
         placeholder.font = Self.inputFont
         placeholder.textColor = Tokens.textPlaceholder
+        placeholder.show(in: input)
     }
 
     func setInput(_ text: String) {
