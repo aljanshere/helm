@@ -11,11 +11,13 @@ final class SymbolImageView: NSImageView {
     }
 }
 
-/// A pushed screen with its own search placeholder and a control at the header's right end, such as a filter.
+/// A pushed screen with its own search placeholder and a dropdown at the header's right end, such as a filter.
 @MainActor
 protocol HeaderCustomizing {
     var searchPlaceholder: String { get }
     var headerAccessory: NSView { get }
+    /// ⌘P opens and closes the dropdown.
+    func openFilter()
 }
 
 final class SearchHeader: NSView, NSTextFieldDelegate {
