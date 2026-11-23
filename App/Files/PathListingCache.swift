@@ -8,12 +8,8 @@ import os
 /// delays the reads of other folders.
 @MainActor
 final class PathListingCache {
-    /// One read's result. Its hop to the main thread lands it, unless Tab waited for it and landed it first.
-    private final class Read: @unchecked Sendable {
-        let done = DispatchSemaphore(value: 0)
-        /// Set once, before `done` signals.
-        var result: (listing: PathListing?, changed: Bool)?
-    }
+    /// One read, so a landing read can tell whether it is still the folder's current one.
+    private final class Read: Sendable {}
 
     /// A landed listing redraws once no folder was asked for this long, as when typing pauses. A redraw between two
     /// keys delayed the next key by about 20 ms, so while keys keep coming the next key shows the listing instead.
@@ -27,6 +23,8 @@ final class PathListingCache {
     private var wanted: URL?
     private var lastAsked: TimeInterval = 0
     private var pendingChange: (folder: URL, work: DispatchWorkItem)?
+    /// A Tab pressed before its folder's listing landed. It runs once that listing lands and shows.
+    private var waiter: (folder: URL, run: () -> Void)?
     /// The redraw `onChange` makes asks for the folder again and gets the cache only, so a folder that keeps changing
     /// never rereads in a loop.
     private var isNotifying = false
@@ -48,7 +46,8 @@ final class PathListingCache {
         let shown = cached?.folder == folder ? cached?.listing : nil
         let now = ProcessInfo.processInfo.systemUptime
         lastAsked = now
-        let isFresh = lastRead.map { $0.folder == folder && now - $0.at < 1 } ?? false
+        // A read of a folder typed past lands nowhere, so only a listed folder skips a reread.
+        let isFresh = cached?.folder == folder && lastRead.map { $0.folder == folder && now - $0.at < 1 } ?? false
         if !isFresh, !isNotifying, reads[folder] == nil {
             lastRead = (folder, now)
             read(folder, shown: shown)
@@ -61,13 +60,21 @@ final class PathListingCache {
         lastRead = nil
     }
 
-    /// Tab completes from the rows shown, so it lands a read of `folder` still in flight, waiting up to a quarter
-    /// second, and redraws a landed listing at once.
-    func settle(_ folder: URL) {
-        if let read = reads[folder], read.done.wait(timeout: .now() + 0.25) == .success { land(read, for: folder) }
+    /// True once a read of `folder` landed, even one that found it missing or unreadable.
+    func isListed(_ folder: URL) -> Bool {
+        cached?.folder == folder
+    }
+
+    /// Tab completes from the rows shown, so it redraws a landed listing at once.
+    func showLanded() {
         guard let pending = pendingChange else { return }
         pending.work.cancel()
         notify(pending.folder)
+    }
+
+    /// Runs `run` once a read of `folder` lands and its rows show, in place of an earlier waiter.
+    func whenListed(_ folder: URL, run: @escaping () -> Void) {
+        waiter = (folder, run)
     }
 
     /// The compare and the sort run here too, because both take milliseconds in a folder of thousands.
@@ -80,20 +87,26 @@ final class PathListingCache {
             let elapsed = (ProcessInfo.processInfo.systemUptime - start) * 1000
             perfLog.notice("path_list_ms=\(elapsed, format: .fixed(precision: 2)) entries=\(entries?.count ?? 0)")
             let listing = entries.map(PathListing.init)
-            read.result = (listing, listing?.entries != shown?.entries)
-            read.done.signal()
+            let changed = listing?.entries != shown?.entries
             DispatchQueue.main.async {
-                MainActor.assumeIsolated { self?.land(read, for: folder) }
+                MainActor.assumeIsolated { self?.land(read, listing: listing, changed: changed, for: folder) }
             }
         }
     }
 
-    private func land(_ read: Read, for folder: URL) {
-        guard reads[folder] === read, let result = read.result else { return }
+    private func land(_ read: Read, listing: PathListing?, changed: Bool, for folder: URL) {
+        guard reads[folder] === read else { return }
         reads[folder] = nil
         // `changed` compares with the listing shown when the read began, which another folder may have replaced since.
-        guard folder == wanted, result.changed || cached?.folder != folder else { return }
-        cached = (folder, result.listing)
+        guard folder == wanted, changed || cached?.folder != folder else { return }
+        cached = (folder, listing)
+        if let waiter, waiter.folder == folder {
+            self.waiter = nil
+            pendingChange?.work.cancel()
+            notify(folder)
+            waiter.run()
+            return
+        }
         let work = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.notify(folder) } }
         pendingChange = (folder, work)
         let wait = max(0, lastAsked + Self.quiet - ProcessInfo.processInfo.systemUptime)

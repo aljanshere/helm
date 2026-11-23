@@ -36,7 +36,7 @@ final class SearchHeader: NSView, NSTextFieldDelegate {
     private let logo = SymbolImageView()
     private let backButton = HoverButton()
     private lazy var quickAIHintWidth = quickAIHint.fittingSize.width + Tokens.headerGap
-    /// Tab completes a typed path while its row is selected, so the hint names that in place of Quick AI.
+    /// Tab completes a typed path and never opens Quick AI for one, so the hint names that in place of Quick AI.
     var tabCompletes = false {
         didSet {
             guard tabCompletes != oldValue else { return }

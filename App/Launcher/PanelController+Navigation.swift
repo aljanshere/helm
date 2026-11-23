@@ -230,7 +230,7 @@ extension PanelController {
         quickLook.close(unlessPreviewing: item)
         let isFallback = navigation.top == nil && item.map { fallbackIDs.contains($0.id) } == true
         header.showArguments(isFallback || isCompact ? [] : item?.arguments ?? [], for: item)
-        header.tabCompletes = pathCompletion != nil
+        header.tabCompletes = pathTab != nil
         updateFooter()
     }
 

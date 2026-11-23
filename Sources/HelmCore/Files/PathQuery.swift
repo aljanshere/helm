@@ -31,13 +31,16 @@ public struct PathQuery: Equatable, Sendable {
         typedFolder + name + (isDirectory ? "/" : "")
     }
 
-    /// What Tab does in root search for `query`, or nil when Tab opens Quick AI. `selected` is the selected row's file.
+    /// What Tab does in root search for `query`, or nil when it names no path and Tab opens Quick AI. A path never
+    /// goes to Quick AI. `selected` is the selected row's file, from rows drawn with the typed folder's listing.
     public static func tab(
         for query: String, home: URL, isListed: (URL) -> Bool, selected: FileResult?
     ) -> PathTab? {
-        guard let path = PathQuery(query, home: home), let selected, selected.url != path.folder else { return nil }
+        guard let path = PathQuery(query, home: home) else { return nil }
+        guard isListed(path.folder) else { return .wait(path.folder) }
+        guard let selected, selected.url != path.folder else { return .stay }
         let completion = path.completion(name: selected.name, isDirectory: selected.url.hasDirectoryPath)
-        return completion == query ? nil : .complete(completion)
+        return completion == query ? .stay : .complete(completion)
     }
 }
 
