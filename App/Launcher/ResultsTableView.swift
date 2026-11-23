@@ -124,16 +124,17 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         let keptOffset = rows.firstIndex { kept != nil && $0.item?.id == kept }
             .map { table.rect(ofRow: $0).minY - contentView.bounds.minY }
         rows = sections.flatMap { [.header($0.title, $0.kind)] + $0.rows.map(Row.item) }
-        // reloadData can move the selection to the first row before the kept item is selected again, so the reload
-        // reports one change at the end, and only for another item.
+        // Replacing rows can move the selection to the first row before the kept item is selected again, so the
+        // update reports one change at the end, and only for another item.
         isReloading = true
         hoveredRow = nil
-        // reloadData re-adds every row view at a layout pass each, so rows of the old shapes refill their views.
-        if rows.map(\.shape) == old.map(\.shape) {
-            table.enumerateAvailableRowViews { view, row in fill(view, row: row) }
-        } else {
-            table.reloadData()
-        }
+        // A re-added row view costs a full layout, so only the rows between the shapes both ends share are replaced.
+        let (removed, inserted) = RowDiff.replaced(old.map(\.shape), rows.map(\.shape))
+        table.beginUpdates()
+        table.removeRows(at: IndexSet(integersIn: removed), withAnimation: [])
+        table.insertRows(at: IndexSet(integersIn: inserted), withAnimation: [])
+        table.endUpdates()
+        table.enumerateAvailableRowViews { view, row in if !inserted.contains(row) { fill(view, row: row) } }
         let shown = selection.show(rows.compactMap(\.item?.id), keeping: kept)
         select(rows.firstIndex { shown != nil && $0.item?.id == shown })
         // Rows that land above a kept row would push it down under the pointer, so it keeps its place on screen.
@@ -281,7 +282,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         return view
     }
 
-    // NSTableView drops row views on reloadData instead of recycling them, and a new row costs a full layout.
+    // NSTableView drops removed row views instead of recycling them, and a new row costs a full layout.
     func tableView(_ tableView: NSTableView, didRemove rowView: NSTableRowView, forRow row: Int) {
         if let view = rowView as? ResultRowView { spareRows.append(view) }
         if let view = rowView as? SectionHeaderView { spareHeaders.append(view) }
