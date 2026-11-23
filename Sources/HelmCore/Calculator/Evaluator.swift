@@ -14,9 +14,9 @@ public enum Calculator {
         guard let tokens = Lexer.tokens(query), let parsed = Parser.parse(tokens) else {
             return date() ?? ColorFormat.conversion(query) ?? rates?.convert(query, at: now)
         }
-        switch parsed.expression {
-        case .number, .quantity, .negate(.number), .negate(.quantity), .percent(.number), .percent(.negate(.number)):
-            return nil
+        switch parsed.expression.unsigned {
+        case .number, .quantity: return nil
+        case .percent(let rate): if case .number = rate.unsigned { return nil }
         default: break
         }
         do {
@@ -26,6 +26,14 @@ public enum Calculator {
         } catch {
             return .error(error)
         }
+    }
+}
+
+extension Expression {
+    /// The expression without its leading minus signs, so `--5%` is a lone rate as `-5%` is.
+    var unsigned: Expression {
+        guard case .negate(let operand) = self else { return self }
+        return operand.unsigned
     }
 }
 
