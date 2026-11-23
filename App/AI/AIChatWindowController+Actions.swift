@@ -114,6 +114,8 @@ extension AIChatWindowController {
 
     @objc func openActionPanel() {
         guard let window, !actionPanel.isVisible else { return }
+        // A model picker waiting for a pane transition would take the keyboard from the list.
+        onPanesShown = nil
         actionPanel.contentViewController = actionList
         actionList.onRun = { [unowned self] action in
             if let command = AIChatAction(rawValue: action.id) { run(command, on: selected) }
@@ -238,33 +240,60 @@ extension AIChatWindowController {
 
     /// Showing the pane focuses its first field, and hiding it focuses the input bar.
     @objc func toggleChatSettings(_ sender: Any?) {
-        guard let item = split.splitViewItems.last else { return }
-        guard item.isCollapsed else {
-            item.animator().isCollapsed = true
-            window?.makeFirstResponder(input)
-            log.notice("ai.settings.shown=false")
-            return
-        }
-        showChatSettings()
-        window?.makeFirstResponder(chatSettings.firstField)
-        log.notice("ai.settings.shown=true")
+        let shown = !panes.shows(.chatSettings)
+        setPane(.chatSettings, shown: shown)
+        window?.makeFirstResponder(shown ? chatSettings.firstField : input)
+        log.notice("ai.settings.shown=\(shown)")
     }
 
-    /// The window grows, within its screen, so the chat keeps `chatMinWidth` beside the pane.
-    private func showChatSettings() {
-        guard let window, let item = split.splitViewItems.last, item.isCollapsed else { return }
-        let others = split.splitViewItems.dropLast().filter { !$0.isCollapsed && $0.viewController !== windowPane }
-        let needed = others.reduce(Self.chatMinWidth + item.minimumThickness) {
-            $0 + $1.viewController.view.frame.width
+    /// The layout the side panes show, or move to while a transition runs.
+    var panes: AIChatLayout { paneTarget ?? shownPanes }
+
+    /// Read only between steps: mid-animation, `isCollapsed` already reads the step's end value.
+    private var shownPanes: AIChatLayout {
+        let items = split.splitViewItems
+        return AIChatLayout(
+            showsSidebar: items.first?.isCollapsed == false, showsChatSettings: items.last?.isCollapsed == false
+        )
+    }
+
+    /// Shows or hides a side pane inside the window's frame, which never changes. A pane that opens hides the other
+    /// side pane when the chat would be narrower than `chatMinWidth` beside both. Input during a transition only moves
+    /// its target: the running step ends, then the panes step toward the latest target. `then` runs once the panes
+    /// show the target, unless another input comes first.
+    func setPane(_ pane: AIChatPane, shown: Bool, animated: Bool = true, then: (() -> Void)? = nil) {
+        guard let window else { return }
+        let sides = split.splitViewItems.filter { $0.viewController !== windowPane }
+        let sidesWidth = sides.map { max($0.minimumThickness, $0.viewController.view.frame.width) }.reduce(0, +)
+        let fitsBoth = window.contentLayoutRect.width - sidesWidth >= Self.chatMinWidth
+        let running = paneTarget != nil
+        paneTarget = panes.showing(pane, shown, fitsBoth: fitsBoth)
+        onPanesShown = then
+        if !running { stepPanes(animated: animated) }
+    }
+
+    private func stepPanes(animated: Bool) {
+        let items = split.splitViewItems
+        guard let target = paneTarget, let next = shownPanes.step(toward: target), let sidebarItem = items.first,
+              let inspector = items.last else {
+            paneTarget = nil
+            let shown = onPanesShown
+            onPanesShown = nil
+            shown?()
+            return
         }
-        let missing = needed - window.contentLayoutRect.width
-        if missing > 0, let screen = window.screen?.visibleFrame {
-            var frame = window.frame
-            frame.size.width = min(frame.width + missing, screen.width)
-            frame.origin.x = max(screen.minX, min(frame.minX, screen.maxX - frame.width))
-            window.setFrame(frame, display: true)
+        guard animated else {
+            sidebarItem.isCollapsed = !next.showsSidebar
+            inspector.isCollapsed = !next.showsChatSettings
+            return stepPanes(animated: false)
         }
-        item.isCollapsed = false
+        NSAnimationContext.runAnimationGroup { _ in
+            sidebarItem.animator().isCollapsed = !next.showsSidebar
+            inspector.animator().isCollapsed = !next.showsChatSettings
+        } completionHandler: { [weak self] in
+            // AppKit runs the completion on the main thread.
+            MainActor.assumeIsolated { self?.stepPanes(animated: true) }
+        }
     }
 
     func saveLayout() {
@@ -279,8 +308,13 @@ extension AIChatWindowController {
         }
     }
 
+    /// Chat Settings shows at once, so the popover's arrow lands on the Model button where it ends up; during a pane
+    /// transition the picker waits for its end.
     func showModelPicker() {
-        showChatSettings()
+        setPane(.chatSettings, shown: true, animated: false) { [unowned self] in presentModelPicker() }
+    }
+
+    private func presentModelPicker() {
         let picker = ModelPickerController(providers: providers, current: currentChoice) { [unowned self] choice in
             pick(choice)
         }
