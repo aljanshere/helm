@@ -44,7 +44,7 @@ enum Confetti {
         emitter.emitterPosition = CGPoint(x: width / 2, y: top * 0.8)
         emitter.emitterSize = CGSize(width: width, height: top * 0.4)
         emitter.beginTime = CACurrentMediaTime()
-        let colors = [Tokens.tilePink, Tokens.tileGreen, Tokens.tileBlue, Tokens.tileYellow, Tokens.tilePurple,
+        let colors = [Tokens.tilePink, Tokens.tileGreen, Tokens.tileBlue, Tokens.tileCoral, Tokens.tilePurple,
                       Tokens.tileOrange]
         emitter.emitterCells = colors.flatMap { color in Shape.allCases.map { cell($0, color: color) } }
         return emitter
