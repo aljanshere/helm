@@ -67,9 +67,10 @@ final class SpotlightQuery: @unchecked Sendable {
             )
             log.notice("mdquery.start predicate=\(joined, privacy: .public)")
             for query in queries {
-                // By default a query hands over nothing for 200 ms, which is all of most searches.
+                // By default a query hands over nothing for 200 ms, which is all of most searches. Reading a row's
+                // path takes about 1 ms in the test VM, so the first batch is only as many rows as root search shows.
                 var batching = MDQueryGetBatchingParameters(query)
-                (batching.first_max_num, batching.first_max_ms) = (20, 10)
+                (batching.first_max_num, batching.first_max_ms) = (RootSearch.fileLimit, 10)
                 (batching.progress_max_num, batching.progress_max_ms) = (Self.maxCount, 100)
                 MDQuerySetBatchingParameters(query, batching)
                 MDQuerySetSearchScope(query, [home.path, "/Applications"] as CFArray, 0)
