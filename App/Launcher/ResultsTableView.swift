@@ -304,9 +304,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         if let view = rowView as? CalculatorRowView { spareCalculatorRows.append(view) }
     }
 
-    func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-        nil
-    }
+    func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? { nil }
 
     func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool {
         rows[row].item != nil
