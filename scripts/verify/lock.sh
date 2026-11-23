@@ -1,7 +1,7 @@
 #!/bin/bash
 # Usage: lock.sh acquire <lane> | acquire-any <lane> [--kind functional|perf|desktop] [--timeout <s>] | release <lane> | renew <lane> | status
 # One live lane drives a VM's keyboard, pointer, and global hotkey at a time. Each VM ($HELM_VM) has its own lock.
-# acquire-any takes the lock of the first free, running VM of that kind (default functional) in scripts/verify/pool,
+# acquire-any takes the lock of the first free, running VM that lists that kind (default functional) in scripts/verify/pool,
 # waits up to <s> seconds (default 540) for one, and prints only its name on stdout: vm=$(lock.sh acquire-any <lane>).
 set -euo pipefail
 dir=$(cd "$(dirname "$0")" && pwd)
@@ -71,7 +71,8 @@ case "${1:-}" in
       esac
     done
     [[ "$kind" =~ ^(functional|perf|desktop)$ && "$timeout" =~ ^[0-9]+$ ]] || { echo "$usage" >&2; exit 2; }
-    vms=$(awk -v kind="$kind" '$2 == kind { print $1 }' "$pool")
+    # A line may list several kinds, such as `m1-desk desktop perf`; the file's order is the order of the tries.
+    vms=$(awk -v kind="$kind" '{ for (i = 2; i <= NF; i++) if ($i == kind) { print $1; next } }' "$pool")
     [ -n "$vms" ] || { echo "lock: $pool lists no $kind VM" >&2; exit 1; }
     deadline=$((SECONDS + timeout))
     said=""
