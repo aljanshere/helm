@@ -8,6 +8,8 @@ enum NotesChrome {
     static let inset: CGFloat = 14
     /// Fade in and out with the pointer.
     static let fade = Animation.easeOut(duration: 0.12)
+    /// The format bar's 24-point chip, 4 points inside the 32-point button, as the pills are the same height.
+    static let chip = FormatButtonStyle(active: false, inset: (size - 24) / 2)
 
     /// An on button's fill: the accent at 39 % over a lighter (dark mode) or darker (light mode) base, which matches
     /// the measured reference colour over the glass in both appearances.
@@ -39,8 +41,7 @@ enum NotesChrome {
                 .frame(width: size, height: size)
                 .contentShape(Rectangle())
         }
-        // The format bar's 24-point chip, 4 points inside the 32-point button, as the pills are the same height.
-        .buttonStyle(FormatButtonStyle(active: false, inset: (size - 24) / 2))
+        .buttonStyle(chip)
         .focusable(false)
         .help(help)
         .accessibilityLabel(help)

@@ -95,9 +95,10 @@ struct BottomBar: View {
                 HStack(spacing: 0) {
                     ShareLink(item: shareText) {
                         Image(systemName: "square.and.arrow.up").font(.system(size: 14))
+                            .foregroundStyle(Theme.foreground)
                             .frame(width: NotesChrome.size, height: NotesChrome.size).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(NotesChrome.chip)
                     .focusable(false)
                     .help("Share…")
                     NotesChrome.button("trash", Self.help("Delete Note", .delete)) { onAction("delete") }
