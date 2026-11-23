@@ -15,6 +15,10 @@ extension PanelController {
     }
 
     func completePath() -> Bool {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        if navigation.top == nil, let path = PathQuery(header.field.stringValue, home: home) {
+            pathListing.settle(path.folder)
+        }
         guard let text = pathCompletion else { return false }
         header.field.stringValue = text
         header.field.currentEditor()?.selectedRange = NSRange(location: (text as NSString).length, length: 0)
