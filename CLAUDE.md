@@ -39,7 +39,7 @@ Aljan checks multi-screen behavior by hand on his own Mac.
 - A second VM, `helm-vm2` (Tart clone of `mac-test-base`, 6 GB RAM, 4 CPU), takes functional lanes in parallel.
   Set `HELM_VM=helm-vm2` for every `vm`, `vmssh`,
   `lock.sh`, `grant-tcc.sh`, and `helmctl` call of that lane; each VM has its own lock. Perf lanes run only in
-  `helm-vm`, so two perf runs never share the host.
+  `helm-vm` and on `m1-desk`, one per machine, so two perf runs never share a host.
 - macOS allows only two macOS VMs at once, so while `helm-vm` and `helm-vm2` run, no `aside-*` VM can start.
   Stop `helm-vm2` when the Helm run ends or another project needs a VM.
 - A verifier that starts background processes (race tests, lock loops) must kill every one before it reports.
