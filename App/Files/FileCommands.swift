@@ -57,7 +57,13 @@ enum FileActions {
 extension PanelController {
     func fileScreen(for command: CommandID) -> (any PushedScreen)? {
         guard command == FileCommands.search else { return nil }
-        let screen = SearchFilesScreen()
+        let screen = SearchFilesScreen(kind: settings.value(.fileKindFilter)) { [unowned self] kind in
+            do {
+                try settings.set(kind, for: .fileKindFilter)
+            } catch {
+                log.reportError("setting file_kind_filter failed to save: \(error)")
+            }
+        }
         screen.results.onSelectionChange = { [unowned self] in selectionChanged() }
         return screen
     }

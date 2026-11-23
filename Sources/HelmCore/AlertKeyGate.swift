@@ -10,6 +10,12 @@ public struct AlertKeyGate: Sendable {
         self.shownAt = shownAt
     }
 
+    /// A confirm alert also ignores keys for its first 250 ms, so the second ↵ of a quick double press that opened it
+    /// never confirms it.
+    public static func confirm(shownAt: TimeInterval) -> AlertKeyGate {
+        AlertKeyGate(shownAt: shownAt + 0.25)
+    }
+
     public func admits(pressedAt: TimeInterval, isRepeat: Bool) -> Bool {
         !isRepeat && pressedAt >= shownAt
     }

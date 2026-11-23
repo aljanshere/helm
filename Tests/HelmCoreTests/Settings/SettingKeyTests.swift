@@ -20,6 +20,7 @@ struct SettingKeyTests {
         #expect(store.value(.windowMode) == .default)
         #expect(store.value(.showFavoritesInCompactMode) == true)
         #expect(store.value(.aiChatLayout) == AIChatLayout(showsSidebar: false, showsChatSettings: false))
+        #expect(store.value(.fileKindFilter) == nil)
     }
 
     @Test func eachTypeRoundTripsThroughANewStore() throws {
@@ -30,6 +31,7 @@ struct SettingKeyTests {
         try store.set(.compact, for: .windowMode)
         try store.set(["display-a": CGPoint(x: 12, y: 40.5)], for: .panelPositions)
         try store.set(AIChatLayout(showsSidebar: false, showsChatSettings: true), for: .aiChatLayout)
+        try store.set(.archive, for: .fileKindFilter)
 
         let reopened = try SettingsStore(database)
         #expect(reopened.value(.launcherHotkey) == KeyCombo("ctrl+opt+cmd+f18"))
@@ -38,6 +40,7 @@ struct SettingKeyTests {
         #expect(reopened.value(.windowMode) == .compact)
         #expect(reopened.value(.panelPositions) == ["display-a": CGPoint(x: 12, y: 40.5)])
         #expect(reopened.value(.aiChatLayout) == AIChatLayout(showsSidebar: false, showsChatSettings: true))
+        #expect(reopened.value(.fileKindFilter) == .archive)
     }
 
     @Test func aClearedHotkeyStaysClearedRatherThanTheDefault() throws {

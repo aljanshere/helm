@@ -8,6 +8,12 @@ extension PanelController {
         return (top as? ListScreenController)?.results
     }
 
+    /// The row ↵, the footer, and ⌘K act on. Kill Process narrows it to a row the user can see (`actionItem`).
+    var actionItem: RootItem? {
+        if let screen = navigation.top?.content as? KillProcessScreen { return screen.actionItem }
+        return activeList?.selectedItem
+    }
+
     /// ⌘1 to ⌘9 select that result of the list or grid on top, then run ↵ on it.
     func openResult(number: Int) -> Bool {
         let grid = navigation.top?.content as? GridScreenController
@@ -76,6 +82,7 @@ extension PanelController {
         }
         guard let screen = quicklinkScreen(for: command) ?? fileScreen(for: command) ?? snippetScreen(for: command)
             ?? menuItemsScreen(for: command) ?? clipboardScreen(for: command) ?? windowLayoutScreen(for: command)
+            ?? processScreen(for: command)
         else {
             log.reportError("command.open unknown command=\(command.raw, privacy: .public)")
             return false
@@ -120,6 +127,7 @@ extension PanelController {
         ])
         if let list = screen as? ListScreenController {
             list.results.onClick = { [unowned self] in _ = handle(.primaryAction) }
+            list.emptyState.onCreate = { [unowned self] in _ = handle(.primaryAction) }
             list.filter("")
         }
         showTop()
@@ -128,6 +136,13 @@ extension PanelController {
         let elapsed = (ProcessInfo.processInfo.systemUptime - event.timestamp) * 1000
         let raw = command.raw
         perfLog.notice("push_render_ms=\(elapsed, format: .fixed(precision: 2)) command=\(raw, privacy: .public)")
+    }
+
+    /// The list's create command, such as Create Snippet from Search Snippets.
+    func openCreate(of list: ListScreenController) -> Bool {
+        guard let create = list.emptyList?.create else { return false }
+        openCommand(create.command, byHotkey: false)
+        return true
     }
 
     func escape(searchHasText: Bool) {
@@ -235,6 +250,20 @@ extension PanelController {
         if let form {
             footer.primaryTitle = form.submitTitle
             footer.primaryKeys = ShortcutTable.keys(for: .secondaryAction)
+            return
+        }
+        // An empty list offers only its create command, and its header shows no field.
+        let emptyList = (navigation.top?.content as? ListScreenController).flatMap { $0.isShowingEmptyList ? $0 : nil }
+        if header.field.isHidden != (emptyList != nil) {
+            header.field.isHidden = emptyList != nil
+            // Hiding the focused field hands the keyboard to the window, where Esc reaches nothing.
+            if emptyList != nil { header.field.selectText(nil) }
+        }
+        footer.showsActions = emptyList == nil
+        screenPill.isDimmed = emptyList != nil
+        if let create = emptyList?.emptyList?.create {
+            footer.primaryTitle = create.title
+            footer.primaryKeys = ShortcutTable.keys(for: create.shortcut)
             return
         }
         let isPermission = navigation.top?.content is PermissionScreen

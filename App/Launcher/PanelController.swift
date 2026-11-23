@@ -44,7 +44,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     private(set) lazy var rootSources = RootSources { [weak self] in self?.systemSettingsLoaded() }
     /// Commands, apps, quicklinks, and settings pages, rebuilt when one of them changes rather than on every keystroke.
     private(set) var items: [RootItem] = []
-    /// The rows of root search's `Use "<term>" with…` section.
+    /// The rows of root search's `Use “<term>” with…` section.
     var fallbackIDs: Set<ItemID> = []
     var shownQuery = ""
     var navigation = NavigationStack<any PushedScreen>()
