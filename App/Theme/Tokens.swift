@@ -57,6 +57,9 @@ enum Tokens {
     /// A folder or document icon's artwork fills more of its image than an app's, so a file row draws it at 23.
     static let documentIconSize: CGFloat = 23
     static let rowIconGap: CGFloat = 12
+    /// Inter centered in a row or the ⌘K field sits 0.5 below the target's text in root search, ⌘K, and the picker
+    /// [V helm-vm2].
+    static let rowTextRise: CGFloat = 0.5
     static let sectionGapAbove: CGFloat = 12
     static let sectionTitleHeight: CGFloat = 12
     static let sectionGapBelow: CGFloat = 8

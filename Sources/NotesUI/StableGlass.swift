@@ -12,12 +12,21 @@ public final class StableGlass: NSGlassEffectView {
     }
 }
 
+/// A popover surface's 1-point inner edge: `even` all round, or `lit`, bright along the top and bottom and faint at the
+/// sides, as the target's ⌘K panel draws it [V helm-vm2].
+public enum PanelEdge: Sendable {
+    case even, lit
+}
+
 /// The rounded behind-window surface under Helm's panels, with `content` filling it: the `.popover` material under a
 /// tint that darkens it in dark mode and lightens it in light mode (see docs/spec.md, Material). A `popover` surface
 /// floats over another Helm window: a lighter tint and a 1-point edge. `lightTint` replaces the light-mode tint.
 /// Every surface carries a rounded mask the window's shadow follows.
 public final class PanelSurface: NSVisualEffectView {
-    public init(cornerRadius: CGFloat, content: NSView, popover: Bool = false, lightTint: NSColor? = nil) {
+    public init(
+        cornerRadius: CGFloat, content: NSView, popover: Bool = false, lightTint: NSColor? = nil,
+        edge: PanelEdge = .even
+    ) {
         super.init(frame: .zero)
         material = .popover
         blendingMode = .behindWindow
@@ -28,7 +37,8 @@ public final class PanelSurface: NSVisualEffectView {
         layer?.masksToBounds = true
         // The layer's rounding does not reach the window server, which shapes a borderless window's shadow from this.
         maskImage = Self.mask(cornerRadius: cornerRadius)
-        for view in [PanelTint(cornerRadius: cornerRadius, popover: popover, lightTint: lightTint), content] {
+        let tint = PanelTint(cornerRadius: cornerRadius, popover: popover, lightTint: lightTint, edge: edge)
+        for view in [tint, content] {
             view.frame = bounds
             view.autoresizingMask = [.width, .height]
             addSubview(view)
@@ -54,17 +64,42 @@ public final class PanelSurface: NSVisualEffectView {
 }
 
 private final class PanelTint: NSView {
+    /// How far the lit edge fades from its top and bottom brightness to the sides' [V helm-vm2].
+    private static let litFade: CGFloat = 18
     private let popover: Bool
     private let lightTint: NSColor?
+    /// The lit edge: a vertical gradient seen through a 1-point rounded border.
+    private let rim: CAGradientLayer?
 
-    init(cornerRadius: CGFloat, popover: Bool, lightTint: NSColor?) {
+    init(cornerRadius: CGFloat, popover: Bool, lightTint: NSColor?, edge: PanelEdge) {
         self.popover = popover
         self.lightTint = lightTint
+        rim = popover && edge == .lit ? CAGradientLayer() : nil
         super.init(frame: .zero)
         wantsLayer = true
         layer?.cornerRadius = cornerRadius
         layer?.cornerCurve = .continuous
-        layer?.borderWidth = popover ? 1 : 0
+        layer?.borderWidth = popover && rim == nil ? 1 : 0
+        guard let rim else { return }
+        let border = CALayer()
+        border.borderWidth = 1
+        border.borderColor = NSColor.black.cgColor
+        border.cornerRadius = cornerRadius
+        border.cornerCurve = .continuous
+        rim.mask = border
+        layer?.addSublayer(rim)
+    }
+
+    override func layout() {
+        super.layout()
+        guard let rim else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        rim.frame = bounds
+        rim.mask?.frame = bounds
+        let fade = NSNumber(value: Double(min(Self.litFade / max(bounds.height, 1), 0.5)))
+        rim.locations = [0, fade, NSNumber(value: 1 - fade.doubleValue), 1]
+        CATransaction.commit()
     }
 
     @available(*, unavailable)
@@ -86,6 +121,9 @@ private final class PanelTint: NSView {
         layer?.backgroundColor = tint.cgColor
         layer?.borderColor = (isDark ? NSColor.white.withAlphaComponent(0.14)
             : NSColor.black.withAlphaComponent(0.12)).cgColor
+        // Top and bottom against the sides; the 14 % even edge reads 103 over a 59 body in dark mode [V helm-vm2].
+        let (end, side): (CGFloat, CGFloat) = isDark ? (0.16, 0.025) : (0.8, 0.15)
+        rim?.colors = [end, side, side, end].map { NSColor.white.withAlphaComponent($0).cgColor }
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }

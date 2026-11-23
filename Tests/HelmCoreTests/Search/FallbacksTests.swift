@@ -28,7 +28,7 @@ struct FallbacksTests {
 
     @Test func aQueryWithNoMatchListsTheFallbacksByFallbackOrder() {
         let result = sections("zzqxj", [(google, 2), (named, 1)])
-        #expect(result.map(\.title) == ["Use \"zzqxj\" with…"])
+        #expect(result.map(\.title) == ["Use “zzqxj” with…"])
         #expect(result.first?.kind == .fallback(term: "zzqxj"))
         #expect(result.first?.rows.map(\.title) == ["Open Named", "Search Google"])
     }
@@ -40,7 +40,7 @@ struct FallbacksTests {
 
     @Test func anItemAlreadyInResultsIsNotAFallbackRow() {
         let result = sections("open named", [(google, 1), (named, 2)])
-        #expect(result.map(\.title) == ["Results", "Use \"open named\" with…"])
+        #expect(result.map(\.title) == ["Results", "Use “open named” with…"])
         #expect(result.first?.rows.map(\.title) == ["Open Named"])
         #expect(result.last?.rows.map(\.title) == ["Search Google"])
     }
