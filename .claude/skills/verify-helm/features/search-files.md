@@ -1,6 +1,6 @@
 # Search Files
 
-Search Files is its own command over Spotlight; root search shows the same rows, at most 8, in its own **Files** section (see [root-search.md](./root-search.md)). With an empty field it lists up to 50 files used in the last 7 days under **Recent Files**. Each keystroke stops the running `MDQuery` and starts a new one on `kMDItemFSName`, scoped to the home folder and `/Applications`, and the rows rerank with a name equal to the query first, then the query plus an extension (shortest first), then by FuzzyMatch on the name, then by last-used date. A row shows the file icon, the name, and the parent folder with `~` for home.
+Search Files is its own command over Spotlight; root search shows the same rows, at most 8, in its own **Files** section (see [root-search.md](./root-search.md)). With an empty field it lists up to 50 files used in the last 7 days under **Recent Files**. Each keystroke stops the running search and starts four `MDQuery` queries on `kMDItemFSName` at once, scoped to the home folder and `/Applications`. The rows show as the queries find them, and rows that arrive later join the list: a name equal to the query first, then the query plus an extension (shortest first), names that start with it, names with a word that starts with it, then the rest; within each of these by FuzzyMatch on the name, then by last-used date. A row shows the file icon, the name, and the parent folder with `~` for home.
 
 ## Sub-features
 
@@ -39,11 +39,12 @@ Preconditions:
 - **Quick Look.** `helmctl key cmd+y`, then `scripts/verify/vm shot <path.png>`, because `helmctl shot` captures only Helm's windows. `snap` lists an extra on-screen Helm window at layer 9 above the panel's layer 8. `helmctl key esc` closes it; the panel stays with its text and rows.
 - **Actions and trash.** `helmctl key cmd+k` lists Open, Show in Finder, Open With…, Copy Path, Quick Look, and Move to Trash; type `open with` and Return for the app list. On `trash-me.txt`, `helmctl key ctrl+x` shows `helm.alert`, Return confirms, the toast reads `Moved to Trash`, and the row goes away. Move the file back with `mv ~/.Trash/trash-me.txt ~/h16-lane/` in the VM.
 - **Fallback.** Quit Helm, set the fallback in the data folder, relaunch: `echo "INSERT INTO item_preferences (item_id, is_enabled, fallback_order) VALUES ('cmd:helm.search-files', 1, 0) ON CONFLICT(item_id) DO UPDATE SET fallback_order = 0;" | scripts/verify/vmssh -- "sqlite3 <data dir>/helm.sqlite"`. Type `spec.md` at root, select the Search Files row in `Use “spec.md” with…`, press Return. `helm.search` reads `spec.md` on the Search Files screen.
-- **Perf.** Open Search Files first, then `helmctl perf keystroke --script <abs path of scripts/verify/file-queries.txt> --gap-ms 400`. Its JSON gives the field echo (`keystroke_render_ms`). Read `file_results_ms` for the same window from the `perf` log category, because `perf keystroke` reports only `keystroke_render_ms`.
+- **Perf.** Open Search Files first, then `helmctl perf keystroke --script <abs path of scripts/verify/file-queries.txt> --gap-ms 400`. Its JSON gives the field echo (`keystroke_render_ms`). `helmctl perf files --type <text> --n 20` gives the last key to the first file rows (`file_results_ms` here, `root_files_ms` at root) as p50 and p95.
+- **Big index.** The VMs hold too few files to show a slow search. `helmctl seed files --data /Users/admin/helm-verify/lanes/<lane>/files --count 300000` writes that many empty files with made-up names; wait until `mdfind -count -onlyin <that folder> 'kMDItemFSName == "*"'` stops growing. `teardown` deletes them.
 
 ## Gotchas
 
-- `file_results_ms` is logged only for a query whose rows were drawn. At a 10 to 50 ms gap most keystrokes are superseded, so use a 400 ms gap for the results metric.
+- `file_results_ms` is logged once for a search, when its first rows are drawn. At a 10 ms gap most keystrokes are superseded before that.
 - A fresh VM may still be indexing. `mdfind` returning the seeded path is the only safe signal.
 - A query that finishes before the next key leaves no `mdquery.stop`; its rows are dropped instead, so it logs no `file_results_ms` either.
 - Each `helmctl` call takes most of a second, longer than a query, so a hide or pop while a query runs cannot be timed from the host.
