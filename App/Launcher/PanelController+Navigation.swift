@@ -246,7 +246,11 @@ extension PanelController {
         }
         // An empty list offers only its create command, and its header shows no field.
         let emptyList = (navigation.top?.content as? ListScreenController).flatMap { $0.isShowingEmptyList ? $0 : nil }
-        header.field.isHidden = emptyList != nil
+        if header.field.isHidden != (emptyList != nil) {
+            header.field.isHidden = emptyList != nil
+            // Hiding the focused field hands the keyboard to the window, where Esc reaches nothing.
+            if emptyList != nil { header.field.selectText(nil) }
+        }
         footer.showsActions = emptyList == nil
         screenPill.isDimmed = emptyList != nil
         if let create = emptyList?.emptyList?.create {
