@@ -26,6 +26,11 @@ final class HoverButton: NSButton {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
+    /// A borderless button pads its alignment rect by about 3 points above and below, so a square size constraint
+    /// gave a frame taller than wide and the fill an upright pill. With none, the fill is the circle or pill the
+    /// constraints give.
+    override var alignmentRectInsets: NSEdgeInsets { NSEdgeInsets() }
+
     override func layout() {
         super.layout()
         layer?.cornerRadius = bounds.height / 2
