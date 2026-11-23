@@ -148,9 +148,15 @@ final class FormScreenController: NSViewController, PushedScreen, NSTextFieldDel
     private func makeTextField(value: String, placeholder: String) -> InputField {
         let text = InputField(string: value)
         text.font = Tokens.inter(size: 13, weight: 400)
-        text.placeholderAttributedString = NSAttributedString(string: placeholder, attributes: [
+        var placeholderAttributes: [NSAttributedString.Key: Any] = [
             .font: Tokens.inter(size: 13, weight: 400), .foregroundColor: Tokens.textPlaceholder
-        ])
+        ]
+        if layout == .columns {
+            text.textColor = Tokens.textPrimary
+            text.tracking = Tokens.formColumnTracking
+            placeholderAttributes[.kern] = Tokens.formColumnTracking
+        }
+        text.placeholderAttributedString = NSAttributedString(string: placeholder, attributes: placeholderAttributes)
         text.isBordered = false
         text.drawsBackground = false
         text.delegate = self
