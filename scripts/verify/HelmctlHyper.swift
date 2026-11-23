@@ -52,7 +52,13 @@ func capsLock(_ options: Options) {
 func keySteps(_ options: Options) {
     let steps = options.words[1].split(separator: " ").map(String.init)
     let pid = helmPID(options)
-    if !steps.allSatisfy({ ModifierStep($0)?.isDown == false }) { requireKeyTarget(options, helm: pid) }
+    if !steps.allSatisfy({ ModifierStep($0)?.isDown == false }) {
+        requireKeyTarget(options, helm: pid)
+    } else if onDesktop {
+        // A desktop release is marked, so it reaches only a valid target; with none it is dropped and still clears
+        // the session's flags.
+        _ = keyTargetRefusal(options, helm: pid)
+    }
     for (index, step) in steps.enumerated() {
         if index > 0 { Thread.sleep(forTimeInterval: options.gap) }
         guard let modifier = ModifierStep(step) else {

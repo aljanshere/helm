@@ -100,18 +100,24 @@ func deliver(_ event: CGEvent, waitForGuard: Bool = true) {
 }
 
 func requireKeyTarget(_ options: Options, helm pid: Int?) {
+    if let refusal = keyTargetRefusal(options, helm: pid) { fail(refusal) }
+}
+
+/// Sets `keyTargetPID` and returns nil, or returns why no key may post.
+func keyTargetRefusal(_ options: Options, helm pid: Int?) -> String? {
     let helmVisible = panelOnScreen(pid) || notesOnScreen(pid)
     guard let target = options.into else {
-        guard let pid, helmVisible else { fail("refusing to post: no Helm window is on screen") }
+        guard let pid, helmVisible else { return "refusing to post: no Helm window is on screen" }
         keyTargetPID = pid_t(pid)
-        return
+        return nil
     }
-    guard !helmVisible else { fail("refusing to post into \(target): a Helm window is on screen") }
+    guard !helmVisible else { return "refusing to post into \(target): a Helm window is on screen" }
     guard let front = NSWorkspace.shared.frontmostApplication, front.bundleIdentifier == target,
           windowRecords(.optionOnScreenOnly).contains(where: {
               $0.ownerPID == Int(front.processIdentifier) && $0.layer == 0
           }) else {
-        fail("refusing to post: \(target) is not frontmost with a window on screen")
+        return "refusing to post: \(target) is not frontmost with a window on screen"
     }
     keyTargetPID = front.processIdentifier
+    return nil
 }
