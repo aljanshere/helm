@@ -5,20 +5,24 @@ import HelmCore
 import os
 
 /// Runs one search at a time on its own serial queue. Starting a search stops the running one, and Spotlight posts
-/// the finish notification on the same queue, so a stopped search never reports.
+/// each query's notifications on the same queue, so a stopped search never reports.
 final class SpotlightQuery: @unchecked Sendable {
     // shortcut: the 200 cap keeps any 200 of the week's used files, sort in the query once a week holds more.
     static let recentFilesPredicate = "kMDItemLastUsedDate >= $time.today(-7)"
+    /// A search lists this many rows at most, and a query stops once it has handed over as many. The stop comes
+    /// from here, not from `MDQuerySetMaxCount`, which made a capped query hand over its first rows several times
+    /// later.
     private static let maxCount = 200
-    private static let finished = Notification.Name(kMDQueryDidFinishNotification as String)
+    private static let finished = kMDQueryDidFinishNotification as String
 
-    /// Queries that run at once; each one's results wait in `found` until all have finished.
+    /// The queries of one search, the closest first, which all run at once.
     private struct Search {
         let queries: [MDQuery]
-        var found: [[FileResult]?]
-        var capped = false
+        /// How many rows of each query are read, or nil once the query has finished or stopped.
+        var read: [Int?]
+        var matches: FileMatches
         let predicates: String
-        let then: ([[FileResult]], Bool) -> Void
+        let onRows: (FileMatches, Bool) -> Void
     }
 
     private let queue = DispatchQueue(label: "com.aljan.helm.spotlight", qos: .userInitiated)
@@ -28,55 +32,53 @@ final class SpotlightQuery: @unchecked Sendable {
     private let trash = FileManager.default.homeDirectoryForCurrentUser.path + "/.Trash/"
     /// Read and written only on `queue`.
     private var running: Search?
-    private var observer: NSObjectProtocol?
+    private var observers: [NSObjectProtocol] = []
 
     init() {
-        observer = NotificationCenter.default.addObserver(
-            forName: Self.finished, object: nil, queue: nil
-        ) { [weak self] in self?.finish($0.object as AnyObject) }
+        observers = [kMDQueryProgressNotification as String, Self.finished].map { name in
+            NotificationCenter.default.addObserver(
+                forName: Notification.Name(name), object: nil, queue: nil
+            ) { [weak self] in self?.read($0.object as AnyObject, finished: $0.name.rawValue == Self.finished) }
+        }
     }
 
     deinit {
-        observer.map(NotificationCenter.default.removeObserver)
+        observers.forEach(NotificationCenter.default.removeObserver)
     }
 
-    /// Runs the last, broadest predicate. Only when it reaches the cap, which drops matches in no set order, do the
-    /// narrower ones run, at once, and their results come first, with no path twice, up to the cap. Every query adds
-    /// Spotlight work while the user types, so the narrower ones never run for a query that fits under the cap.
-    func start(_ predicates: [String], onFinish: @escaping @Sendable ([FileResult]) -> Void) {
+    /// Runs the predicates at once; they list the closest names first. `onRows` gets the rows found so far, in
+    /// `FileMatches` order for `text`, each time new ones arrive, and with `isLast` once every query has finished or
+    /// stopped. Spotlight finds the first names in a few milliseconds but needs up to a second to finish, so the
+    /// rows show as they arrive.
+    func start(
+        _ predicates: [String], text: String, onRows: @escaping @Sendable (FileMatches, _ isLast: Bool) -> Void
+    ) {
         queue.async { [self] in
             stopRunning()
-            guard let broadest = predicates.last else { return onFinish([]) }
-            run([broadest]) { [self] found, capped in
-                guard capped, predicates.count > 1 else { return onFinish(found.first ?? []) }
-                run(Array(predicates.dropLast())) { narrower, _ in
-                    var seen = Set<URL>()
-                    let merged = (narrower + found).joined().filter { seen.insert($0.url).inserted }
-                    onFinish(Array(merged.prefix(Self.maxCount)))
-                }
+            let joined = predicates.joined(separator: " ; ")
+            let matches = FileMatches(text: text, limit: Self.maxCount)
+            let queries = predicates.compactMap { MDQueryCreate(kCFAllocatorDefault, $0 as CFString, nil, nil) }
+            guard queries.count == predicates.count else {
+                log.reportError("mdquery.create failed created=\(queries.count) of=\(predicates.count)")
+                return onRows(matches, true)
             }
-        }
-    }
-
-    /// On `queue`: runs the predicates at once, then hands over each one's results in order, and whether any reached
-    /// the cap.
-    private func run(_ predicates: [String], then: @escaping ([[FileResult]], Bool) -> Void) {
-        let joined = predicates.joined(separator: " ; ")
-        let queries = predicates.compactMap { MDQueryCreate(kCFAllocatorDefault, $0 as CFString, nil, nil) }
-        guard queries.count == predicates.count else {
-            log.reportError("mdquery.create failed created=\(queries.count) of=\(predicates.count)")
-            return then([], false)
-        }
-        running = Search(queries: queries, found: queries.map { _ in nil }, predicates: joined, then: then)
-        log.notice("mdquery.start predicate=\(joined, privacy: .public)")
-        for query in queries {
-            MDQuerySetMaxCount(query, Self.maxCount)
-            MDQuerySetSearchScope(query, [home.path, "/Applications"] as CFArray, 0)
-            MDQuerySetDispatchQueue(query, queue)
-            guard MDQueryExecute(query, 0) else {
-                log.reportError("mdquery.execute failed queries=\(queries.count)")
-                stopRunning()
-                return then([], false)
+            running = Search(
+                queries: queries, read: queries.map { _ in 0 }, matches: matches, predicates: joined, onRows: onRows
+            )
+            log.notice("mdquery.start predicate=\(joined, privacy: .public)")
+            for query in queries {
+                // By default a query hands over nothing for 200 ms, which is all of most searches.
+                var batching = MDQueryGetBatchingParameters(query)
+                (batching.first_max_num, batching.first_max_ms) = (20, 10)
+                (batching.progress_max_num, batching.progress_max_ms) = (Self.maxCount, 100)
+                MDQuerySetBatchingParameters(query, batching)
+                MDQuerySetSearchScope(query, [home.path, "/Applications"] as CFArray, 0)
+                MDQuerySetDispatchQueue(query, queue)
+                guard MDQueryExecute(query, 0) else {
+                    log.reportError("mdquery.execute failed queries=\(queries.count)")
+                    stopRunning()
+                    return onRows(matches, true)
+                }
             }
         }
     }
@@ -85,20 +87,27 @@ final class SpotlightQuery: @unchecked Sendable {
         queue.async { [self] in stopRunning() }
     }
 
-    private func finish(_ finished: AnyObject?) {
-        guard var search = running, let index = search.queries.firstIndex(where: { $0 === finished }) else { return }
+    /// On `queue`: adds the rows the query found since its last notification. A query that reaches the cap stops,
+    /// and so do the wider ones after it, whose other rows would all rank below the rows it found.
+    private func read(_ notified: AnyObject?, finished: Bool) {
+        guard var search = running, let index = search.queries.firstIndex(where: { $0 === notified }),
+              let from = search.read[index] else { return }
         let query = search.queries[index]
-        search.found[index] = results(of: query)
-        search.capped = search.capped || MDQueryGetResultCount(query) >= Self.maxCount
-        MDQueryStop(query)
-        running = search
-        guard search.found.allSatisfy({ $0 != nil }) else { return }
-        running = nil
-        search.then(search.found.compactMap { $0 }, search.capped)
+        let count = max(MDQueryGetResultCount(query), from)
+        let grew = search.matches.add(results(of: query, in: from..<count))
+        search.read[index] = count
+        let ended = count >= Self.maxCount ? Array(index..<search.queries.count) : finished ? [index] : []
+        for ended in ended where search.read[ended] != nil {
+            MDQueryStop(search.queries[ended])
+            search.read[ended] = nil
+        }
+        let isLast = search.read.allSatisfy { $0 == nil }
+        running = isLast ? nil : search
+        if grew || isLast { search.onRows(search.matches, isLast) }
     }
 
-    private func results(of query: MDQuery) -> [FileResult] {
-        (0..<MDQueryGetResultCount(query)).compactMap { index -> FileResult? in
+    private func results(of query: MDQuery, in range: Range<Int>) -> [FileResult] {
+        range.compactMap { index -> FileResult? in
             guard let raw = MDQueryGetResultAtIndex(query, index) else { return nil }
             let item = Unmanaged<MDItem>.fromOpaque(raw).takeUnretainedValue()
             guard let path = MDItemCopyAttribute(item, kMDItemPath) as? String, !path.hasPrefix(trash) else {
@@ -112,7 +121,7 @@ final class SpotlightQuery: @unchecked Sendable {
     private func stopRunning() {
         guard let search = running else { return }
         running = nil
-        search.queries.forEach(MDQueryStop)
+        for (query, read) in zip(search.queries, search.read) where read != nil { MDQueryStop(query) }
         log.notice("mdquery.stop predicate=\(search.predicates, privacy: .public)")
     }
 }

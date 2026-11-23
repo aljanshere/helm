@@ -58,7 +58,7 @@ public struct RootSearch: Sendable {
     /// holds the new term, and the section never empties while the next query runs. An app is already a Results row,
     /// and a package's `node_modules` and the caches and logs in `~/Library` would bury the files the user wrote.
     /// iCloud Drive lives in `~/Library/Mobile Documents`, so that folder stays in.
-    private func fileSection(for query: String) -> ResultSection {
+    public func fileSection(for query: String) -> ResultSection {
         let section = { ResultSection(kind: .files, title: "Files", rows: $0) }
         guard let term = Self.fileTerm(for: query) else { return section([]) }
         let held = files.filter { file in

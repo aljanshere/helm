@@ -2,7 +2,8 @@ import AppKit
 import HelmCore
 import os
 
-/// Each keystroke starts a new Spotlight query, which stops the one before it. Rows show only for the newest query.
+/// Each keystroke starts a new Spotlight search, which stops the one before it. Rows show only for the newest search,
+/// and they show as its queries find them.
 final class SearchFilesScreen: ListScreenController, PanelShowObserver, HeaderCustomizing {
     let searchPlaceholder = "Search files…"
     private let spotlight = SpotlightQuery()
@@ -11,7 +12,9 @@ final class SearchFilesScreen: ListScreenController, PanelShowObserver, HeaderCu
     private var kind: FileKind?
     private var searchText = ""
     private var generation = 0
-    /// The text whose rows have not shown yet. A hide stops its query, so the next show runs it again.
+    /// The search whose first rows have shown.
+    private var shown = 0
+    /// The text whose last rows have not shown yet. A hide stops its queries, so the next show runs them again.
     private var pending: String?
 
     var headerAccessory: NSView { filterButton }
@@ -52,25 +55,30 @@ final class SearchFilesScreen: ListScreenController, PanelShowObserver, HeaderCu
         let predicate = QueryEscaping.fileNamePredicates(for: text)
         pending = text
         let queries = (predicate ?? [SpotlightQuery.recentFilesPredicate]).map { FileKind.restricting($0, to: kind) }
-        spotlight.start(queries) { [weak self] results in
+        spotlight.start(queries, text: text) { [weak self] matches, isLast in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
-                    self?.show(results, for: text, isRecent: predicate == nil, ticket: ticket, start: start)
+                    self?.show(matches, isRecent: predicate == nil, isLast: isLast, ticket: ticket, start: start)
                 }
             }
         }
     }
 
-    private func show(_ found: [FileResult], for text: String, isRecent: Bool, ticket: Int, start: TimeInterval?) {
+    private func show(_ matches: FileMatches, isRecent: Bool, isLast: Bool, ticket: Int, start: TimeInterval?) {
         guard ticket == generation else { return }
-        pending = nil
-        let rows = isRecent ? FileRanker.recent(found) : FileRanker.rank(found, query: text)
-        show(rows.map(RootItem.init(file:)), section: isRecent ? "Recently Used" : "Files", keeping: nil)
+        if isLast { pending = nil }
+        let isFirst = shown != ticket
+        shown = ticket
+        let rows = isRecent ? FileRanker.recent(matches.rows) : matches.rows
+        // The first rows of a search select the top row. Rows that join later keep the row the user moved to.
+        let kept = isFirst ? nil : results.pickedItem
+        show(rows.map(RootItem.init(file:)), section: isRecent ? "Recently Used" : "Files", keeping: kept)
         results.displayIfNeeded()
-        guard let start else { return }
+        guard isFirst, let start else { return }
         let elapsed = (ProcessInfo.processInfo.systemUptime - start) * 1000
+        let length = matches.text.count
         perfLog.notice(
-            "file_results_ms=\(elapsed, format: .fixed(precision: 2)) rows=\(rows.count) query_length=\(text.count)"
+            "file_results_ms=\(elapsed, format: .fixed(precision: 2)) rows=\(rows.count) query_length=\(length)"
         )
     }
 
