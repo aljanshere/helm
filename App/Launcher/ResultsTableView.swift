@@ -3,7 +3,7 @@ import HelmCore
 
 final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
     private enum Row {
-        case header(String)
+        case header(String, SectionKind)
         case item(RootItem)
 
         var item: RootItem? {
@@ -29,7 +29,8 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     private var rowToReveal: Int?
     /// The kept row a reload moved, and its old distance from the list's top, which the next layout scrolls back to.
     private var rowToPin: (row: Int, offset: CGFloat)?
-    private var selection = ListSelection()
+    /// A screen sets only `holdsLeftRows` here; the list drives the rest.
+    var selection = ListSelection()
     /// The one row under the pointer. Rows never track the pointer themselves: a row that scrolls or hides away
     /// from under a still pointer gets no exit event, which left several rows lit at once.
     private var hoveredRow: Int? {
@@ -112,7 +113,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         let before = selectedItem?.id
         let keptOffset = rows.firstIndex { kept != nil && $0.item?.id == kept }
             .map { table.rect(ofRow: $0).minY - contentView.bounds.minY }
-        rows = sections.flatMap { [.header($0.title)] + $0.rows.map(Row.item) }
+        rows = sections.flatMap { [.header($0.title, $0.kind)] + $0.rows.map(Row.item) }
         // reloadData can move the selection to the first row before the kept item is selected again, so the reload
         // reports one change at the end, and only for another item.
         isReloading = true
@@ -145,17 +146,19 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
 
     func moveSelection(by offset: Int) {
         let items = rows.indices.filter { rows[$0].item != nil }
-        guard let current = items.firstIndex(of: table.selectedRow) else { return }
+        guard !items.isEmpty else { return }
+        // A held selection can leave no row selected; an arrow then starts like one from a row scrolled out of view.
+        let current = items.firstIndex(of: table.selectedRow)
         let hovered = hoveredRow
         // The key takes over from the pointer, so the hover goes before the selection scrolls under a still pointer.
         hoveredRow = nil
         let shown = shownRect
         let start = ListSelection.arrowStart(
-            selectionShows: shown.intersects(table.rect(ofRow: table.selectedRow)),
+            selectionShows: selectionShows,
             visible: items.filter { ListSelection.showsFully(table.rect(ofRow: $0), in: shown) }, hovered: hovered,
             down: offset > 0
         )
-        select(start ?? items[min(max(current + offset, 0), items.count - 1)])
+        select(start ?? current.map { items[min(max($0 + offset, 0), items.count - 1)] } ?? items[0])
     }
 
     /// While ⌘ is held alone, each numbered row that shows fully above the footer carries its number.
@@ -243,7 +246,10 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     private func select(_ row: Int?) {
         rowToReveal = nil
         guard let row else {
+            // deselectAll does nothing while empty selection is off, and a held selection can leave rows unselected.
+            table.allowsEmptySelection = true
             table.deselectAll(nil)
+            table.allowsEmptySelection = false
             if !isReloading { onSelectionChange() }
             return
         }
@@ -267,9 +273,10 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
 
     private func makeRowView(_ row: Int) -> NSTableRowView {
         switch rows[row] {
-        case .header(let title):
+        case .header(let title, let kind):
             let view = spareHeaders.popLast() ?? SectionHeaderView()
-            view.configure(title)
+            let isFallback = if case .fallback = kind { true } else { false }
+            view.configure(title, showsSettings: isFallback)
             return view
         case .item(let item):
             if case .calculator(let result) = item.kind {
@@ -297,9 +304,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         if let view = rowView as? CalculatorRowView { spareCalculatorRows.append(view) }
     }
 
-    func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-        nil
-    }
+    func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? { nil }
 
     func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool {
         rows[row].item != nil
@@ -313,6 +318,21 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
 }
 
 extension ResultsTableView {
+    /// Leaves the rows where they are after `show`, instead of scrolling the selected row into view or back in place.
+    func keepScrollPosition() {
+        (rowToReveal, rowToPin) = (nil, nil)
+    }
+
+    /// Whether a row is selected and any part of it shows above the footer.
+    var selectionShows: Bool {
+        table.selectedRow >= 0 && shownRect.intersects(table.rect(ofRow: table.selectedRow))
+    }
+
+    /// See `ListSelection.hold`. Later `show` calls must pass `pickedItem` as `kept`.
+    func hold(_ item: ItemID) {
+        selection.hold(item)
+    }
+
     func numberOfRows(in tableView: NSTableView) -> Int {
         rows.count
     }

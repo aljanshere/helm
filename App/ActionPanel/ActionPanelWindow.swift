@@ -6,6 +6,11 @@ final class ActionPanelWindow: NSPanel {
     static let maximumHeight: CGFloat = 280
     static let cornerRadius: CGFloat = 18
     static let inset: CGFloat = 8
+    static let chatWidth: CGFloat = 500
+    static let chatMaximumHeight: CGFloat = 375
+    static let chatCornerRadius: CGFloat = 18
+    /// How far the AI Chat list's top edge sits below the window's.
+    static let chatTop: CGFloat = 90
 
     var onKeys: (KeyCombo) -> Bool = { _ in false }
 
@@ -42,15 +47,18 @@ final class ActionPanelWindow: NSPanel {
 
     /// Fades in over `parent` and takes the keyboard at once.
     func present(over parent: NSWindow) {
+        ignoresMouseEvents = false
         Motion.fadeIn(self) {
             parent.addChildWindow(self, ordered: .above)
             makeKeyAndOrderFront(nil)
         }
     }
 
-    /// Lets go of its parent at once, so the parent's keys and clicks act as closed, and fades out.
+    /// Lets go of its parent at once, so the parent's keys and clicks act as closed, and fades out. While it fades,
+    /// clicks pass through to the window below, so a double-click runs its action once.
     func dismiss() {
         parent?.removeChildWindow(self)
+        ignoresMouseEvents = true
         Motion.fadeOut(self)
     }
 

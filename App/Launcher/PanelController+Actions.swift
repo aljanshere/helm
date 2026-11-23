@@ -14,7 +14,7 @@ extension PanelController {
     }
 
     var selectedActions: [Action] {
-        sections(for: activeList?.selectedItem).flatMap(\.actions)
+        sections(for: actionItem).flatMap(\.actions)
     }
 
     func run(_ keys: KeyCombo, on item: RootItem?) -> Bool {
@@ -30,8 +30,7 @@ extension PanelController {
         case (let form as FormScreenController, .secondaryAction): form.submit()
         case (is FormScreenController, .escape): escape(searchHasText: false)
         case (let screen as PermissionScreen, .primaryAction): screen.openSettings()
-        case (let screen as ClipboardHistoryScreen, .filterDropdown): screen.openFilter()
-        case (let screen as GridScreenController, .filterDropdown): screen.openFilter()
+        case (let screen as HeaderCustomizing, .filterDropdown): screen.openFilter()
         default: return false
         }
         return true
@@ -49,7 +48,7 @@ extension PanelController {
         case .popToRoot: send(.popToRootRequested)
         case .toggleActionPanel: openActionPanel()
         case .toggleAboutMenu: openAboutMenu()
-        default: return run(ShortcutTable.keys(for: shortcut), on: activeList?.selectedItem)
+        default: return run(ShortcutTable.keys(for: shortcut), on: actionItem)
         }
         return true
     }
@@ -71,7 +70,7 @@ extension PanelController {
 
     /// ⌘K keeps the item it opened on, because an app rescan while it shows resets the launcher's selection.
     func openActionPanel(_ given: [ActionSection]? = nil) {
-        actionPanelItem = activeList?.selectedItem
+        actionPanelItem = actionItem
         let sections = given ?? gridActionSections ?? quickAIActionSections ?? sections(for: actionPanelItem)
         guard !sections.isEmpty else { return }
         aboutPill.hideTooltip()
@@ -96,6 +95,7 @@ extension PanelController {
         if case .menuItem = item.kind { return runMenuItem(item) }
         if case .clipboard(let entry) = item.kind { return runClipboardAction(action, on: entry) }
         if case .window = item.kind { return runWindowAction(action, on: item) }
+        if case .process(let record) = item.kind { return runProcessAction(action, on: record) }
         if case .windowLayout(let id) = item.kind { return runWindowLayoutAction(action, on: item, id: id) }
         guard case .file(let file) = item.kind else { return runItemAction(action, on: item) }
         runFileAction(action, on: file)

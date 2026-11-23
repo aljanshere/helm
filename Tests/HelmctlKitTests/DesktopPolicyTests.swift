@@ -41,11 +41,13 @@ struct DesktopPolicyTests {
     }
 
     @Test func allowsOnlyHelmOnlyCommands() {
-        for refused in ["activate", "ax app", "pb", "appearance", "open-docs", "seed clipboard", "perf idle", "windows",
-                        "tap listen", "swatch", "scroll", "drag"] {
+        for refused in ["activate", "ax app", "pb", "appearance", "open-docs", "seed clipboard", "windows",
+                        "tap listen", "swatch", "scroll", "drag", "perf settings", "perf push", "perf argfocus",
+                        "perf ai", "perf sampler", "perf window", "seed prefs", "seed quicklinks"] {
             #expect(!DesktopPolicy.commands.contains(refused), "\(refused)")
         }
-        let needed: Set = ["launch", "hotkey", "type", "key", "ax panel", "shot", "teardown"]
+        let needed: Set = ["launch", "hotkey", "type", "key", "ax panel", "shot", "teardown", "perf idle",
+                           "perf keystroke", "perf hotkey", "perf cmdk"]
         #expect(DesktopPolicy.commands.isSuperset(of: needed))
     }
 

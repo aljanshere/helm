@@ -8,6 +8,12 @@ extension PanelController {
         return (top as? ListScreenController)?.results
     }
 
+    /// The row ↵, the footer, and ⌘K act on. Kill Process narrows it to a row the user can see (`actionItem`).
+    var actionItem: RootItem? {
+        if let screen = navigation.top?.content as? KillProcessScreen { return screen.actionItem }
+        return activeList?.selectedItem
+    }
+
     /// ⌘1 to ⌘9 select that result of the list or grid on top, then run ↵ on it.
     func openResult(number: Int) -> Bool {
         let grid = navigation.top?.content as? GridScreenController
@@ -41,7 +47,7 @@ extension PanelController {
         _ command: CommandID, byHotkey: Bool, query: String? = nil, didRun: @escaping () -> Void = {}
     ) -> Bool {
         if let system = SystemCommand(command) {
-            runSystemCommand(system, didRun: didRun)
+            runSystemCommand(system, query: query, didRun: didRun)
             return false
         }
         didRun()
@@ -55,7 +61,12 @@ extension PanelController {
         if let window = WindowManagementCommands.command(for: command) {
             return runWindowCommand(window, id: command, byHotkey: byHotkey)
         }
-        if let run = [PanelPositionCommand.reset: resetPanelPosition, OnboardingCommand.show: showOnboarding][command] {
+        let runs: [CommandID: () -> Void] = [
+            PanelPositionCommand.reset: resetPanelPosition, OnboardingCommand.show: showOnboarding,
+            ScrollToggle.smooth.id: { self.runScrollToggle(.smooth) },
+            ScrollToggle.reverse.id: { self.runScrollToggle(.reverse) }
+        ]
+        if let run = runs[command] {
             log.notice("command.open command=\(command.raw, privacy: .public) hotkey=\(byHotkey)")
             run()
             return false
@@ -71,6 +82,7 @@ extension PanelController {
         }
         guard let screen = quicklinkScreen(for: command) ?? fileScreen(for: command) ?? snippetScreen(for: command)
             ?? menuItemsScreen(for: command) ?? clipboardScreen(for: command) ?? windowLayoutScreen(for: command)
+            ?? processScreen(for: command)
         else {
             log.reportError("command.open unknown command=\(command.raw, privacy: .public)")
             return false

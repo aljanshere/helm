@@ -11,15 +11,19 @@ final class SymbolImageView: NSImageView {
     }
 }
 
-/// A pushed screen with its own search placeholder and a control at the header's right end, such as a filter.
+/// A pushed screen with its own search placeholder and a dropdown at the header's right end, such as a filter.
 @MainActor
 protocol HeaderCustomizing {
     var searchPlaceholder: String { get }
     var headerAccessory: NSView { get }
+    /// ⌘P opens and closes the dropdown.
+    func openFilter()
 }
 
 final class SearchHeader: NSView, NSTextFieldDelegate {
     static let rootPlaceholder = "Search for apps or commands…"
+    /// The Quick AI keycap ends 20 from the header's right edge, 4 further in than the header padding [V helm-vm2].
+    private static let quickAIHintInset: CGFloat = 20
 
     let field = InputField()
     var onEscape: () -> Void = {}
@@ -28,7 +32,7 @@ final class SearchHeader: NSView, NSTextFieldDelegate {
     var onShortcut: (Shortcut) -> Bool = { _ in false }
     var onDeleteInEmptyField: () -> Void = {}
     let arguments = ArgumentFieldsView()
-    private let quickAIHint = NSStackView(views: [NSTextField(labelWithString: "Quick AI"), Keycap("⇥")])
+    private let quickAIHint = NSStackView(views: [NSTextField(labelWithString: "Quick AI"), Keycap("⇥", size: 20)])
     private let logo = SymbolImageView()
     private let backButton = HoverButton()
     private lazy var quickAIHintWidth = quickAIHint.fittingSize.width + Tokens.headerGap
@@ -149,8 +153,11 @@ final class SearchHeader: NSView, NSTextFieldDelegate {
 
     private func layoutQuickAIHint() {
         if let label = quickAIHint.views.first as? NSTextField {
-            label.font = Tokens.inter(size: 13, weight: 400)
-            label.textColor = Tokens.textSecondary
+            // The target's hint reads 1 wider and 0.5 higher [V m1-vm1]; a 1-point baseline offset centers 0.5 higher.
+            label.attributedStringValue = NSAttributedString(string: "Quick AI", attributes: [
+                .font: Tokens.inter(size: 13, weight: 400), .foregroundColor: Tokens.textTertiary, .kern: 0.12,
+                .baselineOffset: 1
+            ])
         }
         quickAIHint.spacing = 8
         quickAIHint.isHidden = true
@@ -160,7 +167,7 @@ final class SearchHeader: NSView, NSTextFieldDelegate {
         quickAIHint.setAccessibilityIdentifier("helm.quickAI")
         favorites.isHidden = true
         NSLayoutConstraint.activate([
-            quickAIHint.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Tokens.headerPadding),
+            quickAIHint.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.quickAIHintInset),
             quickAIHint.centerYAnchor.constraint(equalTo: centerYAnchor),
             favorites.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -HeaderFavorites.trailingInset),
             favorites.centerYAnchor.constraint(equalTo: centerYAnchor)
@@ -176,7 +183,7 @@ final class SearchHeader: NSView, NSTextFieldDelegate {
         let hintWidth = if !favorites.isHidden {
             favorites.fittingSize.width + HeaderFavorites.trailingInset - Tokens.headerPadding + Tokens.headerGap
         } else {
-            quickAIHint.isHidden ? 0 : quickAIHintWidth
+            quickAIHint.isHidden ? 0 : quickAIHintWidth + Self.quickAIHintInset - Tokens.headerPadding
         }
         let constant = -Tokens.headerPadding - hintWidth
         if fillsHeader.constant != constant { fillsHeader.constant = constant }
@@ -223,7 +230,7 @@ final class SearchHeader: NSView, NSTextFieldDelegate {
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineBreakMode = .byTruncatingTail
         field.placeholderAttributedString = NSAttributedString(string: text, attributes: [
-            .font: Tokens.inter(size: 18, weight: 350), .foregroundColor: Tokens.textPlaceholder, .kern: -0.1,
+            .font: Tokens.inter(size: 18, weight: 350), .foregroundColor: Tokens.textPlaceholder, .kern: 0.1,
             .paragraphStyle: paragraph
         ])
     }

@@ -17,6 +17,12 @@ func requireDesktopSafe(_ name: String, _ options: Options) {
     guard options.environment.isEmpty else { fail("--env is refused on a desktop") }
 }
 
+/// On a desktop every key of a perf run or a `hotkey` call goes through the guard, bound for Helm Verify, so the run
+/// stops on the first key macOS would route to another app, and the guard drops that key.
+func guardPerfKeys(_ pid: Int) {
+    if onDesktop { keyTargetPID = pid_t(pid) }
+}
+
 /// Only the desktop test build keeps every effect inside Helm; a plain Helm Verify can sleep the Mac or paste into
 /// its owner's app. A build of the same id that its owner runs stays up, so launch refuses rather than quit it.
 func requireDesktopLaunch(app: String, bundleID: String, dataDirectory: String) {

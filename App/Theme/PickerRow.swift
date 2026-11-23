@@ -41,7 +41,7 @@ final class PickerRow: NSView {
             icon.heightAnchor.constraint(lessThanOrEqualToConstant: iconBox),
             title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 32),
             title.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -8),
-            title.centerYAnchor.constraint(equalTo: centerYAnchor)
+            title.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -Tokens.rowTextRise)
         ])
         setAccessibilityElement(true)
         setAccessibilityRole(.menuItem)

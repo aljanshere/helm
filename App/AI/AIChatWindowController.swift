@@ -37,10 +37,14 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
     }
 
     static let retryDelay = Duration.seconds(1)
-    /// The chat keeps this width while the side panes show; opening Chat Settings widens the window for it.
-    static let chatMinWidth: CGFloat = 440
+    /// The chat keeps this width beside the side panes: a pane that opens hides the other one rather than widen the
+    /// window. The narrowest window still fits the chat beside Chat Settings.
+    static let chatMinWidth: CGFloat = 340
+    static let chatSettingsWidth: CGFloat = 300
     /// The sidebar's width as the window opens, as the target's 280.
     static let sidebarWidth: CGFloat = 280
+    /// The frame the window last closed with: a reopened window keeps it until Helm quits.
+    private static var closedFrame: NSRect?
 
     let repository: ChatRepository
     let settings: SettingsStore
@@ -56,11 +60,11 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
     /// last takes it, and a streaming reply follows it there.
     private(set) var chatPane: ChatPaneController
     let chatSettings = ChatSettingsPane()
-    let split = NSSplitViewController()
+    let split = ChatSplitViewController()
     let actionPanel = ActionPanelWindow()
-    let actionList = ActionPanelViewController()
+    let actionList = ActionPanelViewController(style: .aiChat)
     var actionPanelClickMonitor: Any?
-    let modelPicker = NSPopover()
+    let modelPicker = ModelPickerController()
     let confirmAlert = ConfirmAlert()
     var transcript: ChatTranscriptView { chatPane.transcript }
     var input: NSTextView { chatPane.input }
@@ -69,6 +73,9 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
     private(set) var messages: [ChatMessage] = []
     var active: ActiveReply?
     var layoutObservers: [NSKeyValueObservation] = []
+    /// The side panes' target while a transition runs, nil between transitions.
+    var paneTarget: AIChatLayout?
+    var onPanesShown: (() -> Void)?
     var titlesLeading = NSLayoutConstraint()
 
     init(
@@ -96,11 +103,15 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
         actionPanel.delegate = self
         window.onKeys = { [unowned self] keys in runShortcut(keys) }
         makeContent()
+        if let frame = Self.closedFrame {
+            window.setFrame(frame, display: false)
+            return
+        }
         // A content view controller sizes the window to its fitting width: each open pane's width, at least its
         // minimum. Summing them skips the full layout solve that `fittingSize` runs as the window opens.
         let fitting = split.splitViewItems.filter { !$0.isCollapsed }
             .map { max($0.minimumThickness, $0.viewController.view.frame.width) }.reduce(0, +)
-        window.setContentSize(NSSize(width: max(860, fitting), height: 600))
+        window.setContentSize(NSSize(width: max(750, fitting), height: 600))
         window.center()
     }
 
@@ -245,7 +256,6 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func pick(_ choice: AIModelChoice) {
-        modelPicker.close()
         do {
             try settings.set(choice, for: .aiDefaultModel)
         } catch {
@@ -270,13 +280,25 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         closeActionPanel()
+        // The list goes with the window, not after its fade.
+        actionPanel.orderOut(nil)
         confirmAlert.dismiss()
-        modelPicker.close()
+        modelPicker.close(returningKey: false)
         stopReply()
         chatPane.toast.dismiss()
+        Self.closedFrame = window?.frame
         window?.contentViewController = nil
         onClose()
         log.notice("ai_chat.closed")
+    }
+}
+
+/// Hands the sidebar button to the window controller, which keeps the window's frame as the sidebar shows.
+final class ChatSplitViewController: NSSplitViewController {
+    var onToggleSidebar: () -> Void = {}
+
+    override func toggleSidebar(_ sender: Any?) {
+        onToggleSidebar()
     }
 }
 
