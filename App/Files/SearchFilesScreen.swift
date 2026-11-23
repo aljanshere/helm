@@ -16,15 +16,18 @@ final class SearchFilesScreen: ListScreenController, PanelShowObserver, HeaderCu
 
     var headerAccessory: NSView { filterButton }
 
-    init() {
+    /// `onKindChange` saves the picked kind, which the next screen starts with.
+    init(kind: FileKind?, onKindChange: @escaping (FileKind?) -> Void) {
+        self.kind = kind
         super.init(title: "Search Files", icon: FileCommands.icon, sectionTitle: "Files")
         filterButton.options = [PickerOption(value: "", title: "All Types", icon: .symbol("list.bullet"))]
             + FileKind.allCases.map { kind in
                 PickerOption(value: kind.rawValue, title: kind.title, icon: .symbol(kind.symbol), group: 1)
             }
-        filterButton.selected = ""
+        filterButton.selected = kind?.rawValue ?? ""
         filterButton.onPick = { [unowned self] value in
-            kind = FileKind(rawValue: value)
+            self.kind = FileKind(rawValue: value)
+            onKindChange(self.kind)
             filter(searchText)
         }
     }
