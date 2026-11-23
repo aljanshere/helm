@@ -61,7 +61,7 @@ enum TileIcon {
         case .aiChat: Tokens.tilePink
         case .clipboard, .files: Tokens.tileBlue
         case .snippets: Tokens.tileOrange
-        case .notes, .emoji: Tokens.tileYellow
+        case .notes, .emoji: Tokens.tileCoral
         case .quicklinks: Tokens.tileGreen
         case .windows: Tokens.tileIndigo
         case .color: Tokens.tilePurple

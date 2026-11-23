@@ -219,7 +219,7 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
         drawEmptyLastItemMarker()
         guard let placeholder, let line = caretLineRect() else { return }
         var attributes = typingAttributes
-        attributes[.foregroundColor] = NSColor(Theme.secondary)
+        attributes[.foregroundColor] = NSColor.tertiaryLabelColor
         (placeholder as NSString).draw(at: line.origin, withAttributes: attributes)
     }
 
@@ -278,7 +278,7 @@ public extension NoteStore {
 /// Hosts `NotesTextView` and syncs it with `NoteStore`: markdown in on note change, markdown out on edit.
 struct NotesEditor: NSViewRepresentable {
     /// Title area above, bottom bar below; the text scrolls underneath both.
-    static let chromeInsets = NSEdgeInsets(top: 52, left: 0, bottom: 44, right: 0)
+    static let chromeInsets = NSEdgeInsets(top: 80, left: 0, bottom: 72, right: 0)
 
     let store: NoteStore
 
