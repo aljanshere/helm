@@ -28,6 +28,6 @@ Preconditions:
 
 ## Gotchas
 
-- Settings switches Helm's activation policy to `regular` while it shows and back to `accessory` after it closes.
+- Helm stays `accessory` while Settings shows: `helmctl snap` reports `"activation_policy":"accessory"`.
 - Recording a new launcher hotkey in `helm.settings.hotkey` replaces ctrl+opt+cmd+f19, so `helmctl hotkey` stops working for that data folder. Use a fresh `--data` folder after such a recipe.
 - Setting changes persist in the data folder, not in the app bundle.

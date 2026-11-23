@@ -5,6 +5,6 @@ enum AllCommands {
         QuicklinkCommands.table, WindowManagementCommands.table, ColorCommands.table, SystemCommand.table,
         FileCommands.table, EmojiCommands.table, NotesCommand.table, SnippetCommands.table, AICommands.table,
         MenuSearchCommand.table, ClipboardCommands.table, SwitchWindowsCommand.table, SettingsPage.table,
-        PanelPositionCommand.table, OnboardingCommand.table
+        PanelPositionCommand.table, OnboardingCommand.table, WindowLayoutCommands.table, ScrollToggle.table
     ])
 }

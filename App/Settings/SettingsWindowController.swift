@@ -9,6 +9,7 @@ final class SettingsNavigation {
 }
 
 final class SettingsWindowController: NSWindowController, NSWindowDelegate {
+    private static let size = NSSize(width: 800, height: 786)
     private let onClose: () -> Void
     private let navigation = SettingsNavigation()
 
@@ -17,7 +18,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     init(page: @escaping (SettingsPage) -> AnyView, onClose: @escaping () -> Void) {
         self.onClose = onClose
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 1010, height: 640),
+            contentRect: NSRect(origin: .zero, size: Self.size),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered, defer: false
         )
@@ -31,7 +32,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         content.sizingOptions = [.minSize]
         content.sceneBridgingOptions = [.toolbars]
         window.contentViewController = content
-        window.setContentSize(NSSize(width: 1010, height: 640))
+        window.setContentSize(Self.size)
         window.center()
         super.init(window: window)
         window.delegate = self
@@ -50,43 +51,46 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     }
 }
 
-/// A sidebar of pages with a search field, Helm's own pages first, then one page per feature.
+/// A sidebar of pages with a search field, Helm's own pages first, then one page per feature. Both columns draw the
+/// launcher panel's surface, as AI Chat's panes do: the sidebar shows it, the page covers it with the chat pane's fill.
 private struct SettingsView: View {
     @Bindable var navigation: SettingsNavigation
     let page: (SettingsPage) -> AnyView
     @State private var search = ""
     @Environment(\.colorScheme) private var colorScheme
 
-    private var selection: Binding<SettingsPage?> {
-        Binding(get: { navigation.history.current }, set: { page in
-            if let page { navigation.history.show(page) }
-        })
-    }
-
     var body: some View {
         NavigationSplitView {
             let pages = SettingsPage.matching(search)
-            List(selection: selection) {
-                Section { rows(pages.filter { !$0.isFeature }) }
-                Section { rows(pages.filter(\.isFeature)) }
-            }
-            .overlay {
-                if pages.isEmpty { ContentUnavailableView.search }
-            }
-            // Set on the list alone, because an identifier on the column would also replace the search field's.
-            .accessibilityIdentifier("helm.settings.sidebar")
-            .safeAreaInset(edge: .top) {
+            VStack(spacing: 0) {
                 TextField("Search settings...", text: $search)
                     .textFieldStyle(FieldBoxStyle(isSearch: true))
                     .padding(.horizontal, 10)
-                    .padding(.bottom, 8)
+                    .padding(.top, 12)
+                    .padding(.bottom, 16)
                     .accessibilityIdentifier("helm.settings.search")
+                ScrollView {
+                    VStack(spacing: 16) {
+                        rows(pages.filter { !$0.isFeature })
+                        rows(pages.filter(\.isFeature))
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 10)
+                }
+                .overlay {
+                    if pages.isEmpty { ContentUnavailableView.search }
+                }
+                // Set on the list alone, because an identifier on the column would also replace the search field's.
+                .accessibilityIdentifier("helm.settings.sidebar")
             }
+            .background(PanelSurfaceBackground())
+            .toolbar(removing: .sidebarToggle)
             .navigationSplitViewColumnWidth(232)
         } detail: {
             page(navigation.history.current)
                 .id(navigation.history.current)
-                .toolbar {
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .background(PanelSurfaceBackground(isContent: true))                .toolbar {
                     ToolbarItemGroup(placement: .navigation) {
                         Button("Back", systemImage: "chevron.left") { navigation.history.goBack() }
                             .disabled(!navigation.history.canGoBack)
@@ -97,17 +101,47 @@ private struct SettingsView: View {
                     }
                 }
         }
-        .frame(minWidth: 860, minHeight: 480)
+        .frame(minWidth: 760, minHeight: 480)
     }
 
+    /// The launcher's row fills: `selection10` on the shown page and `selection5` under the pointer, never the
+    /// accent color.
     private func rows(_ pages: [SettingsPage]) -> some View {
-        ForEach(pages, id: \.self) { page in
+        VStack(spacing: 2) {
+            ForEach(pages, id: \.self) { page in
+                SidebarRow(page: page, isSelected: page == navigation.history.current, colorScheme: colorScheme) {
+                    navigation.history.show(page)
+                }
+            }
+        }
+    }
+}
+
+private struct SidebarRow: View {
+    let page: SettingsPage
+    let isSelected: Bool
+    let colorScheme: ColorScheme
+    let action: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
             HStack(spacing: 8) {
                 Image(nsImage: page.icon.image(in: colorScheme))
-                Text(page.title)
+                Text(page.title).font(.settingsBody)
+                Spacer(minLength: 0)
             }
-            .frame(minHeight: 32)
-            .accessibilityIdentifier("helm.settings.page.\(page.rawValue)")
+            .padding(.horizontal, 6)
+            .frame(height: 32)
+            .contentShape(Rectangle())
+            .background(
+                Color(nsColor: isSelected ? Tokens.selection10 : isHovered ? Tokens.selection5 : .clear),
+                in: RoundedRectangle(cornerRadius: Tokens.rowRadius, style: .continuous)
+            )
         }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier("helm.settings.page.\(page.rawValue)")
     }
 }

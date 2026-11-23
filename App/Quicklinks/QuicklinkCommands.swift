@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import HelmCore
 
 enum QuicklinkCommands {
@@ -106,7 +107,7 @@ extension PanelController {
             return
         }
         if let id, quicklinks[id] == nil {
-            log.error("quicklink.save missing id=\(id.raw, privacy: .public)")
+            log.reportError("quicklink.save missing id=\(id.raw, privacy: .public)")
             popScreen()
             toast.show("Quicklink No Longer Exists", style: .failure)
             return
@@ -123,7 +124,7 @@ extension PanelController {
                 saved = try quicklinks.insert(name: name, link: link, openWith: openWith)
             }
         } catch {
-            log.error("quicklink.save failed: \(error, privacy: .public)")
+            log.reportError("quicklink.save failed: \(error, privacy: .public)")
             toast.show("Failed to Save Quicklink", style: .failure)
             return
         }
@@ -165,7 +166,9 @@ extension PanelController {
             do {
                 try await QuicklinkOpener.open(quicklink, arguments: arguments)
             } catch {
-                log.error("quicklink.open failed id=\(quicklink.id.raw, privacy: .public): \(error, privacy: .public)")
+                log.reportError("""
+                    quicklink.open failed id=\(quicklink.id.raw, privacy: .public): \(error, privacy: .public)
+                    """)
                 if let screen { self?.hud.show("Failed to Open Quicklink", on: screen) }
                 return
             }
@@ -178,7 +181,7 @@ extension PanelController {
         do {
             copy = try quicklinks.duplicate(quicklink.id)
         } catch {
-            log.error("quicklink.duplicate failed: \(error, privacy: .public)")
+            log.reportError("quicklink.duplicate failed: \(error, privacy: .public)")
             toast.show("Failed to Duplicate Quicklink", style: .failure)
             return
         }
@@ -208,7 +211,7 @@ extension PanelController {
             try quicklinks.delete(quicklink.id)
             try preferences.remove(item)
         } catch {
-            log.error("quicklink.delete failed: \(error, privacy: .public)")
+            log.reportError("quicklink.delete failed: \(error, privacy: .public)")
             toast.show("Failed to Delete Quicklink", style: .failure)
             return
         }

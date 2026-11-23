@@ -26,20 +26,24 @@ struct ClaudeCodeParserTests {
 
     @Test func aMalformedLineFailsTheReplyAndBlankLinesAreSkipped() {
         var parser = ClaudeCodeStreamParser()
-        #expect(parser.parse(Data("\n{\"type\":\n".utf8)) == [.failed("The provider sent a malformed stream line.")])
+        #expect(parser.parse(Data("\n{\"type\":\n".utf8)) == [
+            .failed(ReplyFailure(.malformedLine, "The provider sent a malformed stream line.", code: "claude-code"))
+        ])
     }
 
     @Test func errorResultFailsTheReply() {
         expectSameEventsForEverySplit(ClaudeCodeStreamParser(), aiFixture("claude-code-error.jsonl"), [
             .session(id: "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e"),
-            .failed("API Error: 529 Overloaded")
+            .failed(ReplyFailure(.providerError, "API Error: 529 Overloaded", code: "error_during_execution"))
         ])
     }
 
     @Test func nonZeroExitFailsWithLastStderrLine() {
         let stderr = "Warning: something\nError: Invalid model name\n"
-        #expect(ClaudeCodeStreamParser.exited(status: 1, stderr: stderr) == .failed("Error: Invalid model name"))
-        #expect(ClaudeCodeStreamParser.exited(status: 2, stderr: "") == .failed("claude exited with status 2"))
+        #expect(ClaudeCodeStreamParser.exited(status: 1, stderr: stderr)
+            == .failed(ReplyFailure(.processExit, "Error: Invalid model name", number: 1)))
+        #expect(ClaudeCodeStreamParser.exited(status: 2, stderr: "")
+            == .failed(ReplyFailure(.processExit, "claude exited with status 2", number: 2)))
         #expect(ClaudeCodeStreamParser.exited(status: 0, stderr: stderr) == nil)
     }
 

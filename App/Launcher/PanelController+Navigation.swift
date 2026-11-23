@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import HelmCore
 
 extension PanelController {
@@ -40,7 +41,7 @@ extension PanelController {
         _ command: CommandID, byHotkey: Bool, query: String? = nil, didRun: @escaping () -> Void = {}
     ) -> Bool {
         if let system = SystemCommand(command) {
-            runSystemCommand(system, didRun: didRun)
+            runSystemCommand(system, query: query, didRun: didRun)
             return false
         }
         didRun()
@@ -54,7 +55,12 @@ extension PanelController {
         if let window = WindowManagementCommands.command(for: command) {
             return runWindowCommand(window, id: command, byHotkey: byHotkey)
         }
-        if let run = [PanelPositionCommand.reset: resetPanelPosition, OnboardingCommand.show: showOnboarding][command] {
+        let runs: [CommandID: () -> Void] = [
+            PanelPositionCommand.reset: resetPanelPosition, OnboardingCommand.show: showOnboarding,
+            ScrollToggle.smooth.id: { self.runScrollToggle(.smooth) },
+            ScrollToggle.reverse.id: { self.runScrollToggle(.reverse) }
+        ]
+        if let run = runs[command] {
             log.notice("command.open command=\(command.raw, privacy: .public) hotkey=\(byHotkey)")
             run()
             return false
@@ -69,9 +75,9 @@ extension PanelController {
             return true
         }
         guard let screen = quicklinkScreen(for: command) ?? fileScreen(for: command) ?? snippetScreen(for: command)
-            ?? menuItemsScreen(for: command) ?? clipboardScreen(for: command)
+            ?? menuItemsScreen(for: command) ?? clipboardScreen(for: command) ?? windowLayoutScreen(for: command)
         else {
-            log.error("command.open unknown command=\(command.raw, privacy: .public)")
+            log.reportError("command.open unknown command=\(command.raw, privacy: .public)")
             return false
         }
         log.notice("command.open command=\(command.raw, privacy: .public) hotkey=\(byHotkey)")
@@ -165,6 +171,7 @@ extension PanelController {
     func showTop() {
         let top = navigation.top?.content
         for screen in navigation.screens { screen.content.view.isHidden = screen.content !== top }
+        startFileQuery()
         if top == nil {
             showResults()
         } else {

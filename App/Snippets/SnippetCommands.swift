@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import ErrorReports
 import HelmCore
 
 enum SnippetCommands {
@@ -101,7 +102,7 @@ extension PanelController {
     private func save(_ model: FormModel, editing id: String?, in form: FormScreenController) {
         let keyword = model["keyword"].trimmingCharacters(in: .whitespaces)
         if let id, snippets[id] == nil {
-            log.error("snippet.save missing id=\(id, privacy: .public)")
+            log.reportError("snippet.save missing id=\(id, privacy: .public)")
             popScreen()
             toast.show("Snippet No Longer Exists", style: .failure)
             return
@@ -124,7 +125,7 @@ extension PanelController {
             show(error, keyword: keyword, in: form)
             return
         } catch {
-            log.error("snippet.save failed: \(error, privacy: .public)")
+            log.reportError("snippet.save failed: \(error, privacy: .public)")
             toast.show("Failed to Save Snippet", style: .failure)
             return
         }
@@ -177,7 +178,7 @@ extension PanelController {
             return
         }
         guard let target = pasteTarget else {
-            log.error("snippet.paste no paste target")
+            log.reportError("snippet.paste no paste target")
             return
         }
         let expansion = KeywordMonitor.expand(snippet)
@@ -195,7 +196,7 @@ extension PanelController {
         do {
             copy = try snippets.duplicate(snippet.id)
         } catch {
-            log.error("snippet.duplicate failed: \(error, privacy: .public)")
+            log.reportError("snippet.duplicate failed: \(error, privacy: .public)")
             toast.show("Failed to Duplicate Snippet", style: .failure)
             return
         }
@@ -223,7 +224,7 @@ extension PanelController {
         do {
             try snippets.delete(snippet.id)
         } catch {
-            log.error("snippet.delete failed: \(error, privacy: .public)")
+            log.reportError("snippet.delete failed: \(error, privacy: .public)")
             toast.show("Failed to Delete Snippet", style: .failure)
             return
         }

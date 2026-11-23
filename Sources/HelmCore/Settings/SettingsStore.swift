@@ -1,3 +1,4 @@
+import ErrorReports
 import GRDB
 import os
 
@@ -37,7 +38,7 @@ public final class SettingsStore {
     public func value<Value>(_ key: SettingKey<Value>) -> Value {
         guard let text = stored[key.name] else { return key.defaultValue }
         guard let value = key.parse(text) else {
-            log.error("setting \(key.name, privacy: .public) has unreadable value \(text, privacy: .public)")
+            log.reportError("setting \(key.name, privacy: .public) has unreadable value \(text, privacy: .public)")
             return key.defaultValue
         }
         return value

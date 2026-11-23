@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import HelmCore
 import os
 
@@ -65,7 +66,7 @@ final class ClipboardWatcher {
                 guard case .stored = outcome else { return }
                 await MainActor.run { NotificationCenter.default.post(name: Self.didStore, object: nil) }
             } catch {
-                log.error("clipboard.store failed: \(error, privacy: .public)")
+                log.reportError("clipboard.store failed: \(error, privacy: .public)")
             }
         }
     }

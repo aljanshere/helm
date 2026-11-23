@@ -1,23 +1,25 @@
 #!/bin/bash
 # Usage: helmctl <command> [args]   Runs the verify driver inside helm-vm.
-#   launch <Helm.app> --data <dir> [--env NAME=value]...  copy the app into the VM at the same path, start it with those variables (HELM_SKIP_ONBOARDING=1 unless given), wait for launcher.ready
+#   launch <Helm.app> --data <dir> [--env NAME=value]...  copy the app into the lane's guest folder, start it with those variables (HELM_SKIP_ONBOARDING=1 unless given), wait for launcher.ready
 #   quit                             quit Helm Verify and report how long it took
-#   teardown <lane>                  quit Helm Verify, restore the pasteboard and appearance, close the scratch TextEdit, delete the lane's guest folder, free the lock
+#   teardown <lane>                  release held modifiers, quit Helm Verify, restore the pasteboard (only while it still holds the lane's last pb write; a later copy stays as kept-owner-copy) and appearance, close the scratch TextEdit, unregister the lane's app copy from LaunchServices (exit status per path in unregistered_apps), delete the lane's guest folder and build leases, free the lock
 #   snap                             Helm's process, windows, panel placement, frontmost app, and pointer screen as JSON
 #   hotkey [--type <text>] [--gap-ms <n>]  press the launcher hotkey (ctrl+opt+cmd+f19), then type <text> after n ms
 #   key <combo> [--into <bundle id>] press keys such as esc or opt+e; into Helm's panel unless --into names the frontmost app
-#   key cmd:down | key cmd:up        hold or release a lone modifier (cmd, shift, opt, ctrl) across later calls; up always posts
+#   key cmd:down | key cmd:up        hold or release a lone modifier (cmd, shift, opt, ctrl) across later calls; up always posts; a call that fails or gets a signal releases what it pressed
 #   key '<step> <step>...' [--gap-ms <n>]  post steps such as 'cmd:down cmd+k' n ms apart in one call
 #   type <text> [--into <bundle id>] [--gap-ms <n>]  type text n ms apart, with the same target rule as key
 #   click <x> <y>                    click at global coordinates (origin top left) on a Helm, TextEdit, or swatch window only
 #   dclick <x> <y>                   double click there (click state 1, then 2 after 80 ms), with the same window rule as click
 #   move <x> <y>                     move the pointer to global coordinates (origin top left) in mouse-moved steps, so hover fires
-#   scroll <lines>                   post one-line wheel steps at the pointer; positive shows later rows
+#   scroll <lines> [--axis v|h] [--continuous] [--block-main] [--gap-ms <n>]  post wheel ticks at the pointer (positive shows later rows) and print what apps receive: count, Helm's marked events, point and line sums, span, per-tick latency; --continuous posts trackpad-like phased pixel events, --block-main first sleeps Helm's main thread 2 s
+#   debug block-main                 sleep Helm's main thread for 2 s; Helm must run with --env HELM_DEBUG_HOOKS=1
+#   seed scrolling --data <dir> --json '<json>'  write the mouse_scrolling setting into a data folder Helm opened once (relaunch to read it)
 #   warp <screen>                  move the pointer to the center of screen <screen> (0 is the primary screen)
 #   activate <bundle id>             bring an app to the front and time how long the panel takes to hide
 #   ax panel | ax app <bundle id>    the Accessibility tree of Helm's windows, menu bar item, and open menus, or of an app, as JSON
 #   press <ax id or title>           AX-press a Helm element, such as helm.statusItem or a Settings switch
-#   shot <out.png> [--into <id>]     capture Helm's on-screen windows (or the app's front window) and copy to <out.png> here
+#   shot <out.png> [--into <id>]     capture Helm's on-screen windows (or the app's front window) and copy to <out.png> here; on a desktop each further Helm window goes to <out>-1.png and on, never a screen area
 #   pb get | pb set <text>           read or write the general pasteboard's string
 #   pb set <text> --type <uti>       write the string with an empty <uti> beside it, such as org.nspasteboard.ConcealedType
 #   pb set-image | pb set-rtf | pb set-long --count <bytes>  write a 64x32 PNG, rich text, or <bytes> of text ending in "zebracorn"
@@ -46,63 +48,93 @@
 #   hid mapping                      every keyboard service's UserKeyMapping from hidutil, in hex, and how many are Helm's Caps Lock to F18
 #   capslock                         whether Caps Lock is on
 #   tap listen --key '<steps>' [--into <bundle id>]  post steps such as 'f18:down j f18:up' (:repeat posts an auto-repeat down) and print the keys apps receive, with their modifiers
-# Every command takes --bundle-id <id> (default com.aljan.helm.verify).
-# Every command but snap and teardown needs HELM_LANE=<lane> in the same shell command, and fails unless that lane holds lock.sh's lock.
+# Every command takes --bundle-id <id> (default com.aljan.helm.verify; on a desktop com.aljan.helm.verify-desktop, the only build launch takes there).
+# HELM_VERIFY_DESKTOP=1 applies the m1-desk rules on a VM.
+# Every command but snap and teardown needs HELM_LANE=<lane> (one plain folder name: letters, digits, '.', '_', '-') in the same shell command, and fails unless that lane holds lock.sh's lock.
 set -euo pipefail
 dir=$(cd "$(dirname "$0")" && pwd)
 lane=${HELM_LANE:-}
-if [ "${1:-}" = "teardown" ]; then
-  lane=${2:?usage: helmctl teardown <lane>}
-  trap '"$dir/lock.sh" release "$lane" || exit 1' EXIT
-  # The name becomes a path that teardown deletes in the guest, so it must stay one plain folder name.
+if [ "${1:-}" = "teardown" ]; then lane=${2:?usage: helmctl teardown <lane>}; fi
+# The name becomes a guest path that launch empties and teardown deletes, so it must stay one plain folder name.
+# Only snap, the read-only doctor check, runs without a lane.
+if [ -n "$lane" ] || [ "${1:-}" != snap ]; then
   [[ "$lane" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "helmctl: lane '$lane' is not a plain name" >&2; exit 1; }
 fi
+if [ "${1:-}" = "teardown" ]; then trap '"$dir/lock.sh" release "$lane" || exit 1' EXIT; fi
 # snap is the read-only doctor check other lanes run while they wait, so it must not keep the holder's lock alive.
 [ "${1:-}" = snap ] || "$dir/lock.sh" renew "$lane"
 source "$dir/guest-root.sh"
-bin=/tmp/helm-verify/bin
-guest_bin=$guest_root/bin
-sources=("$dir"/helmctl.swift "$dir"/Helmctl*.swift "$dir"/HelmctlKit/*.swift "$dir/../../Sources/HelmCore/KeyCombo.swift")
-hash=$(cat "${sources[@]}" | shasum -a 256 | cut -d ' ' -f 1)
-if [ "$(cat "$bin/helmctl.hash" 2> /dev/null)" != "$hash" ]; then
-  mkdir -p "$bin"
-  swiftc -parse-as-library -O -o "$bin/helmctl" "${sources[@]}"
-  echo "$hash" > "$bin/helmctl.hash"
-fi
-guest() { "$dir/vmssh" -- "$@"; }
 # In a UTF-8 locale bash 3.2's %q escapes only part of a multibyte character, and tart exec turns the invalid UTF-8
 # left behind into U+FFFD. In the C locale %q escapes every non-ASCII byte, so the command crosses as plain ASCII.
 quote() (
   LC_ALL=C
   printf %q "$1"
 )
-if [ "$(guest "cat $guest_bin/helmctl.hash 2> /dev/null" || true)" != "$hash" ]; then
-  tar -C "$bin" -cf - helmctl helmctl.hash | guest "mkdir -p $guest_bin && tar -C $guest_bin -xf -"
+guest() { "$dir/vmssh" -- "$@"; }
+# HELM_VERIFY_DESKTOP=1 drives a VM by a desktop's rules, so a change to them is proven before it meets a real desktop.
+[ "${HELM_VERIFY_DESKTOP:-}" = 1 ] && desktop=1
+# The driver refuses on a real Mac's desktop whatever could reach its owner's apps, files, clipboard, or settings.
+driver_env="HELM_VERIFY_LANE=$(quote "$lane") "
+[ -n "$desktop" ] && driver_env+="HELM_VERIFY_DESKTOP=1 "
+lane_dir=$guest_root/lanes/$lane
+bin=/tmp/helm-verify/bin
+guest_bin=$guest_root/bin
+sources=("$dir"/helmctl.swift "$dir"/Helmctl*.swift "$dir"/HelmctlKit/*.swift "$dir/../../Sources/HelmCore/KeyCombo.swift")
+hash=$(cat "${sources[@]}" | shasum -a 256 | cut -d ' ' -f 1)
+# One binary per source hash, so a branch's build never replaces the one another lane runs.
+driver=helmctl-$hash
+if [ ! -x "$bin/$driver" ]; then
+  mkdir -p "$bin"
+  swiftc -parse-as-library -O -o "$bin/$driver.$$" "${sources[@]}"
+  mv "$bin/$driver.$$" "$bin/$driver"
 fi
+if ! guest "test -x $(quote "$guest_bin/$driver")"; then
+  guest "mkdir -p $(quote "$guest_bin") && cat > $(quote "$guest_bin/$driver.$$") && chmod 755 $(quote "$guest_bin/$driver.$$") &&
+    mv $(quote "$guest_bin/$driver.$$") $(quote "$guest_bin/$driver")" < "$bin/$driver"
+fi
+args=("$@")
+# The app goes into the lane's folder, which teardown deletes, so a launch never replaces a bundle outside it.
 if [ "${1:-}" = "launch" ] && [ -d "${2:-}" ]; then
   app=$(cd "$2" && pwd)
+  args[1]=$lane_dir/app/$(basename "$app")
   tar -C "$(dirname "$app")" -cf - "$(basename "$app")" |
-    guest "mkdir -p $(quote "$(dirname "$app")") && rm -rf $(quote "$app") && tar -C $(quote "$(dirname "$app")") -xf -"
+    guest "mkdir -p $(quote "$lane_dir/app") && rm -rf $(quote "${args[1]}") && tar -C $(quote "$lane_dir/app") -xf -"
+fi
+# The driver writes the picture in the lane's folder; only this Mac's copy lands at the path the caller gave.
+[ "${1:-}" = "shot" ] && [ $# -ge 2 ] && args[1]=$lane_dir/shots/$(basename "$2")
+# On a desktop each further Helm window has its own file, <name>-1.png and on, so an older shot's extras go first.
+if [ "${1:-}" = "shot" ] && [ $# -ge 2 ] && [ -n "$desktop" ]; then
+  stem=$(basename "$2")
+  stem=${stem%.*}
+  # find, not a shell glob: the guest's zsh fails a glob that matches nothing.
+  guest "find $(quote "$lane_dir/shots") -name $(quote "$stem-[0-9]*.png") -delete 2> /dev/null || true"
 fi
 quoted=""
 previous=""
-for arg in "$@"; do
+for arg in "${args[@]}"; do
   if [ "$previous" = "--script" ] && [ -f "$arg" ]; then
     script=$guest_root/scripts/$(basename "$arg")
-    guest "mkdir -p $guest_root/scripts && cat > $(quote "$script")" < "$arg"
+    guest "mkdir -p $(quote "$guest_root/scripts") && cat > $(quote "$script")" < "$arg"
     arg=$script
   fi
   quoted+=" $(quote "$arg")"
   previous=$arg
 done
 status=0
-guest "$guest_bin/helmctl$quoted" || status=$?
+guest "$driver_env$(quote "$guest_bin/$driver")$quoted" || status=$?
 # The guest root survives a reboot, so the lane's folder stays until its teardown deletes it.
 if [ "${1:-}" = "teardown" ]; then
-  guest "rm -rf $(quote "$guest_root/lanes/$lane")" || status=$?
+  guest "rm -rf $(quote "$lane_dir")" || status=$?
+  # The lane no longer uses its builds, so build-app.sh --gc may delete them.
+  rm -f /tmp/helm-verify/*/leases/"$lane"
 fi
 if [ "$status" = 0 ] && [ "${1:-}" = "shot" ]; then
   mkdir -p "$(dirname "$2")"
-  guest "cat $(quote "$2")" > "$2"
+  guest "cat $(quote "${args[1]}")" > "$2"
+  extra=1
+  while [ -n "$desktop" ] && guest "test -f $(quote "$lane_dir/shots/$stem-$extra.png")"; do
+    guest "cat $(quote "$lane_dir/shots/$stem-$extra.png")" > "$(dirname "$2")/$stem-$extra.png"
+    extra=$((extra + 1))
+  done
 fi
 exit "$status"
