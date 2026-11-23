@@ -208,6 +208,9 @@ final class ChatPaneController: NSViewController {
         inputScroll.hasVerticalScroller = true
         inputScroll.autohidesScrollers = true
         inputScroll.scrollerStyle = .overlay
+        // Inside the window bar's glass, AppKit gives the clip view 6 points of content insets at the top and bottom.
+        // They let the text rest 6 points off its line after the bar grows or shrinks.
+        inputScroll.contentView.automaticallyAdjustsContentInsets = false
 
         placeholder.font = Self.inputFont
         placeholder.textColor = Tokens.textPlaceholder
