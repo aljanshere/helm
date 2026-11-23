@@ -27,4 +27,13 @@ struct AppIndexTests {
         try FileManager.default.removeItem(at: folder.appending(path: "Added.app"))
         #expect(await index.refreshIfChanged()?.map(\.bundleID) == ["test.existing"])
     }
+
+    @Test func listsAnAppGivenByItsOwnPath() async throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try installApp("Solo", bundleID: "test.solo")
+        try installApp("Neighbor", bundleID: "test.neighbor")
+        let index = AppIndex(folders: [folder.appending(path: "Solo.app", directoryHint: .isDirectory)])
+        #expect(await index.refreshIfChanged()?.map(\.bundleID) == ["test.solo"])
+    }
 }
