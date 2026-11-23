@@ -19,7 +19,7 @@ enum SnippetHighlighter {
     }
 
     /// Code gets the monospaced font and its grammar's colors; every placeholder gets the accent color on top.
-    static func highlight(_ storage: NSTextStorage, language: SnippetLanguage) {
+    static func highlight(_ storage: NSTextStorage, language: SnippetLanguage, textColor: NSColor = .labelColor) {
         let start = ProcessInfo.processInfo.systemUptime
         let text = storage.string
         let font = language == .plain
@@ -27,7 +27,7 @@ enum SnippetHighlighter {
             : NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
         storage.beginEditing()
         storage.setAttributes(
-            [.font: font, .foregroundColor: NSColor.labelColor], range: NSRange(location: 0, length: storage.length)
+            [.font: font, .foregroundColor: textColor], range: NSRange(location: 0, length: storage.length)
         )
         for highlight in highlighter(for: language)?.highlights(in: text) ?? [] {
             guard let color = color(for: highlight.name) else { continue }

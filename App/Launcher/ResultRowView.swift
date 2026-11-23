@@ -71,7 +71,7 @@ final class ResultRowView: ListRowView {
         let opaque = NSColor.black.cgColor
         let clear = NSColor.clear.cgColor
         CATransaction.begin()
-        CATransaction.setAnimationDuration(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.12)
+        CATransaction.setAnimationDuration(Motion.isReduced ? 0 : Motion.numberHint)
         labelFade.colors = shows ? [opaque, opaque, clear, clear] : [opaque, opaque, opaque, opaque]
         CATransaction.commit()
     }
