@@ -41,11 +41,6 @@ final class NoteStoreTests {
             """)
     }
 
-    /// Lets the 10 ms debounce fire.
-    private func settle() async throws {
-        try await Task.sleep(for: .milliseconds(100))
-    }
-
     private func open(_ text: String) throws -> String {
         let id = try repo.insert(text: text).id
         try store.loadWindowData(noteId: id)
@@ -71,7 +66,7 @@ final class NoteStoreTests {
         store.updateNote(id, text: "bc", title: "bc")
         store.updateNote(id, text: "bcd", title: "bcd")
         #expect(store.hasPendingEdit())
-        try await settle()
+        await store.drain()
         #expect(try saves() == ["bcd@0"])
         #expect(store.currentNote?.text == "bcd")
         #expect(!store.hasPendingEdit())
@@ -79,7 +74,7 @@ final class NoteStoreTests {
         let updatedAt = try repo.get(id: id)?.updatedAt
         store.updateCaret(id, position: 2)
         store.updateCaret(id, position: 3)
-        try await settle()
+        await store.drain()
         #expect(try saves() == ["bcd@0", "bcd@3"])
         #expect(try repo.get(id: id)?.updatedAt == updatedAt)
 
@@ -93,7 +88,7 @@ final class NoteStoreTests {
         let id = try open("a")
         store.updateNote(id, text: "b", title: "b")
         try overwrite(id, with: "server")
-        try await settle()
+        await store.drain()
         #expect(try saves() == ["server@0", "b@0"])
         #expect(store.currentNote?.text == "b")
         #expect(reloaded.isEmpty)
@@ -104,14 +99,14 @@ final class NoteStoreTests {
         store.updateNote(id, text: "b", title: "b")
         store.clearEditorUserTyped(id)
         try overwrite(id, with: "server")
-        try await settle()
+        await store.drain()
         #expect(try saves() == ["server@0"])
         #expect(store.currentNote?.text == "server")
         #expect(reloaded.map(\.text) == ["server"])
 
         store.updateNote(id, text: "c", title: "c")
         store.clearEditorUserTyped(id)
-        try await settle()
+        await store.drain()
         #expect(try saves() == ["server@0", "c@0"])
     }
 
