@@ -15,7 +15,7 @@ extension PanelController {
     }
 
     var selectedActions: [Action] {
-        sections(for: activeList?.selectedItem).flatMap(\.actions)
+        sections(for: actionItem).flatMap(\.actions)
     }
 
     func run(_ keys: KeyCombo, on item: RootItem?) -> Bool {
@@ -31,8 +31,9 @@ extension PanelController {
         case (let form as FormScreenController, .secondaryAction): form.submit()
         case (is FormScreenController, .escape): escape(searchHasText: false)
         case (let screen as PermissionScreen, .primaryAction): screen.openSettings()
-        case (let screen as ClipboardHistoryScreen, .filterDropdown): screen.openFilter()
-        case (let screen as GridScreenController, .filterDropdown): screen.openFilter()
+        case (let screen as HeaderCustomizing, .filterDropdown): screen.openFilter()
+        case (let list as ListScreenController, .primaryAction) where list.isShowingEmptyList,
+             (let list as ListScreenController, .create): return openCreate(of: list)
         default: return false
         }
         return true
@@ -50,7 +51,7 @@ extension PanelController {
         case .popToRoot: send(.popToRootRequested)
         case .toggleActionPanel: openActionPanel()
         case .toggleAboutMenu: openAboutMenu()
-        default: return run(ShortcutTable.keys(for: shortcut), on: activeList?.selectedItem)
+        default: return run(ShortcutTable.keys(for: shortcut), on: actionItem)
         }
         return true
     }
@@ -72,23 +73,20 @@ extension PanelController {
 
     /// ⌘K keeps the item it opened on, because an app rescan while it shows resets the launcher's selection.
     func openActionPanel(_ given: [ActionSection]? = nil) {
-        actionPanelItem = activeList?.selectedItem
+        actionPanelItem = actionItem
         let sections = given ?? gridActionSections ?? quickAIActionSections ?? sections(for: actionPanelItem)
         guard !sections.isEmpty else { return }
         aboutPill.hideTooltip()
         let height = actionList.show(sections)
         actionPanel.setFrame(ActionPanelWindow.frame(in: panel.frame, height: height), display: false)
-        panel.addChildWindow(actionPanel, ordered: .above)
-        actionPanel.orderFront(nil)
-        actionPanel.makeKey()
+        actionPanel.present(over: panel)
         log.notice("action_panel.shown actions=\(sections.flatMap(\.actions).count)")
     }
 
     func closeActionPanel() {
-        guard actionPanel.isVisible else { return }
+        guard actionPanel.isShown else { return }
         panel.makeKey()
-        panel.removeChildWindow(actionPanel)
-        actionPanel.orderOut(nil)
+        actionPanel.dismiss()
         // Dropping the editor stops its recorder's pending save, so hidden keys never save later.
         actionList.closeEditor()
         // After the hide reaches the screen; a ⌘K reopen before then has rendered its own list.
@@ -104,6 +102,7 @@ extension PanelController {
         if case .menuItem = item.kind { return runMenuItem(item) }
         if case .clipboard(let entry) = item.kind { return runClipboardAction(action, on: entry) }
         if case .window = item.kind { return runWindowAction(action, on: item) }
+        if case .process(let record) = item.kind { return runProcessAction(action, on: record) }
         if case .windowLayout(let id) = item.kind { return runWindowLayoutAction(action, on: item, id: id) }
         if case .application(let app) = item.kind { return runAppAction(action, on: item, app: app) }
         guard case .file(let file) = item.kind else { return runItemAction(action, on: item) }

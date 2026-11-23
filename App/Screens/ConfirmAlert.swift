@@ -87,8 +87,8 @@ final class ConfirmAlert: NSPanel {
         return PanelSurface(cornerRadius: 18, content: surface)
     }
 
-    /// Shows the alert over the center of `parent`; it takes key, so ↵ and Esc pressed after it shows reach its
-    /// buttons.
+    /// Shows the alert over the center of `parent`; it takes key, so ↵ and Esc pressed 250 ms or more after it shows
+    /// reach its buttons.
     func show(title: String, message: String, confirmTitle: String, over parent: NSWindow) {
         titleLabel.attributedStringValue = NSAttributedString(string: title, attributes: [
             .font: Tokens.inter(size: 13, weight: 600), .foregroundColor: Tokens.textPrimary
@@ -103,7 +103,7 @@ final class ConfirmAlert: NSPanel {
         let size = contentView?.fittingSize ?? frame.size
         let origin = NSPoint(x: parent.frame.midX - Self.width / 2, y: parent.frame.midY - size.height / 2)
         setFrame(NSRect(origin: origin, size: NSSize(width: Self.width, height: size.height)), display: false)
-        keyGate = AlertKeyGate(shownAt: ProcessInfo.processInfo.systemUptime)
+        keyGate = .confirm(shownAt: ProcessInfo.processInfo.systemUptime)
         parent.addChildWindow(self, ordered: .above)
         orderFront(nil)
         makeKey()

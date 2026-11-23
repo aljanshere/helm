@@ -274,7 +274,7 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
 
     /// Another app or Helm window took the keyboard: the actions list closes, or it would float over that app.
     func windowDidResignKey(_ notification: Notification) {
-        guard notification.object as? NSWindow === actionPanel, actionPanel.isOpen else { return }
+        guard notification.object as? NSWindow === actionPanel, actionPanel.isShown else { return }
         dismissActionPanel()
     }
 

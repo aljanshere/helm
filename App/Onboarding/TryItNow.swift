@@ -41,7 +41,7 @@ struct TryItNow: View {
                 Button { _ = save(Self.commandSpace) } label: {
                     Text("Use ⌘ Space").underline()
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(HoverHighlightStyle())
                 .font(Font(Tokens.inter(size: 12, weight: 400)))
                 .foregroundStyle(.white.opacity(0.7))
                 .padding(.top, refusal == nil ? 52 - 44 : 20)
@@ -115,7 +115,7 @@ struct TryItNow: View {
 
     private func closeButton(_ glyph: String, _ shortcut: KeyboardShortcut) -> some View {
         Button { recording = false } label: { KeycapLabel(glyph: glyph) }
-            .buttonStyle(.plain)
+            .buttonStyle(HoverHighlightStyle())
             .keyboardShortcut(shortcut)
     }
 

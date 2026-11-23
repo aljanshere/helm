@@ -6,7 +6,7 @@ extension SnippetLanguage: DatabaseValueConvertible {}
 public enum SnippetError: Error, Equatable {
     case textTooLong
     case invalidKeyword
-    case keywordTaken(owner: String)
+    case keywordTaken
 }
 
 /// The `snippets` table, read once at launch and written through on every change.
@@ -103,8 +103,8 @@ public final class SnippetsRepository {
         guard snippet.text.count <= Self.maxTextLength else { throw SnippetError.textTooLong }
         guard let keyword = snippet.keyword else { return }
         guard Self.isValidKeyword(keyword) else { throw SnippetError.invalidKeyword }
-        if let owner = all.first(where: { $0.keyword == keyword && $0.id != snippet.id }) {
-            throw SnippetError.keywordTaken(owner: owner.name)
+        if all.contains(where: { $0.keyword == keyword && $0.id != snippet.id }) {
+            throw SnippetError.keywordTaken
         }
     }
 }

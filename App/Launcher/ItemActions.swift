@@ -93,6 +93,8 @@ enum ItemAction: String {
         ]
     }
 
+    // One case per item kind, so each new kind adds one.
+    // swiftlint:disable:next cyclomatic_complexity
     static func sections(
         for item: RootItem, isRunning: Bool, isFavorite: Bool, pastingTo destination: PasteDestination?
     ) -> [ActionSection] {
@@ -119,6 +121,8 @@ enum ItemAction: String {
             return [ActionSection(title: item.title, actions: actions)]
         case .window:
             return [ActionSection(title: item.title, actions: WindowActions.actions)]
+        case .process(let record):
+            return [ActionSection(title: item.title, actions: ProcessActions.actions(for: record))]
         case .color:
             // A typed color is no saved item, so it has nothing to configure or rank.
             let copy = open.action(title: "Copy Hex", icon: .symbol("clipboard"))

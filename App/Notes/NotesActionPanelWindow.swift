@@ -73,8 +73,11 @@ final class NotesActionPanelWindow: NSPanel, NSWindowDelegate {
             if let self, event.window !== self { hide() }
             return event
         }
-        parent.addChildWindow(self, ordered: .above)
-        makeKeyAndOrderFront(nil)
+        // It closes in one frame: closing resets its views, which a fade would show.
+        Motion.fadeIn(self) {
+            parent.addChildWindow(self, ordered: .above)
+            makeKeyAndOrderFront(nil)
+        }
         Task { [weak self] in
             self?.isShowing = false
             self?.focusSearchField()

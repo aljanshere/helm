@@ -276,9 +276,11 @@ extension AppDelegate {
             """)
     }
 
-    /// Loads the emoji index and draws one emoji, so the first grid open waits on neither the JSON nor the font.
+    /// Loads the emoji index and tints and draws one emoji, so the first grid open waits on neither JSON nor font.
     private func warmEmoji() {
-        Task.detached(priority: .utility) { _ = EmojiCommands.index }
+        Task.detached(priority: .utility) {
+            for record in EmojiCommands.index.records { _ = EmojiTint.color(of: record.value) }
+        }
         let image = NSImage(size: NSSize(width: 40, height: 40), flipped: false) { rect in
             NSAttributedString(string: "😀", attributes: [.font: NSFont.systemFont(ofSize: 32)]).draw(in: rect)
             return true

@@ -66,7 +66,7 @@ final class FooterPills: NSView {
         }
     }
 
-    /// A form's footer shows only its submit button.
+    /// A form's footer, and an empty list's, shows only its submit or create button.
     var showsActions = true {
         didSet { actionsButton.isHidden = !showsActions }
     }
@@ -235,6 +235,11 @@ final class ScreenPill: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
+    /// Dimmed to `textSecondary`, which is `textPrimary` at 60 %, while the screen shows its empty list.
+    var isDimmed = false {
+        didSet { title.alphaValue = isDimmed ? 0.6 : 1 }
+    }
+
     func show(_ screen: any PushedScreen) {
         title.attributedStringValue = NSAttributedString(string: screen.navigationTitle, attributes: Tokens.actionText)
         switch screen.icon {
@@ -305,12 +310,9 @@ final class AboutPill: NSView {
 }
 
 /// A label with keycaps above a footer button, in a child window of the launcher so it can reach past the panel's edge.
-/// It shows 266 ms after the hover starts and fades in over 150 ms on the default curve, fitted to
-/// 60 fps recordings of the reference.
+/// It waits `Motion.tooltipDelay` after the hover starts, then fades in.
 @MainActor
 private final class FooterTooltip {
-    private static let delay: TimeInterval = 0.266
-    private static let fadeIn: TimeInterval = 0.15
     private static let gap: CGFloat = 2
 
     private let window: NSPanel
@@ -353,7 +355,7 @@ private final class FooterTooltip {
             present(over: button.convert(button.bounds, to: nil), in: parent)
         }
         pending = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.delay, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + Motion.tooltipDelay, execute: work)
     }
 
     func hide() {
@@ -371,12 +373,8 @@ private final class FooterTooltip {
             x: (anchor.midX - size.width / 2).rounded(.down), y: anchor.maxY + Tokens.pillPadding + Self.gap,
             width: size.width, height: size.height
         ), display: true)
-        window.alphaValue = 0
-        parent.addChildWindow(window, ordered: .above)
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = Self.fadeIn
-            context.timingFunction = CAMediaTimingFunction(name: .default)
-            window.animator().alphaValue = 1
+        Motion.fadeIn(window, over: Motion.tooltipFade, curve: .default) {
+            parent.addChildWindow(window, ordered: .above)
         }
     }
 }
