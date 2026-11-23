@@ -17,8 +17,14 @@ func postKey(
     if functionKeyCodes.contains(keyCode) { flags.insert(.maskSecondaryFn) }
     // A key event's flags stay in the session's flags state until the next event. The key-up carries only the
     // modifiers a `cmd:down` step holds, as when a person lets go of ⌘ before K, so a combo posts no modifier events.
-    let held = heldLock.withLock { heldByCall }.compactMap { ModifierStep("\($0):down")?.flags }
-    let upFlags = flags.intersection(CGEventFlags(held).union(.maskSecondaryFn))
+    let stepHeld = heldLock.withLock { heldByCall }
+    let upFlags = flags.intersection(
+        CGEventFlags(stepHeld.compactMap { ModifierStep("\($0):down")?.flags }).union(.maskSecondaryFn)
+    )
+    // Between the key-down and the key-up the combo's modifiers count as held, so a fail() in between releases them.
+    let comboHeld = modifierNames(modifiers).subtracting(stepHeld)
+    heldLock.withLock { heldByCall.formUnion(comboHeld) }
+    defer { if directions.last == false { heldLock.withLock { heldByCall.subtract(comboHeld) } } }
     for isDown in directions {
         guard let event = CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: isDown) else {
             fail("could not create a key event")

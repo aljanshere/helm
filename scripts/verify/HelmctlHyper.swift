@@ -80,8 +80,8 @@ func modifierEvent(_ modifier: ModifierStep) -> CGEvent {
     return event
 }
 
-/// The modifiers a `cmd:down` step of this call holds down. A call that stops early, by fail() or a signal, releases
-/// them, so none stays held in the session.
+/// The modifiers this call holds down: a `cmd:down` step's, and a combo's between its key-down and key-up. A call that
+/// stops early, by fail() or a signal, releases them, so none stays held in the session.
 nonisolated(unsafe) var heldByCall: Set<String> = []
 let heldLock = NSLock()
 nonisolated(unsafe) var signalSources: [DispatchSourceSignal] = []
@@ -114,6 +114,11 @@ func modifiersHeldInSession() -> Set<String> {
     let held = CGEventSource.flagsState(.combinedSessionState)
     let names = ["cmd": CGEventFlags.maskCommand, "shift": .maskShift, "opt": .maskAlternate, "ctrl": .maskControl]
     return Set(names.filter { held.contains($0.value) }.keys)
+}
+
+func modifierNames(_ modifiers: Modifiers) -> Set<String> {
+    Set([(Modifiers.ctrl, "ctrl"), (.opt, "opt"), (.shift, "shift"), (.cmd, "cmd")]
+        .filter { modifiers.contains($0.0) }.map(\.1))
 }
 
 /// A lane's Ctrl-C, a closed SSH session, or a kill would otherwise end the call with a modifier still down.
