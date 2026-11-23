@@ -2,16 +2,15 @@ import AppKit
 
 /// A form field of several lines for text that may be code, so macOS never swaps its quotes, dashes, or words.
 final class FormTextArea: NSScrollView {
-    private static let height: CGFloat = 120
-
     let textView = NSTextView(usingTextLayoutManager: true)
 
-    init(text: String) {
+    init(text: String, height: CGFloat) {
         super.init(frame: .zero)
         textView.string = text
         textView.isRichText = false
         textView.allowsUndo = true
         textView.font = Tokens.inter(size: 13, weight: 400)
+        textView.insertionPointColor = Tokens.textPrimary
         // With the box's 2-point edge inset, the first line starts where a one-line field's text does.
         textView.textContainerInset = NSSize(width: 0, height: 7)
         textView.textContainer?.lineFragmentPadding = 0
@@ -28,7 +27,7 @@ final class FormTextArea: NSScrollView {
         autohidesScrollers = true
         drawsBackground = false
         textView.drawsBackground = false
-        heightAnchor.constraint(equalToConstant: Self.height).isActive = true
+        heightAnchor.constraint(equalToConstant: height).isActive = true
     }
 
     @available(*, unavailable)

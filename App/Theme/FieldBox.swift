@@ -11,6 +11,8 @@ final class FieldBox: NSView {
         /// 2-point ring sits half outside, as a form's does on the target.
         let outerRing: NSColor?
         let padding: CGFloat
+        /// How far a one-line field's text sits above the box's center, and a text area above its top inset.
+        var lineRaise: CGFloat = 0
 
         static let standard = Style(
             fill: Tokens.selection5, border: Tokens.border, focusRing: Tokens.focusRing, outerRing: nil,
@@ -19,6 +21,10 @@ final class FieldBox: NSView {
         static let form = Style(
             fill: Tokens.formFieldFill, border: Tokens.formFieldBorder, focusRing: Tokens.formFocusRing,
             outerRing: Tokens.focusRing, padding: Tokens.formFieldPadding
+        )
+        static let formColumns = Style(
+            fill: form.fill, border: form.border, focusRing: form.focusRing, outerRing: form.outerRing,
+            padding: Tokens.formColumnFieldPadding, lineRaise: Tokens.formColumnLineRaise
         )
         /// The Model dropdown in Chat Settings: the standard fill under a form's edge and half-outside ring.
         static let dropdown = Style(
@@ -32,6 +38,10 @@ final class FieldBox: NSView {
     private var focusObservation: NSKeyValueObservation?
     private var isFocused = false {
         didSet { if isFocused != oldValue { needsDisplay = true } }
+    }
+    /// A form field's edge and ring turn red while its value has an error.
+    var showsError = false {
+        didSet { if showsError != oldValue { needsDisplay = true } }
     }
     /// Shows the ring without focus, as a dropdown's box does while its picker is open.
     var showsRing = false {
@@ -68,12 +78,13 @@ final class FieldBox: NSView {
         if let height {
             NSLayoutConstraint.activate([
                 heightAnchor.constraint(equalToConstant: height),
-                content.centerYAnchor.constraint(equalTo: centerYAnchor)
+                content.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -style.lineRaise)
             ])
         } else {
+            let inset = Tokens.focusRingWidth
             NSLayoutConstraint.activate([
-                content.topAnchor.constraint(equalTo: topAnchor, constant: Tokens.focusRingWidth),
-                content.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Tokens.focusRingWidth)
+                content.topAnchor.constraint(equalTo: topAnchor, constant: inset - style.lineRaise),
+                content.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -inset - style.lineRaise)
             ])
         }
     }
@@ -86,7 +97,12 @@ final class FieldBox: NSView {
     override func updateLayer() {
         layer?.backgroundColor = style.fill.cgColor
         let ringShows = isFocused || showsRing
-        layer?.borderColor = (ringShows ? style.focusRing : style.border).cgColor
+        layer?.borderColor = switch (ringShows, showsError) {
+        case (true, true): Tokens.formErrorRing.cgColor
+        case (false, true): Tokens.formErrorEdge.cgColor
+        case (true, false): style.focusRing.cgColor
+        case (false, false): style.border.cgColor
+        }
         guard let outerRing = style.outerRing else {
             layer?.borderWidth = ringShows ? Tokens.focusRingWidth : 1
             return
@@ -96,7 +112,7 @@ final class FieldBox: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         outerRingLayer.isHidden = !ringShows
-        outerRingLayer.borderColor = outerRing.cgColor
+        outerRingLayer.borderColor = (showsError ? Tokens.formErrorRing : outerRing).cgColor
         CATransaction.commit()
     }
 

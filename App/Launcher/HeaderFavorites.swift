@@ -59,7 +59,7 @@ final class HeaderFavorites: NSStackView {
     }
 
     private static func button(image: NSImage?, tooltip: String) -> NSButton {
-        let button = NSButton()
+        let button = HoverButton()
         button.isBordered = false
         button.imagePosition = .imageOnly
         button.imageScaling = .scaleProportionallyUpOrDown

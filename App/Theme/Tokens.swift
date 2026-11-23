@@ -93,8 +93,17 @@ enum Tokens {
         appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
             ? NSColor.white.withAlphaComponent(0.265) : NSColor.black.withAlphaComponent(0.3)
     }
+    /// A form field's edge with an error, red at 40 %, and its focus ring at 60 % [V, the target's Create Snippet].
+    static let formErrorEdge = appearanceColor(dark: 0xFF6363, light: 0xB12424, alpha: 0.4)
+    static let formErrorRing = appearanceColor(dark: 0xFF6363, light: 0xB12424, alpha: 0.6)
     static let formFieldRadius: CGFloat = 13
     static let formFieldPadding: CGFloat = 14
+    /// The target's two-column Create Snippet starts its text 1 point closer to the edge than its other forms [V].
+    static let formColumnFieldPadding: CGFloat = 13
+    /// Its one-line fields' text also sits half a point higher than centered [V].
+    static let formColumnLineRaise: CGFloat = 0.5
+    /// Its one-line fields space their text 0.1 point wider per character, in full primary color [V].
+    static let formColumnTracking: CGFloat = 0.1
 
     @MainActor static let bodyText = textAttributes(size: 13, color: textPrimary)
     @MainActor static let secondaryText = textAttributes(size: 13, color: textSecondary)
@@ -104,6 +113,7 @@ enum Tokens {
     @MainActor static let actionText = textAttributes(size: 12, color: textPrimary)
     @MainActor static let keycapText = textAttributes(size: 10, color: textSecondary)
     @MainActor static let errorText = textAttributes(size: 13, color: red)
+    @MainActor static let formErrorText = textAttributes(size: 11, color: red)
     @MainActor static let colorHexText = textAttributes(size: 20, color: textPrimary)
 
     private static func textAttributes(size: CGFloat, color: NSColor) -> [NSAttributedString.Key: Any] {
@@ -159,12 +169,12 @@ enum Tokens {
         }
     }
 
-    static func appearanceColor(dark: Int, light: Int) -> NSColor {
+    static func appearanceColor(dark: Int, light: Int, alpha: CGFloat = 1) -> NSColor {
         NSColor(name: nil) { appearance in
             let hex = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
             return NSColor(
                 srgbRed: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255,
-                blue: CGFloat(hex & 0xFF) / 255, alpha: 1
+                blue: CGFloat(hex & 0xFF) / 255, alpha: alpha
             )
         }
     }

@@ -16,6 +16,7 @@ public enum Calculator {
         }
         switch parsed.expression {
         case .number, .quantity, .negate(.number), .negate(.quantity): return nil
+        case .percent(let rate): if case .number = rate.unsigned { return nil }
         default: break
         }
         do {
@@ -25,6 +26,14 @@ public enum Calculator {
         } catch {
             return .error(error)
         }
+    }
+}
+
+extension Expression {
+    /// The expression without its leading minus signs, so `--5%` is a lone rate as `-5%` is; `--4` still answers 4.
+    var unsigned: Expression {
+        guard case .negate(let operand) = self else { return self }
+        return operand.unsigned
     }
 }
 

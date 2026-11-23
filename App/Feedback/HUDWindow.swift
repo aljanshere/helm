@@ -1,10 +1,8 @@
 import AppKit
 
-/// The HUD stays fully visible 1.2 s, fades out over about 1 s, and its 36-point pill
-/// sits 158 points above the bottom of the screen frame (a 52-point window with an 8-point shadow margin at 150).
+/// The HUD's 36-point pill sits 158 points above the bottom of the screen frame (a 52-point window with an 8-point
+/// shadow margin at 150).
 final class HUDWindow: NSPanel {
-    private static let duration: TimeInterval = 1.2
-    private static let fade: TimeInterval = 1.0
     private static let bottomGap: CGFloat = 158
     private static let horizontalPadding: CGFloat = 16
 
@@ -57,18 +55,13 @@ final class HUDWindow: NSPanel {
         orderFrontRegardless()
         let work = DispatchWorkItem { [weak self] in self?.fadeOut() }
         dismissal = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.duration, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + Motion.hudStay, execute: work)
     }
 
     private func fadeOut() {
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = Self.fade
-            animator().alphaValue = 0
-        } completionHandler: { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self, self.alphaValue == 0 else { return }
-                self.orderOut(nil)
-            }
-        }
+        Motion.animate(Motion.hudOut, curve: nil, { animator().alphaValue = 0 }, completion: { [weak self] in
+            guard let self, self.alphaValue == 0 else { return }
+            self.orderOut(nil)
+        })
     }
 }

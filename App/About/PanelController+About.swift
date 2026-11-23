@@ -12,7 +12,7 @@ extension PanelController {
 
     /// Every other ⌘K panel sits at the right, so the left anchor tells the About menu apart.
     private var aboutMenuX: CGFloat { panel.frame.minX + ActionPanelWindow.inset }
-    private var showsAboutMenu: Bool { actionPanel.isVisible && actionPanel.frame.minX == aboutMenuX }
+    private var showsAboutMenu: Bool { actionPanel.isShown && actionPanel.frame.minX == aboutMenuX }
 
     /// Runs an About menu row; false for any other row.
     func runAbout(_ action: Action) -> Bool {

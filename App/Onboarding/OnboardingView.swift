@@ -131,7 +131,7 @@ struct OnboardingView: View {
                         .overlay(Circle().strokeBorder(.white.opacity(0.1)))
                         .contentShape(.circle)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(HoverHighlightStyle())
                 .accessibilityLabel("Back")
                 .accessibilityIdentifier("helm.onboarding.back")
             }
@@ -164,14 +164,14 @@ struct OnboardingView: View {
             .overlay(Capsule().strokeBorder(.white.opacity(0.08)))
             .contentShape(.capsule)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(HoverHighlightStyle())
         .keyboardShortcut(keys == nil ? nil : .defaultAction)
         .accessibilityIdentifier("helm.onboarding.next")
     }
 
     private func secondary(_ title: String, id: String, action: @escaping () -> Void) -> some View {
         Button(title, action: action)
-            .buttonStyle(.plain)
+            .buttonStyle(HoverHighlightStyle())
             .font(Font(Tokens.inter(size: 14, weight: 400)))
             .foregroundStyle(.white.opacity(0.6))
             .accessibilityIdentifier(id)
@@ -205,7 +205,7 @@ private struct StepDashes: View {
                         .padding(.vertical, 10)
                         .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(HoverHighlightStyle())
                 .accessibilityLabel("Go to \(dash.name)")
                 .accessibilityAddTraits(dash == step ? .isSelected : [])
                 .accessibilityIdentifier("helm.onboarding.dash.\(dash.rawValue + 1)")
@@ -254,7 +254,7 @@ private struct PermissionList: View {
                                 .background(.white.opacity(0.1), in: .rect(cornerRadius: 6))
                                 .contentShape(.rect)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(HoverHighlightStyle())
                         .accessibilityIdentifier("helm.onboarding.permission.\(permission).open")
                     }
                 }
