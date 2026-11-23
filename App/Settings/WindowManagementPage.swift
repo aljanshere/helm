@@ -33,3 +33,15 @@ struct WindowManagementPage: View {
         .onChange(of: cycling) { _, cycling in setCycling(cycling) }
     }
 }
+
+extension AppDelegate {
+    func makeWindowManagementPage(_ settings: SettingsStore) -> WindowManagementPage {
+        WindowManagementPage(
+            setWindowGap: { [unowned self] in save($0, for: .windowGap) },
+            setScreenGap: { [unowned self] in save($0, for: .screenGap) },
+            setCycling: { [unowned self] in save($0, for: .windowCycling) },
+            windowGap: settings.value(.windowGap), screenGap: settings.value(.screenGap),
+            cycling: settings.value(.windowCycling)
+        )
+    }
+}

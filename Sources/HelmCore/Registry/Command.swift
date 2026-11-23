@@ -50,7 +50,7 @@ public struct Command: Sendable {
     public let icon: IconRef
     public let keywords: [String]
     public let fallback: FallbackSupport
-    /// Shown as fields in the search bar while the command is selected, as a quicklink's are.
+    /// The inline argument fields root search shows on the command's row.
     public let arguments: [LinkTemplate.Argument]
 
     public init(
