@@ -71,6 +71,8 @@ final class NotesPanel: ClosablePanel, NSWindowDelegate {
             self?.autoSizer.scheduleFit()
         })
         host.sizingOptions = []
+        // SwiftUI drops clicks in the hidden title bar's safe area, so the top 32 points of the top buttons missed.
+        host.safeAreaRegions = []
         contentView = NotesSurface(content: host)
 
         // The saved position is the window's top-left corner. At first use: centred, 20 pt below the menu bar.
