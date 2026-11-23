@@ -39,7 +39,9 @@ final class RootSources {
         let ticket = generation
         let event = NSApp.currentEvent
         let start = event?.type == .keyDown ? event?.timestamp : nil
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.typingPause) { [weak self] in
+        // The pause counts from the keystroke, not from here, where its search results are already built.
+        let waited = start.map { ProcessInfo.processInfo.systemUptime - $0 } ?? 0
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(0, Self.typingPause - waited)) { [weak self] in
             MainActor.assumeIsolated {
                 guard let self, ticket == self.generation else { return }
                 self.spotlight.start(predicates, text: term) { matches, isLast in
