@@ -58,8 +58,9 @@ public enum Format {
         return link.contains(where: \.isWhitespace) ? url.absoluteString : link
     }
 
+    /// Characters other than spaces and line breaks.
     public static func countCharacters(_ text: String) -> Int {
-        text.trimmingCharacters(in: .whitespacesAndNewlines).count
+        text.count { !$0.isWhitespace }
     }
 
     public static func countWords(_ text: String) -> Int {

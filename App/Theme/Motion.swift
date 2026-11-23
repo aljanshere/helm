@@ -58,10 +58,13 @@ enum Motion {
     }
 
     /// Fades out a child window its parent already let go, then orders it out, unless it was opened again meanwhile.
-    static func fadeOut(_ window: NSWindow, over duration: TimeInterval = popoverOut) {
+    static func fadeOut(
+        _ window: NSWindow, over duration: TimeInterval = popoverOut, orderedOut: (@MainActor () -> Void)? = nil
+    ) {
         animate(duration, { window.animator().alphaValue = 0 }, completion: {
             guard window.parent == nil else { return }
             window.orderOut(nil)
+            orderedOut?()
         })
     }
 }

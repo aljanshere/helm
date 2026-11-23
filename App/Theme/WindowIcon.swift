@@ -60,7 +60,10 @@ enum WindowIcon {
         .moveRight: ("arrow.right", 12),
         .moveUp: ("arrow.up", 12),
         .moveDown: ("arrow.down", 12),
-        .toggleFullscreen: ("arrow.up.left.and.arrow.down.right", 11)
+        .toggleFullscreen: ("arrow.up.left.and.arrow.down.right", 11),
+        .minimize: ("dock.arrow.down.rectangle", 11),
+        .resizeWindow: ("arrow.up.backward.and.arrow.down.forward", 11),
+        .moveWindow: ("arrow.up.and.down.and.arrow.left.and.right", 12)
     ]
 
     private static func drawSymbol(of command: WindowCommand, in rect: CGRect) {
@@ -82,6 +85,9 @@ enum WindowIcon {
         case .previousDisplay:
             drawDisplay()
             draw("arrow.left", size: 9, at: screenMiddle)
+        case .minimizeOnDisplay:
+            drawDisplay()
+            draw("arrow.down", size: 9, at: screenMiddle)
         default: break
         }
     }

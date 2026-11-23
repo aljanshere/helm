@@ -88,6 +88,41 @@ public struct WindowLayout: Equatable, Sendable {
     }
 
     public var itemID: ItemID { ItemID("layout:\(id.raw)") }
+
+    /// An on-screen window that Save Current Layout turns into an entry.
+    public struct ShownWindow: Equatable, Sendable {
+        public let bundleID: String
+        public let appName: String
+        public let frame: CGRect
+
+        public init(bundleID: String, appName: String, frame: CGRect) {
+            self.bundleID = bundleID
+            self.appName = appName
+            self.frame = frame
+        }
+    }
+
+    /// One entry per app for the front window of each, front first, up to `maxEntries`. Each entry takes the display
+    /// holding the window's middle (else the first display) and the region whose edges lie closest to the window's.
+    public static func entries(capturing windows: [ShownWindow], displays: [Display]) -> [Entry] {
+        var seen: Set<String> = []
+        let front = windows.filter { seen.insert($0.bundleID).inserted }
+        return front.prefix(maxEntries).compactMap { window in
+            let middle = CGPoint(x: window.frame.midX, y: window.frame.midY)
+            guard let display = displays.first(where: { $0.visibleFrame.contains(middle) }) ?? displays.first,
+                  let region = regions.min(by: { lhs, rhs in
+                      distance(lhs, to: window.frame, on: display) < distance(rhs, to: window.frame, on: display)
+                  }) else { return nil }
+            return Entry(bundleID: window.bundleID, appName: window.appName, region: region, display: display.ref)
+        }
+    }
+
+    private static func distance(_ region: WindowCommand, to frame: CGRect, on display: Display) -> CGFloat {
+        let visible = display.visibleFrame
+        guard let tile = region.frame(window: visible, screens: [visible]) else { return .infinity }
+        return abs(tile.minX - frame.minX) + abs(tile.maxX - frame.maxX) + abs(tile.minY - frame.minY)
+            + abs(tile.maxY - frame.maxY)
+    }
 }
 
 /// Why an entry was not placed. Applying places every other entry.

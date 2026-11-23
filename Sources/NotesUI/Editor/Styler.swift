@@ -51,7 +51,7 @@ enum Styler {
         var font: NSFont = switch block {
         case .heading(1): .systemFont(ofSize: Theme.h1Size * scale, weight: .semibold)
         case .heading(2): .systemFont(ofSize: Theme.h2Size * scale, weight: .semibold)
-        case .heading: .systemFont(ofSize: Theme.h3Size * scale, weight: .medium)
+        case .heading: .systemFont(ofSize: Theme.h3Size * scale, weight: .semibold)
         case .code: .monospacedSystemFont(ofSize: Theme.codeSize * scale, weight: .regular)
         default: .systemFont(ofSize: Theme.bodySize * scale)
         }
@@ -92,6 +92,21 @@ enum Styler {
         case .bullet, .ordered, .task: 4 * scale
         default: 8 * scale
         }
+        setLineHeight(style, block, scale: scale)
         return style
+    }
+
+    /// Body text keeps one line height; a heading keeps its font's and gets space above it.
+    private static func setLineHeight(_ style: NSMutableParagraphStyle, _ block: BlockAttr, scale: CGFloat) {
+        switch block {
+        case .heading(3...):
+            style.paragraphSpacingBefore = 11 * scale
+            style.paragraphSpacing = 6 * scale
+        case .heading: style.paragraphSpacingBefore = 12 * scale
+        case .code: break
+        default:
+            style.minimumLineHeight = Theme.bodyLineHeight * scale
+            style.maximumLineHeight = Theme.bodyLineHeight * scale
+        }
     }
 }

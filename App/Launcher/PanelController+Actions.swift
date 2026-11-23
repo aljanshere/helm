@@ -4,7 +4,8 @@ import HelmCore
 extension PanelController {
     private func sections(for item: RootItem?) -> [ActionSection] {
         guard let item else { return [] }
-        let isRunning = if case .application(let app) = item.kind {
+        // Helm's own row offers no Hide, Quit, or Restart: Helm cannot reopen itself once it quits.
+        let isRunning = if case .application(let app) = item.kind, app.bundleID != Bundle.main.bundleIdentifier {
             app.bundleID.map(runningBundleIDs.contains) ?? false
         } else {
             false
@@ -20,8 +21,11 @@ extension PanelController {
     }
 
     func run(_ keys: KeyCombo, on item: RootItem?) -> Bool {
-        guard let item, let action = sections(for: item).flatMap(\.actions).first(where: { $0.shortcut == keys })
-        else { return false }
+        run(keys, among: sections(for: item).flatMap(\.actions), on: item)
+    }
+
+    private func run(_ keys: KeyCombo, among actions: [Action], on item: RootItem?) -> Bool {
+        guard let item, let action = actions.first(where: { $0.shortcut == keys }) else { return false }
         run(action, on: item)
         return true
     }
@@ -57,7 +61,8 @@ extension PanelController {
         return true
     }
 
-    /// An inline editor gets every key first, and its recorder refuses the reserved combos itself.
+    /// An inline editor gets every key first, and its recorder refuses the reserved combos itself. A row's keys
+    /// match the rows ⌘K shows, so Quit still runs, and says the app is gone, after the app quits under it.
     func handleActionPanelKeys(_ keys: KeyCombo) -> Bool {
         guard !actionList.isEditing else { return false }
         switch ShortcutTable.shortcut(for: keys) {
@@ -69,7 +74,8 @@ extension PanelController {
             return true
         default: break
         }
-        return runAbout(keys) || runOnGrid(keys) || runOnQuickAI(keys) || run(keys, on: actionPanelItem)
+        return runAbout(keys) || runOnGrid(keys) || runOnQuickAI(keys)
+            || run(keys, among: actionList.rootActions, on: actionPanelItem)
     }
 
     /// ⌘K keeps the item it opened on, because an app rescan while it shows resets the launcher's selection.
@@ -87,7 +93,8 @@ extension PanelController {
     func closeActionPanel() {
         guard actionPanel.isShown else { return }
         panel.makeKey()
-        actionPanel.dismiss()
+        // Cleared after the fade, off screen; a ⌘K reopen during the fade keeps the list it rendered.
+        actionPanel.dismiss { [self] in actionList.clearList() }
         // Dropping the editor stops its recorder's pending save, so hidden keys never save later.
         actionList.closeEditor()
     }
@@ -101,6 +108,7 @@ extension PanelController {
         if case .window = item.kind { return runWindowAction(action, on: item) }
         if case .process(let record) = item.kind { return runProcessAction(action, on: record) }
         if case .windowLayout(let id) = item.kind { return runWindowLayoutAction(action, on: item, id: id) }
+        if case .application(let app) = item.kind { return runAppAction(action, on: item, app: app) }
         guard case .file(let file) = item.kind else { return runItemAction(action, on: item) }
         runFileAction(action, on: file)
     }
@@ -108,8 +116,6 @@ extension PanelController {
     private func runItemAction(_ action: Action, on item: RootItem) {
         guard let itemAction = ItemAction(rawValue: action.id) else { return }
         switch (itemAction, item.kind) {
-        case (.open, .application(let app)):
-            open(item, app)
         case (.open, .command(let command)):
             let term = rootSearchTerm
             let query = navigation.top == nil && fallbackIDs.contains(item.id) ? header.field.stringValue : nil
@@ -121,17 +127,8 @@ extension PanelController {
             runQuicklinkAction(itemAction, on: id)
         case (.open, .color(let color)):
             copyColor(color, on: panel.screen?.frame)
-        case (.showInFinder, .application(let app)):
-            send(.commandRan(closesWindow: true, at: Date()))
-            NSWorkspace.shared.activateFileViewerSelecting([app.url])
-        case (.copyPath, .application(let app)):
-            copy(app.url.path, hud: "Copied Path")
         case (.copyAnswer, .calculator(let result)), (.copyExpression, .calculator(let result)):
             copyCalculation(itemAction, result: result, expression: item.title)
-        case (.quit, .application(let app)), (.forceQuit, .application(let app)):
-            let running = app.bundleID.map(NSRunningApplication.runningApplications(withBundleIdentifier:)) ?? []
-            running.forEach { _ = itemAction == .quit ? $0.terminate() : $0.forceTerminate() }
-            send(.commandRan(closesWindow: true, at: Date()))
         default:
             runPreferenceAction(itemAction, on: item)
         }

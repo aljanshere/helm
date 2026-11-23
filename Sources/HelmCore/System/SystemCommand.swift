@@ -267,7 +267,7 @@ public struct SystemCommand: Hashable, Sendable {
     public var command: Command {
         Command(
             id: id, title: title, subtitle: "System Actions", icon: .tile(symbol: symbol, group: .system),
-            keywords: keywords, arguments: argument.map { [$0] } ?? []
+            keywords: keywords, fallback: argument == nil ? .none : .takesQuery, arguments: argument.map { [$0] } ?? []
         )
     }
 

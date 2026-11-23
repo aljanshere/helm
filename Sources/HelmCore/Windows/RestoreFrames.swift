@@ -7,8 +7,11 @@ public struct RestoreFrames<Window: Hashable> {
     public init() {}
 
     /// The frame `command` gives `window`: the remembered frame for `.restore`, else the command's own frame.
-    public func target(of command: WindowCommand, window: Window, current: CGRect, screens: [CGRect]) -> CGRect? {
-        command == .restore ? frames[window] : command.frame(window: current, screens: screens)
+    public func target(
+        of command: WindowCommand, window: Window, current: CGRect, screens: [CGRect],
+        settings: WindowSettings = WindowSettings()
+    ) -> CGRect? {
+        command == .restore ? frames[window] : command.frame(window: current, screens: screens, settings: settings)
     }
 
     /// Records a move that landed. Restore forgets the frame, and any other command keeps the first one.
