@@ -19,7 +19,7 @@ struct SettingKeyTests {
         #expect(store.value(.popToRootTimeout) == 90)
         #expect(store.value(.windowMode) == .default)
         #expect(store.value(.showFavoritesInCompactMode) == true)
-        #expect(store.value(.aiChatLayout) == AIChatLayout(showsSidebar: true, showsChatSettings: false))
+        #expect(store.value(.aiChatLayout) == AIChatLayout(showsSidebar: false, showsChatSettings: false))
     }
 
     @Test func eachTypeRoundTripsThroughANewStore() throws {
