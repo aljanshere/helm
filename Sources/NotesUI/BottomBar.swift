@@ -295,7 +295,7 @@ struct FormatButtonStyle: ButtonStyle {
                         .fill(fill(isLit: isLit))
                         .padding(inset)
                 }
-                .onHover { isHovered = $0 }
+                .background(PointerHover { isHovered = $0 })
         }
 
         private func fill(isLit: Bool) -> Color {

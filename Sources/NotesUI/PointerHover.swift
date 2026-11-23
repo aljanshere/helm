@@ -2,9 +2,9 @@ import AppKit
 import SwiftUI
 
 /// Reports whether the pointer is over the view, also when the view grows under a still pointer. A tracking area made
-/// while the pointer is already inside never sends `mouseEntered`, and so never `mouseExited` either; `onHover`
-/// rebuilds its area that way on every window resize, so auto-size hid the controls until the pointer left and came
-/// back.
+/// while the pointer is already inside never sends `mouseEntered`, and so never `mouseExited` either. `onHover` stops
+/// reporting after the window resizes, or a window over it opens or closes, under the pointer, until the pointer
+/// leaves the window and comes back, so every notes button lights through this instead.
 struct PointerHover: NSViewRepresentable {
     let onChange: (Bool) -> Void
 
