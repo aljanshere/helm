@@ -36,8 +36,10 @@ extension PanelController {
         _ action: ItemAction, _ item: RootItem, _ app: AppRecord, running: [NSRunningApplication],
         showHUD: @escaping (String) -> Void
     ) {
-        guard action != .restart else { return restart(item, app, running: running, showHUD: showHUD) }
         send(.commandRan(closesWindow: true, at: Date()))
+        // ⌘K lists these while the app runs, and it can quit before one of them runs.
+        guard !running.isEmpty else { return showHUD("\(app.displayName) is not running") }
+        guard action != .restart else { return restart(item, app, running: running, showHUD: showHUD) }
         if let message = Self.stop(running, by: action, name: app.displayName) { showHUD(message) }
     }
 
@@ -100,7 +102,6 @@ extension PanelController {
     private func restart(
         _ item: RootItem, _ app: AppRecord, running: [NSRunningApplication], showHUD: @escaping (String) -> Void
     ) {
-        send(.commandRan(closesWindow: true, at: Date()))
         running.forEach { $0.terminate() }
         let deadline = ProcessInfo.processInfo.systemUptime + Self.restartTimeout
         Task { [weak self, log] in
