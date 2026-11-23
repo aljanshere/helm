@@ -268,7 +268,7 @@ extension PanelController {
         }
         let isPermission = navigation.top?.content is PermissionScreen
         let gridTitle = (navigation.top?.content as? GridScreenController)?.primaryTitle
-        footer.primaryTitle = isPermission ? "Open System Settings" : gridTitle ?? selectedActions.first?.title
+        footer.primaryTitle = isPermission ? "Open System Settings" : gridTitle ?? primaryActionTitle
         footer.primaryKeys = ShortcutTable.keys(for: .primaryAction)
     }
 }

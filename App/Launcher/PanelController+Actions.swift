@@ -13,8 +13,10 @@ extension PanelController {
         return ItemAction.sections(for: item, isRunning: isRunning, isFavorite: isFavorite, pastingTo: pasteDestination)
     }
 
-    var selectedActions: [Action] {
-        sections(for: actionItem).flatMap(\.actions)
+    /// The title of ↵ in the footer. A file row's is its `FileActions.open`, without building its action list.
+    var primaryActionTitle: String? {
+        if case .file = actionItem?.kind { return FileActions.open.title }
+        return sections(for: actionItem).flatMap(\.actions).first?.title
     }
 
     func run(_ keys: KeyCombo, on item: RootItem?) -> Bool {

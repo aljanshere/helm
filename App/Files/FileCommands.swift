@@ -19,7 +19,12 @@ private enum FileAction: String {
 
 enum FileActions {
     static var terminal: URL? { NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal") }
+    /// Every file row's first action. The footer names it on each selection change, so it comes without the rest.
+    static let open = Action(
+        id: FileAction.open.rawValue, title: "Open", shortcut: ShortcutTable.keys(for: .primaryAction)
+    )
 
+    /// The Open With list reads the name of every app that opens the file, which takes about 3 ms.
     static func actions(for file: FileResult) -> [Action] {
         let apps = NSWorkspace.shared.urlsForApplications(toOpen: file.url).map { app in
             Action(
@@ -32,7 +37,7 @@ enum FileActions {
             [Action(id: FileAction.openInTerminal.rawValue, title: "Open in Terminal", icon: .file(app))]
         } ?? [] : []
         return [
-            Action(id: FileAction.open.rawValue, title: "Open", shortcut: ShortcutTable.keys(for: .primaryAction)),
+            open,
             Action(
                 id: FileAction.showInFinder.rawValue, title: "Show in Finder",
                 shortcut: ShortcutTable.keys(for: .secondaryAction)
