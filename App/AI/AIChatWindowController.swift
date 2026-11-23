@@ -111,7 +111,7 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
         // minimum. Summing them skips the full layout solve that `fittingSize` runs as the window opens.
         let fitting = split.splitViewItems.filter { !$0.isCollapsed }
             .map { max($0.minimumThickness, $0.viewController.view.frame.width) }.reduce(0, +)
-        window.setContentSize(NSSize(width: max(860, fitting), height: 600))
+        window.setContentSize(NSSize(width: max(750, fitting), height: 600))
         window.center()
     }
 
