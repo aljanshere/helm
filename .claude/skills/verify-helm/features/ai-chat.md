@@ -5,7 +5,7 @@ AI Chat is one window, and every picker and list opens inside it: a sidebar (Sea
 ## Sub-features
 
 - `quick-ai` shows the chat inside the launcher from root search with Tab and sends the query; ⌘O moves it to the window.
-- `ask-ai` sends the query from the Ask AI row of the `Use "<query>" with…` section.
+- `ask-ai` sends the query from the Ask AI row of the `Use “<query>” with…` section.
 - `streaming` draws the reply as chunks arrive. `multiline` sends one message with two lines after ⇧↵.
 - `new-chat` (⌘N) adds a chat to the list. `persist` keeps chats and messages across a relaunch.
 - `retry` shows a yellow "<provider> Error 500, Retrying" toast, then a red "<provider> Error 500" toast.
@@ -20,7 +20,7 @@ AI Chat is one window, and every picker and list opens inside it: a sidebar (Sea
 
 ## How to get to it (user POV)
 
-- Type a query in root search and press Tab, or pick Ask AI under `Use "<query>" with…`.
+- Type a query in root search and press Tab, or pick Ask AI under `Use “<query>” with…`.
 - Type "ai chat" and press Return to open the window with no message.
 - Settings, AI tab: Add Provider adds Anthropic or an OpenAI-compatible provider. Save Key stores its key.
 - The sliders button at the top right opens Chat Settings. Its Model button opens the model picker; Working Folder shows for Claude Code.

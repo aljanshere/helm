@@ -20,27 +20,31 @@ final class ChatSettingsPane: NSViewController, NSTextFieldDelegate, NSTextViewD
     override func loadView() {
         let content = NSView()
         let title = NSTextField(labelWithString: "Chat Settings")
-        title.font = Tokens.inter(size: 13, weight: 500)
-        title.textColor = Tokens.textSecondary
+        title.font = Tokens.inter(size: 13, weight: 400)
+        title.textColor = Tokens.textTertiary
         let close = NSButton(
             image: NSImage(systemSymbolName: "xmark", accessibilityDescription: "Close Chat Settings") ?? NSImage(),
             target: self, action: #selector(closePressed)
         )
+        // A glass circle, as the toolbar's buttons beside it.
         close.bezelStyle = .glass
+        close.borderShape = .circle
+        close.controlSize = .large
         close.setAccessibilityIdentifier("helm.ai.settings.close")
         configureControls()
+        let modelBox = FieldBox(modelButton)
         let instructionsBox = makeInstructions()
         let stack = NSStackView(views: [
-            Self.label("Model"), modelButton, folderLabel, folderBox, folderError,
+            Self.label("Model"), modelBox, folderLabel, folderBox, folderError,
             Self.label("Additional Instructions"), instructionsBox
         ])
         stack.orientation = .vertical
         stack.alignment = .leading
-        stack.spacing = 8
-        for view in [modelButton, folderBox, instructionsBox] {
+        stack.spacing = 6
+        for view in [modelBox, folderBox, instructionsBox] {
             view.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         }
-        for spaced in [modelButton, folderBox, folderError] { stack.setCustomSpacing(16, after: spaced) }
+        for spaced in [modelBox, folderBox, folderError] { stack.setCustomSpacing(24, after: spaced) }
 
         for subview in [title, close, stack] as [NSView] {
             subview.translatesAutoresizingMaskIntoConstraints = false
@@ -49,24 +53,30 @@ final class ChatSettingsPane: NSViewController, NSTextFieldDelegate, NSTextViewD
         NSLayoutConstraint.activate([
             // The inspector runs to the window's top, so its header sits on the toolbar row with the traffic lights.
             close.centerYAnchor.constraint(equalTo: content.topAnchor, constant: 26),
-            close.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -12),
-            close.widthAnchor.constraint(equalTo: close.heightAnchor),
+            close.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -8),
+            close.widthAnchor.constraint(equalToConstant: 36),
+            close.heightAnchor.constraint(equalToConstant: 36),
             title.centerXAnchor.constraint(equalTo: content.centerXAnchor),
             title.centerYAnchor.constraint(equalTo: close.centerYAnchor),
             stack.topAnchor.constraint(equalTo: content.topAnchor, constant: 64),
             stack.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 16),
             stack.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -16),
-            instructionsBox.heightAnchor.constraint(equalToConstant: 72)
+            instructionsBox.heightAnchor.constraint(equalToConstant: 80)
         ])
         view = content
     }
 
     private func configureControls() {
-        modelButton.bezelStyle = .glass
-        modelButton.image = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: nil)
+        // A dropdown in a field's box: the model on the left, a small chevron on the right.
+        modelButton.isBordered = false
+        modelButton.font = Tokens.inter(size: 13, weight: 400)
+        modelButton.contentTintColor = Tokens.textSecondary
+        modelButton.image = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 10, weight: .semibold))
         modelButton.imagePosition = .imageTrailing
         modelButton.imageHugsTitle = false
         modelButton.alignment = .left
+        modelButton.heightAnchor.constraint(equalToConstant: Tokens.fieldHeight - 2).isActive = true
         modelButton.target = self
         modelButton.action = #selector(modelPressed)
         modelButton.setAccessibilityIdentifier("helm.ai.model")

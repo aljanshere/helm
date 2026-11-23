@@ -4,24 +4,34 @@ import Foundation
 /// `errorDescription` is the HUD text, which may hold a script's stderr; a report sends only `reason` and `status`.
 public struct SystemCommandError: LocalizedError, ReportableError {
     public enum Reason: String, CaseIterable, Sendable {
-        case failed, noMuteControl, readOutputDeviceFailed, readMuteFailed, setMuteFailed, lockScreenUnavailable
-        case lockScreenFailed, processFailed
+        case noOutputDevice, readOutputDeviceFailed, noMuteControl, readMuteFailed, setMuteFailed
+        case noVolumeControl, readVolumeFailed, setVolumeFailed
+        case lockScreenUnavailable, lockScreenFailed, processFailed, openFailed, mediaKeyEventFailed
+        case noFrontmostApp, appDidNotQuit, ejectFailed
     }
 
     public let errorDescription: String?
     public let reason: Reason
-    /// The OSStatus or exit status, when the failing call returned one.
+    /// The OSStatus or exit status, when the failing call returned one; for a partial eject, the first failure's.
     public let status: Int32?
+    /// How many items failed of how many tried, such as disks in Eject All Disks, which a report sends in place of
+    /// their names.
+    public let count: (failed: Int, of: Int)?
 
-    public init(_ text: String, reason: Reason = .failed, status: Int32? = nil) {
+    public init(_ text: String, reason: Reason, status: Int32? = nil, count: (failed: Int, of: Int)? = nil) {
         errorDescription = text
         self.reason = reason
         self.status = status
+        self.count = count
     }
 
     public var reportedCause: ReportMessage {
-        guard let status else { return "\(code: reason)" }
-        return "\(code: reason) status=\(status)"
+        switch (status, count) {
+        case let (status?, count?): "\(code: reason) status=\(status) failed=\(count.failed) of=\(count.of)"
+        case let (nil, count?): "\(code: reason) failed=\(count.failed) of=\(count.of)"
+        case let (status?, nil): "\(code: reason) status=\(status)"
+        case (nil, nil): "\(code: reason)"
+        }
     }
 }
 

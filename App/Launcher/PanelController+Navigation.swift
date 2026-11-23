@@ -41,7 +41,7 @@ extension PanelController {
         _ command: CommandID, byHotkey: Bool, query: String? = nil, didRun: @escaping () -> Void = {}
     ) -> Bool {
         if let system = SystemCommand(command) {
-            runSystemCommand(system, didRun: didRun)
+            runSystemCommand(system, query: query, didRun: didRun)
             return false
         }
         didRun()
@@ -55,7 +55,12 @@ extension PanelController {
         if let window = WindowManagementCommands.command(for: command) {
             return runWindowCommand(window, id: command, byHotkey: byHotkey)
         }
-        if let run = [PanelPositionCommand.reset: resetPanelPosition, OnboardingCommand.show: showOnboarding][command] {
+        let runs: [CommandID: () -> Void] = [
+            PanelPositionCommand.reset: resetPanelPosition, OnboardingCommand.show: showOnboarding,
+            ScrollToggle.smooth.id: { self.runScrollToggle(.smooth) },
+            ScrollToggle.reverse.id: { self.runScrollToggle(.reverse) }
+        ]
+        if let run = runs[command] {
             log.notice("command.open command=\(command.raw, privacy: .public) hotkey=\(byHotkey)")
             run()
             return false

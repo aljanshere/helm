@@ -36,7 +36,7 @@ final class ActionRowView: NSView {
         }
         NSLayoutConstraint.activate([
             title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: titleInset),
-            title.centerYAnchor.constraint(equalTo: centerYAnchor),
+            title.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -Tokens.rowTextRise),
             keys.leadingAnchor.constraint(greaterThanOrEqualTo: title.trailingAnchor, constant: Tokens.rowIconGap),
             keys.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Tokens.rowPadding),
             keys.centerYAnchor.constraint(equalTo: centerYAnchor)
@@ -85,7 +85,8 @@ final class ActionRowView: NSView {
     override func layout() {
         super.layout()
         let box = CGRect(
-            x: Tokens.rowPadding, y: (bounds.height - Self.iconSize) / 2, width: Self.iconSize, height: Self.iconSize
+            x: Tokens.rowPadding, y: (bounds.height - Self.iconSize) / 2 + Tokens.rowTextRise,
+            width: Self.iconSize, height: Self.iconSize
         )
         symbolLayer?.frame = box
         symbolLayer?.mask?.frame = CGRect(origin: .zero, size: box.size)

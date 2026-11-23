@@ -21,7 +21,7 @@ Preconditions:
 
 - The baseline in [index.md](./index.md) holds.
 
-- **Row.** Run `helmctl hotkey`, then `helmctl type '2+2*3'`. `ax panel` has `"sections":[["Calculator"],["Use \"2+2*3\" with…"]]`, and the first entry in `rows` has height 124 and `texts` `["2+2*3","8"]`. The labels carry `helm.calculator.expression` and `helm.calculator.answer`.
+- **Row.** Run `helmctl hotkey`, then `helmctl type '2+2*3'`. `ax panel` has `"sections":[["Calculator"],["Use “2+2*3” with…"]]`, and the first entry in `rows` has height 124 and `texts` `["2+2*3","8"]`. The labels carry `helm.calculator.expression` and `helm.calculator.answer`.
 - **Copy Answer.** Run `helmctl key return`. `ax panel` shows `"hud":"Copied to Clipboard"`, and `helmctl pb get` reads `8`.
 - **Copy Expression.** Reopen, type the expression, and run `helmctl key shift+cmd+c`. `pb get` reads the expression.
 - **Actions.** `helmctl key cmd+k` on the row lists Copy Answer and Copy Expression only.

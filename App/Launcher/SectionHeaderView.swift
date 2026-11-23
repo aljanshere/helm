@@ -1,4 +1,5 @@
 import AppKit
+import HelmCore
 
 final class SectionHeaderView: NSTableRowView {
     /// The room between the title and the first row of its section.
@@ -6,46 +7,51 @@ final class SectionHeaderView: NSTableRowView {
     /// The first header has no gap above, and its title reaches 3 pt up into the list's top padding.
     static let firstHeight: CGFloat = 16
     private let title = NSTextField(labelWithString: "")
-    /// A gear after the fallback section's title that opens the Commands settings.
+    /// An 11-point outline gear 12 after the title's last glyph, in the title's color [V helm-vm2].
     private let settings = NSButton()
-    private var onSettings: (() -> Void)?
 
     init() {
         super.init(frame: .zero)
         clipsToBounds = false
+        settings.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: "Fallback Commands Settings")?
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 10, weight: .semibold))
         settings.isBordered = false
-        settings.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: "Fallback Commands Settings")
-        settings.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 9.5, weight: .regular)
         settings.contentTintColor = Tokens.textSecondary
         settings.target = self
-        settings.action = #selector(openSettings)
-        settings.setAccessibilityIdentifier("helm.results.fallbackSettings")
+        settings.action = #selector(settingsPressed)
+        settings.setAccessibilityIdentifier("helm.section.settings")
+        // AppKit lists the button's cell, not the button, in the Accessibility tree.
+        settings.cell?.setAccessibilityIdentifier("helm.section.settings")
+        // A long query truncates the title, never the gear.
+        title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        settings.setContentCompressionResistancePriority(.required, for: .horizontal)
         for view in [title, settings] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
         NSLayoutConstraint.activate([
+            settings.leadingAnchor.constraint(equalTo: title.trailingAnchor, constant: 10),
+            settings.centerYAnchor.constraint(equalTo: title.centerYAnchor),
+            settings.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -Tokens.rowPadding),
             title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Tokens.rowPadding),
-            title.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -Tokens.rowPadding - 22),
+            title.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -Tokens.rowPadding),
             // Pinned to the bottom, so the first header, which drops the gap above, keeps its title in place.
             title.centerYAnchor.constraint(
                 equalTo: bottomAnchor, constant: -(Self.gapBelow + Tokens.sectionTitleHeight / 2)
-            ),
-            settings.leadingAnchor.constraint(equalTo: title.trailingAnchor, constant: 10),
-            settings.centerYAnchor.constraint(equalTo: title.centerYAnchor, constant: -0.5)
+            )
         ])
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    func configure(_ text: String, onSettings: (() -> Void)? = nil) {
+    func configure(_ text: String, showsSettings: Bool) {
         title.attributedStringValue = NSAttributedString(string: text, attributes: Tokens.sectionText)
-        self.onSettings = onSettings
-        settings.isHidden = onSettings == nil
+        settings.isHidden = !showsSettings
     }
 
-    @objc private func openSettings() {
-        onSettings?()
+    /// The Commands page orders the fallbacks. The app delegate takes the action, as the About menu's Settings does.
+    @objc private func settingsPressed() {
+        NSApp.sendAction(#selector(AppDelegate.openSettings(_:)), to: nil, from: SettingsPage.commands)
     }
 }

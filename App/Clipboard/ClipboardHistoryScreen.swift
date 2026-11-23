@@ -66,7 +66,7 @@ final class ClipboardHistoryScreen: ListScreenController, HeaderCustomizing {
             results.bottomAnchor.constraint(equalTo: container.bottomAnchor),
             results.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: Tokens.listPadding),
             // The list pane takes 38% of the width, 285 of the 750 point panel; the list's own right padding holds
-            // its scroller, so the rows end 8 points before the divider.
+            // its scroller, so the rows end at 277 and the divider stands at 284 [V helm-vm2].
             results.widthAnchor.constraint(
                 equalTo: container.widthAnchor, multiplier: 0.38, constant: -Tokens.listPadding
             ),
@@ -74,7 +74,7 @@ final class ClipboardHistoryScreen: ListScreenController, HeaderCustomizing {
             emptyState.bottomAnchor.constraint(equalTo: container.bottomAnchor),
             emptyState.leadingAnchor.constraint(equalTo: container.leadingAnchor),
             emptyState.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-            separator.leadingAnchor.constraint(equalTo: results.trailingAnchor),
+            separator.leadingAnchor.constraint(equalTo: results.trailingAnchor, constant: -1),
             separator.topAnchor.constraint(equalTo: container.topAnchor),
             separator.bottomAnchor.constraint(equalTo: container.bottomAnchor),
             separator.widthAnchor.constraint(equalToConstant: 1),
