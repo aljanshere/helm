@@ -1,34 +1,287 @@
 import AppKit
 import HelmCore
 
-/// The model picker popover: a search field, the models of each configured provider under its name, and a card about
-/// the highlighted model. ↑ and ↓ move from the field, ↵ or a click picks.
-final class ModelPickerController: NSViewController, NSTableViewDataSource, NSTableViewDelegate,
-    NSSearchFieldDelegate {
-    private enum Row: Equatable {
-        case provider(String)
-        case model(AIModelChoice)
+/// The model picker: two glass cards under the Model button. The list card holds a search field over every configured
+/// provider's models under the provider's name, the first provider's with none; the detail card beside it describes
+/// the highlighted model, and the info button shows or hides it. ↑ and ↓ move from the field, ↵ or a click picks, Esc
+/// clears the search and then closes, and a click outside both cards only closes them.
+final class ModelPickerController: NSResponder, NSTextFieldDelegate {
+    private enum Phase: Equatable {
+        case closed, open
+        /// `fade` tells this fade-out from a later one, so a fade a show took back never hides the cards.
+        case closing(fade: Int)
     }
 
-    private let providers: [AIProviderConfig]
-    private let current: AIModelChoice?
-    private let onPick: (AIModelChoice) -> Void
-    private let search = NSSearchField()
-    private let table = NSTableView()
-    private let cardTitle = NSTextField(labelWithString: "")
-    private let cardText = NSTextField(wrappingLabelWithString: "")
-    private var rows: [Row] = []
+    private static let fadeInDuration: TimeInterval = 0.07
+    private static let fadeOutDuration: TimeInterval = 0.12
 
-    init(providers: [AIProviderConfig], current: AIModelChoice?, onPick: @escaping (AIModelChoice) -> Void) {
-        self.providers = providers
-        self.current = current
-        self.onPick = onPick
-        super.init(nibName: nil, bundle: nil)
+    var onPick: (AIModelChoice) -> Void = { _ in }
+    var onClose: () -> Void = {}
+    private let list = ModelListWindow()
+    private let detail = ModelCardWindow()
+    private let field = InputField()
+    private let info = NSButton()
+    private let rows = FlippedView()
+    private let scroll = NSScrollView()
+    private let card = ModelDetailView()
+    private let empty = NSTextField(labelWithString: "")
+    private var rowViews: [ModelRow] = []
+    private var listHeight: CGFloat = 0
+    private var providers: [AIProviderConfig] = []
+    private var model = PickerModel<AIModelChoice>(options: [], selected: nil)
+    private weak var box: NSView?
+    private var phase = Phase.closed
+    private var fades = 0
+    private var clickMonitor: Any?
+
+    override init() {
+        super.init()
+        list.contentView = makeList()
+        detail.contentView = ModelCardWindow.glass(card)
+        list.onResignKey = { [unowned self] in close(returningKey: false) }
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
+    /// Opens the cards under `box`, the Model button's box, with the search focused and `current` highlighted.
+    func show(providers: [AIProviderConfig], current: AIModelChoice?, below box: NSView) {
+        guard let parent = box.window, phase != .open else { return }
+        let reopens = phase != .closed
+        self.box = box
+        self.providers = providers
+        model = PickerModel(options: providers.enumerated().flatMap { group, provider in
+            provider.models.map { name in
+                let choice = AIModelChoice(providerID: provider.id, model: name)
+                return PickerOption(value: choice, title: Self.title(of: choice, in: providers), group: group)
+            }
+        }, selected: current)
+        field.stringValue = ""
+        reload()
+        phase = .open
+        for window in [list, detail] {
+            window.ignoresMouseEvents = false
+            if !reopens { window.alphaValue = 0 }
+        }
+        attach(list, to: parent)
+        list.makeKey()
+        list.makeFirstResponder(field)
+        if info.state == .on { attach(detail, to: parent) }
+        fadeIn()
+        clickMonitor = NSEvent.addLocalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        ) { [unowned self] event in
+            guard event.window !== list, event.window !== detail else { return event }
+            close(returningKey: true)
+            return nil
+        }
+    }
+
+    /// Returns key to the AI Chat window when closed by key, pick, or a click in Helm, not when another app took it.
+    func close(returningKey: Bool) {
+        guard phase == .open else { return }
+        fades += 1
+        let fade = fades
+        phase = .closing(fade: fade)
+        if let clickMonitor { NSEvent.removeMonitor(clickMonitor) }
+        clickMonitor = nil
+        for window in [list, detail] { window.ignoresMouseEvents = true }
+        if returningKey { list.parent?.makeKeyAndOrderFront(nil) }
+        onClose()
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return orderOut() }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = Self.fadeOutDuration
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            for window in [list, detail] { window.animator().alphaValue = 0 }
+        } completionHandler: {
+            // AppKit runs the completion on the main thread. It holds the picker, so a window that closed and freed
+            // its controller still orders the cards out.
+            MainActor.assumeIsolated {
+                guard self.phase == .closing(fade: fade) else { return }
+                self.orderOut()
+            }
+        }
+    }
+
+    private func attach(_ window: NSWindow, to parent: NSWindow) {
+        if window.parent !== parent { parent.addChildWindow(window, ordered: .above) }
+        window.orderFront(nil)
+    }
+
+    private func orderOut() {
+        phase = .closed
+        for window in [list, detail] {
+            window.parent?.removeChildWindow(window)
+            window.orderOut(nil)
+        }
+    }
+
+    private func fadeIn() {
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+            for window in [list, detail] { window.alphaValue = 1 }
+            return
+        }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = Self.fadeInDuration
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            for window in [list, detail] { window.animator().alphaValue = 1 }
+        }
+    }
+
+    /// Lays out the shown options under their providers' names, then the detail card, then both cards' frames.
+    private func reload() {
+        rows.subviews.forEach { $0.removeFromSuperview() }
+        rowViews = []
+        let layout = ModelPickerLayout.items(groups: model.shown.map(\.group))
+        let width = ModelPickerLayout.listWidth
+        for item in layout.items {
+            switch item {
+            case .separator(let top):
+                let line = FadedSeparator()
+                line.frame = NSRect(x: 0, y: top + ModelPickerLayout.padding, width: width, height: 1)
+                rows.addSubview(line)
+            case .header(let group, let top):
+                let text = NSAttributedString(string: providers[group].name, attributes: [
+                    .font: Tokens.inter(size: 11, weight: 600), .foregroundColor: Tokens.textSecondary
+                ])
+                let header = NSTextField(labelWithAttributedString: text)
+                // An 11-point label's caps start 2.5 under its top and its text 2 in, so the caps sit 15 down and the
+                // first glyph 16 in. Its intrinsic width cuts off the last letter, so it takes the row's width.
+                header.frame = NSRect(
+                    x: 14 - text.inkOffset, y: top + 12.5,
+                    width: width - 28, height: header.intrinsicContentSize.height
+                )
+                rows.addSubview(header)
+            case .row(let index, let top):
+                let row = makeRow(model.shown[index])
+                row.onClick = { [unowned self] in
+                    model.highlight(index)
+                    pickHighlighted()
+                }
+                row.frame = NSRect(
+                    x: ModelPickerLayout.padding, y: top,
+                    width: width - 2 * ModelPickerLayout.padding, height: ModelPickerLayout.rowHeight
+                )
+                rows.addSubview(row)
+                rowViews.append(row)
+            }
+        }
+        let hasModels = !model.options.isEmpty
+        empty.attributedStringValue = NSAttributedString(
+            string: hasModels ? "No Matching Models" : "No Models", attributes: Tokens.secondaryText
+        )
+        empty.isHidden = !rowViews.isEmpty
+        let height = rowViews.isEmpty ? 2 * ModelPickerLayout.padding + ModelPickerLayout.rowHeight : layout.height
+        rows.frame = NSRect(x: 0, y: 0, width: width, height: height)
+        listHeight = min(ModelPickerLayout.searchHeight + 1 + height, ModelPickerLayout.listMaximumHeight)
+        showHighlight(scrolling: true)
+    }
+
+    private func makeRow(_ option: PickerOption<AIModelChoice>) -> ModelRow {
+        let provider = providers[option.group]
+        let isDefault = provider.kind == .claudeCode && option.value.model == AIProviderConfig.claudeCodeDefaultModel
+        return ModelRow(
+            symbol: Self.symbol(for: provider.kind), title: isDefault ? "Default" : option.value.model,
+            provider: provider.name, label: option.title
+        )
+    }
+
+    private func showHighlight(scrolling: Bool) {
+        for (index, row) in rowViews.enumerated() { row.isHighlighted = index == model.highlighted }
+        showCard()
+        // The list card takes its new height before it scrolls, so the highlight lands inside it.
+        place()
+        guard scrolling, let index = model.highlighted else { return }
+        list.contentView?.layoutSubtreeIfNeeded()
+        rows.scrollToVisible(rowViews[index].frame.insetBy(dx: 0, dy: -ModelPickerLayout.padding))
+    }
+
+    private func showCard() {
+        guard let choice = model.highlightedValue,
+              let provider = providers.first(where: { $0.id == choice.providerID }) else {
+            let hasModels = !model.options.isEmpty
+            card.show(
+                symbol: nil, title: hasModels ? "No Matching Models" : "No Models",
+                text: hasModels ? "Try another search." : "Add a provider and its models in Settings, AI."
+            )
+            return
+        }
+        card.show(
+            symbol: Self.symbol(for: provider.kind), title: Self.title(of: choice, in: providers),
+            text: Self.description(of: choice, in: provider)
+        )
+    }
+
+    private func place() {
+        guard let box, let parent = box.window, let screen = parent.screen else { return }
+        let cards = ModelPickerLayout.cards(
+            below: parent.convertToScreen(box.convert(box.bounds, to: nil)), listHeight: listHeight,
+            detailHeight: card.height, visible: screen.visibleFrame
+        )
+        list.setFrame(cards.list, display: true)
+        detail.setFrame(cards.detail, display: true)
+    }
+
+    @objc private func toggleDetail() {
+        showInfoState()
+        guard phase == .open, let parent = list.parent else { return }
+        guard info.state == .on else {
+            parent.removeChildWindow(detail)
+            return detail.orderOut(nil)
+        }
+        detail.alphaValue = 1
+        attach(detail, to: parent)
+    }
+
+    private func showInfoState() {
+        info.contentTintColor = info.state == .on ? Tokens.textPrimary : Tokens.textSecondary
+        info.setAccessibilityLabel(info.state == .on ? "Hide Details" : "Show Details")
+    }
+
+    private func pickHighlighted() {
+        guard let choice = model.highlightedValue else { return }
+        close(returningKey: true)
+        onPick(choice)
+    }
+
+    func controlTextDidChange(_ notification: Notification) {
+        model.setQuery(field.stringValue)
+        reload()
+    }
+
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+        guard !textView.hasMarkedText() else { return false }
+        switch selector {
+        case #selector(NSResponder.moveUp(_:)): move(by: -1)
+        case #selector(NSResponder.moveDown(_:)): move(by: 1)
+        case #selector(NSResponder.insertNewline(_:)): pickHighlighted()
+        case #selector(NSResponder.cancelOperation(_:)):
+            guard model.clearQuery() else {
+                close(returningKey: true)
+                return true
+            }
+            field.stringValue = ""
+            reload()
+        default: return false
+        }
+        return true
+    }
+
+    private func move(by offset: Int) {
+        model.move(by: offset)
+        showHighlight(scrolling: true)
+    }
+
+    /// Only a real pointer move highlights the row under it; rows that scroll or open under a still pointer do not.
+    override func mouseMoved(with event: NSEvent) {
+        guard event.window === list, phase == .open, let hit = list.contentView?.hitTest(event.locationInWindow),
+              let index = rowViews.firstIndex(where: { $0 === hit }), index != model.highlighted else { return }
+        model.highlight(index)
+        showHighlight(scrolling: false)
+    }
+}
+
+extension ModelPickerController {
     /// Claude Code's default model passes no `--model`, so it shows as the provider alone.
     static func title(of choice: AIModelChoice, in providers: [AIProviderConfig]) -> String {
         let provider = providers.first { $0.id == choice.providerID }
@@ -37,110 +290,16 @@ final class ModelPickerController: NSViewController, NSTableViewDataSource, NSTa
         return isDefault ? name : "\(name) · \(choice.model)"
     }
 
-    override func loadView() {
-        let content = NSView()
-        search.placeholderString = "Search…"
-        search.delegate = self
-        search.setAccessibilityIdentifier("helm.ai.modelPicker.search")
-        table.addTableColumn(NSTableColumn(identifier: .init("model")))
-        table.headerView = nil
-        table.style = .plain
-        table.rowHeight = 32
-        table.backgroundColor = .clear
-        table.dataSource = self
-        table.delegate = self
-        table.target = self
-        table.action = #selector(clicked)
-        table.setAccessibilityIdentifier("helm.ai.modelPicker")
-        let scroll = NSScrollView()
-        scroll.documentView = table
-        scroll.drawsBackground = false
-        scroll.hasVerticalScroller = true
-        scroll.autohidesScrollers = true
-        let divider = NSBox()
-        divider.boxType = .separator
-        let card = makeCard()
-        for subview in [search, scroll, divider, card] as [NSView] {
-            subview.translatesAutoresizingMaskIntoConstraints = false
-            content.addSubview(subview)
+    /// Helm has no provider logos, so each kind has a symbol.
+    static func symbol(for kind: AIProviderConfig.Kind) -> String {
+        switch kind {
+        case .claudeCode: "terminal"
+        case .anthropic, .openAICompatible: "cpu"
         }
-        NSLayoutConstraint.activate([
-            // At 520 pt AppKit pulled the popover inside the window, arrow and all, off the Model button; at 440 pt
-            // it stays centered on the button.
-            content.widthAnchor.constraint(equalToConstant: 440),
-            content.heightAnchor.constraint(equalToConstant: 300),
-            search.topAnchor.constraint(equalTo: content.topAnchor, constant: 10),
-            search.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 10),
-            search.widthAnchor.constraint(equalToConstant: 250),
-            scroll.topAnchor.constraint(equalTo: search.bottomAnchor, constant: 8),
-            scroll.leadingAnchor.constraint(equalTo: content.leadingAnchor),
-            scroll.trailingAnchor.constraint(equalTo: search.trailingAnchor),
-            scroll.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -6),
-            divider.topAnchor.constraint(equalTo: content.topAnchor),
-            divider.bottomAnchor.constraint(equalTo: content.bottomAnchor),
-            divider.leadingAnchor.constraint(equalTo: scroll.trailingAnchor, constant: 10),
-            card.topAnchor.constraint(equalTo: content.topAnchor, constant: 16),
-            card.leadingAnchor.constraint(equalTo: divider.trailingAnchor, constant: 16),
-            card.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -16)
-        ])
-        view = content
-        reload()
-        if let current, let index = rows.firstIndex(of: .model(current)) { highlight(index) }
     }
 
-    private func makeCard() -> NSStackView {
-        cardTitle.font = Tokens.inter(size: 13, weight: 650)
-        cardTitle.textColor = Tokens.textPrimary
-        cardTitle.lineBreakMode = .byTruncatingTail
-        cardTitle.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        cardText.font = Tokens.inter(size: 11, weight: 400)
-        cardText.textColor = Tokens.textSecondary
-        cardText.setAccessibilityIdentifier("helm.ai.modelPicker.card")
-        let card = NSStackView(views: [cardTitle, cardText])
-        card.orientation = .vertical
-        card.alignment = .leading
-        card.spacing = 6
-        return card
-    }
-
-    override func viewDidAppear() {
-        super.viewDidAppear()
-        view.window?.makeKey()
-        view.window?.makeFirstResponder(search)
-    }
-
-    private func reload() {
-        let query = search.stringValue.trimmingCharacters(in: .whitespaces)
-        rows = providers.flatMap { provider -> [Row] in
-            let models = provider.models.map { AIModelChoice(providerID: provider.id, model: $0) }.filter { choice in
-                query.isEmpty || Self.title(of: choice, in: providers).localizedStandardContains(query)
-            }
-            return models.isEmpty ? [] : [.provider(provider.name)] + models.map(Row.model)
-        }
-        table.reloadData()
-        highlight(rows.firstIndex { if case .model = $0 { true } else { false } })
-    }
-
-    private func highlight(_ index: Int?) {
-        guard let index, case .model(let choice) = rows[index] else {
-            table.deselectAll(nil)
-            showCard(nil)
-            return
-        }
-        table.selectRowIndexes([index], byExtendingSelection: false)
-        table.scrollRowToVisible(index)
-        showCard(choice)
-    }
-
-    private func showCard(_ choice: AIModelChoice?) {
-        guard let choice, let provider = providers.first(where: { $0.id == choice.providerID }) else {
-            let hasModels = !AIModelChoice.all(providers).isEmpty
-            cardTitle.stringValue = hasModels ? "No Matching Models" : "No Models"
-            cardText.stringValue = hasModels ? "Try another search." : "Add a provider and its models in Settings, AI."
-            return
-        }
-        cardTitle.stringValue = Self.title(of: choice, in: providers)
-        cardText.stringValue = switch provider.kind {
+    private static func description(of choice: AIModelChoice, in provider: AIProviderConfig) -> String {
+        switch provider.kind {
         case .claudeCode:
             choice.model == AIProviderConfig.claudeCodeDefaultModel
                 ? "Runs the claude CLI on this Mac with your Claude Code model, in the chat's working folder."
@@ -149,81 +308,83 @@ final class ModelPickerController: NSViewController, NSTableViewDataSource, NSTa
         case .openAICompatible: "\(choice.model) through the OpenAI-compatible API at \(provider.baseURL)."
         }
     }
+}
 
-    func controlTextDidChange(_ notification: Notification) {
-        reload()
-    }
-
-    func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
-        switch selector {
-        case #selector(NSResponder.moveDown(_:)): move(by: 1)
-        case #selector(NSResponder.moveUp(_:)): move(by: -1)
-        case #selector(NSResponder.insertNewline(_:)): pickHighlighted()
-        default: return false
-        }
-        return true
-    }
-
-    private func move(by offset: Int) {
-        let models = rows.indices.filter { if case .model = rows[$0] { true } else { false } }
-        guard !models.isEmpty else { return }
-        let position = models.firstIndex(of: table.selectedRow) ?? -offset
-        highlight(models[min(max(position + offset, 0), models.count - 1)])
-    }
-
-    private var highlighted: AIModelChoice? {
-        guard rows.indices.contains(table.selectedRow), case .model(let choice) = rows[table.selectedRow] else {
-            return nil
-        }
-        return choice
-    }
-
-    private func pickHighlighted() {
-        if let highlighted { onPick(highlighted) }
-    }
-
-    @objc private func clicked() {
-        guard rows.indices.contains(table.clickedRow), case .model(let choice) = rows[table.clickedRow] else { return }
-        onPick(choice)
-    }
-
-    func numberOfRows(in tableView: NSTableView) -> Int {
-        rows.count
-    }
-
-    func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool {
-        guard case .model = rows[row] else { return false }
-        return true
-    }
-
-    func tableViewSelectionDidChange(_ notification: Notification) {
-        if let highlighted { showCard(highlighted) }
-    }
-
-    func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-        let cell = NSTableCellView()
-        let title: NSTextField
-        switch rows[row] {
-        case .provider(let name):
-            title = NSTextField(
-                labelWithAttributedString: NSAttributedString(string: name, attributes: Tokens.sectionText)
-            )
-        case .model(let choice):
-            let isDefault = choice.model == AIProviderConfig.claudeCodeDefaultModel
-                && providers.first { $0.id == choice.providerID }?.kind == .claudeCode
-            title = NSTextField(labelWithString: isDefault ? "Default" : choice.model)
-            title.font = Tokens.inter(size: 13, weight: choice == current ? 600 : 400)
-            title.textColor = Tokens.textPrimary
-        }
-        title.lineBreakMode = .byTruncatingTail
-        title.translatesAutoresizingMaskIntoConstraints = false
-        cell.addSubview(title)
-        cell.textField = title
-        NSLayoutConstraint.activate([
-            title.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 12),
-            title.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -8),
-            title.centerYAnchor.constraint(equalTo: cell.centerYAnchor)
+extension ModelPickerController {
+    private func configureSearch() {
+        field.isBordered = false
+        field.drawsBackground = false
+        field.focusRingType = .none
+        field.usesSingleLineMode = true
+        field.cell?.isScrollable = true
+        field.font = Tokens.inter(size: 13, weight: 400)
+        field.textColor = Tokens.textPrimary
+        field.placeholderAttributedString = NSAttributedString(string: "Search…", attributes: [
+            .font: Tokens.inter(size: 13, weight: 400), .foregroundColor: Tokens.textPlaceholder
         ])
-        return cell
+        field.delegate = self
+        field.setAccessibilityIdentifier("helm.ai.modelPicker.search")
+        info.image = NSImage(systemSymbolName: "info.circle", accessibilityDescription: "Details")?
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 14, weight: .regular))
+        info.isBordered = false
+        info.imagePosition = .imageOnly
+        info.setButtonType(.toggle)
+        info.state = .on
+        info.refusesFirstResponder = true
+        info.target = self
+        info.action = #selector(toggleDetail)
+        info.setAccessibilityIdentifier("helm.ai.modelPicker.info")
+        showInfoState()
     }
+
+    func makeList() -> NSView {
+        configureSearch()
+        let content = NSView()
+        let hairline = NSBox()
+        hairline.boxType = .custom
+        hairline.borderWidth = 0
+        hairline.fillColor = Tokens.separator
+        scroll.documentView = rows
+        scroll.drawsBackground = false
+        scroll.hasVerticalScroller = false
+        scroll.automaticallyAdjustsContentInsets = false
+        scroll.verticalScrollElasticity = .none
+        scroll.addTrackingArea(NSTrackingArea(
+            rect: .zero, options: [.mouseMoved, .activeAlways, .inVisibleRect], owner: self
+        ))
+        rows.setAccessibilityElement(true)
+        rows.setAccessibilityRole(.menu)
+        rows.setAccessibilityIdentifier("helm.ai.modelPicker")
+        for view in [field, info, hairline, scroll, empty] as [NSView] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            content.addSubview(view)
+        }
+        // The info symbol's image pads its 14-point glyph 1 at the right, so the glyph ends 13 from the edge.
+        NSLayoutConstraint.activate([
+            field.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 16),
+            field.trailingAnchor.constraint(equalTo: info.leadingAnchor, constant: -8),
+            field.centerYAnchor.constraint(equalTo: content.topAnchor, constant: 19),
+            info.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -12),
+            info.centerYAnchor.constraint(equalTo: content.topAnchor, constant: 20),
+            info.widthAnchor.constraint(equalToConstant: 16),
+            info.heightAnchor.constraint(equalToConstant: 16),
+            hairline.topAnchor.constraint(equalTo: content.topAnchor, constant: ModelPickerLayout.searchHeight),
+            hairline.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            hairline.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            hairline.heightAnchor.constraint(equalToConstant: 1),
+            scroll.topAnchor.constraint(equalTo: hairline.bottomAnchor),
+            scroll.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            scroll.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+            empty.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 14),
+            empty.centerYAnchor.constraint(
+                equalTo: hairline.bottomAnchor, constant: ModelPickerLayout.padding + ModelPickerLayout.rowHeight / 2
+            )
+        ])
+        return ModelCardWindow.glass(content)
+    }
+}
+
+private final class FlippedView: NSView {
+    override var isFlipped: Bool { true }
 }

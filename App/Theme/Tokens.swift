@@ -11,12 +11,20 @@ enum Tokens {
     static let surface = foreground(0.1)
     static let selection5 = foreground(0.05)
     static let selection10 = foreground(0.1)
+    static let selection15 = foreground(0.15)
     static let focusRing = foreground(0.3)
     /// The AI Chat window's chat pane over the panel surface: 17 over a black and 24 over a silver desktop in dark
     /// mode, as the target's chat pane; solid white in light mode.
     static let chatPaneFill = NSColor(name: nil) { appearance in
         appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
             ? NSColor(srgbRed: 17 / 255, green: 17 / 255, blue: 17 / 255, alpha: 0.875) : .white
+    }
+    /// The AI Chat window's sidebar and Chat Settings, a step lighter than the chat: 27 over a dark desktop in dark
+    /// mode, as the target's side panes [V, the target's shots from Aljan's Mac]; a light gray in light mode.
+    static let chatSidePaneFill = NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? NSColor(srgbRed: 28 / 255, green: 28 / 255, blue: 31 / 255, alpha: 0.9)
+            : NSColor(srgbRed: 245 / 255, green: 245 / 255, blue: 245 / 255, alpha: 1)
     }
     static let green = appearanceColor(dark: 0x59D499, light: 0x006B4F)
     static let red = appearanceColor(dark: 0xFF6363, light: 0xB12424)
@@ -50,6 +58,9 @@ enum Tokens {
     /// A folder or document icon's artwork fills more of its image than an app's, so a file row draws it at 23.
     static let documentIconSize: CGFloat = 23
     static let rowIconGap: CGFloat = 12
+    /// Inter centered in a row or the ⌘K field sits 0.5 below the target's text in root search, ⌘K, and the picker
+    /// [V helm-vm2].
+    static let rowTextRise: CGFloat = 0.5
     static let sectionGapAbove: CGFloat = 12
     static let sectionTitleHeight: CGFloat = 12
     static let sectionGapBelow: CGFloat = 8

@@ -3,6 +3,12 @@ import HelmCore
 import NotesUI
 
 final class FooterPills: NSView {
+    /// "Actions" reads fg 60 % beside the primary title's fg 100 % [V helm-vm2].
+    private static let actionsText = {
+        var text = Tokens.actionText
+        text[.foregroundColor] = Tokens.textSecondary
+        return text
+    }()
     private let title = NSTextField(labelWithString: "")
     private let primaryCaps = NSStackView(views: Keycap.caps(for: ShortcutTable.keys(for: .primaryAction)))
     private let primaryButton: PillButton
@@ -12,7 +18,7 @@ final class FooterPills: NSView {
         // A long app name in "Paste to <app>" truncates here, so the ↵ keycap stays whole.
         title.widthAnchor.constraint(lessThanOrEqualToConstant: 280).isActive = true
         let actions = NSTextField(
-            labelWithAttributedString: NSAttributedString(string: "Actions", attributes: Tokens.actionText)
+            labelWithAttributedString: NSAttributedString(string: "Actions", attributes: Self.actionsText)
         )
         primaryButton = Self.button([title, primaryCaps])
         actionsButton = Self.button([actions] + Keycap.caps(for: ShortcutTable.keys(for: .toggleActionPanel)))
