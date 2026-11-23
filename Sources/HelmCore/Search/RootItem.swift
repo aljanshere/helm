@@ -35,6 +35,8 @@ public enum ItemKind: Sendable {
     case clipboard(ClipboardEntry)
     /// A Switch Windows row. Windows never enter root search.
     case window(WindowRecord)
+    /// A Kill Process row. Processes never enter root search.
+    case process(ProcessRecord)
 
     public var typeLabel: String {
         switch self {
@@ -45,6 +47,7 @@ public enum ItemKind: Sendable {
         case .color: "Color"
         case .systemSetting: "System Setting"
         case .file, .snippet, .menuItem, .clipboard, .window: ""
+        case .process(let record): record.usageLabel
         }
     }
 
@@ -54,7 +57,7 @@ public enum ItemKind: Sendable {
         case .command, .windowLayout: 4
         case .quicklink: 3
         case .systemSetting: 2
-        case .calculator, .color, .file, .snippet, .menuItem, .clipboard, .window: 0
+        case .calculator, .color, .file, .snippet, .menuItem, .clipboard, .window, .process: 0
         }
     }
 }
@@ -66,7 +69,7 @@ public struct RootItem: Sendable {
     public let keywords: [String]
     public let icon: IconRef
     public let kind: ItemKind
-    /// The arguments of a quicklink's link; empty for other items and for a link that does not parse.
+    /// The arguments of a quicklink's link or of a command; empty for other items and for a link that does not parse.
     public let arguments: [LinkTemplate.Argument]
     /// A quicklink with exactly one argument, or a command that takes the query, can be a fallback, which receives
     /// the query.
@@ -86,7 +89,7 @@ public struct RootItem: Sendable {
         self.init(
             id: ItemID("cmd:\(command.id.raw)"), title: command.title, subtitle: command.subtitle,
             keywords: command.keywords, icon: command.icon, kind: .command(command.id), bundleID: nil,
-            takesQuery: command.fallback == .takesQuery
+            arguments: command.arguments, takesQuery: command.fallback == .takesQuery
         )
     }
 
@@ -154,6 +157,17 @@ public struct RootItem: Sendable {
         self.init(
             id: ItemID("window:\(window.windowNumber)"), title: window.title, subtitle: window.appName, keywords: [],
             icon: icon, kind: .window(window), bundleID: nil
+        )
+    }
+
+    /// The subtitle holds the pid and the enclosing app of a helper, so search finds a process by either.
+    public init(process: ProcessRecord) {
+        let subtitle = ["PID \(process.pid)", process.parentAppName].compactMap(\.self).joined(separator: " · ")
+        let icon: IconRef = (process.appURL ?? process.path.map(URL.init(fileURLWithPath:))).map(IconRef.file)
+            ?? .symbol("gearshape")
+        self.init(
+            id: ItemID("process:\(process.pid)"), title: process.name, subtitle: subtitle, keywords: [], icon: icon,
+            kind: .process(process), bundleID: nil
         )
     }
 

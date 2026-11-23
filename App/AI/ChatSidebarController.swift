@@ -13,6 +13,7 @@ final class ChatSidebarController: NSViewController, NSTableViewDataSource, NSTa
     private var selected: ChatID?
     private var showsArchive = false
     private var rows: [ChatSidebar.Row] = []
+    private static let rowHeight: CGFloat = 32
     /// One hovered row for the whole list, as in `ResultsTableView`.
     private var hoveredRow: Int? {
         didSet {
@@ -73,7 +74,7 @@ final class ChatSidebarController: NSViewController, NSTableViewDataSource, NSTa
         table.selectionHighlightStyle = .none
         table.backgroundColor = .clear
         table.intercellSpacing = .zero
-        table.rowHeight = 30
+        table.rowHeight = Self.rowHeight
         table.dataSource = self
         table.delegate = self
         table.target = self
@@ -149,17 +150,22 @@ final class ChatSidebarController: NSViewController, NSTableViewDataSource, NSTa
         let hasIcon = icon.image != nil
         NSLayoutConstraint.activate([
             icon.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: Tokens.rowPadding + 5),
-            icon.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
+            icon.centerYAnchor.constraint(equalTo: title.centerYAnchor),
             icon.widthAnchor.constraint(equalToConstant: hasIcon ? 16 : 0),
             title.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: hasIcon ? 8 : 0),
             title.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -8),
-            title.centerYAnchor.constraint(equalTo: cell.centerYAnchor)
+            title.centerYAnchor.constraint(equalTo: cell.bottomAnchor, constant: -Self.rowHeight / 2)
         ])
         return cell
     }
 
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
         ListRowView()
+    }
+
+    /// Archive sits 10 points further down than a row, apart from the chats above it.
+    func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
+        rows[row] == .section("Archive") ? Self.rowHeight + 10 : Self.rowHeight
     }
 
     /// Only a real pointer move lights a row, as in `ResultsTableView`: the window can show under a still pointer.

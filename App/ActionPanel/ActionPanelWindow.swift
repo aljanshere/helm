@@ -6,6 +6,11 @@ final class ActionPanelWindow: NSPanel {
     static let maximumHeight: CGFloat = 280
     static let cornerRadius: CGFloat = 18
     static let inset: CGFloat = 8
+    static let chatWidth: CGFloat = 500
+    static let chatMaximumHeight: CGFloat = 375
+    static let chatCornerRadius: CGFloat = 18
+    /// How far the AI Chat list's top edge sits below the window's.
+    static let chatTop: CGFloat = 90
 
     var onKeys: (KeyCombo) -> Bool = { _ in false }
 

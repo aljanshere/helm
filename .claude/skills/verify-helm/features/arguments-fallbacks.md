@@ -1,6 +1,6 @@
 # Quicklink arguments and fallbacks
 
-A quicklink link can hold `{argument}` fields and dynamic placeholders. When the selected row has arguments, the search header shows up to 3 argument fields after the search text. Typing the quicklink's alias and a space moves the caret into the first field, and ↵ fills the link and opens it. A typed query also lists the enabled fallbacks under `Use "<term>" with…`, and ↵ on one runs it with the query as its argument.
+A quicklink link can hold `{argument}` fields and dynamic placeholders. When the selected row has arguments, the search header shows up to 3 argument fields after the search text. Typing the quicklink's alias and a space moves the caret into the first field, and ↵ fills the link and opens it. A typed query also lists the enabled fallbacks under `Use “<term>” with…`, and ↵ on one runs it with the query as its argument.
 
 ## Sub-features
 
@@ -30,7 +30,7 @@ Preconditions:
 - **Alias plus space.** `helmctl hotkey --type on --gap-ms 20`, then `helmctl key space`, then `helmctl type alpha`. `ax panel` shows `helm.search` as `on` and `helm.argument.0` as `alpha`. `helmctl key return` opens the link; `helmctl ax app com.apple.TextEdit` lists `alpha.txt`.
 - **Tab.** With the fields showing, `helmctl key tab` and `helmctl key shift+tab`, then type a letter; `ax panel` shows which `helm.argument.<n>` got it. Focus puts the caret at the end of the field, so the letter adds to what was there.
 - **Shake.** Select the quicklink with its field empty, then `helmctl watch panel --key return --seconds 0.6`. Pass when `min_x` and `max_x` differ from `start_x`, `end_x` equals `start_x`, `last_moved_ms` is under 400, and `panel_visible` stays true. A second ↵ during the shake is ignored, so the panel still rests at `start_x`.
-- **Fallbacks.** Type `zzqxj`; `ax panel` `sections` reads `Use "zzqxj" with…` and `rows` lists the fallbacks. Fallback rows show no `helm.argument.*` fields.
+- **Fallbacks.** Type `zzqxj`; `ax panel` `sections` reads `Use “zzqxj” with…` and `rows` lists the fallbacks. Fallback rows show no `helm.argument.*` fields.
 - **Settings.** `helmctl key cmd+,`, click the Commands tab (`ax panel` lists it as the `command` radio button), and type a filter with `helmctl type <text> --into com.aljan.helm.verify`, because `ax panel` stops at 500 elements and the full table hides the list. Turn a switch on with `helmctl press helm.commands.fallback.quicklink:<id>`. Reorder with `helmctl drag <x> <y of the lower row> <x> <y of the upper row>`; the rows are `helm.commands.fallbackOrder.quicklink:<id>` in order. Close Settings with `helmctl key cmd+w --into com.aljan.helm.verify`, then `helmctl activate com.apple.TextEdit` before the next hotkey.
 - **Perf.** Launch once, quit, `helmctl seed quicklinks --data <dir> --count 10 --fallback` (aliases `fb0` to `fb9`), relaunch, then `helmctl perf keystroke --script <abs path>` and `helmctl perf argfocus --n 20`.
 

@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var currencyTimer: Timer?
     private let eventTaps = EventTapThread()
     private lazy var hyperKey = HyperKeyController(thread: eventTaps)
+    lazy var mouseScroll = MouseScrollController(thread: eventTaps)
     private var keywordMonitor: KeywordMonitor?
     private(set) var clipboardHistory: ClipboardHistory?
 
@@ -80,6 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         connectNotes()
         panelController?.onOpenSettings = { [unowned self] in openSettings($0) }
         panelController?.aiChat = { [unowned self] in aiChat() }
+        startEventTaps(settings, environment: environment)
         startKeyServices(snippets, settings: settings)
         // With no working hotkey, the menu bar item is the way into Settings to pick another one.
         statusItem.isShown = !hotkeyRegistered || settings.value(.showMenuBarIcon)
@@ -189,6 +191,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// running Claude Code process, which would otherwise outlive Helm.
     func applicationWillTerminate(_ notification: Notification) {
         if !DesktopTestBuild.isActive { hyperKey.apply(enabled: false, includeShift: false) }
+        mouseScroll.apply(ScrollSettings())
         aiChatWindow?.stopReply()
     }
 
@@ -214,6 +217,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case .general: AnyView(makeGeneralPage(settings))
             case .commands: AnyView(CommandsPage(panelController))
             case .hyperKey: AnyView(makeHyperKeyPage(settings))
+            case .mouseScrolling: AnyView(makeMouseScrollingPage(settings))
             case .permissions: AnyView(PermissionsPage())
             case .aiChat: AnyView(makeAIPage())
             case .clipboard: AnyView(clipboardHistory.makePage())
@@ -271,9 +275,12 @@ extension AppDelegate {
             """)
     }
 
-    /// Loads the emoji index and draws one emoji, so the first grid open waits on neither the JSON nor the font.
+    /// Loads the emoji index, each emoji's tint, and draws one emoji, so the first grid open waits on neither the JSON
+    /// nor the font.
     private func warmEmoji() {
-        Task.detached(priority: .utility) { _ = EmojiCommands.index }
+        Task.detached(priority: .utility) {
+            for record in EmojiCommands.index.records { _ = EmojiTint.color(of: record.value) }
+        }
         let image = NSImage(size: NSSize(width: 40, height: 40), flipped: false) { rect in
             NSAttributedString(string: "😀", attributes: [.font: NSFont.systemFont(ofSize: 32)]).draw(in: rect)
             return true

@@ -15,7 +15,8 @@ final class Keycap: NSView {
 
     private let label: NSTextField
 
-    init(_ key: String) {
+    /// `size` is the keycap's height and least width; the Quick AI hint's is 20 [V helm-vm2].
+    init(_ key: String, size: CGFloat = 18) {
         label = NSTextField(labelWithAttributedString: NSAttributedString(string: key, attributes: Tokens.keycapText))
         super.init(frame: .zero)
         wantsLayer = true
@@ -23,12 +24,12 @@ final class Keycap: NSView {
         label.translatesAutoresizingMaskIntoConstraints = false
         label.setContentCompressionResistancePriority(.required, for: .horizontal)
         addSubview(label)
-        let snug = widthAnchor.constraint(equalToConstant: 18)
+        let snug = widthAnchor.constraint(equalToConstant: size)
         snug.priority = .defaultLow
         NSLayoutConstraint.activate([
             snug,
-            heightAnchor.constraint(equalToConstant: 18),
-            widthAnchor.constraint(greaterThanOrEqualToConstant: 18),
+            heightAnchor.constraint(equalToConstant: size),
+            widthAnchor.constraint(greaterThanOrEqualToConstant: size),
             label.centerYAnchor.constraint(equalTo: centerYAnchor),
             label.centerXAnchor.constraint(equalTo: centerXAnchor),
             label.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: 4)

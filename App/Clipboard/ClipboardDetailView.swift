@@ -47,6 +47,11 @@ final class ClipboardDetailModel {
 /// A preview over an Information list of rows on alternate fills.
 struct ClipboardDetailView: View {
     static let previewHeight: CGFloat = 216
+    /// Fg 2 %, so a striped row reads 34 over the dark pane's 30 and 241 over the light pane's 246 [V helm-vm2].
+    private static let stripe = NSColor(name: nil) { appearance in
+        let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        return (isDark ? NSColor.white : NSColor.black).withAlphaComponent(0.02)
+    }
     private static let copiedFormat: DateFormatter = {
         let format = DateFormatter()
         format.dateStyle = .medium
@@ -70,7 +75,8 @@ struct ClipboardDetailView: View {
                         .padding(.top, 16)
                         .padding(.bottom, 8)
                 }
-                .scrollIndicators(.automatic)
+                // A legacy scroller would take a column from the table, which spans the pane in the target.
+                .scrollIndicators(.never)
             }
             .accessibilityIdentifier("helm.clipboard.detail")
         } else {
@@ -90,27 +96,27 @@ struct ClipboardDetailView: View {
                 .padding(24)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if case .color = content.entry.kind, let color = ColorValue(content.detail.preview ?? "") {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 13) {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .fill(Color(nsColor: ContentIcon.color(color)))
                     .frame(width: 180, height: 120)
                 Text(content.detail.preview ?? "")
-                    .font(.custom("InterVariable", size: 12))
+                    .font(.custom("InterVariable", size: 11))
                     .foregroundStyle(Color.black)
                     .padding(.leading, 4)
             }
             .padding(4)
-            .padding(.bottom, 12)
+            .padding(.bottom, 13)
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollView {
                 Text(content.detail.preview ?? "")
-                    .font(Font(Tokens.mono(size: 13)))
+                    .font(Font(Tokens.mono(size: 11)))
                     .foregroundStyle(Color(nsColor: Tokens.textPrimary))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 24)
-                    .padding(.top, 15)
+                    .padding(.top, 16)
             }
         }
     }
@@ -133,12 +139,12 @@ struct ClipboardDetailView: View {
                             .truncationMode(.middle)
                             .accessibilityIdentifier("helm.clipboard.detail.\(row.label)")
                     }
-                    .font(.custom("InterVariable", size: 12))
+                    .font(.custom("InterVariable", size: 11))
                     .padding(.horizontal, 8)
                     .frame(height: 28)
                     .background(
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(Color(nsColor: index.isMultiple(of: 2) ? Tokens.selection5 : .clear))
+                            .fill(Color(nsColor: index.isMultiple(of: 2) ? Self.stripe : .clear))
                     )
                 }
             }
