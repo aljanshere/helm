@@ -31,6 +31,7 @@ Each row lists the plan PR that builds it.
 | Emoji and symbols | Grid picker that pastes into the previous app | H15 |
 | File search | Search Files command over Spotlight | H16 |
 | Hyper key | Caps Lock as ⌃⌥⌘⇧ | H17 |
+| Mouse scrolling | Smooth and reverse a mouse wheel system-wide, with per-app rules | After v1 |
 | Clipboard history | Text, links, colors, images, files; pin; paste; plain-text paste | H18 |
 | Snippets | Create, search, paste, and keyword expansion in any app | H19 |
 | AI chat | Chat window, Quick AI from root search, Ask AI fallback | H20 |
@@ -259,7 +260,7 @@ The main actor owns `PanelState`, `NavigationStack`, the visible results, and ev
 
 - The `AppIndex` actor scans application folders and hands the main actor an immutable `[AppRecord]` snapshot.
 - File search runs one `MDQuery` at a time on its own serial queue. Each keystroke stops the running query before it starts the next one.
-- Event taps for snippets and the Hyper key run on one dedicated thread with its own run loop, so a busy main thread never times a tap out.
+- Event taps for snippets, the Hyper key, and mouse scrolling run on one dedicated thread with its own run loop, so a busy main thread never times a tap out. The mouse scrolling smoother's 120 Hz timer runs on the same run loop, and its settings reach that thread as one value under a lock, so a smooth scroll never waits on main.
 - GRDB's `DatabasePool` serializes writes and runs reads concurrently. No other code opens the database file.
 
 ## Window and visual tokens
@@ -857,6 +858,19 @@ Aljan chose a preview and a display per app. The preview is a map beside the edi
 - Shortcut labels show the Hyper combination as "Hyper".
 - Permission: Accessibility, for the active event tap.
 
+### Mouse scrolling
+
+- **Settings, Mouse Scrolling page** (a Helm page): a **Mouse Scrolling** switch (default off); **Smooth Vertical Scrolling** and **Smooth Horizontal Scrolling** (default on); **Reverse Vertical Scrolling** and **Reverse Horizontal Scrolling** (default off); **Step**, the least distance one wheel tick scrolls (1 to 100 points, default 40); **Speed**, a gain on the tick's own distance (1× to 10×, default 1×); **Duration**, the time a smooth scroll takes to cover 95% of its distance (100 to 1,000 ms, default 350 ms); the **Modifier Keys** pickers **Speed Up** (default Option), **No Smoothing** (default Command), and **Scroll Horizontally** (default Shift), each Control, Option, Shift, Command, or None; and **Applications**, a list with **Add Application…**.
+- **Which events.** Only a notched mouse wheel: an event with no scroll phase, no momentum phase, and no continuous flag. Trackpad, Magic Mouse, and a scroll another machine already smoothed (a remote desktop) carry one of those and pass untouched, reverse included.
+- **Smoothing.** Each tick's point distance times **Speed**, at least **Step**, times 3 while **Speed Up** is held, joins the distance still left on that axis. A tick the other way drops what was left on that axis. Every 1/120 s Helm posts a pixel scroll event that moves a fixed share of what is left, rounded to whole points with the remainder carried, so the scroll eases out. The first step posts from the tick itself. Holding **No Smoothing** passes the tick as it came, reverse still applied. Smoothing off for an axis passes that axis.
+- **Reverse** flips the axis the user turns, for mouse wheel events only.
+- **Scroll Horizontally** turns the vertical wheel into horizontal scrolling. The flags of the wheel the user turns apply, and Helm removes that key from the event, so the app does not turn it again.
+- **Per-app rules.** Keyed by the bundle identifier of the app under the pointer, which the wheel event goes to (`eventTargetUnixProcessID`), not the frontmost app. A rule is a whole copy of the global smoothing, reverse, and tuning, made when the app is added, so the app gets its own values and others keep the global ones. Each row opens to the same switches and sliders, and **Remove**.
+- **Stops.** A left click, or a tick aimed at another app, stops the running smooth scroll at once.
+- **Commands.** **Toggle Smooth Scrolling** (`helm.toggle-smooth-scrolling`) and **Toggle Reverse Scrolling** (`helm.toggle-reverse-scrolling`) flip both wheels of the global profile, turn mouse scrolling on when they turn something on, and show the HUD "Smooth Scrolling On" or "Off" ("Reverse Scrolling …"). **Mouse Scrolling Settings** opens the page.
+- **The tap.** An active `CGEventTap` at the annotated session tap, on the event-tap thread, sees scroll wheel and left mouse down events. Every event Helm posts carries `0x48454C4D` ("HELM") in `eventSourceUserData`, and the tap passes those first. A tap macOS turns off for a slow callback or for user input goes back on at once, Helm logs `scroll_tap.reenabled reason=timeout` or `reason=user_input`, and the running scroll stops. Helm logs `scroll_tap_us=<n>` per wheel event at the perf category. On quit Helm removes the tap.
+- Permission: Accessibility, for the active event tap. Without it macOS refuses the tap and nothing changes. The setting stores only what is applied, so a launch without access saves mouse scrolling as off; the page then shows the switch off with the note "Helm needs Accessibility access", which shows whenever Helm lacks the access when the page opens. A toggle command that macOS refuses saves nothing and shows the HUD "Helm Needs Accessibility Access". A grant made while Helm runs did not reach the running Helm's tap in helm-vm2 (grant written to TCC.db, 2026-11-22): turning the switch on was still refused until Helm restarted, and after the restart it turned on.
+
 ### Clipboard history
 
 - **Watcher.** A main run loop timer reads `NSPasteboard.general.changeCount` every 500 ms. On a change it reads the pasteboard on a background task.
@@ -927,6 +941,7 @@ Aljan chose a preview and a display per app. The preview is a map beside the edi
 | Paste in emoji, clipboard history, and snippets | Accessibility | First Paste | Permission screen; Copy still works |
 | Snippet expansion | Input Monitoring and Accessibility | Turning on **Expand Keywords** | No expansion; the Snippets page shows why |
 | Hyper key | Accessibility | Turning on the Hyper key | The switch stays off |
+| Mouse scrolling | Accessibility | Turning on **Mouse Scrolling** or a toggle command | The switch stays off; scrolling is unchanged |
 | Clipboard history | None; macOS allows background reads on 27.2 [V] | Never | See Clipboard history |
 | AI chat | Network only | Never | Failure toast |
 
@@ -1042,6 +1057,7 @@ Each table lands in the migration of the PR that first uses it. Notes keep the a
 | `snippetExpansionEnabled` | `true` |
 | `hyperKeyEnabled` | `false` |
 | `hyperKeyIncludeShift` | `true` |
+| `mouseScrolling` (`mouse_scrolling`, sorted-keys JSON of `ScrollSettings`) | Off; smoothing on for both wheels, reverse off, step 40, speed 1, duration 0.35 s; keys Option, Command, Shift; no apps |
 | `aiProviders` | `[{kind: "claudeCode"}]`; Anthropic and OpenAI-compatible entries are added in Settings |
 | `aiDefaultModel` | The first model of the first provider |
 
@@ -1077,6 +1093,7 @@ These hooks exist so the verify driver can run Helm without touching Aljan's own
 - `HELM_LAUNCHER_HOTKEY` overrides the launcher hotkey for that process, with the same canonical format as the `launcherHotkey` setting. Verify runs use `ctrl+opt+cmd+f19`, because another app may own ⌥Space on Aljan's Mac.
 - Every control the driver reads has an accessibility identifier: `helm.search`, `helm.results`, `helm.row.<n>`, `helm.footer.primary`, `helm.footer.actions`, `helm.toast`, `helm.actionPanel`, `helm.actionPanel.search`, `helm.actionPanel.section`, `helm.actionPanel.row`, and `helm.hud`.
 - Helm logs `launcher.ready`, `panel.shown`, and `panel.hidden` at notice level.
+- `HELM_DEBUG_HOOKS=1` makes Helm observe the distributed notification `com.aljan.helm.debug.block-main`, which sleeps the main thread for 2 s between the log lines `debug.block_main start` and `end`. `helmctl debug block-main` and `helmctl scroll --block-main` post it, so a lane shows that mouse scrolling keeps up while main is busy. Release builds have the hook too, because verify builds are Release; it does nothing without the variable.
 - Verify builds use the bundle identifier `com.aljan.helm.verify`, so their defaults and permissions never mix with the daily app's `com.aljan.helm`.
 
 ## Decisions (Aljan, 2026-11-17)

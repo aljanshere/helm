@@ -177,20 +177,6 @@ func move(_ options: Options) {
     emit(["mouse": mouseJSON()])
 }
 
-/// Posts <lines> one-line wheel steps at the pointer; a positive count shows later rows, as a swipe up does.
-func scroll(_ options: Options) {
-    guard options.words.count == 2, let lines = Int32(options.words[1]), lines != 0 else {
-        fail("usage: helmctl scroll <lines>")
-    }
-    for _ in 0..<abs(lines) {
-        CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: lines > 0 ? -1 : 1, wheel2: 0,
-                wheel3: 0)?.post(tap: .cghidEventTap)
-        Thread.sleep(forTimeInterval: 0.02)
-    }
-    Thread.sleep(forTimeInterval: 0.3)
-    emit(["scrolled_lines": lines, "mouse": mouseJSON()])
-}
-
 func warp(_ options: Options) {
     let screens = NSScreen.screens
     guard options.words.count == 2, let index = Int(options.words[1]), screens.indices.contains(index) else {
