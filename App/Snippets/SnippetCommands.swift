@@ -153,9 +153,9 @@ extension PanelController {
         case .invalidKeyword where keyword.count > KeywordBuffer.capacity:
             form.showError("Keyword is longer than \(KeywordBuffer.capacity) characters", for: "keyword")
         case .invalidKeyword:
-            form.showError("Keyword can’t contain spaces, quotes, or backticks", for: "keyword")
-        case .keywordTaken(let owner):
-            form.showError("Used by \(owner)", for: "keyword")
+            form.showError("No spaces, quotes, or backticks", for: "keyword")
+        case .keywordTaken:
+            form.showError("This keyword is already in use", for: "keyword")
         }
     }
 
