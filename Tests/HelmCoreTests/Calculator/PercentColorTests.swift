@@ -32,7 +32,7 @@ struct PercentColorTests {
 
     /// Words of the new forms, alone or in names, stay searches.
     static let searches = [
-        "-5%", "--5%", "---5%","5%", "10%", "5 percent",
+        "-5%", "--5%", "---5%", "5%", "10%", "5 percent",
         "on", "off", "what", "is", "what is", "50 on", "5 on 30", "5% on", "on 30", "what % of 50", "10 is what",
         "is 5% of what", "5% of what", "as a %", "with", "Open with", "8 with", "Turn off 2", "Day 2 is on",
         "#ff6363", "#ff6363 in", "#ff6363 in cmyk", "#hashtag", "#hashtag in rgb", "rgb", "hex", "rgb(300,0,0) to hex",
