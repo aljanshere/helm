@@ -30,6 +30,23 @@ public struct PathQuery: Equatable, Sendable {
     public func completion(name: String, isDirectory: Bool) -> String {
         typedFolder + name + (isDirectory ? "/" : "")
     }
+
+    /// What Tab does in root search for `query`, or nil when Tab opens Quick AI. `selected` is the selected row's file.
+    public static func tab(
+        for query: String, home: URL, isListed: (URL) -> Bool, selected: FileResult?
+    ) -> PathTab? {
+        guard let path = PathQuery(query, home: home), let selected, selected.url != path.folder else { return nil }
+        let completion = path.completion(name: selected.name, isDirectory: selected.url.hasDirectoryPath)
+        return completion == query ? nil : .complete(completion)
+    }
+}
+
+public enum PathTab: Equatable, Sendable {
+    /// The typed folder's listing has not landed, so Tab completes once it does. A hung volume never lands it.
+    case wait(URL)
+    case complete(String)
+    /// Nothing to complete: the folder is missing or unreadable, or the field already reads the selected row.
+    case stay
 }
 
 public struct PathEntry: Equatable, Sendable {

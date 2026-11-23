@@ -136,6 +136,20 @@ struct PathQueryTests {
         #expect(missing.map(\.kind) == [.fallback(term: "~/Nope/x")])
     }
 
+    @Test func tabOnATypedPathNeverOpensQuickAI() {
+        let big = URL(fileURLWithPath: "/l/big/")
+        let child = FileResult(url: big.appending(path: "file-1"), lastUsed: nil, home: Self.home)
+        let tab = { (query: String, listed: Bool, selected: FileResult?) in
+            PathQuery.tab(for: query, home: Self.home, isListed: { _ in listed }, selected: selected)
+        }
+        #expect(tab("/l/big/", false, nil) == .wait(big))
+        #expect(tab("/l/big/", true, child) == .complete("/l/big/file-1"))
+        #expect(tab("/l/big/file-1", true, child) == .stay)
+        #expect(tab("/nonexist/fo", true, nil) == .stay)
+        #expect(tab("/l/big/", true, FileResult(url: big, lastUsed: nil, home: Self.home)) == .stay)
+        #expect(tab("hello", true, nil) == nil)
+    }
+
     @Test func aPathQueryLeavesOutTheCalculatorAndColor() {
         let sections = RootSearch().sections(
             for: "/2", items: [], frecency: [:], now: now, pathListing: { _ in PathListing([Self.entry("2")]) },
