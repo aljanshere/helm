@@ -16,6 +16,8 @@ extension AIChatWindowController: NSToolbarDelegate {
         windowPane.onPlus = { [unowned self] in openActionPanel() }
         chatSettings.onClose = { [unowned self] in toggleChatSettings(nil) }
         chatSettings.onModel = { [unowned self] in showModelPicker() }
+        modelPicker.onPick = { [unowned self] choice in pick(choice) }
+        modelPicker.onClose = { [unowned self] in chatSettings.showPickerOpen(false) }
         chatSettings.onFolder = { [unowned self] path in setFolder(path) }
         chatSettings.onInstructions = { [unowned self] text in setInstructions(text) }
         windowPane.input.delegate = self

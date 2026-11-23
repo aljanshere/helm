@@ -54,7 +54,7 @@ extension AIChatWindowController {
         }
     }
 
-    /// Quick AI lists models in place of the picker, because a popover would take the keyboard and hide the launcher.
+    /// Quick AI lists models in place of the picker, because its cards would take the keyboard and hide the launcher.
     /// Archive and Delete stay in the window, where the chat list shows what they change.
     var quickAIActionSections: [ActionSection] {
         let hasReply = messages.contains { $0.role == .assistant }
@@ -113,7 +113,7 @@ extension AIChatWindowController {
     }
 
     @objc func openActionPanel() {
-        guard let window, !actionPanel.isVisible else { return }
+        guard let window, !actionPanel.isOpen else { return }
         // A model picker waiting for a pane transition would take the keyboard from the list.
         onPanesShown = nil
         actionPanel.contentViewController = actionList
@@ -132,16 +132,16 @@ extension AIChatWindowController {
             return false
         }
         let height = actionList.show(actionSections(for: selected))
-        // The list is centered on the window, above the input bar, and shrinks toward it as the search filters.
-        let origin = NSPoint(
-            x: window.frame.midX - ActionPanelWindow.width / 2,
-            y: window.frame.minY + ChatPaneController.inputBarBottom + 44
-        )
-        actionPanel.setFrame(
-            NSRect(origin: origin, size: NSSize(width: ActionPanelWindow.width, height: height)), display: false
-        )
+        // The list is centered on the window and hangs from a fixed top, so it shrinks upward as the search filters.
+        let width = ActionPanelWindow.chatWidth
+        actionPanel.setFrame(NSRect(
+            x: window.frame.midX - width / 2, y: window.frame.maxY - ActionPanelWindow.chatTop - height,
+            width: width, height: height
+        ), display: false)
+        if !actionPanel.isVisible { actionPanel.alphaValue = 0 }
         window.addChildWindow(actionPanel, ordered: .above)
         actionPanel.makeKeyAndOrderFront(nil)
+        actionPanel.fade(in: true)
         // A click in the chat window leaves the list key, so it would stay up. Like the model picker, a click outside
         // only closes the list, so a second click on ⌘ or + toggles it.
         actionPanelClickMonitor = NSEvent.addLocalMonitorForEvents(
@@ -155,7 +155,7 @@ extension AIChatWindowController {
     }
 
     func closeActionPanel() {
-        guard actionPanel.isVisible else { return }
+        guard actionPanel.isOpen else { return }
         dismissActionPanel()
         window?.makeKeyAndOrderFront(nil)
     }
@@ -165,7 +165,7 @@ extension AIChatWindowController {
         if let actionPanelClickMonitor { NSEvent.removeMonitor(actionPanelClickMonitor) }
         actionPanelClickMonitor = nil
         window?.removeChildWindow(actionPanel)
-        actionPanel.orderOut(nil)
+        actionPanel.fade(in: false)
         log.notice("ai.actions.closed")
     }
 
@@ -220,7 +220,7 @@ extension AIChatWindowController {
         confirmAlert.dismiss()
         guard let window else { return }
         window.makeKeyAndOrderFront(nil)
-        // The model picker's search field closes with its popover as the alert shows, so its focus goes to the input.
+        // The model picker's search field closes with its cards as the alert shows, so its focus goes to the input.
         let restored = (focus as? NSView)?.window === window && window.makeFirstResponder(focus)
         if !restored { window.makeFirstResponder(input) }
     }
@@ -308,22 +308,16 @@ extension AIChatWindowController {
         }
     }
 
-    /// Chat Settings shows at once, so the popover's arrow lands on the Model button where it ends up; during a pane
+    /// Chat Settings shows at once, so the cards open under the Model button where it ends up; during a pane
     /// transition the picker waits for its end.
     func showModelPicker() {
         setPane(.chatSettings, shown: true, animated: false) { [unowned self] in presentModelPicker() }
     }
 
     private func presentModelPicker() {
-        let picker = ModelPickerController(providers: providers, current: currentChoice) { [unowned self] choice in
-            pick(choice)
-        }
-        modelPicker.contentViewController = picker
-        modelPicker.behavior = .transient
-        modelPicker.animates = false
         split.view.layoutSubtreeIfNeeded()
-        let button = chatSettings.modelButton
-        modelPicker.show(relativeTo: button.bounds, of: button, preferredEdge: button.isFlipped ? .maxY : .minY)
+        modelPicker.show(providers: providers, current: currentChoice, below: chatSettings.modelBox)
+        chatSettings.showPickerOpen(true)
         log.notice("ai.model_picker.shown models=\(AIModelChoice.all(self.providers).count)")
     }
 
