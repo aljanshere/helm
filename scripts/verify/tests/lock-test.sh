@@ -86,9 +86,9 @@ check "acquire-any --kind desktop takes the line that lists desktop first" \
   "$("$lock_sh" acquire-any desk --kind desktop 2> /dev/null)" d-1
 HELM_VM=d-1 "$lock_sh" release desk > /dev/null
 HELM_VERIFY_POOL=$scratch/commented-pool
-printf '%s\n' '# d-1 desktop' '#d-1 desktop' > "$HELM_VERIFY_POOL"
+printf '%s\n' '# d-1 desktop' '#d-1 desktop' '  # d-1 desktop' 'p-0 perf # desktop' > "$HELM_VERIFY_POOL"
 "$lock_sh" acquire-any commented --kind desktop --timeout 0 2> "$scratch/commented.err" && refused=no || refused=yes
-check "a pool line starting with # lists no VM" "$refused$(grep -c 'lists no desktop VM' "$scratch/commented.err")" yes1
+check "a comment, indented or mid-line, lists no VM" "$refused$(grep -c 'lists no desktop VM' "$scratch/commented.err")" yes1
 HELM_VERIFY_POOL=$scratch/pool
 HELM_VM=f-1 "$lock_sh" release solo > /dev/null
 check "release by VM frees it for acquire-any" "$("$lock_sh" acquire-any again 2> /dev/null)" f-1

@@ -72,8 +72,8 @@ case "${1:-}" in
     done
     [[ "$kind" =~ ^(functional|perf|desktop)$ && "$timeout" =~ ^[0-9]+$ ]] || { echo "$usage" >&2; exit 2; }
     # A line may list several kinds, such as `m1-desk desktop perf`; the file's order is the order of the tries, and
-    # a line starting with # is a comment.
-    vms=$(awk -v kind="$kind" '/^#/ { next } { for (i = 2; i <= NF; i++) if ($i == kind) { print $1; next } }' "$pool")
+    # # starts a comment that runs to the end of the line.
+    vms=$(awk -v kind="$kind" '{ sub(/#.*/, ""); for (i = 2; i <= NF; i++) if ($i == kind) { print $1; next } }' "$pool")
     [ -n "$vms" ] || { echo "lock: $pool lists no $kind VM" >&2; exit 1; }
     deadline=$((SECONDS + timeout))
     said=""
