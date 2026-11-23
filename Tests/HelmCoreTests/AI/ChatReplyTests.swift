@@ -3,6 +3,8 @@ import GRDB
 import Testing
 @testable import HelmCore
 
+private let overloaded = ReplyFailure(.providerError, "Overloaded", code: "overloaded_error")
+
 struct ChatReplyTests {
     @Test func toolRowsSplitTheReplyInShownOrder() {
         var reply = ChatReply()
@@ -24,7 +26,7 @@ struct ChatReplyTests {
         #expect(reply.apply(.textDelta("Half"), at: 0) == [])
         #expect(reply.hasStarted)
         #expect(reply.draft == "Half")
-        #expect(reply.apply(.failed("Overloaded"), at: 0) == [.save(.assistant, "Half"), .failed("Overloaded")])
+        #expect(reply.apply(.failed(overloaded), at: 0) == [.save(.assistant, "Half"), .failed(overloaded)])
     }
 
     @Test func thinkingShowsAtOnceAndIsSavedWithItsSecondsWhenTextOrAToolArrives() {
@@ -51,7 +53,7 @@ struct ChatReplyTests {
 
     @Test func aReplyWithNoContentStopsShowingTheEmptyThinkingRowWhenItEnds() {
         var reply = ChatReply()
-        #expect(reply.apply(.failed("Overloaded"), at: 0) == [.failed("Overloaded")])
+        #expect(reply.apply(.failed(overloaded), at: 0) == [.failed(overloaded)])
         #expect(reply.shownThinking == nil)
     }
 

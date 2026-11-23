@@ -39,6 +39,7 @@ func pasteboardWrite(_ options: Options) {
         setPasteboardText(filler + "zebracorn", mark: nil)
     default: fail("usage: helmctl pb set-image | pb set-rtf | pb set-long --count <bytes>")
     }
+    recordPasteboardWrite()
     emit(["types": pasteboard.types?.map(\.rawValue) ?? [], "change_count": pasteboard.changeCount])
 }
 

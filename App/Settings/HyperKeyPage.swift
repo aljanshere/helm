@@ -8,22 +8,27 @@ struct HyperKeyPage: View {
     @State private var needsAccessibility = false
 
     var body: some View {
-        Form {
-            Toggle(isOn: $isEnabled) {
-                Text("Hyper Key")
-                Text(includeShift ? "Hold Caps Lock to press ⌃⌥⇧⌘" : "Hold Caps Lock to press ⌃⌥⌘")
-            }
-            .accessibilityIdentifier("helm.settings.hyperKey")
-            Toggle("Include Shift", isOn: $includeShift)
-                .accessibilityIdentifier("helm.settings.hyperKey.includeShift")
-            if needsAccessibility {
-                LabeledContent("Helm needs Accessibility access") {
-                    Button("Open System Settings") { PermissionCenter.openSettings(for: .accessibility) }
+        SettingsForm {
+            SettingsCard {
+                SettingsToggleRow(
+                    title: "Hyper Key",
+                    subtitle: includeShift ? "Hold Caps Lock to press ⌃⌥⇧⌘" : "Hold Caps Lock to press ⌃⌥⌘",
+                    isOn: $isEnabled, identifier: "helm.settings.hyperKey"
+                )
+                SettingsToggleRow(
+                    title: "Include Shift (⇧)", isOn: $includeShift,
+                    identifier: "helm.settings.hyperKey.includeShift"
+                )
+                if needsAccessibility {
+                    SettingsRow(title: "Helm needs Accessibility access") {
+                        Button("Open System Settings") { PermissionCenter.openSettings(for: .accessibility) }
+                            .buttonStyle(SettingsButtonStyle())
+                    }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("helm.settings.hyperKey.permission")
                 }
-                .accessibilityIdentifier("helm.settings.hyperKey.permission")
             }
         }
-        .formStyle(.grouped)
         .onChange(of: isEnabled) { _, isOn in apply(isOn) }
         .onChange(of: includeShift) { _, _ in apply(isEnabled) }
     }

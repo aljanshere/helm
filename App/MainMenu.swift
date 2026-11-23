@@ -1,7 +1,7 @@
 import AppKit
 import HelmCore
 
-/// Helm shows a menu bar only while AI Chat is open, but ⌘X, ⌘C, ⌘V, ⌘A, and ⌘Z in the search field reach the field
+/// Helm never shows its menus in the menu bar, but ⌘X, ⌘C, ⌘V, ⌘A, and ⌘Z in the search field reach the field
 /// editor only through the main menu's key equivalents.
 enum MainMenu {
     /// The Edit menu's keys, which a search field keeps for its own text.
@@ -17,13 +17,17 @@ enum MainMenu {
             closeOnQuitKeys()
         ]
         let edit = NSMenu(title: "Edit")
+        // The desktop test build runs beside its owner's clipboard, so it has no Cut, Copy or Paste.
+        let clipboardItems = DesktopTestBuild.isActive ? [] : [
+            NSMenuItem(title: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x"),
+            NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c"),
+            NSMenuItem(title: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        ]
         edit.items = [
             NSMenuItem(title: "Undo", action: Selector(("undo:")), keyEquivalent: "z"),
             NSMenuItem(title: "Redo", action: Selector(("redo:")), keyEquivalent: "Z"),
-            .separator(),
-            NSMenuItem(title: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x"),
-            NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c"),
-            NSMenuItem(title: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v"),
+            .separator()
+        ] + clipboardItems + [
             NSMenuItem(title: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         ]
         let menu = NSMenu()

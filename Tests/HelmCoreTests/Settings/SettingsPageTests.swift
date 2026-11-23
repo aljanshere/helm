@@ -51,6 +51,7 @@ struct SettingsPageTests {
         #expect(SettingsPage.matching("") == SettingsPage.allCases)
         #expect(SettingsPage.matching("hotkey") == [.general, .commands])
         #expect(SettingsPage.matching("caps") == [.hyperKey])
+        #expect(SettingsPage.matching("reverse") == [.mouseScrolling])
         #expect(SettingsPage.matching("api key") == [.aiChat])
         #expect(SettingsPage.matching("zebra").isEmpty)
     }
