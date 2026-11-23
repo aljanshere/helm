@@ -63,6 +63,7 @@ All input goes through `helmctl` and lands in the VM. `--bundle-id <id>` works o
 | `helmctl seed scrolling --data <dir> --json '<json>'` | Writes the `mouse_scrolling` setting into a data folder Helm opened once; relaunch Helm to read it. |
 | `helmctl drag <x1> <y1> <x2> <y2> [--gap-ms <n>]` | Presses on a Helm window, moves in steps, holds `n` ms, and releases, such as a drag to reorder in Settings or a panel drag a shot catches mid-way. |
 | `helmctl watch panel --key <combo>` | Posts the key, then samples the panel's x every 5 ms, so a shake shows as `min_x` and `max_x` around `start_x`. |
+| `helmctl frames <ax id> --key <combo> [--seconds <n>]` | Posts the key, then reads the element's frame every 5 ms for up to 3 s and lists each change with its time, so an animation such as a pane sliding in shows frame by frame. |
 | `helmctl warp <screen>` | Moves the pointer to the center of a screen. The VM has one, `0`. |
 | `helmctl activate <bundle id>` | Brings an app to the front and times when the panel hides. |
 | `helmctl press <ax id or title>` | AX-presses a Helm element, for example `helm.statusItem`. |

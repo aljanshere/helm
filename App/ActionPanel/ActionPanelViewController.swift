@@ -3,13 +3,13 @@ import HelmCore
 import NotesUI
 
 final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
-    private static let fieldHeight: CGFloat = 40
     private static let fieldPadding: CGFloat = 16
     private static let rowHeight: CGFloat = 36
     private static let rowRadius: CGFloat = 8
     private static let separatorHeight: CGFloat = 17
     private static let sectionHeight: CGFloat = 24
 
+    let style: Style
     var onRun: (Action) -> Void = { _ in }
     var onClose: () -> Void = {}
 
@@ -31,6 +31,14 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
     private var selection = 0
     private var editor: NSView?
 
+    init(style: Style) {
+        self.style = style
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
     override func loadView() {
         let surface = NSView()
         surface.setAccessibilityElement(true)
@@ -38,11 +46,10 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
         surface.setAccessibilityIdentifier("helm.actionPanel")
         configureField()
         list.orientation = .vertical
-        list.alignment = .leading
+        // Centered, so a group line can span the panel while the rows keep their inset.
+        list.alignment = .centerX
         list.spacing = 0
-        list.edgeInsets = NSEdgeInsets(
-            top: Tokens.listPadding, left: Tokens.listPadding, bottom: Tokens.listPadding, right: Tokens.listPadding
-        )
+        list.edgeInsets = NSEdgeInsets(top: Tokens.listPadding, left: 0, bottom: Tokens.listPadding, right: 0)
         let document = FlippedView()
         list.translatesAutoresizingMaskIntoConstraints = false
         document.addSubview(list)
@@ -63,11 +70,9 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
             subview.translatesAutoresizingMaskIntoConstraints = false
             surface.addSubview(subview)
         }
-        NSLayoutConstraint.activate([
-            scroll.topAnchor.constraint(equalTo: surface.topAnchor),
+        NSLayoutConstraint.activate(placementConstraints(in: surface) + [
             scroll.leadingAnchor.constraint(equalTo: surface.leadingAnchor),
             scroll.trailingAnchor.constraint(equalTo: surface.trailingAnchor),
-            scroll.bottomAnchor.constraint(equalTo: hairline.topAnchor),
             document.widthAnchor.constraint(equalTo: scroll.contentView.widthAnchor),
             list.topAnchor.constraint(equalTo: document.topAnchor),
             list.leadingAnchor.constraint(equalTo: document.leadingAnchor),
@@ -76,12 +81,10 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
             hairline.leadingAnchor.constraint(equalTo: surface.leadingAnchor),
             hairline.trailingAnchor.constraint(equalTo: surface.trailingAnchor),
             hairline.heightAnchor.constraint(equalToConstant: 1),
-            hairline.bottomAnchor.constraint(equalTo: surface.bottomAnchor, constant: -Self.fieldHeight),
-            field.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: Self.fieldPadding),
-            field.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -Self.fieldPadding),
-            field.centerYAnchor.constraint(equalTo: surface.bottomAnchor, constant: -Self.fieldHeight / 2)
+            field.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: style.fieldPadding),
+            field.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -style.fieldPadding)
         ])
-        view = PanelSurface(cornerRadius: ActionPanelWindow.cornerRadius, content: surface, popover: true)
+        view = makeSurface(around: surface)
     }
 
     private func trackPointer() {
@@ -157,8 +160,10 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
 
     private func resize(to height: CGFloat) {
         guard let window = view.window else { return }
-        window.setFrame(NSRect(origin: window.frame.origin, size: NSSize(width: window.frame.width, height: height)),
-                        display: true)
+        var frame = window.frame
+        if style == .aiChat { frame.origin.y = frame.maxY - height }
+        frame.size.height = height
+        window.setFrame(frame, display: true)
     }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
@@ -219,15 +224,17 @@ extension ActionPanelViewController {
         var height = Tokens.listPadding * 2
         var firstCount = 0
         for view in views {
-            if height < ActionPanelWindow.maximumHeight { firstCount += 1 }
+            if height < style.maximumHeight { firstCount += 1 }
             height += view.height
         }
-        views.prefix(firstCount).forEach { add($0.make(), height: $0.height) }
-        pendingViews = { [unowned self] in views.dropFirst(firstCount).forEach { add($0.make(), height: $0.height) } }
+        views.prefix(firstCount).forEach { add($0.make(), height: $0.height, inset: $0.inset) }
+        pendingViews = { [unowned self] in
+            views.dropFirst(firstCount).forEach { add($0.make(), height: $0.height, inset: $0.inset) }
+        }
         DispatchQueue.main.async { [weak self] in self?.addPendingViews() }
         scroll.contentView.scroll(to: .zero)
         select(0)
-        return min(height + 1 + Self.fieldHeight, ActionPanelWindow.maximumHeight)
+        return min(height + 1 + style.fieldHeight, style.maximumHeight)
     }
 
     /// A later render can run first and leave its own views pending; adding them early is harmless.
@@ -237,21 +244,24 @@ extension ActionPanelViewController {
         pending?()
     }
 
-    /// Each header, separator, and row of the list, with its height; a row joins `rows` once it is made.
+    /// Each header, separator, and row of the list, with its height and inset; a row joins `rows` once it is made.
     private func listViews(
         for visible: [ActionSection], hasIcons: Bool
-    ) -> [(height: CGFloat, make: () -> NSView)] {
+    ) -> [(height: CGFloat, inset: CGFloat, make: () -> NSView)] {
         visible.enumerated().flatMap { index, section in
-            let top: [(height: CGFloat, make: () -> NSView)] = if let title = section.title {
-                [(Self.sectionHeight, { SectionTitle(title) })]
+            let top: [(height: CGFloat, inset: CGFloat, make: () -> NSView)] = if let title = section.title {
+                [(Self.sectionHeight, Tokens.listPadding, { SectionTitle(title) })]
+            } else if index > 0, style == .launcher {
+                [(Self.separatorHeight, Tokens.listPadding, { Separator() })]
             } else if index > 0 {
-                [(Self.separatorHeight, { Separator() })]
+                // AI Chat's group line spans the panel and fades out toward its edges.
+                [(Self.separatorHeight, 0, { FadedSeparator() })]
             } else {
                 []
             }
             return top + section.actions.map { action in
-                (Self.rowHeight, { [unowned self] in
-                    let row = ActionRowView(action, hasIconColumn: hasIcons)
+                (Self.rowHeight, Tokens.listPadding, { [unowned self] in
+                    let row = ActionRowView(action, hasIconColumn: hasIcons, metrics: style.rowMetrics)
                     let rowIndex = rows.count
                     row.onClick = { [unowned self] in
                         select(rowIndex)
@@ -264,11 +274,11 @@ extension ActionPanelViewController {
         }
     }
 
-    private func add(_ subview: NSView, height: CGFloat) {
+    private func add(_ subview: NSView, height: CGFloat, inset: CGFloat = Tokens.listPadding) {
         list.addArrangedSubview(subview)
         NSLayoutConstraint.activate([
             subview.heightAnchor.constraint(equalToConstant: height),
-            subview.widthAnchor.constraint(equalTo: list.widthAnchor, constant: -Tokens.listPadding * 2)
+            subview.widthAnchor.constraint(equalTo: list.widthAnchor, constant: -inset * 2)
         ])
     }
 
@@ -300,6 +310,59 @@ extension ActionPanelViewController {
         guard scrolling else { return }
         list.layoutSubtreeIfNeeded()
         rows[selection].scrollToVisible(rows[selection].bounds)
+    }
+}
+
+extension ActionPanelViewController {
+    enum Style {
+        /// The launcher's: the search under the list, the panel held by its bottom edge.
+        case launcher
+        /// AI Chat's: the search over the list, the panel hanging from its top edge.
+        case aiChat
+
+        var maximumHeight: CGFloat {
+            self == .launcher ? ActionPanelWindow.maximumHeight : ActionPanelWindow.chatMaximumHeight
+        }
+
+        var cornerRadius: CGFloat {
+            self == .launcher ? ActionPanelWindow.cornerRadius : ActionPanelWindow.chatCornerRadius
+        }
+
+        var fieldHeight: CGFloat { self == .launcher ? 40 : 39 }
+
+        /// Puts the caret 16 points in and the placeholder 18, as the target's.
+        var fieldPadding: CGFloat { self == .launcher ? 16 : 17 }
+
+        var rowMetrics: ActionRowView.Metrics { self == .launcher ? .launcher : .aiChat }
+    }
+
+    /// AI Chat's list is system glass: over the chat it reads 46 with a lit top and bottom edge, as the target's.
+    private func makeSurface(around content: NSView) -> NSView {
+        guard style == .aiChat else {
+            return PanelSurface(cornerRadius: style.cornerRadius, content: content, popover: true, edge: .lit)
+        }
+        let glass = NSGlassEffectView()
+        glass.cornerRadius = style.cornerRadius
+        glass.contentView = content
+        return glass
+    }
+
+    private func placementConstraints(in surface: NSView) -> [NSLayoutConstraint] {
+        let height = style.fieldHeight
+        return switch style {
+        case .launcher: [
+            scroll.topAnchor.constraint(equalTo: surface.topAnchor),
+            scroll.bottomAnchor.constraint(equalTo: hairline.topAnchor),
+            hairline.bottomAnchor.constraint(equalTo: surface.bottomAnchor, constant: -height),
+            field.centerYAnchor.constraint(equalTo: surface.bottomAnchor, constant: -height / 2 - Tokens.rowTextRise)
+        ]
+        case .aiChat: [
+            field.centerYAnchor.constraint(equalTo: surface.topAnchor, constant: height / 2),
+            hairline.topAnchor.constraint(equalTo: surface.topAnchor, constant: height),
+            scroll.topAnchor.constraint(equalTo: hairline.bottomAnchor),
+            scroll.bottomAnchor.constraint(equalTo: surface.bottomAnchor)
+        ]
+        }
     }
 }
 
