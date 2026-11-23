@@ -309,6 +309,8 @@ final class AIChatWindow: NSWindow {
     /// is skipped. AppKit's own key view loop also stops at toolbar buttons and the transcript, and does not leave the
     /// input bar.
     var focusOrder: [NSView] = []
+    /// Without this the glass buttons outside the toolbar dim while the model picker or ⌘K is key.
+    @objc(hasKeyAppearance) var hasKeyAppearance: Bool { keepsKeyLook }
 
     override func selectNextKeyView(_ sender: Any?) {
         if !moveFocus(from: focusedField, by: 1) { super.selectNextKeyView(sender) }

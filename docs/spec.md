@@ -297,7 +297,7 @@ Every Helm panel (launcher, ⌘K, confirm alert, Notes and its ⌘K) sits on one
 
 The Notes actions panel floats over the notes window, which has the same surface, so on that surface alone it would melt into the window. Its `PanelSurface` is the popover kind: a tint of white at 6% in dark mode and 60% in light mode, so it reads lighter than the window, and a 1-point inner edge of white at 14% (black at 12% in light mode).
 
-The target surface reads 76 over a white backdrop and 20 over a black one in dark mode, and 244 over white and 191 over black in light mode. Without a tint, `.popover` reads 127 and 34 in dark mode and 236 and 148 in light mode, so a 40% tint in both modes lands on the target over both backdrops, within 1 [V helm-vm2, 2026-11-20]. Over the desktop the launcher surface lands within 2 of the target in dark mode. The 35% dark tint read 2 to 3 too light, and the 60% light tint read 21 too light over black. Footer pills use `NSGlassEffectView`. When the panel is not key, the pills drop their glass and the pill content drops to 40% opacity.
+The target surface reads 76 over a white backdrop and 20 over a black one in dark mode, and 244 over white and 191 over black in light mode. Without a tint, `.popover` reads 127 and 34 in dark mode and 236 and 148 in light mode, so a 40% tint in both modes lands on the target over both backdrops, within 1 [V helm-vm2, 2026-11-20]. Over the desktop the launcher surface lands within 2 of the target in dark mode. The 35% dark tint read 2 to 3 too light, and the 60% light tint read 21 too light over black. Footer pills use `NSGlassEffectView`. When the panel is not key, the pills drop their glass and the pill content drops to 40% opacity, and the frame edge and the shadow change with them. A child window that takes the keyboard for the launcher (the picker, ⌘K, the confirm alert) must not cause that, and the launcher can never be main, so `LauncherPanel` answers AppKit's private `hasKeyAppearance` getter with `keepsKeyLook`: true while the panel is key or shows a child window that can become key. With the picker or ⌘K open, every launcher pixel outside the child's shadow, the picker's trigger, and the search caret is the same as with it closed [V m1-vm2, 2026-11-23]. `AIChatWindow` answers the same way: it stays main under its model picker and action list, but its glass close button outside the toolbar dimmed without it.
 
 ### Layout
 
@@ -372,7 +372,7 @@ The footer is two floating glass pills, not a bar. The footer area is 44 high, a
 | Scroll | The list opens, and starts each submenu and new filter, at its top; a trackpad or wheel scroll stops at its ends, with no bounce |
 | Close | Esc clears its search first, then pops a submenu, bringing back the search text and scroll it had and selecting the row that opened it, then closes; a click outside, a resize, or deactivation closes it |
 
-Opening ⌘K moves key focus to the child panel. The launcher's resign-key handler ignores a resign whose new key window is its own child, so the launcher stays visible.
+Opening ⌘K moves key focus to the child panel. The launcher's resign-key handler ignores a resign whose new key window is its own child, so the launcher stays visible, and it keeps its key look (see Material).
 
 ### Colors
 

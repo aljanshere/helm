@@ -51,6 +51,8 @@ final class LauncherPanel: NSPanel {
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
+    /// The launcher is never main, so without this its edge, shadow, and footer glass change while a child is key.
+    @objc(hasKeyAppearance) var hasKeyAppearance: Bool { keepsKeyLook }
 
     /// System uptime of the last show, the clock of `NSEvent.timestamp`.
     private(set) var shownAt: TimeInterval = 0
