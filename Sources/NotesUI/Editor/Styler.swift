@@ -105,8 +105,40 @@ enum Styler {
         case .heading: style.paragraphSpacingBefore = 12 * scale
         case .code: break
         default:
-            style.minimumLineHeight = Theme.bodyLineHeight * scale
-            style.maximumLineHeight = Theme.bodyLineHeight * scale
+            // A line taller than its font gets the extra above its letters, and the caret spans the whole line, so
+            // the line keeps its font's height and line spacing above it makes up the rest.
+            let font = NSFont.systemFont(ofSize: Theme.bodySize * scale)
+            style.minimumLineHeight = font.ascender - font.descender + font.leading
+            style.maximumLineHeight = style.minimumLineHeight
+            style.lineSpacing = Theme.bodyLineHeight * scale - style.minimumLineHeight
         }
+    }
+}
+
+extension NotesTextView {
+    /// TextKit sets a body line's spacing above every line but the note's first, so the first line's spacing goes
+    /// above the text container: its letters then sit where they would on any later line.
+    override var textContainerOrigin: NSPoint {
+        let origin = super.textContainerOrigin
+        return NSPoint(x: origin.x, y: origin.y + firstLineSpacing)
+    }
+
+    /// TextKit sizes the view to its laid-out text and insets, which leave out the first line's spacing.
+    override func sizeToFit() {
+        super.sizeToFit()
+        let text = NSRect(x: 0, y: 0, width: frame.width, height: textHeight)
+        setConstrainedFrameSize(backingAlignedRect(text, options: .alignAllEdgesOutward).size)
+    }
+
+    /// The laid-out text's height with its insets and the first line's spacing.
+    var textHeight: CGFloat {
+        textContainerOrigin.y + (textLayoutManager?.usageBoundsForTextContainer.height ?? 0) + textContainerInset.height
+    }
+
+    /// The first paragraph's line spacing, or the typing attributes' in an empty note.
+    private var firstLineSpacing: CGFloat {
+        let style = (textStorage?.length ?? 0) > 0
+            ? textStorage?.attribute(.paragraphStyle, at: 0, effectiveRange: nil) : typingAttributes[.paragraphStyle]
+        return (style as? NSParagraphStyle)?.lineSpacing ?? 0
     }
 }
