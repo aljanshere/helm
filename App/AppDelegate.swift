@@ -222,6 +222,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case .aiChat: AnyView(makeAIPage())
             case .clipboard: AnyView(clipboardHistory.makePage())
             case .snippets: AnyView(makeSnippetsPage(settings))
+            case .windowManagement: AnyView(makeWindowManagementPage(settings))
             }
         } onClose: { [unowned self] in
             settingsWindow = nil
@@ -275,8 +276,7 @@ extension AppDelegate {
             """)
     }
 
-    /// Loads the emoji index, each emoji's tint, and draws one emoji, so the first grid open waits on neither the JSON
-    /// nor the font.
+    /// Loads the emoji index and tints and draws one emoji, so the first grid open waits on neither JSON nor font.
     private func warmEmoji() {
         Task.detached(priority: .utility) {
             for record in EmojiCommands.index.records { _ = EmojiTint.color(of: record.value) }

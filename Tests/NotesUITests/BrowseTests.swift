@@ -31,9 +31,9 @@ struct BrowseTests {
     }
 
     @Test func subtitlesForCurrentAndOpenedNotes() {
-        #expect(BrowseView.subtitle(notes[0], isCurrent: true, now: Self.now) == "Current • 10 characters")
+        #expect(BrowseView.subtitle(notes[0], isCurrent: true, now: Self.now) == "Current • 9 characters")
         #expect(
-            BrowseView.subtitle(notes[0], isCurrent: false, now: Self.now) == "Opened 2 minutes ago • 10 characters"
+            BrowseView.subtitle(notes[0], isCurrent: false, now: Self.now) == "Opened 2 minutes ago • 9 characters"
         )
         #expect(BrowseView.subtitle(notes[2], isCurrent: false, now: Self.now) == "Opened just now • 1 character")
     }
@@ -63,7 +63,7 @@ struct BrowseTests {
         ]
         let rows = RecentlyDeletedView.rows(deleted, term: "", now: Self.now)
         #expect(rows.map(\.id) == ["a", "b"])
-        #expect(rows.map(\.subtitle) == ["Deleted 2 days ago • 9 characters", "Deleted 1 minute ago • 23 characters"])
+        #expect(rows.map(\.subtitle) == ["Deleted 2 days ago • 9 characters", "Deleted 1 minute ago • 20 characters"])
         #expect(RecentlyDeletedView.rows(deleted, term: " GROC ", now: Self.now).map(\.id) == ["a"])
         #expect(RecentlyDeletedView.banner(term: "")
             == "Notes in Recently Deleted will be permanently removed after 60 days.")

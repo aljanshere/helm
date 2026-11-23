@@ -4,10 +4,12 @@ import AppKit
 /// height change turns auto-size off.
 @MainActor
 public enum WindowAutoSize {
-    /// ui.ts `AUTO_SIZE_KEY`; off unless turned on, so the window keeps the size the user gave it.
+    static let enabledKey = "notes-window-auto-size-enabled"
+
+    /// Dynamic height: on until turned off, so the window grows and shrinks with its text.
     public static var isEnabled: Bool {
-        get { UserDefaults.standard.bool(forKey: "notes-window-auto-size-enabled") }
-        set { UserDefaults.standard.set(newValue, forKey: "notes-window-auto-size-enabled") }
+        get { UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: enabledKey) }
     }
 
     /// The find bar's height at zoom 1 while shown; `NotesView` sets it.
@@ -35,7 +37,7 @@ public enum WindowAutoSize {
         let zoom = CGFloat(zoom)
         return computeTargetHeight(
             content: text, findBar: findBarHeight * zoom, chrome: insets.top + insets.bottom, zoom: zoom
-        )
+        ).rounded(.up)
     }
 
     /// The editor or the deleted-note preview, whichever is shown.

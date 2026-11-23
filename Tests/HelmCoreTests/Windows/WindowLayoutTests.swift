@@ -104,4 +104,30 @@ struct WindowLayoutTests {
                 == "DELL U2720Q Is Not Connected (+2 More)"
         )
     }
+
+    @Test func saveCurrentLayoutTakesEachAppsFrontWindowAndTheNearestRegionOnItsDisplay() {
+        let displays = [
+            Display(ref: builtIn, visibleFrame: CGRect(x: 0, y: 0, width: 1512, height: 944)),
+            Display(ref: dell, visibleFrame: CGRect(x: 1512, y: 0, width: 2560, height: 1415))
+        ]
+        let shown = { (app: String, frame: CGRect) in
+            WindowLayout.ShownWindow(bundleID: app, appName: app, frame: frame)
+        }
+        let entries = WindowLayout.entries(capturing: [
+            shown("com.apple.TextEdit", CGRect(x: 2, y: 0, width: 750, height: 940)),
+            shown("com.apple.Safari", CGRect(x: 1512, y: 0, width: 2560, height: 1415)),
+            shown("com.apple.TextEdit", CGRect(x: 800, y: 0, width: 700, height: 944)),
+            shown("com.apple.Notes", CGRect(x: 1600, y: 20, width: 300, height: 200))
+        ], displays: displays)
+        #expect(entries.map(\.bundleID) == ["com.apple.TextEdit", "com.apple.Safari", "com.apple.Notes"])
+        #expect(entries.map(\.region) == [.leftHalf, .maximize, .bottomLeftSixth])
+        #expect(entries.map(\.display) == [builtIn, dell, dell])
+    }
+
+    @Test func saveCurrentLayoutKeepsAtMostTheEditorsRows() {
+        let displays = [Display(ref: builtIn, visibleFrame: CGRect(x: 0, y: 0, width: 1512, height: 944))]
+        let frame = CGRect(x: 0, y: 0, width: 9, height: 9)
+        let windows = (0..<8).map { WindowLayout.ShownWindow(bundleID: "app\($0)", appName: "App", frame: frame) }
+        #expect(WindowLayout.entries(capturing: windows, displays: displays).count == WindowLayout.maxEntries)
+    }
 }

@@ -55,11 +55,12 @@ final class ActionPanelWindow: NSPanel {
     }
 
     /// Lets go of its parent at once, so the parent's keys and clicks act as closed, and fades out. While it fades,
-    /// clicks pass through to the window below, so a double-click runs its action once.
-    func dismiss() {
+    /// clicks pass through to the window below, so a double-click runs its action once. `orderedOut` runs once the
+    /// fade ends off screen, never when a reopen cut it short.
+    func dismiss(orderedOut: (@MainActor () -> Void)? = nil) {
         parent?.removeChildWindow(self)
         ignoresMouseEvents = true
-        Motion.fadeOut(self)
+        Motion.fadeOut(self, orderedOut: orderedOut)
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {

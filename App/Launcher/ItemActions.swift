@@ -1,13 +1,21 @@
+import struct Foundation.URL
 import HelmCore
 
 enum ItemAction: String {
     case open, showInFinder, copyPath, quit, forceQuit, edit, duplicate, delete, resetRanking
     case toggleFavorite, moveFavoriteUp, moveFavoriteDown, configure, setAlias, setHotkey, disable
     case copyAnswer, copyExpression
+    case newWindow, openRecent, showPackageContents, copyName, copyBundleID, hide, restart
+
+    /// The id prefix of a file in the Open Recent Files submenu; the rest of the id is the file's path.
+    static let recentFilePrefix = "recentFile:"
 
     private static let titles: [ItemAction: String] = [
         .showInFinder: "Show in Finder", .copyPath: "Copy Path", .quit: "Quit Application",
-        .forceQuit: "Force Quit Application", .edit: "Edit Quicklink", .duplicate: "Duplicate Quicklink",
+        .forceQuit: "Force Quit Application", .newWindow: "New Application Window", .openRecent: "Open Recent Files…",
+        .showPackageContents: "Show Package Contents", .copyName: "Copy Name",
+        .copyBundleID: "Copy Bundle Identifier", .hide: "Hide Application", .restart: "Restart Application",
+        .edit: "Edit Quicklink", .duplicate: "Duplicate Quicklink",
         .delete: "Delete Quicklink", .resetRanking: "Reset Ranking", .toggleFavorite: "Add to Favorites",
         .moveFavoriteUp: "Move Up in Favorites", .moveFavoriteDown: "Move Down in Favorites",
         .configure: "Configure Command", .setAlias: "Set Alias", .setHotkey: "Set Hotkey", .disable: "Disable Command",
@@ -15,8 +23,10 @@ enum ItemAction: String {
     ]
 
     private static let shortcuts: [ItemAction: Shortcut] = [
-        .open: .primaryAction, .showInFinder: .secondaryAction, .copyPath: .copy, .edit: .edit,
-        .copyAnswer: .primaryAction, .copyExpression: .copy,
+        .open: .primaryAction, .showInFinder: .secondaryAction, .copyPath: .copySecondary, .edit: .edit,
+        .copyAnswer: .primaryAction, .copyExpression: .copy, .openRecent: .openRecent,
+        .showPackageContents: .showPackageContents, .copyName: .copyName, .copyBundleID: .copy, .hide: .hide,
+        .quit: .quit, .forceQuit: .forceQuit, .restart: .refresh,
         .duplicate: .duplicate, .delete: .delete, .toggleFavorite: .toggleFavorite,
         .moveFavoriteUp: .moveFavoriteUp, .moveFavoriteDown: .moveFavoriteDown, .disable: .disableCommand
     ]
@@ -26,11 +36,11 @@ enum ItemAction: String {
         return action(title: title)
     }
 
-    private func action(title: String, icon: IconRef? = nil) -> Action {
+    private func action(title: String, icon: IconRef? = nil, kind: ActionKind? = nil) -> Action {
         let shortcut = Self.shortcuts[self].map(ShortcutTable.keys(for:))
         return Action(
             id: rawValue, title: title, shortcut: shortcut, style: self == .delete ? .destructive : .regular,
-            kind: kind, icon: icon
+            kind: kind ?? self.kind, icon: icon
         )
     }
 
@@ -44,8 +54,32 @@ enum ItemAction: String {
         }
     }
 
-    private static func appActions(isRunning: Bool) -> [ItemAction] {
-        [.showInFinder, .copyPath] + (isRunning ? [.quit, .forceQuit] : [])
+    /// The Open Recent Files submenu: each file opens in the app.
+    static func recentFilesMenu(_ files: [URL]) -> Action {
+        let actions = files.map { url in
+            Action(id: recentFilePrefix + url.path, title: url.lastPathComponent, icon: .file(url))
+        }
+        let submenu = ActionKind.submenu([ActionSection(title: nil, actions: actions)])
+        return openRecent.action(title: titles[openRecent] ?? "", kind: submenu)
+    }
+
+    /// Open Recent Files reads its files only when run, because ⌘K and the footer build these actions often.
+    private static func appSections(
+        for item: RootItem, app: AppRecord, isRunning: Bool, isFavorite: Bool
+    ) -> [ActionSection] {
+        let recent: [ItemAction] = app.bundleID == nil ? [] : [.openRecent]
+        let general = [open.action(title: "Open Application")]
+            + ([.newWindow] + recent + [.showInFinder, .showPackageContents]).map { $0.action() }
+        let favorite: [ItemAction] = [.toggleFavorite] + (isFavorite ? [.moveFavoriteUp, .moveFavoriteDown] : [])
+        let copies: [ItemAction] = [.copyPath, .copyName] + (app.bundleID == nil ? [] : [.copyBundleID])
+        let manage: [ItemAction] = (isRunning ? [.hide, .quit, .forceQuit, .restart] : []) + [.disable]
+        return [
+            ActionSection(title: item.title, actions: general),
+            ActionSection(title: nil, actions: favorite.map { $0.action(isFavorite: isFavorite) }),
+            ActionSection(title: nil, actions: copies.map { $0.action() }),
+            ActionSection(title: nil, actions: [configure.action(), resetRanking.action()]),
+            ActionSection(title: nil, actions: manage.map { $0.action() })
+        ]
     }
 
     /// A quicklink opens, edits, duplicates, and deletes; a window layout applies, edits, and deletes.
@@ -69,8 +103,8 @@ enum ItemAction: String {
         case .calculator:
             // The Calculator row is no command, so it has nothing to favorite, configure, or rank.
             return [ActionSection(title: "Calculator", actions: [copyAnswer.action(), copyExpression.action()])]
-        case .application:
-            main = [open.action(title: "Open Application")] + appActions(isRunning: isRunning).map { $0.action() }
+        case .application(let app):
+            return appSections(for: item, app: app, isRunning: isRunning, isFavorite: isFavorite)
         case .command, .systemSetting:
             main = [open.action(title: "Open \(item.kind.typeLabel)")]
         case .quicklink, .windowLayout:

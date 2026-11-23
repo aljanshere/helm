@@ -18,6 +18,9 @@ public enum WindowCommand: String, CaseIterable, Codable, Sendable {
     case nextDisplay, previousDisplay
     case toggleFullscreen
     case restore
+    case minimize, minimizeOnDisplay
+    /// Take typed points as arguments, see `resized(_:width:height:)` and `moved(_:to:screens:)`.
+    case resizeWindow, moveWindow
 
     private static let reasonableSizeCap = CGSize(width: 1025, height: 900)
     /// Almost Maximize fills this fraction of each side of the visible frame, centered.
@@ -77,17 +80,42 @@ public enum WindowCommand: String, CaseIterable, Codable, Sendable {
     /// The part of the visible frame a tiling command fills, in fractions of it, y up. Nil for the other commands.
     public var tile: CGRect? { Self.tiles[self] }
 
-    /// The frame `window` should take. Nil for `.restore`, whose frame the app remembers, for `.toggleFullscreen`,
-    /// which the app toggles instead, and when `screens` is empty.
-    public func frame(window: CGRect, screens: [CGRect]) -> CGRect? {
+    /// Each half command's sizes, in the order repeated runs step through them when cycling is on.
+    private static let cycles: [Self: [Self]] = [
+        .leftHalf: [.leftHalf, .firstTwoThirds, .firstThird],
+        .rightHalf: [.rightHalf, .lastTwoThirds, .lastThird],
+        .topHalf: [.topHalf, .topTwoThirds, .topThird],
+        .bottomHalf: [.bottomHalf, .bottomTwoThirds, .bottomThird],
+        .centerHalf: [.centerHalf, .centerTwoThirds, .centerThird]
+    ]
+    /// How far a window may sit from a size of the cycle and still count as on it, because some apps round their
+    /// height down by a point.
+    private static let cycleTolerance: CGFloat = 2
+
+    /// The frame `window` should take. Nil for `.restore`, whose frame the app remembers, for `.toggleFullscreen`
+    /// and the minimize commands, which the app runs instead, and when `screens` is empty.
+    public func frame(window: CGRect, screens: [CGRect], settings: WindowSettings = WindowSettings()) -> CGRect? {
         guard let visible = Self.screen(of: window, in: screens) else { return nil }
-        if let tile = Self.tiles[self] { return Self.place(tile, in: visible) }
+        if Self.tiles[self] != nil { return tiled(window, in: visible, settings: settings) }
         if let edge = Self.pushes[self] { return Self.push(window, to: edge, in: visible) }
         switch self {
         case .nextDisplay: return Self.move(window, from: visible, by: 1, among: screens)
         case .previousDisplay: return Self.move(window, from: visible, by: -1, among: screens)
+        case .maximize: return Self.place(CGRect(x: 0, y: 0, width: 1, height: 1), in: visible, settings: settings)
         default: return sized(window, in: visible)
         }
+    }
+
+    /// A window already on one size of its cycle takes the next one; any other window takes the first.
+    private func tiled(_ window: CGRect, in visible: CGRect, settings: WindowSettings) -> CGRect {
+        let steps = settings.cycling == .sizes ? Self.cycles[self] ?? [self] : [self]
+        let frames = steps.compactMap { Self.tiles[$0] }.map { Self.place($0, in: visible, settings: settings) }
+        let isOn = { (frame: CGRect) in
+            [frame.minX - window.minX, frame.minY - window.minY, frame.maxX - window.maxX, frame.maxY - window.maxY]
+                .allSatisfy { abs($0) <= Self.cycleTolerance }
+        }
+        guard let index = frames.firstIndex(where: isOn) else { return frames[0] }
+        return frames[(index + 1) % frames.count]
     }
 
     /// Where a window that kept another size than `given` goes, keeping its size. Along each axis it takes the same
@@ -123,7 +151,6 @@ public enum WindowCommand: String, CaseIterable, Codable, Sendable {
     /// The frame of a command that picks a size, or nil for one that does not.
     private func sized(_ window: CGRect, in visible: CGRect) -> CGRect? {
         switch self {
-        case .maximize: return visible
         case .almostMaximize:
             let size = CGSize(
                 width: (visible.width * Self.almostMaximizeScale).rounded(),
@@ -160,7 +187,7 @@ public enum WindowCommand: String, CaseIterable, Codable, Sendable {
     }
 
     /// The screen holding the largest part of `window`, else the first screen.
-    private static func screen(of window: CGRect, in screens: [CGRect]) -> CGRect? {
+    static func screen(of window: CGRect, in screens: [CGRect]) -> CGRect? {
         let area = { (screen: CGRect) in
             let overlap = screen.intersection(window)
             return overlap.isNull ? 0 : overlap.width * overlap.height
@@ -170,13 +197,19 @@ public enum WindowCommand: String, CaseIterable, Codable, Sendable {
     }
 
     /// Maps a rectangle in fractions of `visible` to points. Edges are rounded as offsets from the screen's origin,
-    /// so adjacent tiles share an edge and a screen with a negative origin rounds like one at zero.
-    private static func place(_ unit: CGRect, in visible: CGRect) -> CGRect {
+    /// so adjacent tiles share an edge and a screen with a negative origin rounds like one at zero. An edge on the
+    /// screen's edge moves in by the screen gap, any other edge by half the window gap.
+    private static func place(_ unit: CGRect, in visible: CGRect, settings: WindowSettings) -> CGRect {
         let minX = (unit.minX * visible.width).rounded()
         let maxX = (unit.maxX * visible.width).rounded()
         let minY = (unit.minY * visible.height).rounded()
         let maxY = (unit.maxY * visible.height).rounded()
-        return CGRect(x: visible.minX + minX, y: visible.minY + minY, width: maxX - minX, height: maxY - minY)
+        let gap = { (onScreenEdge: Bool) in onScreenEdge ? settings.screenGap : settings.windowGap / 2 }
+        let left = minX + gap(unit.minX == 0)
+        let bottom = minY + gap(unit.minY == 0)
+        let right = maxX - gap(unit.maxX > 0.999)
+        let top = maxY - gap(unit.maxY > 0.999)
+        return CGRect(x: visible.minX + left, y: visible.minY + bottom, width: right - left, height: top - bottom)
     }
 
     /// Shrinks `frame` to fit `visible`, then shifts it inside.
