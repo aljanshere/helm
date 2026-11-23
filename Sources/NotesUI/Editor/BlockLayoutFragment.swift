@@ -222,9 +222,12 @@ extension NotesTextView {
         let open = block == .ordered(indent: indent) ? textStorage.orderedCounts.open : []
         let number = (indent < open.count ? open[indent] : 0) + 1
         let gutter = CGRect(x: origin.x - Styler.gutter * scale, y: origin.y, width: Styler.gutter * scale, height: 0)
-        // TextKit puts a line's baseline at its font's ascender, rounded.
-        BlockLayoutFragment.drawListMarker(
-            block, number: number, gutter: gutter, baseline: origin.y + font.ascender.rounded(), scale: scale
-        )
+        // TextKit puts a line's baseline at its font's ascender, rounded, or, in a taller minimum line height, the
+        // font's descender, rounded, above the line's bottom.
+        let natural = font.ascender - font.descender + font.leading
+        let lineHeight = (typingAttributes[.paragraphStyle] as? NSParagraphStyle)?.minimumLineHeight ?? 0
+        let baseline = origin.y
+            + (lineHeight > natural ? lineHeight - (-font.descender).rounded() : font.ascender.rounded())
+        BlockLayoutFragment.drawListMarker(block, number: number, gutter: gutter, baseline: baseline, scale: scale)
     }
 }

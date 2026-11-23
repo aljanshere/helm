@@ -12,8 +12,12 @@ final class NotesActionPanelWindow: NSPanel, NSWindowDelegate {
     private var height = ActionPanelView.maxHeight
     /// Set while `show` orders the panel in: a resign arriving then is not the user leaving the panel.
     private var isShowing = false
-    /// The local mouse-down monitor while the panel shows.
-    private var clickOutside: Any?
+    /// The view the last `show` opened.
+    private var shownView: String?
+    /// The view the latest mouse-down closed, if it closed one. When that click is on the top button that opened
+    /// this view, its action must leave the panel closed, so a second click toggles it. The next mouse-down
+    /// replaces it: a mouse-up to clear it on never arrives after a click in the text, whose tracking loop takes it.
+    private var closedByClick: String?
 
     /// `onAction` runs a leaf action in the notes window once the panel is hidden.
     init(store: NoteStore, settings: NotesCore.Settings, onAction: @escaping (String) -> Void) {
@@ -48,6 +52,14 @@ final class NotesActionPanelWindow: NSPanel, NSWindowDelegate {
             self?.hide()
             onAction(id)
         }
+        // A click on the notes window leaves this panel key (it shares the parent's key state), so no resign closes it.
+        NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
+            guard let self else { return event }
+            let closes = isVisible && event.window !== self
+            closedByClick = closes ? shownView : nil
+            if closes { hide() }
+            return event
+        }
     }
 
     override var canBecomeKey: Bool { true }
@@ -61,6 +73,9 @@ final class NotesActionPanelWindow: NSPanel, NSWindowDelegate {
     }
 
     func show(_ view: String, over parent: NSWindow, context: ActionContext) {
+        // A button acts on mouse-up, so only the click that closed this view is skipped, never a key press.
+        guard view != closedByClick || NSApp.currentEvent?.type != .leftMouseUp else { return }
+        shownView = view
         model.show(view, context: context)
         model.notesWindow = parent
         // Lays the new view out now so its height is reported before the frame is placed.
@@ -68,11 +83,6 @@ final class NotesActionPanelWindow: NSPanel, NSWindowDelegate {
         setFrame(placement(over: parent), display: false)
         guard !isVisible else { return }
         isShowing = true
-        // A click on the notes window leaves this panel key (it shares the parent's key state), so no resign closes it.
-        clickOutside = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
-            if let self, event.window !== self { hide() }
-            return event
-        }
         // It closes in one frame: closing resets its views, which a fade would show.
         Motion.fadeIn(self) {
             parent.addChildWindow(self, ordered: .above)
@@ -105,8 +115,6 @@ final class NotesActionPanelWindow: NSPanel, NSWindowDelegate {
     /// Detaches and hides without refocusing the notes window: clicking another app must not take focus back.
     func dismiss() {
         guard isVisible else { return }
-        clickOutside.map(NSEvent.removeMonitor)
-        clickOutside = nil
         parent?.removeChildWindow(self)
         orderOut(nil)
         model.reset()
