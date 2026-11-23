@@ -495,7 +495,7 @@ When the panel hides, Helm schedules a pop to root. The delay starts as the time
 | ⇧⌘F | Add to or remove from Favorites |
 | ⇧⌘↑, ⇧⌘↓ | Move a favorite up or down |
 | ⇧⌘D | Disable the command |
-| ⇧⌘C | Copy (path, answer, or value) |
+| ⇧⌘C | Copy (a file path, an answer, a value, or an app's bundle identifier) |
 | ⌘E | Edit |
 | ⌘D | Duplicate |
 | ⌘. | Pin |
@@ -503,6 +503,12 @@ When the panel hides, Helm schedules a pop to root. The delay starts as the time
 | ⌃⇧X | Delete all |
 | ⌘Y | Quick Look |
 | ⌘P | Open the filter dropdown |
+| ⌘O | Open Recent Files of an app |
+| ⌥⌘I | Show Package Contents |
+| ⌥⌘C, ⌃⌘C | Copy an app's path or name |
+| ⇧⌘H | Hide an app |
+| ⌃⇧Q, ⌃⌥⇧Q | Quit or force quit an app |
+| ⌘R | Restart an app |
 | ⌘N | Create Quicklink from Search Quicklinks, Create Snippet from Search Snippets |
 | Tab | Quick AI from root search, or the next argument field |
 | ⇧Tab | The previous argument field |
@@ -599,7 +605,18 @@ With a typed query, the sections are the inline results (**Calculator**, then **
 - Row: app icon, display name, type label "Application", or "Running" while the app runs.
 - ↵ **Open Application** with `NSWorkspace.shared.openApplication(at:configuration:)`, then hide.
 - ⌘↵ **Show in Finder**.
-- Other actions: **Copy Path** (⇧⌘C, then a HUD "Copied Path"), **Quit Application** and **Force Quit Application** (only while running), **Add to Favorites**, **Configure Command**, **Reset Ranking**.
+- ⌘K lists five sections, in this order [B, read from the other launcher's built-in action table]:
+  1. Under the app's name: **Open Application** (↵), **New Application Window**, **Open Recent Files…** (⌘O, only for an app with a bundle identifier), **Show in Finder** (⌘↵), **Show Package Contents** (⌥⌘I).
+  2. **Add to Favorites** (⇧⌘F), and **Move Up** and **Move Down in Favorites** for a favorite.
+  3. **Copy Path** (⌥⌘C), **Copy Name** (⌃⌘C), **Copy Bundle Identifier** (⇧⌘C, only for an app with a bundle identifier). Each copies and shows the HUD "Copied path to clipboard", "Copied name to clipboard", or "Copied bundle identifier to clipboard".
+  4. **Configure Command**, **Reset Ranking**.
+  5. While the app runs: **Hide Application** (⇧⌘H), **Quit Application** (⌃⇧Q, HUD "Quit <App>"), **Force Quit Application** (⌃⌥⇧Q, HUD "Force quit <App>"), **Restart Application** (⌘R). Always: **Disable Command** (⇧⌘D). A failure shows "Failed hiding <App>", "Failed quitting <App>", "Failed force quitting <App>", or "Failed restarting <App>". If the app quit while ⌘K was open, each of the four shows "<App> is not running" and does nothing else.
+- **Show Package Contents** selects the bundle's `Contents` folder in Finder.
+- **Restart Application** quits the app, waits up to 10 s for it to end, opens it again, and shows "Restarted <App>".
+- **Open Recent Files…** is a submenu of the files macOS lists under the app's File › Open Recent, most recent first, each opening in that app. It shows for every app with a bundle identifier. Helm reads the files from the app's shared file list (`~/Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.ApplicationRecentDocuments/<bundle id>.sfl4`, `.sfl3` before macOS 27) only when the action runs, because reading them when ⌘K opened made ⌘K about 10 ms slower in the VM. Files that no longer exist are left out. With none left, the HUD reads "No Recent Files" [U]. ⌘O on the row opens ⌘K at the submenu.
+- **New Application Window** opens an app that is not running. For a running app it activates the app and presses the item of its menu bar whose shortcut is ⌘N, so it needs Accessibility [U]; without it the HUD reads "Helm Needs Accessibility Access", and an app with no ⌘N item shows "No New Window Command" [U].
+- The other launcher shows New Application Window and Open Recent Files only on Windows; on the Mac I kept their titles and gave Open Recent Files its ⌘O. New Application Window has no shortcut, because ⌘↵ is Show in Finder on the Mac.
+- Not built from the other launcher's app panel: Show Info in Finder (⌘I), Configure Extension, Enable Auto Quit, and Uninstall Application.
 
 ### Quicklinks
 
@@ -754,8 +771,22 @@ Commands act on the focused window of the frontmost app (the app that was frontm
 | Next Display, Previous Display | Same relative frame on the next or previous screen |
 | Toggle Fullscreen | Flips the window's `AXFullScreen`; no frame, and Restore does not remember it |
 | Restore | The frame before Helm's first change to this window |
+| Minimize | Sets the window's `AXMinimized`; no frame |
+| Minimize on This Display | Minimizes every window whose middle lies on the display that shows Helm's panel |
+| Resize Window | Arguments **Width** and **Height**, in points; the top-left corner stays |
+| Move Window | One argument with the placeholder "100,100": x and y in points from the top left of the display's visible frame, y down; the size stays |
 
-Edges are rounded as offsets from the screen's origin, so tiles in one family share their edges with no gap and no overlap. There is no gap between windows or at the screen edge; the frames measured from the other launcher at its default settings show none either.
+Edges are rounded as offsets from the screen's origin, so tiles in one family share their edges with no gap and no overlap.
+
+Resize Window and Move Window do not run while an argument is empty: ↵ moves to the empty field, or shakes. Their descriptions in the other launcher are "Resize focused window to an exact width and height." and "Move focused window to exact coordinates on its display." I did not see its Move Window run live, because its sign-in window took the screen, so the origin of Move is [U].
+
+**Window Management settings.** A Settings page with three dropdowns, each saved at once [B, the other launcher's settings table]:
+
+- **Window Gap**, "Gap between windows": None 0, Tiny 8, Small 16, Medium 32, Large 64, Extra Large 128. Default None. Each tile edge inside the visible frame moves in by half the gap, so two tiles have the full gap between them.
+- **Screen Gap**, "Gap from windows to the screen edge": the same choices and default. Each tile edge on the visible frame's edge moves in by the gap. Maximize gets the screen gap too.
+- **Cycling**, "Cycle sizes when using half commands": None, or "Cycle ½, ⅔, and ⅓" (the default). With cycling, running a half command on a window already at that half gives two thirds, then one third, then half again: Left Half goes to First Two Thirds and First Third, Right Half to Last Two Thirds and Last Third, Top and Bottom Half to their two thirds and third, and Center Half to Center Two Thirds and Center Third. A window counts as at a size when each edge is within 2 points. Measured live in the other launcher on a 1600-wide visible frame: Left Half gave widths 800, 1066, 533, 800, and Center Half gave 1066 at x 267. Helm gives 1067, because AX rounds the unrounded two-thirds width; the existing First Two Thirds does the same.
+
+Gaps do not apply to window layouts yet. The other launcher's third Cycling choice, Cycle Displays, and its Respect Stage Manager switch are not built.
 
 The frames of the commands added in the window-layouts work were measured live from the other launcher on a TextEdit window in a 1600 by 1000 VM, and `WindowCommandTests.newCommandsMatchFramesMeasuredLive` holds each one. Two differ by one point: TextEdit stops at 887 for a full 888 height, and a center sixth read 533 wide where Helm keeps shared edges and gives 534.
 
@@ -763,8 +794,6 @@ Window commands Helm does not have yet, each a follow-up because it needs more t
 
 - Move to Next Space and Move to Previous Space. macOS has no public API to move a window to another Space.
 - Toggle Grid Overlay, an on-screen grid to drag a region. It is its own interactive window.
-- Move Window and Resize Window, which take typed points as arguments.
-- Minimize on This Display, and the window gap and screen gap settings.
 
 Each command hides the panel, then sets position and size through `AXUIElement`. Helm turns off the app's `AXEnhancedUserInterface` around the change and restores it, because that attribute makes some apps animate and land on the wrong frame. `Restore` frames live in memory and are lost when Helm quits. The frame math is a pure function in `HelmCore`.
 
@@ -811,6 +840,7 @@ public struct WindowLayout: Equatable, Sendable {
 - **Preview.** Right of the fields, a 140-point-tall map of the connected displays, in their arrangement, with each entry's tile in the system accent color at 25% with an accent edge and the app's icon in the middle. It redraws on every dropdown change. Its accessibility label lists each tile, such as "Preview: TextEdit Left Half, Chess Top Right Quarter".
 - **Apply.** Without Accessibility, the permission screen shows and the layout applies once trust arrives. Otherwise the panel hides, Helm launches each app that is not running without activating it, then for each entry in list order waits up to 5 s for the app's focused window and places it. Then it activates and raises the placed windows last to first, so the first entry ends in front. Applying twice gives the same frames. An entry is skipped with a reason, and the others still apply: "<App> Is Not Installed", "<Display> Is Not Connected", "<App> Has No Window", or "Could Not Move <App>". The HUD shows the first reason, with "(+N More)" when there are more, or "Layout Applied". Helm logs `layout.applied` and `layout_apply_ms`.
 - Two entries for one app both move its focused window; one entry per window of the same app waits for a request.
+- **Save Current Layout** (subtitle "Window Management", keywords capture, snapshot, save layout, current windows) opens the editor as a new layout, filled from the windows on screen. Helm reads the on-screen, layer-0 windows of regular apps other than itself, front to back, and keeps each app's front window, up to five. Each entry takes the display that holds the window's middle and the region whose edges are closest in total to the window's. Nothing saves until **Save Window Layout**.
 
 What the other launcher does, from its manual and changelog (its layout feature needs its paid plan, so it was not run live):
 
@@ -820,7 +850,7 @@ What the other launcher does, from its manual and changelog (its layout feature 
 - Layouts span several displays (each entry names its display) and get a hotkey like any command. Applying moves the windows to the current Space.
 - In root search, it lists Create Layout and Save Current Layout with the subtitle "Window Management", and each saved layout as a command of its own (inferred from the manual's hotkey advice).
 
-Aljan chose a preview and a display per app. The preview is a map beside the editor rather than an overlay on the real screens, because the map shows every display at once, needs no extra window, and leaves nothing behind when the editor closes. Left out for now: free size and offset per entry, what each app opens, Other Windows, Save Current Layout, and more than five entries. Each can follow once the base is in use. Aljan checks layouts across several displays by hand, because the VMs have one screen.
+Aljan chose a preview and a display per app. The preview is a map beside the editor rather than an overlay on the real screens, because the map shows every display at once, needs no extra window, and leaves nothing behind when the editor closes. Left out for now: free size and offset per entry, what each app opens, Other Windows, and more than five entries. Each can follow once the base is in use. Aljan checks layouts across several displays by hand, because the VMs have one screen.
 
 ### Window switcher
 

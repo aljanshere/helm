@@ -27,8 +27,12 @@ extension PanelController {
         if navigation.top == nil, fallbackIDs.contains(quicklink.itemID) {
             return [header.field.stringValue.trimmingCharacters(in: .whitespaces)]
         }
-        let values = header.arguments.item == quicklink.itemID ? header.arguments.values : []
-        let arguments = LinkTemplate(lenient: quicklink.link).arguments
+        return argumentValues(of: quicklink.itemID, LinkTemplate(lenient: quicklink.link).arguments)
+    }
+
+    /// The values typed in the argument fields of `item`. Nil while a required argument is empty.
+    func argumentValues(of item: ItemID, _ arguments: [LinkTemplate.Argument]) -> [String]? {
+        let values = header.arguments.item == item ? header.arguments.values : []
         let missing = arguments.indices.contains { index in
             arguments[index].isRequired
                 && (values.indices.contains(index) ? values[index] : "").trimmingCharacters(in: .whitespaces).isEmpty

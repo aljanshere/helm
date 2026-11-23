@@ -135,8 +135,9 @@ final class PanelController: NSObject, NSWindowDelegate {
         DispatchQueue.main.async { [self] in
             if panel.isKeyWindow, child === actionPanel { closeActionPanel() }
             if panel.isKeyWindow, child === confirmAlert { cancelAlert() }
-            // Delete from ⌘K hands key from the ⌘K panel to the launcher and on to the alert in one turn.
-            guard !panel.isKeyWindow, !confirmAlert.isKeyWindow else { return }
+            // Delete from ⌘K hands key from the ⌘K panel to the launcher and on to the alert in one turn, and a fast ⌘K
+            // press can reopen the ⌘K panel before this turn.
+            guard !panel.isKeyWindow, !confirmAlert.isKeyWindow, !actionPanel.isKeyWindow else { return }
             send(.resignedKey(toOwnChildWindow: false, at: Date()))
         }
     }
