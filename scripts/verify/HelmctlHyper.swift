@@ -52,7 +52,13 @@ func capsLock(_ options: Options) {
 func keySteps(_ options: Options) {
     let steps = options.words[1].split(separator: " ").map(String.init)
     let pid = helmPID(options)
-    if !steps.allSatisfy({ ModifierStep($0)?.isDown == false }) { requireKeyTarget(options, helm: pid) }
+    if !steps.allSatisfy({ ModifierStep($0)?.isDown == false }) {
+        requireKeyTarget(options, helm: pid)
+    } else if onDesktop {
+        // A desktop release is marked, so it reaches only a valid target; with none it is dropped and still clears
+        // the session's flags.
+        _ = keyTargetRefusal(options, helm: pid)
+    }
     for (index, step) in steps.enumerated() {
         if index > 0 { Thread.sleep(forTimeInterval: options.gap) }
         guard let modifier = ModifierStep(step) else {
@@ -86,11 +92,17 @@ nonisolated(unsafe) var heldByCall: Set<String> = []
 let heldLock = NSLock()
 nonisolated(unsafe) var signalSources: [DispatchSourceSignal] = []
 
-/// Posts each modifier's key-up. Each up carries no flags, so the session's flags read clear after the last one.
+/// Posts each modifier's key-up. Each up carries no flags, so the session's flags read clear after the last one. With
+/// a key target, or on a desktop, the up carries the guard's mark, so only the target receives it; one bound for any
+/// other process is dropped and still clears the session's flags. It never fails, since fail() releases through it.
 func releaseModifiers(_ names: Set<String>) {
+    let marked = onDesktop || keyTargetPID != nil
+    if marked { _ = keyGuard }
     for name in names.sorted() {
         guard let step = ModifierStep("\(name):up") else { continue }
-        modifierEvent(step).post(tap: .cghidEventTap)
+        let event = modifierEvent(step)
+        if marked { event.setIntegerValueField(.eventSourceUserData, value: guardMark) }
+        event.post(tap: .cghidEventTap)
     }
     heldLock.withLock { heldByCall.subtract(names) }
 }

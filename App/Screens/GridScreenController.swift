@@ -18,6 +18,7 @@ final class GridScreenController: NSViewController, PushedScreen, HeaderCustomiz
     NSCollectionViewDelegate {
     static let columns = 8
     private static let log = Logger(subsystem: "com.aljan.helm", category: "grid")
+    private static let perfLog = Logger(subsystem: "com.aljan.helm", category: "perf")
 
     let navigationTitle: String
     let icon: HelmCore.IconRef
@@ -161,6 +162,11 @@ final class GridScreenController: NSViewController, PushedScreen, HeaderCustomiz
                 visible: cells(fullyIn: shown), hovered: nil, down: [.right, .rowBelow].contains(move)
             )
             select(start ?? position.moved(move, counts: sections.map(\.cells.count), columns: Self.columns))
+            collection.displayIfNeeded()
+            if let event = NSApp.currentEvent, event.type == .keyDown {
+                let elapsed = (ProcessInfo.processInfo.systemUptime - event.timestamp) * 1000
+                Self.perfLog.notice("grid_move_ms=\(elapsed, format: .fixed(precision: 2))")
+            }
             return true
         }
         guard let position, [.primaryAction, .secondaryAction, .tertiaryAction].contains(shortcut),
