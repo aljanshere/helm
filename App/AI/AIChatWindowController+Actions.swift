@@ -113,7 +113,7 @@ extension AIChatWindowController {
     }
 
     @objc func openActionPanel() {
-        guard let window, !actionPanel.isOpen else { return }
+        guard let window, !actionPanel.isShown else { return }
         // A model picker waiting for a pane transition would take the keyboard from the list.
         onPanesShown = nil
         actionPanel.contentViewController = actionList
@@ -138,10 +138,7 @@ extension AIChatWindowController {
             x: window.frame.midX - width / 2, y: window.frame.maxY - ActionPanelWindow.chatTop - height,
             width: width, height: height
         ), display: false)
-        if !actionPanel.isVisible { actionPanel.alphaValue = 0 }
-        window.addChildWindow(actionPanel, ordered: .above)
-        actionPanel.makeKeyAndOrderFront(nil)
-        actionPanel.fade(in: true)
+        actionPanel.present(over: window)
         // A click in the chat window leaves the list key, so it would stay up. Like the model picker, a click outside
         // only closes the list, so a second click on ⌘ or + toggles it.
         actionPanelClickMonitor = NSEvent.addLocalMonitorForEvents(
@@ -155,7 +152,7 @@ extension AIChatWindowController {
     }
 
     func closeActionPanel() {
-        guard actionPanel.isOpen else { return }
+        guard actionPanel.isShown else { return }
         dismissActionPanel()
         window?.makeKeyAndOrderFront(nil)
     }
@@ -164,8 +161,7 @@ extension AIChatWindowController {
     func dismissActionPanel() {
         if let actionPanelClickMonitor { NSEvent.removeMonitor(actionPanelClickMonitor) }
         actionPanelClickMonitor = nil
-        window?.removeChildWindow(actionPanel)
-        actionPanel.fade(in: false)
+        actionPanel.dismiss()
         log.notice("ai.actions.closed")
     }
 

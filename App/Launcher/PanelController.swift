@@ -123,7 +123,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     /// turn once AppKit picks the key window. A preview closes over a child; with none, the resign may be to it.
     func windowDidResignKey(_ notification: Notification) {
         guard let child = notification.object as? NSWindow, child !== panel else {
-            let toOwnChildWindow = actionPanel.isVisible || confirmAlert.isVisible || PickerWindow.isShown(over: panel)
+            let toOwnChildWindow = actionPanel.isShown || confirmAlert.isVisible || PickerWindow.isShown(over: panel)
             if toOwnChildWindow {
                 quickLook.close()
             } else if quickLook.isShowing {

@@ -13,8 +13,6 @@ final class ActionPanelWindow: NSPanel {
     static let chatTop: CGFloat = 90
 
     var onKeys: (KeyCombo) -> Bool = { _ in false }
-    /// False from the start of a fade-out, so a reopen while it fades brings the panel back.
-    private(set) var isOpen = false
 
     init() {
         super.init(
@@ -44,34 +42,30 @@ final class ActionPanelWindow: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 
+    /// From `present` until `dismiss`. The window stays on screen a moment longer while it fades out.
+    var isShown: Bool { parent != nil }
+
+    /// Fades in over `parent` and takes the keyboard at once.
+    func present(over parent: NSWindow) {
+        ignoresMouseEvents = false
+        Motion.fadeIn(self) {
+            parent.addChildWindow(self, ordered: .above)
+            makeKeyAndOrderFront(nil)
+        }
+    }
+
+    /// Lets go of its parent at once, so the parent's keys and clicks act as closed, and fades out. While it fades,
+    /// clicks pass through to the window below, so a double-click runs its action once.
+    func dismiss() {
+        parent?.removeChildWindow(self)
+        ignoresMouseEvents = true
+        Motion.fadeOut(self)
+    }
+
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let composing = (firstResponder as? NSTextView)?.hasMarkedText() == true
         guard !composing, onKeys(KeyCombo(event: event)) else { return super.performKeyEquivalent(with: event) }
         return true
-    }
-
-    /// Fades in over 70 ms or out over 120 ms, at once under Reduce Motion. A fade-out orders the panel out unless a
-    /// fade-in started meanwhile.
-    func fade(in shows: Bool) {
-        isOpen = shows
-        // A fading-out list takes no clicks.
-        ignoresMouseEvents = !shows
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
-            alphaValue = 1
-            if !shows { orderOut(nil) }
-            return
-        }
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = shows ? 0.07 : 0.12
-            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            animator().alphaValue = shows ? 1 : 0
-        } completionHandler: { [weak self] in
-            // AppKit runs the completion on the main thread.
-            MainActor.assumeIsolated {
-                guard let self, !self.isOpen else { return }
-                self.orderOut(nil)
-            }
-        }
     }
 
     static func frame(in launcher: NSRect, height: CGFloat) -> NSRect {
