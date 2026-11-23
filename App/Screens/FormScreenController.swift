@@ -34,6 +34,8 @@ final class FormScreenController: NSViewController, PushedScreen, NSTextFieldDel
     private static let columnLabelBaseline: CGFloat = 12
     /// The error's baseline sits 1 point under its label's [V].
     private static let columnErrorDrop: CGFloat = 1
+    /// The least room between a label and its error; a longer error truncates rather than cross the label.
+    private static let columnErrorGap: CGFloat = 8
     private static let columnHintBaseline: CGFloat = 18
 
     let navigationTitle: String
@@ -280,6 +282,7 @@ extension FormScreenController {
             let title = Self.titleLabel(field.title)
             let box = makeBox(for: field, width: Self.columnWidth)
             let error = makeErrorLabel(for: field)
+            error.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
             errorEdges[field.id] = box
             var views = [title, box, error]
             var constraints = [
@@ -288,6 +291,9 @@ extension FormScreenController {
                 title.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: Self.columnLabelInset),
                 title.firstBaselineAnchor.constraint(equalTo: box.topAnchor, constant: -Self.columnLabelBaseline),
                 error.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -Self.columnLabelInset),
+                error.leadingAnchor.constraint(
+                    greaterThanOrEqualTo: title.trailingAnchor, constant: Self.columnErrorGap
+                ),
                 error.firstBaselineAnchor.constraint(equalTo: title.firstBaselineAnchor, constant: Self.columnErrorDrop)
             ]
             if let hint = field.hint {
