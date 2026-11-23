@@ -3,7 +3,7 @@ import HelmCore
 
 final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
     private enum Row {
-        case header(String)
+        case header(String, SectionKind)
         case item(RootItem)
 
         var item: RootItem? {
@@ -27,6 +27,8 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     private var isReloading = false
     /// The row a reload selected, which the next layout scrolls into view.
     private var rowToReveal: Int?
+    /// The kept row a reload moved, and its old distance from the list's top, which the next layout scrolls back to.
+    private var rowToPin: (row: Int, offset: CGFloat)?
     private var selection = ListSelection()
     /// The one row under the pointer. Rows never track the pointer themselves: a row that scrolls or hides away
     /// from under a still pointer gets no exit event, which left several rows lit at once.
@@ -77,6 +79,12 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
             rowToReveal = nil
             reveal(row)
         }
+        if let (row, offset) = rowToPin {
+            rowToPin = nil
+            let bottom = max(table.frame.height - contentView.bounds.height, 0)
+            contentView.scroll(to: NSPoint(x: 0, y: min(max(table.rect(ofRow: row).minY - offset, 0), bottom)))
+            reflectScrolledClipView(contentView)
+        }
         fitFade()
     }
 
@@ -102,7 +110,9 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     /// Selects `kept` when it is listed, else the top row.
     func show(_ sections: [ResultSection], keeping kept: ItemID? = nil) {
         let before = selectedItem?.id
-        rows = sections.flatMap { [.header($0.title)] + $0.rows.map(Row.item) }
+        let keptOffset = rows.firstIndex { kept != nil && $0.item?.id == kept }
+            .map { table.rect(ofRow: $0).minY - contentView.bounds.minY }
+        rows = sections.flatMap { [.header($0.title, $0.kind)] + $0.rows.map(Row.item) }
         // reloadData can move the selection to the first row before the kept item is selected again, so the reload
         // reports one change at the end, and only for another item.
         isReloading = true
@@ -110,6 +120,11 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         table.reloadData()
         let shown = selection.show(rows.compactMap(\.item?.id), keeping: kept)
         select(rows.firstIndex { shown != nil && $0.item?.id == shown })
+        // Rows that land above a kept row would push it down under the pointer, so it keeps its place on screen.
+        if let keptOffset, shown == kept, let row = rowToReveal {
+            rowToReveal = nil
+            rowToPin = (row, keptOffset)
+        }
         isReloading = false
         if showsNumbers { updateNumbers() }
         if selectedItem?.id != before { onSelectionChange() }
@@ -243,20 +258,6 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         reveal(row)
     }
 
-    func numberOfRows(in tableView: NSTableView) -> Int {
-        rows.count
-    }
-
-    func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
-        switch rows[row].item?.kind {
-        case nil where row == 0: SectionHeaderView.firstHeight
-        case nil: Tokens.sectionHeaderHeight
-        case .calculator: CalculatorRowView.height
-        case .color: ColorRowView.height
-        default: Tokens.rowHeight
-        }
-    }
-
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
         let view = makeRowView(row)
         // A reused row may still carry the number of the row it showed before.
@@ -266,9 +267,10 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
 
     private func makeRowView(_ row: Int) -> NSTableRowView {
         switch rows[row] {
-        case .header(let title):
+        case .header(let title, let kind):
             let view = spareHeaders.popLast() ?? SectionHeaderView()
-            view.configure(title)
+            let isFallback = if case .fallback = kind { true } else { false }
+            view.configure(title, showsSettings: isFallback)
             return view
         case .item(let item):
             if case .calculator(let result) = item.kind {
@@ -312,6 +314,20 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
 }
 
 extension ResultsTableView {
+    func numberOfRows(in tableView: NSTableView) -> Int {
+        rows.count
+    }
+
+    func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
+        switch rows[row].item?.kind {
+        case nil where row == 0: SectionHeaderView.firstHeight
+        case nil: Tokens.sectionHeaderHeight
+        case .calculator: CalculatorRowView.height
+        case .color: ColorRowView.height
+        default: Tokens.rowHeight
+        }
+    }
+
     /// Selects the top row, which the selection then follows as the rows change.
     func selectTopRow() {
         select(rows.firstIndex { $0.item != nil })

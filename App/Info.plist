@@ -37,7 +37,11 @@
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Helm sends Apple Events to System Events, Finder, and loginwindow to run system commands such as Sleep, Restart, and Empty Trash.</string>
+	<key>HelmCommit</key>
+	<string>$(HELM_COMMIT)</string>
+	<key>HelmErrorReportsDSN</key>
+	<string>$(HELM_ERROR_REPORTS_DSN)</string>
 	<key>NSPrincipalClass</key>
-	<string>NSApplication</string>
+	<string>$(PRODUCT_MODULE_NAME).HelmApplication</string>
 </dict>
 </plist>

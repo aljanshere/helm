@@ -11,65 +11,6 @@ let notLauncherTitles = [actionPanelTitle, "Confirm", "Tooltip", "Picker"]
 let notesTitle = "Notes"
 let notesLayer = 3
 
-struct Options {
-    var words: [String] = []
-    var bundleID = onDesktop ? desktopBundleID : "com.aljan.helm.verify"
-    var dataDirectory: String?
-    var seconds = 120.0
-    var count = 50
-    var aliases = 0
-    var favorites = 0
-    var seedCount = 0
-    var into: String?
-    var thenType: String?
-    var gap = 0.0
-    var script: String?
-    var keys: String?
-    var hotkey: String?
-    var fallback = false
-    /// `NAME=value` pairs `launch` passes to Helm, such as `HELM_AI_BASE_URL`.
-    var environment: [String] = []
-
-    init(_ arguments: [String]) {
-        var rest = arguments[...]
-        func value(of flag: String) -> String {
-            guard let value = rest.popFirst() else { fail("\(flag) needs a value") }
-            return value
-        }
-        func number(of flag: String) -> Double {
-            guard let number = Double(value(of: flag)), number > 0 else { fail("\(flag) needs a positive number") }
-            return number
-        }
-        let textFlags: [String: WritableKeyPath<Options, String?>] = [
-            "--data": \.dataDirectory, "--into": \.into, "--type": \.thenType, "--script": \.script, "--key": \.keys,
-            "--hotkey": \.hotkey
-        ]
-        let countFlags: [String: WritableKeyPath<Options, Int>] = [
-            "--aliases": \.aliases, "--favorites": \.favorites, "--count": \.seedCount
-        ]
-        while let word = rest.popFirst() {
-            if let flag = textFlags[word] {
-                self[keyPath: flag] = value(of: word)
-                continue
-            }
-            if let flag = countFlags[word] {
-                self[keyPath: flag] = Int(number(of: word))
-                continue
-            }
-            switch word {
-            case "--bundle-id": bundleID = value(of: word)
-            case "--seconds": seconds = number(of: word)
-            case "--gap-ms": gap = number(of: word) / 1000
-            case "--n": count = Int(number(of: word).rounded(.up))
-            case "--env": environment.append(value(of: word))
-            default: words.append(word)
-            }
-        }
-        fallback = words.contains("--fallback")
-        words.removeAll { $0 == "--fallback" }
-    }
-}
-
 func fail(_ message: String) -> Never {
     FileHandle.standardError.write(Data("helmctl: \(message)\n".utf8))
     releaseModifiers(takeHeldModifiers())
@@ -373,12 +314,13 @@ enum Helmctl {
             "seed quicklinks": seedQuicklinks, "perf push": perfPush, "perf argfocus": perfArgFocus, "drag": drag,
             "swatch": swatch, "perf sampler": perfSampler, "windows": windows, "perf window": perfWindow,
             "hid mapping": hidMapping, "capslock": capsLock, "tap listen": tapListen, "perf ai": perfAI,
-            "seed clipboard": seedClipboard, "move": move, "scroll": scroll, "dclick": click, "caret": caret
+            "seed clipboard": seedClipboard, "move": move, "scroll": scroll, "dclick": click, "caret": caret,
+            "debug block-main": debugBlockMain, "seed scrolling": seedScrolling
         ]
         let argv = UnsafeBufferPointer(start: CommandLine.unsafeArgv, count: Int(CommandLine.argc)).dropFirst()
         guard let arguments = utf8Arguments(argv) else { fail("an argument is not valid UTF-8 text") }
         let options = Options(arguments)
-        let twoWords = ["perf", "seed", "hid", "tap"].contains(options.words.first)
+        let twoWords = ["perf", "seed", "hid", "tap", "debug"].contains(options.words.first)
         let name = options.words.prefix(twoWords ? 2 : 1).joined(separator: " ")
         guard let command = commands[name] else {
             fail("usage: helmctl \(commands.keys.sorted().joined(separator: "|")) [--bundle-id <id>]")

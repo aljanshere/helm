@@ -309,7 +309,7 @@ extension ActionPanelViewController {
     /// AI Chat's list is system glass: over the chat it reads 46 with a lit top and bottom edge, as the target's.
     private func makeSurface(around content: NSView) -> NSView {
         guard style == .aiChat else {
-            return PanelSurface(cornerRadius: style.cornerRadius, content: content, popover: true)
+            return PanelSurface(cornerRadius: style.cornerRadius, content: content, popover: true, edge: .lit)
         }
         let glass = NSGlassEffectView()
         glass.cornerRadius = style.cornerRadius
@@ -324,7 +324,7 @@ extension ActionPanelViewController {
             scroll.topAnchor.constraint(equalTo: surface.topAnchor),
             scroll.bottomAnchor.constraint(equalTo: hairline.topAnchor),
             hairline.bottomAnchor.constraint(equalTo: surface.bottomAnchor, constant: -height),
-            field.centerYAnchor.constraint(equalTo: surface.bottomAnchor, constant: -height / 2)
+            field.centerYAnchor.constraint(equalTo: surface.bottomAnchor, constant: -height / 2 - Tokens.rowTextRise)
         ]
         case .aiChat: [
             field.centerYAnchor.constraint(equalTo: surface.topAnchor, constant: height / 2),

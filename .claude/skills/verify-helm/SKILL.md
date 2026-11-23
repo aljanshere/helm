@@ -58,7 +58,9 @@ All input goes through `helmctl` and lands in the VM. `--bundle-id <id>` works o
 | `helmctl click <x> <y>` | Clicks at global top-left coordinates, only on a Helm or TextEdit window. |
 | `helmctl dclick <x> <y>` | Double clicks there, with the same window rule. |
 | `helmctl move <x> <y>` | Moves the pointer to global top-left coordinates in mouse-moved steps, so hover fires. |
-| `helmctl scroll <lines>` | Posts one-line wheel steps at the pointer; a positive count shows later rows. |
+| `helmctl scroll <lines> [--axis v\|h] [--continuous] [--block-main] [--gap-ms <n>]` | Posts wheel ticks at the pointer, `--gap-ms` apart (default 20); a positive count shows later rows. A listen-only tap after Helm's prints what apps receive: `heard`, `helm_events` (steps Helm posted), `continuous_heard`, `sum_points` and `sum_lines` per axis, `span_ms`, `latency_ms` per tick with p50 and p95, `events_ms`, and `targets`. `--continuous` posts trackpad-like phased pixel events, which Helm passes. `--block-main` first sleeps Helm's main thread for 2 s (needs `--env HELM_DEBUG_HOOKS=1` at launch). |
+| `helmctl debug block-main` | Sleeps Helm's main thread for 2 s through the debug hook and prints Helm's `debug.block_main start` and `end` lines as `block_main_log`; `scroll --block-main` prints the same. |
+| `helmctl seed scrolling --data <dir> --json '<json>'` | Writes the `mouse_scrolling` setting into a data folder Helm opened once; relaunch Helm to read it. |
 | `helmctl drag <x1> <y1> <x2> <y2> [--gap-ms <n>]` | Presses on a Helm window, moves in steps, holds `n` ms, and releases, such as a drag to reorder in Settings or a panel drag a shot catches mid-way. |
 | `helmctl watch panel --key <combo>` | Posts the key, then samples the panel's x every 5 ms, so a shake shows as `min_x` and `max_x` around `start_x`. |
 | `helmctl frames <ax id> --key <combo> [--seconds <n>]` | Posts the key, then reads the element's frame every 5 ms for up to 3 s and lists each change with its time, so an animation such as a pane sliding in shows frame by frame. |

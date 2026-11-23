@@ -8,7 +8,6 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let appLog = Logger(subsystem: "com.aljan.helm", category: "app")
     private let perfLog = Logger(subsystem: "com.aljan.helm", category: "perf")
-    let policy = ActivationPolicy()
     let statusItem = StatusItemController()
     private(set) var panelController: PanelController?
     private(set) var notes: NotesController?
@@ -26,11 +25,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var currencyTimer: Timer?
     private let eventTaps = EventTapThread()
     private lazy var hyperKey = HyperKeyController(thread: eventTaps)
+    lazy var mouseScroll = MouseScrollController(thread: eventTaps)
     private var keywordMonitor: KeywordMonitor?
     private(set) var clipboardHistory: ClipboardHistory?
 
     static func main() {
-        let app = NSApplication.shared
+        let app = HelmApplication.shared
         let delegate = AppDelegate()
         app.delegate = delegate
         app.run()
@@ -48,7 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let quicklinks: QuicklinksRepository, windowLayouts: WindowLayoutsRepository
         let snippets: SnippetsRepository
         do {
-            let dataDirectory = try DataDirectory.resolve(environment: environment, bundleIdentifier: bundleIdentifier)
+            let dataDirectory = try resolveDataDirectory(environment: environment, bundleIdentifier: bundleIdentifier)
             let database = try HelmDatabase.open(in: dataDirectory)
             frecencyStore = FrecencyRepository(database)
             frecency = try frecencyStore.all()
@@ -61,7 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             chats = try ChatRepository(database)
             clipboardHistory = ClipboardHistory(database: database, dataDirectory: dataDirectory, settings: settings)
         } catch {
-            exitWithFault("data directory failed: \(error.localizedDescription)")
+            exitWithFault("data directory failed: \(error, privacy: .public)")
         }
         NSApp.mainMenu = MainMenu.make()
         logPermissions()
@@ -71,7 +71,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let hotkeyRegistered = startHotkey(center, settings: settings, environment: environment)
         panelController = PanelController(
             frecencyStore: frecencyStore, frecency: frecency, preferences: preferences, quicklinks: quicklinks,
-            windowLayouts: windowLayouts, snippets: snippets, hotkeys: center, settings: settings, policy: policy,
+            windowLayouts: windowLayouts, snippets: snippets, hotkeys: center, settings: settings,
             clipboard: clipboardHistory?.repository
         )
         keychain = KeychainStore(service: bundleIdentifier)
@@ -81,6 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         connectNotes()
         panelController?.onOpenSettings = { [unowned self] in openSettings($0) }
         panelController?.aiChat = { [unowned self] in aiChat() }
+        startEventTaps(settings, environment: environment)
         startKeyServices(snippets, settings: settings)
         // With no working hotkey, the menu bar item is the way into Settings to pick another one.
         statusItem.isShown = !hotkeyRegistered || settings.value(.showMenuBarIcon)
@@ -125,12 +126,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         do {
             hotkey = try settings.launcherHotkey(environment: environment)
         } catch {
-            exitWithFault("HELM_LAUNCHER_HOTKEY \(error.text) is not a key combination like ctrl+opt+cmd+f19")
+            exitWithFault("""
+                HELM_LAUNCHER_HOTKEY \(error.text, privacy: .public) is not a key combination like ctrl+opt+cmd+f19
+                """)
         }
         do {
             try center.register(hotkey)
         } catch {
-            appLog.error("hotkey \(hotkey?.description ?? "none", privacy: .public) failed to register: \(error)")
+            appLog.reportError("hotkey \(hotkey?.description ?? "none", privacy: .public) failed to register: \(error)")
             return false
         }
         return true
@@ -151,7 +154,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 try await currency.refreshIfDue(with: CurrencyRatesFetcher())
                 panelController?.search.rates = currency.rates
             } catch {
-                appLog.error("\(String(describing: error), privacy: .public)")
+                appLog.reportError("\(error, privacy: .public)")
             }
             currencyRefresh = nil
             scheduleCurrencyRefresh()
@@ -188,6 +191,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// running Claude Code process, which would otherwise outlive Helm.
     func applicationWillTerminate(_ notification: Notification) {
         if !DesktopTestBuild.isActive { hyperKey.apply(enabled: false, includeShift: false) }
+        mouseScroll.apply(ScrollSettings())
         aiChatWindow?.stopReply()
     }
 
@@ -213,6 +217,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case .general: AnyView(makeGeneralPage(settings))
             case .commands: AnyView(CommandsPage(panelController))
             case .hyperKey: AnyView(makeHyperKeyPage(settings))
+            case .mouseScrolling: AnyView(makeMouseScrollingPage(settings))
             case .permissions: AnyView(PermissionsPage())
             case .aiChat: AnyView(makeAIPage())
             case .clipboard: AnyView(clipboardHistory.makePage())
@@ -220,7 +225,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         } onClose: { [unowned self] in
             settingsWindow = nil
-            windowClosed("settings")
+            windowClosed()
             appLog.notice("settings.closed")
         }
     }
@@ -236,7 +241,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         do {
             try hotkeyCenter?.register(combo)
         } catch {
-            appLog.error("hotkey \(combo?.description ?? "none", privacy: .public) failed to register: \(error)")
+            appLog.reportError("hotkey \(combo?.description ?? "none", privacy: .public) failed to register: \(error)")
             return combo.map { HotkeyRefusal.notAllowed($0).message }
         }
         save(combo, for: .launcherHotkey)
@@ -248,13 +253,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         do {
             try settings?.set(value, for: key)
         } catch {
-            appLog.error("setting \(key.name, privacy: .public) failed to save: \(error)")
+            appLog.reportError("setting \(key.name, privacy: .public) failed to save: \(error)")
         }
-    }
-
-    private func exitWithFault(_ message: String) -> Never {
-        appLog.fault("\(message, privacy: .public)")
-        exit(1)
     }
 }
 
@@ -307,7 +307,7 @@ extension AppDelegate {
         do {
             try Tokens.registerFonts()
         } catch {
-            exitWithFault("font registration failed: \(error.localizedDescription)")
+            exitWithFault("font registration failed: \(error, privacy: .public)")
         }
     }
 
@@ -353,7 +353,6 @@ extension AppDelegate {
     @objc func openAIChat(_ sender: Any?) {
         guard let controller = aiChat() else { return }
         rememberAppBeforeWindow()
-        policy.update { $0.open("aiChat") }
         let request = sender as? AIChatRequest
         controller.show(sending: request?.query, chat: request?.chat, keyDown: request?.keyDown)
     }
@@ -366,7 +365,7 @@ extension AppDelegate {
             environment: .init(ProcessInfo.processInfo.environment)
         ) { [unowned self] in
             aiChatWindow = nil
-            windowClosed("aiChat")
+            windowClosed()
         }
         aiChatWindow = controller
         return controller
@@ -383,7 +382,9 @@ extension AppDelegate {
                 do {
                     try keychain.setKey(key, for: provider)
                 } catch {
-                    appLog.error("ai.key.save failed provider=\(provider, privacy: .public) \(error, privacy: .public)")
+                    appLog.reportError("""
+                        ai.key.save failed provider=\(provider, privacy: .public) \(error, privacy: .public)
+                        """)
                     return "Failed to Save Key"
                 }
                 appLog.notice("ai.key.saved provider=\(provider, privacy: .public) removed=\(key.isEmpty)")

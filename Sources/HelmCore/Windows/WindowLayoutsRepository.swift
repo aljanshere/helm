@@ -1,3 +1,4 @@
+import ErrorReports
 import Foundation
 import GRDB
 import os
@@ -23,7 +24,7 @@ public final class WindowLayoutsRepository {
                 let entries = try JSONDecoder().decode([WindowLayout.Entry].self, from: row["entries"] as Data)
                 return WindowLayout(id: WindowLayoutID(id), name: row["name"], entries: entries)
             } catch {
-                Self.log.error("window layout \(id, privacy: .public) is unreadable: \(error, privacy: .public)")
+                Self.log.reportError("layout.read failed id=\(id, privacy: .public): \(error, privacy: .public)")
                 return nil
             }
         }
