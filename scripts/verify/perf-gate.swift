@@ -26,8 +26,7 @@ let probes: [String: (floorMs: Double, runs: Int)] = [
     // with 5 runs a build a limit under 5% A/A false-fail caught a 5 ms slowdown in at most 35% of draws; 20 runs
     // catch it in 76% or more.
     "cmdk": (3, 20),
-    // shortcut: these floors are guesses, not from a bootstrap; calibrate them once saved sessions of each exist.
-    "files": (10, 5),
+    "files": (6, 5),
     "move": (0.75, 5)
 ]
 
