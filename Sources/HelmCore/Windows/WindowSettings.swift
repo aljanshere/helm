@@ -26,11 +26,15 @@ public enum WindowCycling: String, CaseIterable, Sendable {
     case none
     /// Half, then two thirds, then one third, then half again.
     case sizes
+    /// Left Half moves the window to the right half of the display on the left, and Right Half to the left half of
+    /// the display on the right. On the last display in that direction the press does nothing.
+    case displays
 
     public var title: String {
         switch self {
         case .none: "None"
         case .sizes: "Cycle ½, ⅔, and ⅓"
+        case .displays: "Move to the next display"
         }
     }
 }
@@ -49,6 +53,8 @@ extension SettingKey where Value == Int {
 
 extension SettingKey where Value == WindowCycling {
     public static var windowCycling: Self {
-        Self(name: "window_cycling", defaultValue: .sizes, parse: { WindowCycling(rawValue: $0) }, format: \.rawValue)
+        Self(
+            name: "window_cycling", defaultValue: .displays, parse: { WindowCycling(rawValue: $0) }, format: \.rawValue
+        )
     }
 }
