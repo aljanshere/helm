@@ -25,10 +25,7 @@ class ModelCardWindow: NSPanel {
     }
 
     static func glass(_ content: NSView) -> NSView {
-        let glass = NSGlassEffectView()
-        glass.cornerRadius = cornerRadius
-        glass.contentView = content
-        return glass
+        ThemeSurface(cornerRadius: cornerRadius, clear: .system, content: content)
     }
 
     override var canBecomeMain: Bool { false }

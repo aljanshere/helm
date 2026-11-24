@@ -132,7 +132,7 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
             noResults.centerXAnchor.constraint(equalTo: scroll.centerXAnchor),
             noResults.centerYAnchor.constraint(equalTo: scroll.centerYAnchor)
         ])
-        return PanelSurface(cornerRadius: Self.cornerRadius, content: content)
+        return ThemeSurface(cornerRadius: Self.cornerRadius, content: content)
     }
 
     func show(_ model: PickerModel<String>, below anchor: NSView, onPick: @escaping (String) -> Void) {

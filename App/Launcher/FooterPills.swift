@@ -343,9 +343,8 @@ private final class FooterTooltip {
         // The verify driver tells this level-8 child from the launcher by its title.
         window.title = "Tooltip"
         // A neutral gray in light mode, so the surface reads about 229 over the launcher, as measured on the reference.
-        window.contentView = PanelSurface(
-            cornerRadius: 10, content: content, popover: true, lightTint: NSColor(white: 0.9, alpha: 0.85)
-        )
+        let clear = ClearGlass.panel(popover: true, lightTint: NSColor(white: 0.9, alpha: 0.85))
+        window.contentView = ThemeSurface(cornerRadius: 10, clear: clear, content: content)
     }
 
     func show(over button: NSView) {

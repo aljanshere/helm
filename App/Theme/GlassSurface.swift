@@ -31,24 +31,88 @@ extension GlassWindow {
     }
 }
 
+/// A surface's look under the Clear glass, as each surface drew it before the theme existed.
+enum ClearGlass {
+    /// The launcher's surface; see `PanelSurface`.
+    case panel(popover: Bool = false, lightTint: NSColor? = nil, edge: PanelEdge = .even)
+    /// Untinted system Liquid Glass.
+    case system
+}
+
+/// A surface inside a window's view tree whose glass Settings › Theme picks: `showGlass` swaps the glass under
+/// `content` in place, for a surface that is not its window's content view.
+final class ThemeSurface: NSView {
+    private let cornerRadius: CGFloat
+    private let clear: ClearGlass
+    private let content: NSView
+
+    init(cornerRadius: CGFloat, clear: ClearGlass = .panel(), content: NSView) {
+        self.cornerRadius = cornerRadius
+        self.clear = clear
+        self.content = content
+        super.init(frame: .zero)
+        showGlass()
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    func showGlass() {
+        let glass = GlassSurface.glass
+        guard GlassSurface.shown(in: subviews.first) != glass else { return }
+        let focus = window?.firstResponder as? NSView
+        subviews.first?.removeFromSuperview()
+        content.removeFromSuperview()
+        // System glass pins its content with constraints and turns this off; the other glasses size it by its mask.
+        content.translatesAutoresizingMaskIntoConstraints = true
+        let surface = GlassSurface.make(
+            glass, frame: bounds, cornerRadius: cornerRadius, clear: clear, content: content
+        )
+        surface.frame = bounds
+        surface.autoresizingMask = [.width, .height]
+        addSubview(surface)
+        if let focus, focus.isDescendant(of: content) { window?.makeFirstResponder(focus) }
+    }
+}
+
 enum GlassSurface {
     /// Set by Settings › Theme before any window is built.
     @MainActor static var glass = ThemeGlass.clear
 
     /// `frame` is the window's content frame the glass replaces.
-    @MainActor static func make(_ glass: ThemeGlass, frame: NSRect, cornerRadius: CGFloat, content: NSView) -> NSView {
-        switch glass {
-        case .clear: PanelSurface(cornerRadius: cornerRadius, content: content)
-        case .dark: DarkGlass(frame: frame, cornerRadius: cornerRadius, content: content)
+    @MainActor static func make(
+        _ glass: ThemeGlass, frame: NSRect, cornerRadius: CGFloat, clear: ClearGlass = .panel(), content: NSView
+    ) -> NSView {
+        switch (glass, clear) {
+        case let (.clear, .panel(popover, lightTint, edge)): PanelSurface(
+            cornerRadius: cornerRadius, content: content, popover: popover, lightTint: lightTint, edge: edge
+        )
+        case (.clear, .system): SystemGlass(cornerRadius: cornerRadius, content: content)
+        case (.dark, _): DarkGlass(frame: frame, cornerRadius: cornerRadius, content: content)
         }
     }
 
     static func shown(in view: NSView?) -> ThemeGlass? {
         switch view {
-        case is PanelSurface: .clear
+        case is PanelSurface, is SystemGlass: .clear
         case is DarkGlass: .dark
         default: nil
         }
+    }
+}
+
+private final class SystemGlass: NSGlassEffectView {
+    init(cornerRadius: CGFloat, content: NSView) {
+        super.init(frame: .zero)
+        self.cornerRadius = cornerRadius
+        contentView = content
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
     }
 }
 

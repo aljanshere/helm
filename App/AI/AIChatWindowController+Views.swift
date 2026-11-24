@@ -43,7 +43,7 @@ extension AIChatWindowController: NSToolbarDelegate {
         // the side panes a step lighter than the chat.
         for pane in [sidebar, windowPane, chatSettings] {
             let fill = ChatPaneFill(pane === windowPane ? Tokens.chatPaneFill : Tokens.chatSidePaneFill)
-            let surface = PanelSurface(cornerRadius: 0, content: fill)
+            let surface = ThemeSurface(cornerRadius: 0, content: fill)
             surface.frame = pane.view.bounds
             surface.autoresizingMask = [.width, .height]
             pane.view.addSubview(surface, positioned: .below, relativeTo: nil)

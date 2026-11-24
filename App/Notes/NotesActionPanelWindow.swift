@@ -45,7 +45,7 @@ final class NotesActionPanelWindow: NSPanel, NSWindowDelegate {
             .zoomed(by: settings)
         )
         host.sizingOptions = []
-        contentView = PanelSurface(cornerRadius: Theme.panelRadius, content: host, popover: true)
+        contentView = ThemeSurface(cornerRadius: Theme.panelRadius, clear: .panel(popover: true), content: host)
 
         model.onClose = { [weak self] in self?.hide() }
         model.onAction = { [weak self] id in

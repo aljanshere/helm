@@ -84,7 +84,7 @@ final class ConfirmAlert: NSPanel {
             buttons.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -32),
             messageLabel.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -32)
         ])
-        return PanelSurface(cornerRadius: 18, content: surface)
+        return ThemeSurface(cornerRadius: 18, content: surface)
     }
 
     /// Shows the alert over the center of `parent`; it takes key, so ↵ and Esc pressed 250 ms or more after it shows

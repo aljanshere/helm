@@ -184,8 +184,8 @@ struct PanelSurfaceBackground: View {
     }
 
     private struct Surface: NSViewRepresentable {
-        func makeNSView(context: Context) -> PanelSurface { PanelSurface(cornerRadius: 0, content: NSView()) }
-        func updateNSView(_ view: PanelSurface, context: Context) {}
+        func makeNSView(context: Context) -> ThemeSurface { ThemeSurface(cornerRadius: 0, content: NSView()) }
+        func updateNSView(_ view: ThemeSurface, context: Context) {}
     }
 }
 

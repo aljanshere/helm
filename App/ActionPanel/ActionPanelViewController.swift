@@ -347,13 +347,8 @@ extension ActionPanelViewController {
 
     /// AI Chat's list is system glass: over the chat it reads 46 with a lit top and bottom edge, as the target's.
     private func makeSurface(around content: NSView) -> NSView {
-        guard style == .aiChat else {
-            return PanelSurface(cornerRadius: style.cornerRadius, content: content, popover: true, edge: .lit)
-        }
-        let glass = NSGlassEffectView()
-        glass.cornerRadius = style.cornerRadius
-        glass.contentView = content
-        return glass
+        let clear = style == .aiChat ? ClearGlass.system : .panel(popover: true, edge: .lit)
+        return ThemeSurface(cornerRadius: style.cornerRadius, clear: clear, content: content)
     }
 
     private func placementConstraints(in surface: NSView) -> [NSLayoutConstraint] {
