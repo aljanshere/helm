@@ -43,7 +43,26 @@ struct CaretCenterTests {
     /// Typing line after line in a note taller than the window keeps the whole last line, and the padding under it,
     /// above the bottom bar.
     @Test(arguments: [0.75, 1, 1.25, 1.5])
-    func typingAtTheEndShowsTheLastLine(_ zoom: Double) {
+    func typingAtTheEndShowsTheLastLine(_ zoom: Double) throws {
+        let (view, window) = noteTypedToTheCap(zoom: zoom)
+        let clip = try #require(window.contentView as? NSScrollView).contentView
+        #expect(abs(clip.bounds.maxY - clip.contentInsets.bottom - view.frame.height) < 0.5, "\(clip.bounds)")
+    }
+
+    /// With the note's end in view, a Return higher up leaves the text where it is: the new line pushes the end down.
+    @Test(arguments: [0.75, 1, 1.5])
+    func returnMidNoteKeepsTheScroll(_ zoom: Double) throws {
+        let (view, window) = noteTypedToTheCap(zoom: zoom)
+        let clip = try #require(window.contentView as? NSScrollView).contentView
+        let scrolled = clip.bounds.minY
+        view.setSelectedRange(NSRange(location: 35 * "dbl.\n".count + 4, length: 0))
+        view.insertNewline(nil)
+        window.displayIfNeeded()
+        #expect(clip.bounds.minY == scrolled)
+    }
+
+    /// A notes editor at the window's 860-point cap after typing 41 lines, and its window.
+    private func noteTypedToTheCap(zoom: Double) -> (NotesTextView, NSWindow) {
         let view = NotesTextView()
         let scrollView = NotesEditor.scrollView(for: view)
         let window = NSWindow(
@@ -62,8 +81,7 @@ struct CaretCenterTests {
         }
         view.insertText("dbl.", replacementRange: typed)
         window.displayIfNeeded()
-        let clip = scrollView.contentView
-        #expect(abs(clip.bounds.maxY - clip.contentInsets.bottom - view.frame.height) < 0.5, "\(clip.bounds)")
+        return (view, window)
     }
 
     private func editor(_ markdown: String, zoom: Double) -> NotesTextView {
