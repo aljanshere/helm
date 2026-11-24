@@ -22,7 +22,7 @@ struct SettingsView: View {
                         .frame(width: 22, height: 22)
                         .contentShape(.rect)
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(FormatButtonStyle())
                 .keyboardShortcut(.cancelAction)
                 .help("Close")
                 .accessibilityLabel("Close")
@@ -39,8 +39,10 @@ struct SettingsView: View {
                         settings.zoom = Zoom.default
                     } label: {
                         Image(systemName: "arrow.counterclockwise")
+                            .frame(width: 22, height: 22)
+                            .contentShape(.rect)
                     }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(FormatButtonStyle())
                     .help("Reset to Default")
                     .disabled(settings.zoom == Zoom.default)
                     Text("\(Int((settings.zoom * 100).rounded()))%")
