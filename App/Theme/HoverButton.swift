@@ -9,15 +9,18 @@ final class HoverButton: NSButton {
             guard isHovered != oldValue else { return }
             if isHovered { restingTint = contentTintColor }
             contentTintColor = isHovered ? Tokens.textPrimary : restingTint
-            needsDisplay = true
+            updateFill()
         }
     }
+
+    /// The glyph draws in a subview, so a sublayer at the back sits under it.
+    private let fill = CALayer()
 
     override init(frame: NSRect) {
         super.init(frame: frame)
         isBordered = false
-        // Without its own layer, a favorite's app icon drew from a different image rep.
         wantsLayer = true
+        layer?.insertSublayer(fill, at: 0)
         // Helm's panels never activate Helm, so the area has to track while another app is active.
         addTrackingArea(NSTrackingArea(
             rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self
@@ -30,14 +33,27 @@ final class HoverButton: NSButton {
     /// A borderless button pads its frame about 3 points above and below its alignment rect, which the size
     /// constraints set. The fill takes the alignment rect, so a square button gets a circle, while the padded frame
     /// keeps its click area and glyph where they were.
-    override func draw(_ dirtyRect: NSRect) {
-        if isHovered {
-            let fill = convert(alignmentRect(forFrame: frame), from: superview)
-            let radius = min(fill.width, fill.height) / 2
-            Tokens.selection5.setFill()
-            NSBezierPath(roundedRect: fill, xRadius: radius, yRadius: radius).fill()
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        fill.frame = convert(alignmentRect(forFrame: frame), from: superview)
+        fill.cornerRadius = min(fill.frame.width, fill.frame.height) / 2
+        CATransaction.commit()
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateFill()
+    }
+
+    private func updateFill() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            fill.backgroundColor = isHovered ? Tokens.selection5.cgColor : nil
         }
-        super.draw(dirtyRect)
+        CATransaction.commit()
     }
 
     override func mouseEntered(with event: NSEvent) {
