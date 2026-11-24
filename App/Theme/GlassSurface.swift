@@ -77,6 +77,8 @@ final class ThemeSurface: NSView {
         surface.frame = bounds
         surface.autoresizingMask = [.width, .height]
         addSubview(surface)
+        // A content that draws by the glass, as an AI Chat pane's fill does, redraws for the new one.
+        content.needsDisplay = true
         if let focus, focus.isDescendant(of: content) { window?.makeFirstResponder(focus) }
     }
 
