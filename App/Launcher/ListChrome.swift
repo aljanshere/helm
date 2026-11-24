@@ -22,7 +22,8 @@ extension ResultsTableView {
     /// The first section header is shorter than its gear's circle, which reaches above the table into the top
     /// padding. The clip view tests only points over the table, so the list asks that header for its gear first.
     override func hitTest(_ point: NSPoint) -> NSView? {
-        guard frame.contains(point), let table = documentView as? NSTableView,
+        // `rowView(atRow:)` throws for a row the table does not have, such as row 0 of an empty list.
+        guard frame.contains(point), let table = documentView as? NSTableView, table.numberOfRows > 0,
               let header = table.rowView(atRow: 0, makeIfNecessary: false) as? SectionHeaderView,
               let gear = header.gear(at: table.convert(point, from: superview))
         else { return super.hitTest(point) }
