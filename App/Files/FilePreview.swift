@@ -41,7 +41,9 @@ struct FilePreview: @unchecked Sendable {
 
     /// `size` is the preview area in points. A task cancelled while Quick Look draws cancels the drawing too.
     nonisolated static func load(_ file: FileResult, size: CGSize, scale: CGFloat) async -> Self {
-        let url = file.url
+        var url = file.url
+        // The URL caches what it read when the search listed it, so a file changed since would show old facts.
+        url.removeAllCachedResourceValues()
         let values = try? url.resourceValues(forKeys: keys)
         // About four rows show above the footer, so the path, which the row already shows, comes last.
         var facts = [

@@ -19,6 +19,8 @@ final class SearchFilesScreen: ListScreenController, PanelShowObserver, HeaderCu
     private var pending: String?
     private let previewModel = FilePreviewModel()
     private var previewTask: Task<Void, Never>?
+    /// The file whose preview shows or is loading, so returning to a row cancels the one still loading.
+    private var previewURL: URL?
 
     var headerAccessory: NSView { filterButton }
 
@@ -51,11 +53,13 @@ final class SearchFilesScreen: ListScreenController, PanelShowObserver, HeaderCu
     func showPreview() {
         guard case .file(let file)? = results.selectedItem?.kind else {
             previewTask?.cancel()
+            previewURL = nil
             previewModel.preview = nil
             return
         }
-        guard file.url != previewModel.preview?.url else { return }
+        guard file.url != previewURL else { return }
         previewTask?.cancel()
+        previewURL = file.url
         let scale = view.window?.backingScaleFactor ?? 2
         // The preview area of the 750 point panel less its padding.
         let size = CGSize(width: 420, height: ClipboardDetailView.previewHeight - 48)
