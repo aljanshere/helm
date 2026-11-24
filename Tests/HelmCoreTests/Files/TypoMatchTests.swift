@@ -26,6 +26,13 @@ struct TypoMatchTests {
         #expect(TypoMatch.edits(of: name, to: text) == nil)
     }
 
+    @Test func keepsTheClosestNamesWhenMoreThanTheLimitMatch() {
+        let names: [String?] = (1...400).map { "developing \($0).txt" } + [nil, "kumquat.txt", "Developers", "Developer"]
+        let kept = TypoMatch.closest(names, to: "developre", limit: 200)
+        #expect(kept.count == 200)
+        #expect(Array(kept.prefix(2)) == [403, 402])
+    }
+
     @Test func noPredicateUnderFiveLetters() {
         #expect(TypoMatch.predicate(for: " docs ") == nil)
     }
