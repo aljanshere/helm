@@ -124,10 +124,24 @@ extension NotesTextView {
     }
 
     /// TextKit sizes the view to its laid-out text and insets, which leave out the first line's spacing.
+    ///
+    /// Typing scrolls to the caret before TextKit lays out the typed line, and the view grows once it does. When the
+    /// note's end was in view and the caret is in its last paragraph, the end stays in view.
     override func sizeToFit() {
+        let showedEnd = showsEnd
         super.sizeToFit()
         let text = NSRect(x: 0, y: 0, width: frame.width, height: textHeight)
         setConstrainedFrameSize(backingAlignedRect(text, options: .alignAllEdgesOutward).size)
+        let content = string as NSString
+        guard showedEnd, !showsEnd, content.paragraphRange(for: selectedRange()).upperBound == content.length
+        else { return }
+        scrollToVisible(NSRect(x: 0, y: frame.height - 1, width: 1, height: 1))
+    }
+
+    /// The view's bottom edge is above the scroll view's bottom inset.
+    private var showsEnd: Bool {
+        guard let clip = enclosingScrollView?.contentView else { return false }
+        return clip.bounds.maxY - clip.contentInsets.bottom >= frame.height - 0.5
     }
 
     /// The laid-out text's height with its insets and the first line's spacing.
