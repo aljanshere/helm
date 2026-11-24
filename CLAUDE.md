@@ -64,7 +64,7 @@ Aljan checks multi-screen behavior by hand on his own Mac.
   `teardown <lane>`, `snap`, `hotkey`, `key`, `type`, `click`, `move`, `scroll`, `warp`, `activate`, `ax panel`, `ax app`, `shot`,
   `pb get`, `pb set <text>`, `watch <ax id> --key <combo>`, `perf idle --seconds <n>`, `perf hotkey --n <count>`,
   `perf keystroke --script <file>`, `perf cmdk --n <count>`, `perf push --n <count>`, `perf argfocus --n <count>`,
-  `watch panel --key <combo>`, `drag <x1> <y1> <x2> <y2>`,
+  `perf files --type <text> --n <count>`, `watch panel --key <combo>`, `drag <x1> <y1> <x2> <y2>`,
   `seed quicklinks --data <dir> --count <n> [--fallback]`, and `caret`. The header of
   `scripts/verify/helmctl` lists each one.
   `key` and `type` post only into Helm's visible panel or into the `--into` app while it is frontmost.

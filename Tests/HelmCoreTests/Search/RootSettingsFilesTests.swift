@@ -71,6 +71,31 @@ struct RootSettingsFilesTests {
         #expect(rows == ["login.py"])
     }
 
+    @Test func theFilesListedBeforeStayUntilTheLastRowsOfASearchLand() {
+        var search = RootSearch()
+        search.files = ["a/plan.md", "a/planet.png", "a/logo.png"].map { Self.file("/Users/al/\($0)") }
+        let found = [Self.file("/Users/al/b/plans")]
+        let listsFirst = search.land(found, isLast: false, for: "plan")
+        #expect(listsFirst)
+        // A file the section did not list goes, so the files do not pile up over many searches.
+        #expect(search.files.map(\.name) == ["plans", "plan.md", "planet.png"])
+        let again = search.land(found + [Self.file("/Users/al/a/plan.md")], isLast: false, for: "plan")
+        #expect(again)
+        #expect(search.files.map(\.name) == ["plans", "plan.md", "planet.png"])
+        let listsLast = search.land(found, isLast: true, for: "plan")
+        #expect(listsLast)
+        #expect(search.files.map(\.name) == ["plans"])
+    }
+
+    @Test func aSearchListsNothingWhileTheSectionHidesAllItFound() {
+        var search = RootSearch()
+        search.files = [Self.file("/Users/al/a/plan.md")]
+        let hidden = [Self.file("/Users/al/web/node_modules/plan/plan.js")]
+        let lists = search.land(hidden, isLast: false, for: "plan")
+        #expect(!lists)
+        #expect(search.files.map(\.name) == ["plan.js", "plan.md"])
+    }
+
     @Test func aQueryShorterThanThreeLettersAsksForNoFiles() {
         #expect(RootSearch.fileTerm(for: " lo ") == nil)
         #expect(RootSearch.fileTerm(for: " log ") == "log")
