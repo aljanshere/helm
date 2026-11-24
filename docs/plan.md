@@ -65,7 +65,7 @@ Tests alone are not sufficient verification. A PR is verified only when its unit
 - [ ] A full swarm runs once, at the code-ready head. Another full swarm runs only for new behavior, a redesign, or a large new diff. A rebase, a merge-conflict resolution, or a minor fix gets a single verifier at the new head, and a wording-only change gets none. Run each full swarm per `/Users/aljan/.claude/plugins/cache/cursor-plugins/pstack/0.15.36/skills/swarm/SKILL.md`. One gates lane runs `scripts/check.sh` at the head. The ten live lanes come from the PR's **Verify, live** block. The perf lane comes from its **Verify, perf** block. Two or more audit lanes use `subagent_type` `review`, each with its own focus, read the diff and the receipts, and distrust the PR body. The root audits the receipts in the merge-ready report before the verdict.
 - [ ] Judge every finding by the execution playbook's blocking rule. The verdict is clean when none blocks. A failure on trunk behavior in a lane marked `Regression lane against trunk.` is recorded against trunk and does not block the PR. A new head gets a fresh verdict, except for results that stay valid under the patch-id rule in `playbooks/shipping.md`.
 - [ ] Stop at verified. Hand each PR to the operator once its verdict is clean and `scripts/check.sh` passes at its current head, because Helm has no CI. After the handoff, nobody pushes without the operator's go. A restack that leaves a PR's `git patch-id` unchanged keeps its verdict, per step 3 of `playbooks/shipping.md`. A changed patch gets a single verifier at the new head.
-- [ ] Measure every perf rule in one session in `helm-vm`, with 5 interleaved runs each of trunk, trunk's A/A twin (`build-app.sh <trunk> --twin`, the same code as trunk), and the head. A timing rule that compares the head with trunk is decided by `scripts/verify/perf-gate.swift`: it pools every sample of each build, and the head fails only when its pooled median is above trunk's by more than the twin's gap from trunk, or 0.5 ms, whichever is larger. The per-run p95 swings by up to 9 ms between identical builds, so it never decides a head-versus-trunk rule. An absolute cap, such as keystroke p95 ≤ 16 ms or ⌘K p95 ≤ 50 ms, applies to the median of the head's per-run p95 (`perf-gate.swift --cap`). A footprint rule applies to the median of the runs. `helmctl perf keystroke` types one untimed warm-up query before the timed script, in both builds, so the cold first search after launch is not counted.
+- [ ] Measure every perf rule in one session in `helm-vm`, with interleaved runs of trunk, trunk's A/A twin (`build-app.sh <trunk> --twin`, the same code as trunk), and the head: 5 runs each for `perf keystroke` and `perf hotkey`, 20 runs each for `perf cmdk`. A timing rule that compares the head with trunk is decided by `scripts/verify/perf-gate.swift --probe <probe>`: it pools every sample of each build, and the head fails only when its pooled median is above trunk's by more than 1.5 times the twin's gap from trunk, or the probe's floor, whichever is larger. The floors are 0.75 ms for keystroke, 3.5 ms for hotkey, and 3 ms for ⌘K. They keep identical code from failing more than 5% of the time in saved runs; the gate refuses fewer runs than the counts above. The per-run p95 swings by up to 9 ms between identical builds, so it never decides a head-versus-trunk rule. An absolute cap, such as keystroke p95 ≤ 16 ms or ⌘K p95 ≤ 50 ms, is a fixed limit, not a comparison with trunk: it applies to the median of the head's per-run p95 (`perf-gate.swift --cap`). A footprint rule applies to the median of the runs. `helmctl perf keystroke` types one untimed warm-up query before the timed script, in both builds, so the cold first search after launch is not counted.
 
 ### Boot recipe, for every live lane
 
@@ -274,7 +274,7 @@ Tests alone are not sufficient verification. A PR is verified only when its unit
 - [ ] Metric. Keystroke to results drawn (p95 over 100 keystrokes) at the head, and hotkey to visible plus idle footprint at trunk and head. Trunk has no ranking, so the keystroke metric exists only at the head.
 - [ ] Probe. `helmctl perf keystroke --script scripts/verify/root-queries.txt` at the head. `helmctl perf hotkey --n 50` and `helmctl perf idle --seconds 120` at trunk and head, interleaved.
 - [ ] Baseline. Record trunk hotkey p50 and p95 and trunk footprint first.
-- [ ] Rule. Keystroke p95 ≤ 16 ms. Hotkey passes `perf-gate.swift` against trunk, and hotkey p95 ≤ 50 ms. Footprint ≤ trunk + 15 MB and ≤ 50 MB. A value above any limit fails.
+- [ ] Rule. Keystroke p95 ≤ 16 ms. Hotkey passes `perf-gate.swift --probe hotkey` against trunk, and hotkey p95 ≤ 50 ms. Footprint ≤ trunk + 15 MB and ≤ 50 MB. A value above any limit fails.
 
 **Review gate.** The operator reviews before merge.
 
@@ -343,7 +343,7 @@ Tests alone are not sufficient verification. A PR is verified only when its unit
 - [ ] Metric. ⌘K press to child window visible (p95 over 30), plus keystroke to results, hotkey to visible, and idle footprint at trunk and head. Trunk has no ⌘K, so that metric exists only at the head.
 - [ ] Probe. `helmctl perf cmdk --n 30` at the head. `perf keystroke`, `perf hotkey`, and `perf idle` at trunk, trunk's A/A twin, and head, interleaved.
 - [ ] Baseline. Record trunk keystroke and hotkey pooled medians and per-run p95, and footprint first.
-- [ ] Rule. ⌘K p95 ≤ 50 ms. Keystroke passes `perf-gate.swift` against trunk, and keystroke p95 ≤ 16 ms. Hotkey passes `perf-gate.swift` against trunk. Footprint ≤ trunk + 5 MB. A value above any limit fails.
+- [ ] Rule. ⌘K p95 ≤ 50 ms. Keystroke passes `perf-gate.swift --probe keystroke` against trunk, and keystroke p95 ≤ 16 ms. Hotkey passes `perf-gate.swift --probe hotkey` against trunk. Footprint ≤ trunk + 5 MB. A value above any limit fails.
 
 **Review gate.** The operator reviews before merge.
 
@@ -481,7 +481,7 @@ Tests alone are not sufficient verification. A PR is verified only when its unit
 - [ ] Metric. Keystroke to results drawn with 50 aliases and 20 favorites seeded, plus hotkey to visible and idle footprint at trunk and head.
 - [ ] Probe. `helmctl seed prefs --aliases 50 --favorites 20` before launch, then `helmctl perf keystroke`, `perf hotkey`, and `perf idle` at trunk and head, interleaved. Trunk ignores the seeded table.
 - [ ] Baseline. Record trunk keystroke p95, hotkey p95, and footprint first.
-- [ ] Rule. Keystroke p95 ≤ 16 ms. Hotkey passes `perf-gate.swift` against trunk. Footprint ≤ trunk + 3 MB. A value above any limit fails.
+- [ ] Rule. Keystroke p95 ≤ 16 ms. Hotkey passes `perf-gate.swift --probe hotkey` against trunk. Footprint ≤ trunk + 3 MB. A value above any limit fails.
 
 **Review gate.** The operator reviews before merge.
 
