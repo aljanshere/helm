@@ -105,7 +105,8 @@ struct ReporterTests {
         let reporter = try reporter(server)
         reporter.record(report(line: 1))
         reporter.record(report(line: 2))
-        #expect(reporter.waitUntilSent(timeout: 2))
+        // 10 s, not 2: a hosted CI Mac running the other suites beside it took over 2 s for these 0.6 s of sends.
+        #expect(reporter.waitUntilSent(timeout: 10))
         #expect(queued().isEmpty)
         #expect(server.requests.withLock { $0.count } == 2)
     }
