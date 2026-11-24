@@ -154,6 +154,8 @@ final class GridScreenController: NSViewController, PushedScreen, HeaderCustomiz
                                                     .nextRow: .rowBelow]
         if let move = moves[shortcut] {
             guard let position else { return false }
+            // The key takes over from the pointer, as in `ResultsTableView.moveSelection`.
+            collection.hoveredPath = nil
             let shown = shownRect
             let selected = collection.layoutAttributesForItem(at: IndexPath(item: position.item,
                                                                             section: position.section))

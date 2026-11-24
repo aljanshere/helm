@@ -5,7 +5,7 @@ final class GridCollectionView: NSCollectionView {
     var onClick: (IndexPath) -> Void = { _ in }
     /// The one cell under the pointer. Cells never track the pointer themselves, for the reason `ResultsTableView`
     /// gives for its rows.
-    private(set) var hoveredPath: IndexPath? {
+    var hoveredPath: IndexPath? {
         didSet {
             guard hoveredPath != oldValue else { return }
             for path in [oldValue, hoveredPath].compactMap(\.self) {
@@ -37,6 +37,11 @@ final class GridCollectionView: NSCollectionView {
 
     override func mouseExited(with event: NSEvent) {
         hoveredPath = nil
+    }
+
+    override func scrollWheel(with event: NSEvent) {
+        super.scrollWheel(with: event)
+        updateHover()
     }
 
     /// Called as the grid scrolls, so the hover follows the cells that move under a still pointer.
