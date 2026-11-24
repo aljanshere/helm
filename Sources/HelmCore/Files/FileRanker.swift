@@ -30,24 +30,73 @@ public enum FileRanker {
         Array(results.sorted { $0.lastUsed ?? .distantPast > $1.lastUsed ?? .distantPast }.prefix(recentLimit))
     }
 
+    /// How closely a name matches the query, closest first.
+    enum Closeness: Int {
+        case exact, exactWithExtension, startsWith, wordStartsWith, rest
+    }
+
+    private static let folding: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+
+    /// A word starts at the start of the name, after a character that is no letter or digit, where a letter meets a
+    /// digit, and at a capital that follows a small letter, as in `myPlan`. Spotlight's `w` flag splits names the
+    /// same way.
+    static func closeness(of name: String, to term: String) -> Closeness {
+        if name.compare(term, options: folding) == .orderedSame { return .exact }
+        if (name as NSString).deletingPathExtension.compare(term, options: folding) == .orderedSame {
+            return .exactWithExtension
+        }
+        var rest = name.startIndex..<name.endIndex
+        while let match = name.range(of: term, options: folding, range: rest) {
+            guard match.lowerBound > name.startIndex else { return .startsWith }
+            let (before, first) = (name[name.index(before: match.lowerBound)], name[match.lowerBound])
+            let startsWord = !before.isLetter && !before.isNumber || before.isLetter != first.isLetter
+                || before.isLowercase && first.isUppercase
+            if startsWord { return .wordStartsWith }
+            rest = name.index(after: match.lowerBound)..<name.endIndex
+        }
+        return .rest
+    }
+
     /// A name that is the query comes first, then a name that is the query plus an extension, shortest first; then
-    /// names that match by fuzzy score, then the rest; ties go to the most recently used, then to Spotlight's order.
+    /// names that start with the query, names with a word that starts with it, and the rest. Within each of these
+    /// the fuzzy score orders the names, and ties go to the most recently used, then to the order of `results`.
     /// A name Spotlight matched but FuzzyMatch does not is kept, since Spotlight already chose it.
     public static func rank(_ results: [FileResult], query: String, matcher: Matcher = Matcher()) -> [FileResult] {
         let scores = matcher.scores(for: query, in: results.map(\.name))
         let term = query.trimmingCharacters(in: .whitespaces)
-        let isTerm = { (name: String) in
-            name.compare(term, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
-        }
-        let exactness = results.map { result in
-            isTerm(result.name) ? 2 : isTerm((result.name as NSString).deletingPathExtension) ? 1 : 0
-        }
+        let closeness = results.map { Self.closeness(of: $0.name, to: term).rawValue }
         return results.indices.sorted { lhs, rhs in
-            if exactness[lhs] != exactness[rhs] { return exactness[lhs] > exactness[rhs] }
+            if closeness[lhs] != closeness[rhs] { return closeness[lhs] < closeness[rhs] }
             let (left, right) = (results[lhs].name.count, results[rhs].name.count)
-            if exactness[lhs] == 1, left != right { return left < right }
+            if closeness[lhs] == Closeness.exactWithExtension.rawValue, left != right { return left < right }
             if scores[lhs] != scores[rhs] { return (scores[lhs] ?? -1) > (scores[rhs] ?? -1) }
             return results[lhs].lastUsed ?? .distantPast > results[rhs].lastUsed ?? .distantPast
         }.map { results[$0] }
+    }
+}
+
+/// The rows of one file search. Its queries run at once and each hands over names as it finds them, so the closest
+/// names do not arrive first and a file can arrive from several queries. Each file is listed once, and the rows are
+/// always in `FileRanker.rank` order for the search text: rows that arrive later join that order, and rows that tie
+/// stay in the order they arrived. Past `limit` rows the last ones go, so the closest names stay.
+public struct FileMatches: Equatable, Sendable {
+    public let text: String
+    public let limit: Int
+    public private(set) var rows: [FileResult] = []
+    private var urls: Set<URL> = []
+
+    public init(text: String, limit: Int = .max) {
+        self.text = text
+        self.limit = limit
+    }
+
+    /// Adds the files not listed yet. Returns false when the rows stay as they are.
+    public mutating func add(_ found: [FileResult]) -> Bool {
+        let new = found.filter { urls.insert($0.url).inserted }
+        guard !new.isEmpty else { return false }
+        let ranked = Array(FileRanker.rank(rows + new, query: text).prefix(limit))
+        guard ranked != rows else { return false }
+        rows = ranked
+        return true
     }
 }

@@ -25,6 +25,7 @@ struct QueryEscapingTests {
         #expect(QueryEscaping.fileNamePredicates(for: #" a"b "#) == [
             #"kMDItemFSName == "a\"b"cd || kMDItemFSName == "a\"b.*"cd"#,
             #"kMDItemFSName == "a\"b*"cd"#,
+            #"kMDItemFSName == "a\"b*"cdw"#,
             #"kMDItemFSName == "*a\"b*"cd"#
         ])
         #expect(QueryEscaping.fileNamePredicates(for: "  ") == nil)

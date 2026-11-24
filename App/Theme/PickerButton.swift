@@ -130,10 +130,15 @@ final class PickerButton: NSView {
         setAccessibilityLabel(option?.title)
     }
 
-    /// The pointer over the trigger gives it a `selection10` fill, as on the target's dropdowns [V helm-vm2].
+    /// The pointer over the trigger gives it a `selection10` fill, as on the target's dropdowns [V helm-vm2]. A trigger
+    /// that fills its field has no fill of its own, so it hands the hover to the field's box.
     private var isHovered = false {
-        didSet { showOpen(isOpen) }
+        didSet {
+            showOpen(isOpen)
+            onHover(isHovered)
+        }
     }
+    var onHover: (Bool) -> Void = { _ in }
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()

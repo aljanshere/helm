@@ -31,6 +31,30 @@ struct ReadingsTests {
         #expect(metric("render_ms", in: "keystroke_render_ms=3.21") == nil)
     }
 
+    @Test func readsOneFileRowTimePerTypedTextAtRoot() {
+        let typed = (1...4).map { "keystroke_render_ms=2.00 query_length=\($0)" }
+        let messages = typed + ["root_files_ms=140.50 files=20"]
+            // A slow fourth key let the search for the first three letters land first.
+            + typed.prefix(3) + ["root_files_ms=180.00 files=200"] + typed.suffix(1) + ["root_files_ms=130.00 files=9"]
+            // The third text's search landed no rows in time.
+            + typed
+            + typed + ["root_files_ms=152.25 files=0"]
+        #expect(fileRowTimes(in: messages, textLength: 4) == [140.5, 130, 152.25])
+        #expect(fileRowTimes(in: typed, textLength: 4).isEmpty)
+    }
+
+    @Test func readsOnlyTheWholeTextsFileRowTimeOnSearchFiles() {
+        let messages = [
+            "keystroke_render_ms=2.00 query_length=1", "file_results_ms=9.00 rows=200 query_length=1",
+            "keystroke_render_ms=2.00 query_length=2", "file_results_ms=31.00 rows=24 query_length=2",
+            // Esc lists the recent files again.
+            "file_results_ms=40.00 rows=50 query_length=0",
+            "keystroke_render_ms=2.00 query_length=1", "file_results_ms=8.00 rows=200 query_length=1",
+            "keystroke_render_ms=2.00 query_length=2"
+        ]
+        #expect(fileRowTimes(in: messages, textLength: 2) == [31])
+    }
+
     @Test func readsAWindowListEntry() throws {
         let info: [String: Any] = [
             kCGWindowNumber as String: NSNumber(value: Int32(311)),

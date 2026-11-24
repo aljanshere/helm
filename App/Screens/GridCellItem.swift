@@ -69,6 +69,11 @@ final class GridCellItem: NSCollectionViewItem {
             view.setAccessibilitySelected(isSelected)
         }
     }
+
+    /// Set only by the grid, which keeps one hovered cell, as `ResultsTableView` keeps one hovered row.
+    var isHovered = false {
+        didSet { (view as? GridCellView)?.isHovered = isHovered }
+    }
 }
 
 /// The selected tile's look, each part its emoji's tint mixed into a fixed color, fitted on the target's selected
@@ -121,6 +126,9 @@ private final class GridCellView: NSView {
     var isSelected = false {
         didSet { needsDisplay = true }
     }
+    var isHovered = false {
+        didSet { if isHovered != oldValue { needsDisplay = true } }
+    }
     var tint = CGColor(srgbRed: 0.5, green: 0.5, blue: 0.5, alpha: 1) {
         didSet { needsDisplay = true }
     }
@@ -151,7 +159,7 @@ private final class GridCellView: NSView {
         defer { CATransaction.commit() }
         ring.isHidden = !isSelected
         guard isSelected, let layer else {
-            layer?.backgroundColor = Tokens.selection5.cgColor
+            layer?.backgroundColor = (isHovered ? Tokens.selection10 : Tokens.selection5).cgColor
             return
         }
         let isDark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua

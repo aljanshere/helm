@@ -13,10 +13,14 @@ final class HoverButton: NSButton {
         }
     }
 
+    /// The glyph draws in a subview, so a sublayer at the back sits under it.
+    private let fill = CALayer()
+
     override init(frame: NSRect) {
         super.init(frame: frame)
         isBordered = false
         wantsLayer = true
+        layer?.insertSublayer(fill, at: 0)
         // Helm's panels never activate Helm, so the area has to track while another app is active.
         addTrackingArea(NSTrackingArea(
             rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self
@@ -26,9 +30,16 @@ final class HoverButton: NSButton {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
+    /// A borderless button pads its frame about 3 points above and below its alignment rect, which the size
+    /// constraints set. The fill takes the alignment rect, so a square button gets a circle, while the padded frame
+    /// keeps its click area and glyph where they were.
     override func layout() {
         super.layout()
-        layer?.cornerRadius = bounds.height / 2
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        fill.frame = convert(alignmentRect(forFrame: frame), from: superview)
+        fill.cornerRadius = min(fill.frame.width, fill.frame.height) / 2
+        CATransaction.commit()
     }
 
     override func viewDidChangeEffectiveAppearance() {
@@ -40,7 +51,7 @@ final class HoverButton: NSButton {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            layer?.backgroundColor = isHovered ? Tokens.selection5.cgColor : nil
+            fill.backgroundColor = isHovered ? Tokens.selection5.cgColor : nil
         }
         CATransaction.commit()
     }

@@ -63,6 +63,27 @@ public func metric(_ name: String, in message: String) -> Double? {
     message.split(separator: " ").first { $0.hasPrefix("\(name)=") }.flatMap { Double($0.dropFirst(name.count + 1)) }
 }
 
+/// The time from the last key to the first file rows of each search `perf files` typed, from Helm's perf lines in
+/// log order. Each typed text starts with a keystroke that leaves one character, and the last file line before the
+/// next one is the whole text's: a slow key can let a search for the first letters land before it. Search Files
+/// logs the length of the text a line is for, so only lines for the whole text count there.
+public func fileRowTimes(in messages: [String], textLength: Int) -> [Double] {
+    var times: [Double] = []
+    var last: Double?
+    for message in messages {
+        let length = metric("query_length", in: message).map { Int($0) }
+        if let time = metric("root_files_ms", in: message) {
+            last = time
+        } else if let time = metric("file_results_ms", in: message), length == textLength {
+            last = time
+        } else if metric("keystroke_render_ms", in: message) != nil, length == 1, let time = last {
+            times.append(time)
+            last = nil
+        }
+    }
+    return times + (last.map { [$0] } ?? [])
+}
+
 private let shiftedSymbols = Dictionary(uniqueKeysWithValues: zip("~!@#$%^&*()_+{}|:\"<>?", "`1234567890-=[]\\;',./"))
 
 /// The US-layout key name that types `character`, and whether it needs shift, such as ("a", true) for "A".

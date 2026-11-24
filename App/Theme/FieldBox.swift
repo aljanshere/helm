@@ -47,6 +47,10 @@ final class FieldBox: NSView {
     var showsRing = false {
         didSet { if showsRing != oldValue { needsDisplay = true } }
     }
+    /// A `selection10` fill, as a dropdown's box shows under the pointer, the fill a header dropdown takes.
+    var showsHover = false {
+        didSet { if showsHover != oldValue { needsDisplay = true } }
+    }
 
     /// With a height, `content` is one line centered in the box; without one, it fills the box, as a text area does.
     /// Search fields and the AI Chat input bar pass a radius of half their height, so they draw as pills.
@@ -95,7 +99,7 @@ final class FieldBox: NSView {
     override var wantsUpdateLayer: Bool { true }
 
     override func updateLayer() {
-        layer?.backgroundColor = style.fill.cgColor
+        layer?.backgroundColor = (showsHover ? Tokens.selection10 : style.fill).cgColor
         let ringShows = isFocused || showsRing
         layer?.borderColor = switch (ringShows, showsError) {
         case (true, true): Tokens.formErrorRing.cgColor
