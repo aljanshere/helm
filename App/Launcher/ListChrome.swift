@@ -18,6 +18,24 @@ extension ResultsTableView {
     func fitFade() {
         (layer?.mask as? ListFade)?.fit(bounds, scrolled: contentView.bounds.minY + contentInsets.top)
     }
+
+    /// The first section header is shorter than its gear's circle, which reaches above the table into the top
+    /// padding. The clip view tests only points over the table, so the list asks that header for its gear first.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard frame.contains(point), let table = documentView as? NSTableView,
+              let header = table.rowView(atRow: 0, makeIfNecessary: false) as? SectionHeaderView,
+              let gear = header.gear(at: table.convert(point, from: superview))
+        else { return super.hitTest(point) }
+        return gear
+    }
+
+    /// The list lights the section gear as it lights its rows: AppKit ends a tracking area at the table's top, and
+    /// the first header's gear draws above it.
+    func hoverGear(_ hit: NSView?) {
+        (documentView as? NSTableView)?.enumerateAvailableRowViews { view, _ in
+            (view as? SectionHeaderView)?.hoverGear(hit)
+        }
+    }
 }
 
 /// The list's mask: rows fade out as they scroll under the footer pills or up under the search header, so a row

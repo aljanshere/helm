@@ -12,7 +12,7 @@ final class HoverButton: NSButton {
     }
 
     private var restingTint: NSColor?
-    private var isHovered = false {
+    var isHovered = false {
         didSet {
             guard isHovered != oldValue else { return }
             super.contentTintColor = isHovered ? Tokens.textPrimary : restingTint
@@ -38,14 +38,24 @@ final class HoverButton: NSButton {
         isBordered = false
         wantsLayer = true
         layer?.insertSublayer(fill, at: 0)
-        // Helm's panels never activate Helm, so the area has to track while another app is active.
-        addTrackingArea(NSTrackingArea(
-            rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self
-        ))
+        addTrackingArea(tracking)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    /// Helm's panels never activate Helm, so the area has to track while another app is active.
+    private lazy var tracking = NSTrackingArea(
+        rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self
+    )
+
+    /// Off for a button whose list sets `isHovered`, as the results list does for the section gear.
+    var tracksPointer = true {
+        didSet {
+            guard tracksPointer != oldValue else { return }
+            if tracksPointer { addTrackingArea(tracking) } else { removeTrackingArea(tracking) }
+        }
+    }
 
     /// A borderless button pads its frame about 3 points above and below its alignment rect, which the size
     /// constraints set. The fill takes the alignment rect, so a square button gets a circle, while the padded frame

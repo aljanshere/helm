@@ -204,7 +204,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     /// still pointer, which lit a second row beside the selection.
     override func mouseMoved(with event: NSEvent) { updateHover() }
 
-    override func mouseExited(with event: NSEvent) { hoveredRow = nil }
+    override func mouseExited(with event: NSEvent) { hoveredRow = nil; hoverGear(nil) }
 
     override func scrollWheel(with event: NSEvent) {
         super.scrollWheel(with: event)
@@ -235,11 +235,9 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         guard let window else { return }
         let location = window.mouseLocationOutsideOfEventStream
         // The footer pills float over the list, and the list still tracks the pointer under them.
-        guard let hit = window.contentView?.hitTest(location), hit.isDescendant(of: table) else {
-            hoveredRow = nil
-            return
-        }
-        let row = table.row(at: table.convert(location, from: nil))
+        let hit = window.contentView?.hitTest(location)
+        hoverGear(hit)
+        let row = hit?.isDescendant(of: table) == true ? table.row(at: table.convert(location, from: nil)) : -1
         hoveredRow = rows.indices.contains(row) && rows[row].item != nil ? row : nil
     }
 

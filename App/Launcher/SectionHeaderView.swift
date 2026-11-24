@@ -18,6 +18,7 @@ final class SectionHeaderView: NSTableRowView {
         settings.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: "Fallback Commands Settings")?
             .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 10, weight: .semibold))
         settings.contentTintColor = Tokens.textSecondary
+        settings.tracksPointer = false
         settings.toolTip = "Fallback Commands Settings"
         settings.target = self
         settings.action = #selector(settingsPressed)
@@ -49,6 +50,16 @@ final class SectionHeaderView: NSTableRowView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    /// The gear under a point in the table's coordinates, also above the header, where its circle reaches past the
+    /// header's frame.
+    func gear(at point: NSPoint) -> NSView? {
+        settings.hitTest(convert(point, from: superview))
+    }
+
+    func hoverGear(_ hit: NSView?) {
+        settings.isHovered = hit === settings
+    }
 
     func configure(_ text: String, showsSettings: Bool) {
         title.attributedStringValue = NSAttributedString(string: text, attributes: Tokens.sectionText)
