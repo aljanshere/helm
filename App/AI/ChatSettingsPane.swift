@@ -36,6 +36,7 @@ final class ChatSettingsPane: NSViewController, NSTextFieldDelegate, NSTextViewD
         close.bezelStyle = .glass
         close.borderShape = .circle
         close.controlSize = .large
+        close.toolTip = "Close Chat Settings"
         close.setAccessibilityIdentifier("helm.ai.settings.close")
         configureControls()
         let instructionsBox = makeInstructions()
@@ -96,6 +97,9 @@ final class ChatSettingsPane: NSViewController, NSTextFieldDelegate, NSTextViewD
         modelButton.target = self
         modelButton.action = #selector(modelPressed)
         modelButton.setAccessibilityIdentifier("helm.ai.model")
+        modelBox.addTrackingArea(NSTrackingArea(
+            rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self
+        ))
         modelIcon.contentTintColor = Tokens.textPrimary
         modelChevron.contentTintColor = Tokens.textPrimary
         modelTitle.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -211,6 +215,15 @@ final class ChatSettingsPane: NSViewController, NSTextFieldDelegate, NSTextViewD
     func textDidChange(_ notification: Notification) {
         instructionsPlaceholder.isHidden = !instructions.string.isEmpty
         onInstructions(instructions.string)
+    }
+
+    /// The Model box lights under the pointer, as a form's dropdown does.
+    override func mouseEntered(with event: NSEvent) {
+        modelBox.showsHover = true
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        modelBox.showsHover = false
     }
 
     @objc private func modelPressed() {

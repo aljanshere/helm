@@ -13,6 +13,9 @@ class ListRowView: NSTableRowView, NumberHinting {
         }
     }
 
+    /// Space above the fill, for a row that stands apart from the rows above it.
+    var fillTopInset: CGFloat = 0
+
     init() {
         super.init(frame: .zero)
         wantsLayer = true
@@ -33,7 +36,7 @@ class ListRowView: NSTableRowView, NumberHinting {
         super.layout()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        fill.frame = bounds
+        fill.frame = bounds.divided(atDistance: fillTopInset, from: isFlipped ? .minYEdge : .maxYEdge).remainder
         CATransaction.commit()
     }
 
