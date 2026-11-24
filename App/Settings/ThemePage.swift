@@ -69,6 +69,7 @@ extension AppDelegate {
         NSApp.appearance = settings.value(.themeAppearance).appKit
         for window in NSApp.windows {
             (window as? any GlassWindow)?.showGlass()
+            (window as? AIChatWindow)?.showGlass()
             window.contentView.map(Self.showTheme(in:))
         }
         appLog.notice("""
