@@ -33,10 +33,9 @@ public enum WindowAutoSize {
               let layoutManager = textView.textLayoutManager, let insets = textView.enclosingScrollView?.contentInsets
         else { return nil }
         layoutManager.ensureLayout(for: layoutManager.documentRange)
-        let text = layoutManager.usageBoundsForTextContainer.height + textView.textContainerInset.height * 2
         let zoom = CGFloat(zoom)
         return computeTargetHeight(
-            content: text, findBar: findBarHeight * zoom, chrome: insets.top + insets.bottom, zoom: zoom
+            content: textView.textHeight, findBar: findBarHeight * zoom, chrome: insets.top + insets.bottom, zoom: zoom
         ).rounded(.up)
     }
 

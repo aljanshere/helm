@@ -7,9 +7,17 @@ final class HoverButton: NSButton {
     private var isHovered = false {
         didSet {
             guard isHovered != oldValue else { return }
-            if isHovered { restingTint = contentTintColor }
-            contentTintColor = isHovered ? Tokens.textPrimary : restingTint
+            super.contentTintColor = isHovered ? Tokens.textPrimary : restingTint
             updateFill()
+        }
+    }
+
+    /// The tint a caller sets is the resting one, also when a toggle sets it under the pointer.
+    override var contentTintColor: NSColor? {
+        get { super.contentTintColor }
+        set {
+            restingTint = newValue
+            super.contentTintColor = isHovered ? Tokens.textPrimary : newValue
         }
     }
 

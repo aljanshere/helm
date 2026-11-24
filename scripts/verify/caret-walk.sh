@@ -41,7 +41,8 @@ show_launcher() {
 # a role is given, because a search field's magnifier carries the field's id too.
 click_on() {
   local frame x y width height
-  frame=$(ctl ax panel | grep -o '"frame":{[^}]*},"id":"'"$1"'","role":"'"${2:-AXText[A-Za-z]*}"'"' | head -1 |
+  frame=$(ctl ax panel |
+    grep -o '"frame":{[^}]*},"id":"'"$1"'",\("placeholder":"[^"]*",\)\{0,1\}"role":"'"${2:-AXText[A-Za-z]*}"'"' | head -1 |
     sed 's/.*"height":\([^,]*\),"width":\([^,]*\),"x":\([^,]*\),"y":\([^}]*\)}.*/\3 \4 \2 \1/')
   read -r x y width height <<< "$frame"
   if [ -z "${height:-}" ]; then
