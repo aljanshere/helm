@@ -6,6 +6,7 @@ Search Files is its own command over Spotlight; root search shows the same rows,
 
 - `files-recent` lists recent files for an empty field.
 - `files-search` lists name matches under **Files**, best name match first.
+- `files-typo` lists names a few edits from a text of 5 letters or more below the other rows, once those end with fewer than 8 (`mdquery.typo start` and `mdquery.typo end names=<n> kept=<n>` in the log).
 - `files-cancel` stops each superseded query (`mdquery.stop` in the log), and only the newest query's rows show.
 - `files-escape` escapes `\`, `"`, `*`, and `?` before the text enters the predicate (`mdquery.start predicate=...`).
 - `files-actions` are ↵ Open, ⌘↵ Show in Finder, Open With… (submenu of apps), ⇧⌘C Copy Path, ⌘Y Quick Look, and ⌃X Move to Trash with a confirm alert.
