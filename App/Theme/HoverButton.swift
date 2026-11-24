@@ -9,14 +9,13 @@ final class HoverButton: NSButton {
             guard isHovered != oldValue else { return }
             if isHovered { restingTint = contentTintColor }
             contentTintColor = isHovered ? Tokens.textPrimary : restingTint
-            updateFill()
+            needsDisplay = true
         }
     }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
         isBordered = false
-        wantsLayer = true
         // Helm's panels never activate Helm, so the area has to track while another app is active.
         addTrackingArea(NSTrackingArea(
             rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self
@@ -26,28 +25,17 @@ final class HoverButton: NSButton {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    /// A borderless button pads its alignment rect by about 3 points above and below, so a square size constraint
-    /// gave a frame taller than wide and the fill an upright pill. With none, the fill is the circle or pill the
-    /// constraints give.
-    override var alignmentRectInsets: NSEdgeInsets { NSEdgeInsets() }
-
-    override func layout() {
-        super.layout()
-        layer?.cornerRadius = bounds.height / 2
-    }
-
-    override func viewDidChangeEffectiveAppearance() {
-        super.viewDidChangeEffectiveAppearance()
-        updateFill()
-    }
-
-    private func updateFill() {
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        effectiveAppearance.performAsCurrentDrawingAppearance {
-            layer?.backgroundColor = isHovered ? Tokens.selection5.cgColor : nil
+    /// A borderless button pads its frame about 3 points above and below its alignment rect, which the size
+    /// constraints set. The fill takes the alignment rect, so a square button gets a circle, while the padded frame
+    /// keeps its click area and glyph where they were.
+    override func draw(_ dirtyRect: NSRect) {
+        if isHovered {
+            let fill = convert(alignmentRect(forFrame: frame), from: superview)
+            let radius = min(fill.width, fill.height) / 2
+            Tokens.selection5.setFill()
+            NSBezierPath(roundedRect: fill, xRadius: radius, yRadius: radius).fill()
         }
-        CATransaction.commit()
+        super.draw(dirtyRect)
     }
 
     override func mouseEntered(with event: NSEvent) {
