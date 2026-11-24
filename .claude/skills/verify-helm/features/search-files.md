@@ -11,7 +11,7 @@ Search Files is its own command over Spotlight; root search shows the same rows,
 - `files-escape` escapes `\`, `"`, `*`, and `?` before the text enters the predicate (`mdquery.start predicate=...`).
 - `files-actions` are ↵ Open, ⌘↵ Show in Finder, Open With… (submenu of apps), ⇧⌘C Copy Path, ⌘Y Quick Look, and ⌃X Move to Trash with a confirm alert.
 - `files-quicklook` opens the Quick Look panel above the launcher. The launcher stays key; Esc, ⌘Y, another row, a pop, ⌘K, ⌃X, or hiding the panel closes the preview.
-- `files-preview` shows the selected row's preview right of the list: an image (`helm.files.preview.image`, Quick Look's thumbnail or the icon), the first 4 KB of a text file (`helm.files.preview.text`), or a folder's children (`helm.files.preview.folder`), over Information rows read as `helm.files.preview.<label>` (Name, Where, Kind, Size or Items, Created, Modified).
+- `files-preview` shows the selected row's preview right of the list: an image (Quick Look's thumbnail or the icon; decorative, so only a shot shows it), the first 4 KB of a text file (`helm.files.preview.text`), or a folder's children (`helm.files.preview.folder`), over Information rows read as `helm.files.preview.<label>` (Name, Kind, Size or Items, Modified, Created, Where).
 - `files-fallback` makes Search Files a fallback. ↵ on it in `Use “<term>” with…` opens Search Files with the term in its field.
 
 ## How to get to it (user POV)

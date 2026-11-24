@@ -43,9 +43,9 @@ struct FilePreview: @unchecked Sendable {
     nonisolated static func load(_ file: FileResult, size: CGSize, scale: CGFloat) async -> Self {
         let url = file.url
         let values = try? url.resourceValues(forKeys: keys)
+        // About four rows show above the footer, so the path, which the row already shows, comes last.
         var facts = [
             InformationRow(label: "Name", value: file.name),
-            InformationRow(label: "Where", value: file.parentPath),
             InformationRow(label: "Kind", value: values?.localizedTypeDescription ?? "Unknown")
         ]
         let body: Body
@@ -65,10 +65,11 @@ struct FilePreview: @unchecked Sendable {
                 body = await thumbnail(url, size: size, scale: scale).map { Body.image($0, scale: scale) } ?? .empty
             }
         }
-        for (label, date) in [("Created", values?.creationDate), ("Modified", values?.contentModificationDate)] {
+        for (label, date) in [("Modified", values?.contentModificationDate), ("Created", values?.creationDate)] {
             guard let date else { continue }
             facts.append(InformationRow(label: label, value: dateFormat.string(from: date)))
         }
+        facts.append(InformationRow(label: "Where", value: file.parentPath))
         return Self(url: url, body: body, facts: facts)
     }
 
@@ -148,8 +149,6 @@ struct FilePreviewView: View {
                 .frame(maxWidth: CGFloat(image.width) / scale, maxHeight: CGFloat(image.height) / scale)
                 .padding(24)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .accessibilityElement()
-                .accessibilityIdentifier("helm.files.preview.image")
         case .text(let text):
             ScrollView {
                 Text(text)
