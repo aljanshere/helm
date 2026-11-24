@@ -1,4 +1,5 @@
 import AppKit
+import NotesUI
 
 /// The text field for every editable field, so its placeholder, caret, and typed text share one baseline.
 final class InputField: NSTextField {
@@ -62,6 +63,14 @@ private final class InputFieldCell: NSTextFieldCell {
     ) {
         super.edit(withFrame: rect, in: controlView, editor: textObj, delegate: delegate, event: event)
         track(textObj)
+    }
+
+    /// AppKit resets the shared field editor's selection colors here at each edit start. The window's
+    /// `fieldEditor(_:for:)` is no place for the accent: every label asks it while the window's key state changes.
+    override func setUpFieldEditorAttributes(_ textObj: NSText) -> NSText {
+        let editor = super.setUpFieldEditorAttributes(textObj)
+        if let editor = editor as? NSTextView { Theme.applySelectionAccent(to: editor) }
+        return editor
     }
 
     func track(_ editor: NSText) {

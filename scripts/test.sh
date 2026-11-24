@@ -11,3 +11,4 @@ swift test --package-path Packages/Grammars
 # the local Helm Dev identity.
 scripts/verify/tests/hosts-test.sh
 scripts/verify/tests/lock-test.sh
+scripts/verify/tests/perf-gate-test.sh

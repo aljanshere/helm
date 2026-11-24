@@ -19,6 +19,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     let hud = HUDWindow()
     let guides = GuideLinesWindow()
     let quickLook = QuickLook()
+    lazy var pathListing = PathListingCache { [unowned self] in pathListingChanged(in: $0) }
     let log = Logger(subsystem: "com.aljan.helm", category: "panel")
     let perfLog = Logger(subsystem: "com.aljan.helm", category: "perf")
     var search = RootSearch()
@@ -45,7 +46,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     private(set) var items: [RootItem] = []
     /// The rows of root search's `Use “<term>” with…` section.
     var fallbackIDs: Set<ItemID> = []
-    private(set) var shownQuery = ""
+    var shownQuery = ""
     var navigation = NavigationStack<any PushedScreen>()
     private(set) var runningBundleIDs: Set<String> = []
     private var state = PanelState.initial
@@ -228,20 +229,6 @@ final class PanelController: NSObject, NSWindowDelegate {
         results.updateRunning(runningBundleIDs)
     }
 
-    func showResults(keeping kept: ItemID? = nil) {
-        shownQuery = header.field.stringValue
-        let sections = search.sections(
-            for: header.field.stringValue, items: items, frecency: frecency, preferences: preferences.all, now: Date()
-        )
-        results.preferences = preferences.all
-        startFileQuery()
-        showRootSections(sections, keeping: kept)
-        // A preference change on a pushed screen refreshes root search, which stays hidden under the screen.
-        let isPushed = navigation.top != nil
-        results.isHidden = sections.isEmpty || isPushed
-        emptyState.isHidden = !sections.isEmpty || isPushed
-    }
-
     private func refreshSearch() {
         switch navigation.top?.content {
         case let list as ListScreenController: list.filter(header.field.stringValue)
@@ -251,6 +238,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 
     private func searchTextChanged() {
+        pathListing.dropWaiter()
         if focusArgumentsOnAliasSpace() { return }
         refreshSearch()
         activeList?.displayIfNeeded()

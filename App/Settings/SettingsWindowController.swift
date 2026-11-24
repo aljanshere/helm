@@ -1,5 +1,6 @@
 import AppKit
 import HelmCore
+import NotesUI
 import SwiftUI
 
 @MainActor
@@ -102,6 +103,7 @@ private struct SettingsView: View {
                 }
         }
         .frame(minWidth: 760, minHeight: 480)
+        .tint(Theme.accent)
     }
 
     /// The launcher's row fills: `selection10` on the shown page and `selection5` under the pointer, never the

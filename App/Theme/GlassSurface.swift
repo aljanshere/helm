@@ -1,0 +1,100 @@
+import AppKit
+import HelmCore
+import NotesUI
+
+/// A window whose glass Settings › Theme picks: the launcher and the notes window. The glass is the window's content
+/// view with `glassContent` inside it, so each glass keeps the view tree it had before the theme existed, and Clear
+/// draws the launcher as before, pixel for pixel.
+@MainActor
+protocol GlassWindow: NSWindow {
+    var glassContent: NSView { get }
+    var glassCornerRadius: CGFloat { get }
+}
+
+extension GlassWindow {
+    /// Puts `GlassSurface.glass` under the content. A change moves the content into the new glass with its frame,
+    /// resizing, and focus.
+    func showGlass() {
+        let glass = GlassSurface.glass
+        guard GlassSurface.shown(in: contentView) != glass else { return }
+        let content = glassContent
+        let (wasShown, frame, mask) = (content.superview != nil, content.frame, content.autoresizingMask)
+        let focus = firstResponder as? NSView
+        content.removeFromSuperview()
+        contentView = GlassSurface.make(
+            glass, frame: contentView?.frame ?? .zero, cornerRadius: glassCornerRadius, content: content
+        )
+        guard wasShown else { return }
+        content.frame = frame
+        content.autoresizingMask = mask
+        if let focus, focus.isDescendant(of: content) { makeFirstResponder(focus) }
+    }
+}
+
+enum GlassSurface {
+    /// Set by Settings › Theme before any window is built.
+    @MainActor static var glass = ThemeGlass.clear
+
+    /// `frame` is the window's content frame the glass replaces.
+    @MainActor static func make(_ glass: ThemeGlass, frame: NSRect, cornerRadius: CGFloat, content: NSView) -> NSView {
+        switch glass {
+        case .clear: PanelSurface(cornerRadius: cornerRadius, content: content)
+        case .dark: DarkGlass(frame: frame, cornerRadius: cornerRadius, content: content)
+        }
+    }
+
+    static func shown(in view: NSView?) -> ThemeGlass? {
+        switch view {
+        case is PanelSurface: .clear
+        case is DarkGlass: .dark
+        default: nil
+        }
+    }
+}
+
+/// Notes' glass before the theme: Liquid Glass tinted black at 45 % in dark mode and white at 35 % in light mode,
+/// measured against the reference over the same backdrop, with `DarkShade` over it.
+/// It is built at its final size: `NSGlassEffectView` sizes its `contentView` only at the next layout, so content
+/// put into a smaller one grows by the difference then and leaves the window.
+private final class DarkGlass: NSView {
+    init(frame: NSRect, cornerRadius: CGFloat, content: NSView) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layer?.cornerRadius = cornerRadius
+        layer?.cornerCurve = .continuous
+        layer?.masksToBounds = true
+        let glass = StableGlass(frame: bounds)
+        glass.autoresizingMask = [.width, .height]
+        glass.cornerRadius = cornerRadius
+        glass.tintColor = NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                ? .black.withAlphaComponent(0.45) : .white.withAlphaComponent(0.35)
+        }
+        let inside = NSView(frame: glass.bounds)
+        inside.autoresizingMask = [.width, .height]
+        for view in [DarkShade(), content] {
+            view.frame = inside.bounds
+            view.autoresizingMask = [.width, .height]
+            inside.addSubview(view)
+        }
+        glass.contentView = inside
+        addSubview(glass)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+}
+
+/// Over the dark glass in dark mode: black at 64 % at the top, fading to clear at the middle (measured).
+private final class DarkShade: NSView {
+    override func draw(_ dirtyRect: NSRect) {
+        guard effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua else { return }
+        let top = NSRect(x: 0, y: bounds.midY, width: bounds.width, height: bounds.height / 2)
+        NSGradient(starting: .black.withAlphaComponent(0), ending: .black.withAlphaComponent(0.64))?
+            .draw(in: top, angle: 90)
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+}

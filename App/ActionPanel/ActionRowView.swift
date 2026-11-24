@@ -128,7 +128,9 @@ final class ActionRowView: NSView {
         symbolLayer?.backgroundColor = (action.style == .destructive ? Tokens.red : Tokens.textPrimary).cgColor
     }
 
+    /// A double click runs one action: its second press can still reach the row after the first one ran it.
     override func mouseDown(with event: NSEvent) {
+        guard event.clickCount < 2 else { return }
         onClick()
     }
 }

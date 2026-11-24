@@ -82,4 +82,34 @@ struct SettingKeyTests {
         #expect(store.value(.popToRootTimeout) == 90)
         #expect(store.value(.panelPositions).isEmpty)
     }
+
+    @Test func theThemeStartsAsClearGlassFollowingMacOS() throws {
+        let store = try SettingsStore(database)
+        #expect(store.value(.themeGlass) == .clear)
+        #expect(store.value(.themeAppearance) == .system)
+        #expect(store.value(.themeAccent) == .system)
+    }
+
+    @Test func eachThemeChoiceRoundTripsThroughANewStore() throws {
+        let store = try SettingsStore(database)
+        try store.set(.dark, for: .themeGlass)
+        try store.set(.light, for: .themeAppearance)
+        try store.set(.graphite, for: .themeAccent)
+
+        let reopened = try SettingsStore(database)
+        #expect(reopened.value(.themeGlass) == .dark)
+        #expect(reopened.value(.themeAppearance) == .light)
+        #expect(reopened.value(.themeAccent) == .graphite)
+    }
+
+    @Test(arguments: [("theme_glass", "frosted"), ("theme_appearance", "Dark"), ("theme_accent", "")])
+    func anUnknownThemeChoiceReadsAsTheDefault(_ key: String, _ value: String) throws {
+        try database.write { db in
+            try db.execute(sql: "INSERT INTO settings (key, value) VALUES (?, ?)", arguments: [key, value])
+        }
+        let store = try SettingsStore(database)
+        #expect(store.value(.themeGlass) == .clear)
+        #expect(store.value(.themeAppearance) == .system)
+        #expect(store.value(.themeAccent) == .system)
+    }
 }
