@@ -47,7 +47,8 @@ Aljan checks multi-screen behavior by hand on his own Mac.
   `lock.sh acquire` loops once pushed host load to ~90 and stalled perf runs (PR #17).
 - `HELM_VM=m1-desk` drives Aljan's real M1 desktop over plain SSH. The verify-helm skill lists what it refuses there.
 - `scripts/verify/build-app.sh <sha> [--bundle-id <id>]` builds `/tmp/helm-verify/<sha>/Helm.app`
-  with bundle identifier `com.aljan.helm.verify` by default.
+  with bundle identifier `com.aljan.helm.verify` by default. `--twin` builds the A/A twin of `<sha>` (same tree, one
+  local commit on top), which `scripts/verify/perf-gate.swift` compares against to tell a real slowdown from noise.
 - Guest-side lane data lives in the VM under `/Users/admin/helm-verify/lanes/<lane>`, which survives a VM reboot;
   `helmctl teardown <lane>` deletes it.
 - `scripts/verify/grant-tcc.sh <Helm.app>` grants Accessibility, Input Monitoring, and Screen Recording to that

@@ -5,7 +5,9 @@ set -euo pipefail
 build_app=$(cd "$(dirname "$0")/.." && pwd)/build-app.sh
 repo=$(cd "$(dirname "$0")/../../.." && git rev-parse --path-format=absolute --git-common-dir)
 scratch=$(mktemp -d)
-trap 'kill $(jobs -p) 2> /dev/null || true; rm -rf "$scratch"' EXIT
+test_refs=()
+drop_test_refs() { local ref; for ref in ${test_refs[@]+"${test_refs[@]}"}; do git --git-dir="$repo" update-ref -d "$ref" 2> /dev/null || true; done; }
+trap 'kill $(jobs -p) 2> /dev/null || true; drop_test_refs; rm -rf "$scratch"' EXIT
 export HELM_VERIFY_BUILDS=$scratch/builds
 export HELM_VERIFY_LOCK_DIR=$scratch/locks
 check() { [ "$2" = "$3" ] || { echo "FAIL: $1 (got '$2', want '$3')" >&2; exit 1; }; echo "ok: $1"; }
@@ -106,6 +108,11 @@ check "a leased build is kept" "$(grep -c "keep $HELM_VERIFY_BUILDS/$old_leased:
 check "a recent unmerged build is kept" "$(grep -c "keep $HELM_VERIFY_BUILDS/$unmerged: not merged" "$scratch/dry.log")" 1
 check "an old unmerged build whose lane holds a VM lock is kept" "$(grep -c "keep $HELM_VERIFY_BUILDS/$unmerged_owned: leased by long-lane" "$scratch/dry.log")" 1
 
+# Twin refs pin a twin commit for as long as its build lives.
+test_refs+=(refs/helm-twin/build-app-test-stale refs/helm-twin/build-app-test-recent)
+git --git-dir="$repo" update-ref refs/helm-twin/build-app-test-stale "$unmerged_stale"
+git --git-dir="$repo" update-ref refs/helm-twin/build-app-test-recent "$unmerged"
+
 # A build in progress holds the build lock.
 mkdir -p "$scratch/busy"
 (exec 9>> "$HELM_VERIFY_BUILDS/$old_busy/build.lock"; lockf -s 9; touch "$scratch/busy/held"; exec sleep 30) &
@@ -121,4 +128,22 @@ check "apply keeps the recent unmerged build" "$([ -e "$HELM_VERIFY_BUILDS/$unme
 check "apply deletes the stale unmerged build" "$([ -e "$HELM_VERIFY_BUILDS/$unmerged_stale" ] && echo kept || echo gone)" gone
 check "apply keeps the unmerged build a lane holds" "$([ -e "$HELM_VERIFY_BUILDS/$unmerged_owned" ] && echo kept || echo gone)" kept
 check "apply keeps a folder that is no build" "$([ -e "$HELM_VERIFY_BUILDS/bin" ] && echo kept || echo gone)" kept
+check "apply drops the twin ref of a build it deletes" "$(git --git-dir="$repo" rev-parse -q --verify refs/helm-twin/build-app-test-stale || echo gone)" gone
+check "apply keeps the twin ref of a build it keeps" "$(git --git-dir="$repo" rev-parse -q --verify refs/helm-twin/build-app-test-recent | cut -c 1-7)" "$unmerged"
+
+# The twin the script must make: the same tree, <sha> as parent, fixed names and dates.
+date=$(git --git-dir="$repo" log -1 --format=%cI "$sha")
+twin=$(GIT_AUTHOR_NAME=helm-verify GIT_AUTHOR_EMAIL=helm-verify@localhost GIT_AUTHOR_DATE=$date \
+  GIT_COMMITTER_NAME=helm-verify GIT_COMMITTER_EMAIL=helm-verify@localhost GIT_COMMITTER_DATE=$date \
+  git --git-dir="$repo" commit-tree "$sha^{tree}" -p "$sha" -m "A/A twin of $sha" | cut -c 1-7)
+root=$HELM_VERIFY_BUILDS/$twin
+git --git-dir="$repo" rev-parse -q --verify "refs/helm-twin/$sha" > /dev/null || test_refs+=("refs/helm-twin/$sha")
+stub
+"$build_app" "$sha" --twin > "$scratch/twin.log"
+check "--twin names its twin" "$(head -1 "$scratch/twin.log")" "twin $twin has the tree of $sha"
+check "--twin builds the twin" "$(tail -1 "$scratch/twin.log")" "built $root/Helm.app"
+check "the twin has the tree of <sha>" "$(git --git-dir="$repo" rev-parse "$twin^{tree}")" "$(git --git-dir="$repo" rev-parse "$sha^{tree}")"
+check "a local ref holds the twin" "$(git --git-dir="$repo" rev-parse --short=7 "refs/helm-twin/$sha")" "$twin"
+"$build_app" "$sha" --twin > /dev/null
+check "a second --twin reuses the twin's build" "$(runs)" 1
 echo "build-app-test: all passed"
