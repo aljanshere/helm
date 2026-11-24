@@ -65,7 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         NSApp.mainMenu = MainMenu.make()
         logPermissions()
-        registerFonts()
+        setUpLook(settings)
         let center = makeHotkeyCenter()
         // The launcher registers before the item hotkeys, so it keeps its keys if an item holds the same ones.
         let hotkeyRegistered = startHotkey(center, settings: settings, environment: environment)
@@ -210,11 +210,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         present(controller, as: "settings")
     }
 
+    // swiftlint:disable:next cyclomatic_complexity
     private func makeSettingsWindow() -> SettingsWindowController? {
         guard let settings, let panelController, keychain != nil, let clipboardHistory else { return nil }
         return SettingsWindowController { [unowned self] page in
             switch page {
             case .general: AnyView(makeGeneralPage(settings))
+            case .theme: AnyView(makeThemePage(settings))
             case .commands: AnyView(CommandsPage(panelController))
             case .hyperKey: AnyView(makeHyperKeyPage(settings))
             case .mouseScrolling: AnyView(makeMouseScrollingPage(settings))
@@ -304,14 +306,6 @@ extension AppDelegate {
             input_monitoring=\(CGPreflightListenEventAccess()) \
             screen_recording=\(CGPreflightScreenCaptureAccess())
             """)
-    }
-
-    private func registerFonts() {
-        do {
-            try Tokens.registerFonts()
-        } catch {
-            exitWithFault("font registration failed: \(error, privacy: .public)")
-        }
     }
 
     private func makeHyperKeyPage(_ settings: SettingsStore) -> HyperKeyPage {

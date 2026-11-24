@@ -90,7 +90,7 @@ public struct NotesView: View {
                 }
             }
             .overlay(alignment: .top) { ToastHost() }
-            .background(Theme.windowShade)
+            .tint(Theme.accent)
             .clipShape(.rect(cornerRadius: Theme.windowRadius, style: .continuous))
             .ignoresSafeArea()
             .background(PointerHover { hovering in withAnimation(NotesChrome.fade) { isHovered = hovering } })

@@ -2,7 +2,7 @@ import AppKit
 import HelmCore
 import NotesUI
 
-final class LauncherPanel: NSPanel {
+final class LauncherPanel: NSPanel, GlassWindow {
     let surface = NSView()
     var onShortcut: (Shortcut) -> Bool = { _ in false }
     var onNumber: (Int) -> Bool = { _ in false }
@@ -10,6 +10,8 @@ final class LauncherPanel: NSPanel {
     var onDrag: () -> Void = {}
     private(set) var markedRangeAtKeyDown: NSRange?
     private var isShaking = false
+    var glassContent: NSView { surface }
+    let glassCornerRadius = Tokens.windowRadius
 
     init() {
         super.init(
@@ -35,17 +37,20 @@ final class LauncherPanel: NSPanel {
         canHide = false
         alphaValue = 0
         ignoresMouseEvents = true
-        contentView = PanelSurface(cornerRadius: Tokens.windowRadius, content: surface)
+        showGlass()
         // The content keeps the full panel's height pinned to the top, so the compact panel shows its search bar
         // and resizing never lays the content out again.
         surface.autoresizingMask = [.width, .minYMargin]
         watchCommandKey()
     }
 
-    /// The caret is the text color, not the system accent color.
+    /// The caret is the text color: an accent caret made the first key of each launcher query about 5 ms slower at
+    /// p95 [V m1-desk]. The selection takes Settings › Theme's accent.
     override func fieldEditor(_ createFlag: Bool, for object: Any?) -> NSText? {
         let editor = super.fieldEditor(createFlag, for: object)
-        (editor as? NSTextView)?.insertionPointColor = Tokens.textPrimary
+        guard let editor = editor as? NSTextView else { return editor }
+        editor.insertionPointColor = Tokens.textPrimary
+        Theme.applySelectionAccent(to: editor)
         return editor
     }
 

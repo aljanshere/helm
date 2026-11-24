@@ -1,8 +1,8 @@
 /// A page of the Settings window, in sidebar order: Helm's own pages, then one page per feature. Root search lists
 /// **Settings** and one command per page, each opening the window at its page.
 public enum SettingsPage: String, CaseIterable, Sendable {
-    case general, commands, hyperKey = "hyper-key", mouseScrolling = "mouse-scrolling", permissions, aiChat = "ai"
-    case clipboard, snippets, windowManagement = "window-management"
+    case general, theme, commands, hyperKey = "hyper-key", mouseScrolling = "mouse-scrolling", permissions
+    case aiChat = "ai", clipboard, snippets, windowManagement = "window-management"
 
     public static let openID = CommandID("helm.settings")
 
@@ -27,6 +27,7 @@ public enum SettingsPage: String, CaseIterable, Sendable {
     public var title: String {
         switch self {
         case .general: "General"
+        case .theme: "Theme"
         case .commands: "Commands"
         case .hyperKey: "Hyper Key"
         case .mouseScrolling: "Mouse Scrolling"
@@ -43,6 +44,7 @@ public enum SettingsPage: String, CaseIterable, Sendable {
     public var icon: IconRef {
         switch self {
         case .general: .tile(symbol: "gearshape", group: .helm)
+        case .theme: .tile(symbol: "paintbrush.fill", group: .helm)
         case .commands: .tile(symbol: "command", group: .helm)
         case .hyperKey: .tile(symbol: "keyboard.fill", group: .helm)
         case .mouseScrolling: .tile(symbol: "computermouse.fill", group: .helm)
@@ -58,6 +60,7 @@ public enum SettingsPage: String, CaseIterable, Sendable {
     public var keywords: [String] {
         switch self {
         case .general: ["hotkey", "launch at login", "menu bar icon", "pop to root", "window mode", "compact"]
+        case .theme: ["glass", "appearance", "dark mode", "light mode", "accent color"]
         case .commands: ["alias", "hotkey", "enabled", "fallback"]
         case .hyperKey: ["caps lock", "include shift"]
         case .mouseScrolling: ["smooth scrolling", "reverse", "wheel", "step", "speed", "duration", "modifier keys"]
@@ -71,7 +74,7 @@ public enum SettingsPage: String, CaseIterable, Sendable {
 
     public var isFeature: Bool {
         switch self {
-        case .general, .commands, .hyperKey, .mouseScrolling, .permissions: false
+        case .general, .theme, .commands, .hyperKey, .mouseScrolling, .permissions: false
         case .aiChat, .clipboard, .snippets, .windowManagement: true
         }
     }
