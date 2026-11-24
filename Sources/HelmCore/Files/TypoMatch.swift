@@ -66,13 +66,16 @@ public enum TypoMatch {
         return best.flatMap { $0 <= allowed ? $0 : nil }
     }
 
-    /// The offsets of the names within the allowed edits of `text`, at most `limit`.
+    /// The offsets of the `limit` names closest to `text`, fewest edits first, then shortest, as `FileRanker` orders
+    /// typo matches. Every name counts, so the meant name is kept however many farther ones come before it.
     public static func closest(_ names: some Sequence<String?>, to text: String, limit: Int) -> [Int] {
-        var kept: [Int] = []
-        for (index, name) in names.enumerated() where kept.count < limit {
-            if let name, edits(of: name, to: text) != nil { kept.append(index) }
+        var found: [(index: Int, edits: Int, length: Int)] = []
+        for (index, name) in names.enumerated() {
+            guard let name, let edits = edits(of: name, to: text) else { continue }
+            found.append((index, edits, name.count))
         }
-        return kept
+        return found.sorted { ($0.edits, $0.length, $0.index) < ($1.edits, $1.length, $1.index) }
+            .prefix(limit).map(\.index)
     }
 
     private static func fold(_ text: String) -> [Character] {
