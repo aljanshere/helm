@@ -297,7 +297,7 @@ Every Helm panel (launcher, ⌘K, confirm alert, Notes and its ⌘K) sits on one
 
 The Notes actions panel floats over the notes window, which has the same surface, so on that surface alone it would melt into the window. Its `PanelSurface` is the popover kind: a tint of white at 6% in dark mode and 60% in light mode, so it reads lighter than the window, and a 1-point inner edge of white at 14% (black at 12% in light mode).
 
-The target surface reads 76 over a white backdrop and 20 over a black one in dark mode, and 244 over white and 191 over black in light mode. Without a tint, `.popover` reads 127 and 34 in dark mode and 236 and 148 in light mode, so a 40% tint in both modes lands on the target over both backdrops, within 1 [V helm-vm2, 2026-11-20]. Over the desktop the launcher surface lands within 2 of the target in dark mode. The 35% dark tint read 2 to 3 too light, and the 60% light tint read 21 too light over black. Footer pills use `NSGlassEffectView`. When the panel is not key, the pills drop their glass and the pill content drops to 40% opacity.
+The target surface reads 76 over a white backdrop and 20 over a black one in dark mode, and 244 over white and 191 over black in light mode. Without a tint, `.popover` reads 127 and 34 in dark mode and 236 and 148 in light mode, so a 40% tint in both modes lands on the target over both backdrops, within 1 [V helm-vm2, 2026-11-20]. Over the desktop the launcher surface lands within 2 of the target in dark mode. The 35% dark tint read 2 to 3 too light, and the 60% light tint read 21 too light over black. Footer pills use `NSGlassEffectView`. When the panel is not key, the pills drop their glass and the pill content drops to 40% opacity, and the frame edge and the shadow change with them. A child window that takes the keyboard for the launcher (the picker, ⌘K, the confirm alert) must not cause that, and the launcher can never be main, so `LauncherPanel` answers AppKit's private `hasKeyAppearance` getter with `keepsKeyLook`: true while the panel is key or shows a child window that can become key. With the picker or ⌘K open, every launcher pixel outside the child's shadow, the picker's trigger, and the search caret is the same as with it closed [V m1-vm2, 2026-11-23]. `AIChatWindow` answers the same way: it stays main under its model picker and action list, but its glass close button outside the toolbar dimmed without it. AppKit turns the text caret on and off only when that look changes, so both windows update their caret when they become or resign key (`updateCaret`): while a child is key, only the child's caret blinks [V helm-vm2, 2026-11-24].
 
 ### Layout
 
@@ -372,7 +372,7 @@ The footer is two floating glass pills, not a bar. The footer area is 44 high, a
 | Scroll | The list opens, and starts each submenu and new filter, at its top; a trackpad or wheel scroll stops at its ends, with no bounce |
 | Close | Esc clears its search first, then pops a submenu, bringing back the search text and scroll it had and selecting the row that opened it, then closes; a click outside, a resize, or deactivation closes it |
 
-Opening ⌘K moves key focus to the child panel. The launcher's resign-key handler ignores a resign whose new key window is its own child, so the launcher stays visible.
+Opening ⌘K moves key focus to the child panel. The launcher's resign-key handler ignores a resign whose new key window is its own child, so the launcher stays visible, and it keeps its key look (see Material).
 
 ### Colors
 
@@ -495,7 +495,7 @@ When the panel hides, Helm schedules a pop to root. The delay starts as the time
 | ⇧⌘F | Add to or remove from Favorites |
 | ⇧⌘↑, ⇧⌘↓ | Move a favorite up or down |
 | ⇧⌘D | Disable the command |
-| ⇧⌘C | Copy (path, answer, or value) |
+| ⇧⌘C | Copy (a file path, an answer, a value, or an app's bundle identifier) |
 | ⌘E | Edit |
 | ⌘D | Duplicate |
 | ⌘. | Pin |
@@ -503,6 +503,12 @@ When the panel hides, Helm schedules a pop to root. The delay starts as the time
 | ⌃⇧X | Delete all |
 | ⌘Y | Quick Look |
 | ⌘P | Open the filter dropdown |
+| ⌘O | Open Recent Files of an app |
+| ⌥⌘I | Show Package Contents |
+| ⌥⌘C, ⌃⌘C | Copy an app's path or name |
+| ⇧⌘H | Hide an app |
+| ⌃⇧Q, ⌃⌥⇧Q | Quit or force quit an app |
+| ⌘R | Restart an app |
 | ⌘N | Create Quicklink from Search Quicklinks, Create Snippet from Search Snippets |
 | Tab | Quick AI from root search, or the next argument field |
 | ⇧Tab | The previous argument field |
@@ -599,7 +605,18 @@ With a typed query, the sections are the inline results (**Calculator**, then **
 - Row: app icon, display name, type label "Application", or "Running" while the app runs.
 - ↵ **Open Application** with `NSWorkspace.shared.openApplication(at:configuration:)`, then hide.
 - ⌘↵ **Show in Finder**.
-- Other actions: **Copy Path** (⇧⌘C, then a HUD "Copied Path"), **Quit Application** and **Force Quit Application** (only while running), **Add to Favorites**, **Configure Command**, **Reset Ranking**.
+- ⌘K lists five sections, in this order [B, read from the other launcher's built-in action table]:
+  1. Under the app's name: **Open Application** (↵), **New Application Window**, **Open Recent Files…** (⌘O, only for an app with a bundle identifier), **Show in Finder** (⌘↵), **Show Package Contents** (⌥⌘I).
+  2. **Add to Favorites** (⇧⌘F), and **Move Up** and **Move Down in Favorites** for a favorite.
+  3. **Copy Path** (⌥⌘C), **Copy Name** (⌃⌘C), **Copy Bundle Identifier** (⇧⌘C, only for an app with a bundle identifier). Each copies and shows the HUD "Copied path to clipboard", "Copied name to clipboard", or "Copied bundle identifier to clipboard".
+  4. **Configure Command**, **Reset Ranking**.
+  5. While the app runs: **Hide Application** (⇧⌘H), **Quit Application** (⌃⇧Q, HUD "Quit <App>"), **Force Quit Application** (⌃⌥⇧Q, HUD "Force quit <App>"), **Restart Application** (⌘R). Always: **Disable Command** (⇧⌘D). A failure shows "Failed hiding <App>", "Failed quitting <App>", "Failed force quitting <App>", or "Failed restarting <App>". If the app quit while ⌘K was open, each of the four shows "<App> is not running" and does nothing else.
+- **Show Package Contents** selects the bundle's `Contents` folder in Finder.
+- **Restart Application** quits the app, waits up to 10 s for it to end, opens it again, and shows "Restarted <App>".
+- **Open Recent Files…** is a submenu of the files macOS lists under the app's File › Open Recent, most recent first, each opening in that app. It shows for every app with a bundle identifier. Helm reads the files from the app's shared file list (`~/Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.ApplicationRecentDocuments/<bundle id>.sfl4`, `.sfl3` before macOS 27) only when the action runs, because reading them when ⌘K opened made ⌘K about 10 ms slower in the VM. Files that no longer exist are left out. With none left, the HUD reads "No Recent Files" [U]. ⌘O on the row opens ⌘K at the submenu.
+- **New Application Window** opens an app that is not running. For a running app it activates the app and presses the item of its menu bar whose shortcut is ⌘N, so it needs Accessibility [U]; without it the HUD reads "Helm Needs Accessibility Access", and an app with no ⌘N item shows "No New Window Command" [U].
+- The other launcher shows New Application Window and Open Recent Files only on Windows; on the Mac I kept their titles and gave Open Recent Files its ⌘O. New Application Window has no shortcut, because ⌘↵ is Show in Finder on the Mac.
+- Not built from the other launcher's app panel: Show Info in Finder (⌘I), Configure Extension, Enable Auto Quit, and Uninstall Application.
 
 ### Quicklinks
 
@@ -754,8 +771,22 @@ Commands act on the focused window of the frontmost app (the app that was frontm
 | Next Display, Previous Display | Same relative frame on the next or previous screen |
 | Toggle Fullscreen | Flips the window's `AXFullScreen`; no frame, and Restore does not remember it |
 | Restore | The frame before Helm's first change to this window |
+| Minimize | Sets the window's `AXMinimized`; no frame |
+| Minimize on This Display | Minimizes every window whose middle lies on the display that shows Helm's panel |
+| Resize Window | Arguments **Width** and **Height**, in points; the top-left corner stays |
+| Move Window | One argument with the placeholder "100,100": x and y in points from the top left of the display's visible frame, y down; the size stays |
 
-Edges are rounded as offsets from the screen's origin, so tiles in one family share their edges with no gap and no overlap. There is no gap between windows or at the screen edge; the frames measured from the other launcher at its default settings show none either.
+Edges are rounded as offsets from the screen's origin, so tiles in one family share their edges with no gap and no overlap.
+
+Resize Window and Move Window do not run while an argument is empty: ↵ moves to the empty field, or shakes. Their descriptions in the other launcher are "Resize focused window to an exact width and height." and "Move focused window to exact coordinates on its display." I did not see its Move Window run live, because its sign-in window took the screen, so the origin of Move is [U].
+
+**Window Management settings.** A Settings page with three dropdowns, each saved at once [B, the other launcher's settings table]:
+
+- **Window Gap**, "Gap between windows": None 0, Tiny 8, Small 16, Medium 32, Large 64, Extra Large 128. Default None. Each tile edge inside the visible frame moves in by half the gap, so two tiles have the full gap between them.
+- **Screen Gap**, "Gap from windows to the screen edge": the same choices and default. Each tile edge on the visible frame's edge moves in by the gap. Maximize gets the screen gap too.
+- **Cycling**, "Cycle sizes when using half commands": None, or "Cycle ½, ⅔, and ⅓" (the default). With cycling, running a half command on a window already at that half gives two thirds, then one third, then half again: Left Half goes to First Two Thirds and First Third, Right Half to Last Two Thirds and Last Third, Top and Bottom Half to their two thirds and third, and Center Half to Center Two Thirds and Center Third. A window counts as at a size when each edge is within 2 points. Measured live in the other launcher on a 1600-wide visible frame: Left Half gave widths 800, 1066, 533, 800, and Center Half gave 1066 at x 267. Helm gives 1067, because AX rounds the unrounded two-thirds width; the existing First Two Thirds does the same.
+
+Gaps do not apply to window layouts yet. The other launcher's third Cycling choice, Cycle Displays, and its Respect Stage Manager switch are not built.
 
 The frames of the commands added in the window-layouts work were measured live from the other launcher on a TextEdit window in a 1600 by 1000 VM, and `WindowCommandTests.newCommandsMatchFramesMeasuredLive` holds each one. Two differ by one point: TextEdit stops at 887 for a full 888 height, and a center sixth read 533 wide where Helm keeps shared edges and gives 534.
 
@@ -763,8 +794,6 @@ Window commands Helm does not have yet, each a follow-up because it needs more t
 
 - Move to Next Space and Move to Previous Space. macOS has no public API to move a window to another Space.
 - Toggle Grid Overlay, an on-screen grid to drag a region. It is its own interactive window.
-- Move Window and Resize Window, which take typed points as arguments.
-- Minimize on This Display, and the window gap and screen gap settings.
 
 Each command hides the panel, then sets position and size through `AXUIElement`. Helm turns off the app's `AXEnhancedUserInterface` around the change and restores it, because that attribute makes some apps animate and land on the wrong frame. `Restore` frames live in memory and are lost when Helm quits. The frame math is a pure function in `HelmCore`.
 
@@ -811,6 +840,7 @@ public struct WindowLayout: Equatable, Sendable {
 - **Preview.** Right of the fields, a 140-point-tall map of the connected displays, in their arrangement, with each entry's tile in the system accent color at 25% with an accent edge and the app's icon in the middle. It redraws on every dropdown change. Its accessibility label lists each tile, such as "Preview: TextEdit Left Half, Chess Top Right Quarter".
 - **Apply.** Without Accessibility, the permission screen shows and the layout applies once trust arrives. Otherwise the panel hides, Helm launches each app that is not running without activating it, then for each entry in list order waits up to 5 s for the app's focused window and places it. Then it activates and raises the placed windows last to first, so the first entry ends in front. Applying twice gives the same frames. An entry is skipped with a reason, and the others still apply: "<App> Is Not Installed", "<Display> Is Not Connected", "<App> Has No Window", or "Could Not Move <App>". The HUD shows the first reason, with "(+N More)" when there are more, or "Layout Applied". Helm logs `layout.applied` and `layout_apply_ms`.
 - Two entries for one app both move its focused window; one entry per window of the same app waits for a request.
+- **Save Current Layout** (subtitle "Window Management", keywords capture, snapshot, save layout, current windows) opens the editor as a new layout, filled from the windows on screen. Helm reads the on-screen, layer-0 windows of regular apps other than itself, front to back, and keeps each app's front window, up to five. Each entry takes the display that holds the window's middle and the region whose edges are closest in total to the window's. Nothing saves until **Save Window Layout**.
 
 What the other launcher does, from its manual and changelog (its layout feature needs its paid plan, so it was not run live):
 
@@ -820,7 +850,7 @@ What the other launcher does, from its manual and changelog (its layout feature 
 - Layouts span several displays (each entry names its display) and get a hotkey like any command. Applying moves the windows to the current Space.
 - In root search, it lists Create Layout and Save Current Layout with the subtitle "Window Management", and each saved layout as a command of its own (inferred from the manual's hotkey advice).
 
-Aljan chose a preview and a display per app. The preview is a map beside the editor rather than an overlay on the real screens, because the map shows every display at once, needs no extra window, and leaves nothing behind when the editor closes. Left out for now: free size and offset per entry, what each app opens, Other Windows, Save Current Layout, and more than five entries. Each can follow once the base is in use. Aljan checks layouts across several displays by hand, because the VMs have one screen.
+Aljan chose a preview and a display per app. The preview is a map beside the editor rather than an overlay on the real screens, because the map shows every display at once, needs no extra window, and leaves nothing behind when the editor closes. Left out for now: free size and offset per entry, what each app opens, Other Windows, and more than five entries. Each can follow once the base is in use. Aljan checks layouts across several displays by hand, because the VMs have one screen.
 
 ### Window switcher
 
@@ -861,7 +891,7 @@ Aljan chose a preview and a display per app. The preview is a map beside the edi
 - Data: `Resources/emoji.json`, generated from Unicode `emoji-test.txt` and CLDR English annotations, with each emoji's `rank` from Unicode's emoji frequency list (2019), by `scripts/gen-emoji.swift` and committed. Symbols (arrows, math, currency, and the ⌘⌥⇧⌃ keys) come from a short committed list.
 - The grid is an `NSCollectionView`. Helm draws one emoji at launch to load the emoji font, so the first grid open does not wait for font fallback.
 - Look: every cell is a square tile (the foreground at 5 %, radius 10, continuous corners), 8 pt apart and 16 pt from the panel's sides, so a tile is about 83 pt wide in the 750 pt panel. The emoji is 41 pt system font (a 38 pt glyph), centered. The selected tile is a radial red tint (in dark mode `#5D2824` around a point 30 % down, darkening to `#432424` at the bottom corners; in light mode `#FFC4C0` at the middle, paling to `#FFD3D0` at the edges) inside a 2 pt border (`#FEAFA9` dark, `#7C2D28` light), with a 1 pt ring (`#1A1111` dark, `#F5EDEC` light) between them. Each section opens with a 24 pt band: its title at 16 pt from the panel's side in the section style, then its cell count in the tertiary text color; sections sit 8 pt apart. Rows fade out under the footer pills as list rows do.
-- The search placeholder reads **Search Emoji & Symbols…**. A dropdown at the header's right, Helm's shared picker, reads **All Categories** with a 3 by 3 grid in a square as its icon and lists each category below it. Picking a category keeps only its emoji in every section, Frequently Used and search results included, and drops the sections left empty. ⌘P opens and closes it, and the search field keeps the keyboard.
+- The search placeholder reads **Search Emoji & Symbols…**. A dropdown at the header's right, Helm's shared picker, reads **All Categories** with a 3 by 3 grid in a square as its icon and lists each category below it, each with an outline symbol of its own in the same size (`EmojiCategory.symbol`: a smiling face, a person, a paw print, a mug, an airplane, a game controller, a light bulb, a heart, a flag, two arrows, plus-slash-minus, a dollar sign in a circle, and the ⌘ sign). Picking a category keeps only its emoji in every section, Frequently Used and search results included, and drops the sections left empty. ⌘P opens and closes it, and the search field keeps the keyboard.
 - No skin tone picker in v1.
 
 **Paste into the previous app.** `PasteService` writes the value to the general pasteboard, hides the panel, gives the keyboard back to where it was before the panel showed, and posts ⌘V with `CGEvent`. That is a Helm window such as a note when one had the keyboard. For another app, Helm first takes the keyboard from any floating Helm window that got it back when the panel hid. Posting events needs Accessibility. Without it, Paste pushes the same permission screen as window management, and Copy still works. Every paste leaves the clipboard as it was: `PasteService` marks its write with `org.nspasteboard.TransientType` so clipboard history skips it, and restores the previous pasteboard contents 300 ms after ⌘V. It skips the restore when another write landed in between, so a newer copy is never lost. Paste and Keep Window Open shows the panel again after the restore, so the ⌘V reaches the previous app first.
@@ -913,7 +943,7 @@ Aljan chose a preview and a display per app. The preview is a map beside the edi
 - **Kinds.** Text, link (the text is one URL), email (the text is one address), color (the text parses as a color), image (titled with its size, such as "Image (64x32)"), file. Migration `clipboard_v2` adds the email kind; entries stored before it stay text.
 - **Duplicates.** A copy whose content hash matches an entry moves that entry to the top and increments its copy count.
 - **Clipboard History screen.** The search placeholder is "Type to filter entries…". A list (38% of the width) with a detail pane. Pinned entries show first under **Pinned**, then the rest under one section per day ("Today", "Yesterday", then the date). Each row's icon shows its content, 22 points with radius 6: the color's swatch for a color, the picture filling the square (cropped to its middle) for an image, the file's own icon for a file, and a 13-point semibold glyph in the text color on a tile of the text color at 10% for text (a page), links (no favicon: fetching one would tell the site what was copied), emails (@), and pinned entries. The detail pane rounds a picture by 12 points [V helm-vm2, 2026-11-21]. The detail pane shows a 216-point preview (the text in the monospaced font, the picture at its own size, or a color as a white card with the swatch and its value), then an **Information** list of 28-point rows on alternate fills: **Source** (the app's icon and name), **Type**, then **Characters** and **Words** for text, **Email**, **URL**, or **Path** for a file, **Dimensions** and **Size** for an image, **Size** for a file, and **Copied** ("Today at 1:45:58 PM"). A copied file whose first file is an image (by its extension, such as a screenshot copied as a file) also shows as the picture, read from the file when the pane opens. The type filter sits at the header's right end and is the shared picker: **All Types**, then Text, Images, Files, Links, Emails, and Colors Only, each with its icon. ⌘P or a click opens it.
-- **Picker.** Helm's one dropdown (`PickerButton`, `PickerWindow`; the pure `PickerModel` in HelmCore). It opens 5 points left of and 9 under its trigger as a 188-point popover, at most 280 tall, on the launcher's surface material with a light tint, radius 18, the window shadow, and a 1-point inner edge in dark mode only. It holds a 40-point **Search…** field over a half-point line, with a caret in the text color, the options with semibold icons (Text Only and Images Only draw their own even 1.3-point outlines in a 16-point box: a T with end ticks and a foot, and a square frame with a sun and a hill), and a half-point line between groups, and shows no scroller. The trigger is the icon, the title in `textSecondary`, and a bold chevron, 125 wide for "All Types", with a radius-10 `selection5` fill while open and `selection10` under the pointer; the current value is the highlighted row, with no checkmark. It opens with a 150 ms ease-out fade and grow from 96 % toward its trigger and closes with a 150 ms fade, as a native menu fades out; with Reduce Motion it only fades. The target's dropdown shows and hides in one frame, and a native menu opens in one frame and fades out over about 150 ms [V helm-vm2, 60 fps screen recordings]. Typing filters the options (the popover shrinks to fit, "No Results" when none match), ↑↓ move the highlight, ↵ or a click picks, Esc clears the search first and then closes, ⌘P closes, and a click anywhere else closes it. Form dropdowns and the Settings dropdowns use it too, and take Tab focus; Space, ↵, or ↓ opens one. The AI model picker stays its own, because it shows provider headings and a detail card the shared picker does not have.
+- **Picker.** Helm's one dropdown (`PickerButton`, `PickerWindow`; the pure `PickerModel` in HelmCore). It opens 5 points left of and 9 under its trigger as a 188-point popover, at most 280 tall, on the launcher's surface material with a light tint, radius 18, the window shadow, and a 1-point inner edge in dark mode only. It holds a 40-point **Search…** field over a half-point line, with a caret in the text color, the options with semibold icons (Text Only and Images Only draw their own even 1.3-point outlines in a 16-point box: a T with end ticks and a foot, and a square frame with a sun and a hill), and a half-point line between groups, and shows no scroller. The trigger is the icon, the title in `textSecondary`, and a bold chevron, 125 wide for "All Types", with a radius-10 `selection5` fill while open and `selection10` under the pointer; the current value is the highlighted row, with no checkmark. It opens with a 150 ms ease-out fade and grow from 96 % toward its trigger and closes with a 150 ms fade, as a native menu fades out; with Reduce Motion it only fades. The target's dropdown shows and hides in one frame, and a native menu opens in one frame and fades out over about 150 ms [V helm-vm2, 60 fps screen recordings]. Typing filters the options (the popover shrinks to fit, "No Results" when none match), ↑↓ move the highlight, and so does a pointer move onto a row, with the same fill and no separate hover fill; rows that open or scroll under a still pointer keep the highlight where it is, and ↑↓ go on from the highlighted row. ↵ or a click picks, Esc clears the search first and then closes, ⌘P closes, and a click anywhere else closes it. Form dropdowns and the Settings dropdowns use it too, and take Tab focus; Space, ↵, or ↓ opens one. The AI model picker stays its own, because it shows provider headings and a detail card the shared picker does not have.
 - **Actions.** ↵ **Paste** (moves the entry to the top), ⌘↵ **Copy to Clipboard**, ⌥↵ **Paste as Plain Text**, ⌘E **Edit**, ⌘. **Pin**, ⌃X **Delete**, ⌃⇧X **Delete All** (with confirmation).
 - **Edit.** For text, links, emails, and colors. ⌘E pushes **Edit Entry**, a form with one **Content** text area holding the entry's text; ⌘↵ **Save** replaces the entry's text in place and returns to the list, Esc goes back unchanged. The entry keeps its source, times, copy count, and pin, takes the kind and title of the new text, and keeps only plain text (its rich text would no longer match). The pasteboard does not change. Text that another entry already holds merges into the edited entry. Measured on the target on 2026-11-20: ⌘E opens a "Content" text area with a **Save ⌘↵** footer, and saving shows the edited text in the same row at the top of **Today**.
 - **Retention.** 1 day, 7 days, 1 month, 3 months (default), 1 year, or unlimited. Pinned entries never expire. Helm deletes expired entries at launch and every 24 hours.

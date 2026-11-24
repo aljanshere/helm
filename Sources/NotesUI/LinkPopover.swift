@@ -124,13 +124,15 @@ private struct LinkPopoverView: View {
                 }
             } else {
                 HStack(spacing: 4) {
-                    Button(model.href) { model.isEditing = true }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(Theme.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 4)
+                    Button { model.isEditing = true } label: {
+                        Text(model.href)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .padding(.horizontal, 4)
+                            .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(FormatButtonStyle())
                     divider
                     iconButton("pencil", "Edit link") { model.isEditing = true }
                     iconButton("doc.on.clipboard", "Copy", action: model.copy)
@@ -157,8 +159,7 @@ private struct LinkPopoverView: View {
         Button(action: action) {
             Image(systemName: icon).frame(width: 24, height: 24).contentShape(Rectangle())
         }
-        .buttonStyle(.borderless)
-        .foregroundStyle(Theme.secondary)
+        .buttonStyle(FormatButtonStyle())
         .help(label)
         .accessibilityLabel(label)
     }

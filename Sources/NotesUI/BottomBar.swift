@@ -138,18 +138,21 @@ struct BottomBar: View {
     }
 
     private var counter: some View {
-        Text(counterMode.label(characters: state.characterCount, words: state.wordCount))
-            .font(.system(size: 12))
-            .monospacedDigit()
-            .foregroundStyle(Theme.foreground.opacity(0.45))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .contentShape(Rectangle())
-            .onTapGesture {
-                Self.toggleCounterMode()
-                focusEditor()
-            }
-            .help("Toggle between character count and word count")
+        Button {
+            Self.toggleCounterMode()
+            focusEditor()
+        } label: {
+            Text(counterMode.label(characters: state.characterCount, words: state.wordCount))
+                .font(.system(size: 12))
+                .monospacedDigit()
+                .foregroundStyle(Theme.foreground.opacity(0.45))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(FormatButtonStyle(shape: AnyShape(Capsule())))
+        .focusable(false)
+        .help("Toggle between character count and word count")
     }
 
     private var pill: some View {
@@ -259,31 +262,48 @@ struct BottomBar: View {
     }
 }
 
-/// A format pill button: primary and filled when the caret has its format, and lit in one frame under the pointer.
-/// The notes window's other pill buttons use the same fill, `inset` points inside their larger hit area.
+/// A format pill button: primary and filled when the caret has its format, lit in one frame under the pointer, and one
+/// step darker while pressed. The notes window's other buttons use the same fill in their own `shape`, `inset` points
+/// inside their larger hit area.
 struct FormatButtonStyle: ButtonStyle {
-    let active: Bool
+    var active = false
     var inset: CGFloat = 0
+    var shape = AnyShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
 
     func makeBody(configuration: Configuration) -> some View {
-        Hoverable(label: configuration.label, active: active, inset: inset)
+        Hoverable(
+            label: configuration.label, active: active, isPressed: configuration.isPressed, inset: inset, shape: shape
+        )
     }
 
     private struct Hoverable: View {
         let label: ButtonStyleConfiguration.Label
         let active: Bool
+        let isPressed: Bool
         let inset: CGFloat
+        let shape: AnyShape
+        @Environment(\.isEnabled) private var isEnabled
         @State private var isHovered = false
 
         var body: some View {
+            let isLit = isEnabled && (isHovered || isPressed)
             label
-                .foregroundStyle(active || isHovered ? Theme.foreground : Theme.secondary)
+                .foregroundStyle(active || isLit ? Theme.foreground : Theme.secondary)
+                .opacity(isEnabled ? 1 : 0.5)
                 .background {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(active ? Theme.selection : isHovered ? Theme.hover : .clear)
+                    shape
+                        .fill(fill(isLit: isLit))
                         .padding(inset)
                 }
-                .onHover { isHovered = $0 }
+                .background(PointerHover { isHovered = $0 })
+        }
+
+        private func fill(isLit: Bool) -> Color {
+            switch (active, isEnabled && isPressed) {
+            case (true, true): Theme.pressed
+            case (true, false), (false, true): Theme.selection
+            case (false, false): isLit ? Theme.hover : .clear
+            }
         }
     }
 }

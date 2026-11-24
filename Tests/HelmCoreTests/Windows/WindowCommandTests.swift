@@ -2,17 +2,22 @@ import CoreGraphics
 import Testing
 import HelmCore
 
+/// Restore remembers its frame, and the others take arguments or change state instead of the frame.
+private let framelessCommands: Set<WindowCommand> = [
+    .restore, .toggleFullscreen, .minimize, .minimizeOnDisplay, .resizeWindow, .moveWindow
+]
+private let unshapedCommands = framelessCommands.union([.nextDisplay, .previousDisplay])
+
 struct WindowCommandTests {
     private let builtIn = CGRect(x: 0, y: 0, width: 1512, height: 982)
     private let right = CGRect(x: 1512, y: 738, width: 1920, height: 1080)
     private let aboveLeft = CGRect(x: -408, y: 982, width: 1920, height: 1080)
     private var threeScreens: [CGRect] { [builtIn, aboveLeft, right] }
 
-    /// `expected` covers every command that is not a tile, a display move, Restore, or Toggle Fullscreen. Tiles are
-    /// covered by `everyTileIsTheFractionOfTheScreenItNames`.
+    /// `expected` covers every command that is not a tile, a display move, or frameless. Tiles are covered by
+    /// `everyTileIsTheFractionOfTheScreenItNames`.
     private func expectFrames(_ expected: [WindowCommand: CGRect], window: CGRect, screen: CGRect) {
-        let unplaced: Set<WindowCommand> = [.nextDisplay, .previousDisplay, .restore, .toggleFullscreen]
-        let shaped = WindowCommand.allCases.filter { $0.tile == nil && !unplaced.contains($0) }
+        let shaped = WindowCommand.allCases.filter { $0.tile == nil && !unshapedCommands.contains($0) }
         #expect(Set(shaped).isSubset(of: expected.keys))
         for (command, frame) in expected {
             #expect(command.frame(window: window, screens: [screen]) == frame, "\(command)")
@@ -213,7 +218,7 @@ struct WindowCommandTests {
     @Test func negativeOriginRoundsLikeOriginAtZero() throws {
         let shifted = CGRect(x: -1409, y: -1301, width: 1511, height: 1001)
         let atZero = CGRect(x: 0, y: 0, width: 1511, height: 1001)
-        for command in WindowCommand.allCases where ![.restore, .toggleFullscreen].contains(command) {
+        for command in WindowCommand.allCases where !framelessCommands.contains(command) {
             let window = CGRect(x: 10, y: 10, width: 333, height: 211)
             let moved = try #require(command.frame(window: window.offsetBy(dx: -1409, dy: -1301), screens: [shifted]))
             let reference = try #require(command.frame(window: window, screens: [atZero]))
@@ -283,5 +288,6 @@ struct WindowCommandTests {
         let window = CGRect(x: 0, y: 0, width: 100, height: 100)
         #expect(WindowCommand.restore.frame(window: window, screens: threeScreens) == nil)
         #expect(WindowCommand.maximize.frame(window: window, screens: []) == nil)
+        #expect(WindowCommand.minimize.frame(window: window, screens: threeScreens) == nil)
     }
 }
