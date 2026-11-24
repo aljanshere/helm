@@ -7,7 +7,19 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         case item(RootItem)
 
         var item: RootItem? { if case .item(let item) = self { item } else { nil } }
+
+        /// Rows of one shape share a row view class and a height, so one view can show either.
+        var shape: RowShape {
+            switch item?.kind {
+            case nil: .header
+            case .calculator: .calculator
+            case .color: .color
+            default: .result
+            }
+        }
     }
+
+    private enum RowShape { case header, calculator, color, result }
 
     private let table = NSTableView()
     private var rows: [Row] = []
@@ -108,14 +120,21 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     /// Selects `kept` when it is listed, else the top row.
     func show(_ sections: [ResultSection], keeping kept: ItemID? = nil) {
         let before = selectedItem?.id
+        let old = rows
         let keptOffset = rows.firstIndex { kept != nil && $0.item?.id == kept }
             .map { table.rect(ofRow: $0).minY - contentView.bounds.minY }
         rows = sections.flatMap { [.header($0.title, $0.kind)] + $0.rows.map(Row.item) }
-        // reloadData can move the selection to the first row before the kept item is selected again, so the reload
-        // reports one change at the end, and only for another item.
+        // Replacing rows can move the selection to the first row before the kept item is selected again, so the
+        // update reports one change at the end, and only for another item.
         isReloading = true
         hoveredRow = nil
-        table.reloadData()
+        // A re-added row view costs a full layout, so only the rows between the shapes both ends share are replaced. A
+        // row with no view keeps its old Accessibility row in NSTableView, so those are replaced too (2.5 ms for 700).
+        let (removed, inserted) = RowDiff.replaced(old.map(\.shape), rows.map(\.shape))
+        table.replaceRows(IndexSet(integersIn: removed), with: IndexSet(integersIn: inserted))
+        var stale = IndexSet(integersIn: rows.indices).subtracting(IndexSet(integersIn: inserted))
+        table.enumerateAvailableRowViews { view, row in if stale.remove(row) != nil { fill(view, row: row) } }
+        table.replaceRows(stale, with: stale)
         let shown = selection.show(rows.compactMap(\.item?.id), keeping: kept)
         select(rows.firstIndex { shown != nil && $0.item?.id == shown })
         // Rows that land above a kept row would push it down under the pointer, so it keeps its place on screen.
@@ -160,10 +179,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
 
     /// While ⌘ is held alone, each numbered row that shows fully above the footer carries its number.
     var showsNumbers = false {
-        didSet {
-            guard showsNumbers != oldValue else { return }
-            updateNumbers()
-        }
+        didSet { if showsNumbers != oldValue { updateNumbers() } }
     }
 
     /// The table's visible rect, less the insets the header gap and footer pills cover.
@@ -186,13 +202,9 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
 
     /// Only a real pointer move lights a row. AppKit also sends an enter event when the list shows or grows under a
     /// still pointer, which lit a second row beside the selection.
-    override func mouseMoved(with event: NSEvent) {
-        updateHover()
-    }
+    override func mouseMoved(with event: NSEvent) { updateHover() }
 
-    override func mouseExited(with event: NSEvent) {
-        hoveredRow = nil
-    }
+    override func mouseExited(with event: NSEvent) { hoveredRow = nil }
 
     override func scrollWheel(with event: NSEvent) {
         super.scrollWheel(with: event)
@@ -217,9 +229,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     }
 
     /// A hidden panel gets no exit event, so the hover would still show when the panel opens again.
-    @objc private func windowResignedKey() {
-        hoveredRow = nil
-    }
+    @objc private func windowResignedKey() { hoveredRow = nil }
 
     private func updateHover() {
         guard let window else { return }
@@ -262,39 +272,17 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
     }
 
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
-        let view = makeRowView(row)
-        // A reused row may still carry the number of the row it showed before.
-        (view as? NumberHinting)?.numberHint.show(number(ofRow: row, in: numberedRows), animated: false)
+        let view: NSTableRowView = switch rows[row].shape {
+        case .header: spareHeaders.popLast() ?? SectionHeaderView()
+        case .calculator: spareCalculatorRows.popLast() ?? CalculatorRowView()
+        case .color: colorRow
+        case .result: spareRows.popLast() ?? ResultRowView()
+        }
+        fill(view, row: row)
         return view
     }
 
-    private func makeRowView(_ row: Int) -> NSTableRowView {
-        switch rows[row] {
-        case .header(let title, let kind):
-            let view = spareHeaders.popLast() ?? SectionHeaderView()
-            let isFallback = if case .fallback = kind { true } else { false }
-            view.configure(title, showsSettings: isFallback)
-            return view
-        case .item(let item):
-            if case .calculator(let result) = item.kind {
-                let view = spareCalculatorRows.popLast() ?? CalculatorRowView()
-                view.configure(expression: item.title, result: result)
-                view.isHovered = row == hoveredRow
-                return view
-            }
-            if case .color(let color) = item.kind {
-                colorRow.configure(color)
-                return colorRow
-            }
-            let view = spareRows.popLast() ?? ResultRowView()
-            view.configure(item, preferences: preferences[item.id])
-            view.showsRunning = isRunning(item)
-            view.isHovered = row == hoveredRow
-            return view
-        }
-    }
-
-    // NSTableView drops row views on reloadData instead of recycling them, and a new row costs a full layout.
+    // NSTableView drops removed row views instead of recycling them, and a new row costs a full layout.
     func tableView(_ tableView: NSTableView, didRemove rowView: NSTableRowView, forRow row: Int) {
         if let view = rowView as? ResultRowView { spareRows.append(view) }
         if let view = rowView as? SectionHeaderView { spareHeaders.append(view) }
@@ -303,9 +291,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? { nil }
 
-    func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool {
-        rows[row].item != nil
-    }
+    func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool { rows[row].item != nil }
 
     func tableViewSelectionDidChange(_ notification: Notification) {
         guard !isReloading else { return }
@@ -316,9 +302,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
 
 extension ResultsTableView {
     /// Leaves the rows where they are after `show`, instead of scrolling the selected row into view or back in place.
-    func keepScrollPosition() {
-        (rowToReveal, rowToPin) = (nil, nil)
-    }
+    func keepScrollPosition() { (rowToReveal, rowToPin) = (nil, nil) }
 
     /// Whether a row is selected and any part of it shows above the footer.
     var selectionShows: Bool {
@@ -326,13 +310,9 @@ extension ResultsTableView {
     }
 
     /// See `ListSelection.hold`. Later `show` calls must pass `pickedItem` as `kept`.
-    func hold(_ item: ItemID) {
-        selection.hold(item)
-    }
+    func hold(_ item: ItemID) { selection.hold(item) }
 
-    func numberOfRows(in tableView: NSTableView) -> Int {
-        rows.count
-    }
+    func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
 
     func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
         switch rows[row].item?.kind {
@@ -342,6 +322,30 @@ extension ResultsTableView {
         case .color: ColorRowView.height
         default: Tokens.rowHeight
         }
+    }
+
+    /// `view` is of the row's shape.
+    private func fill(_ view: NSTableRowView, row: Int) {
+        switch rows[row] {
+        case .header(let title, let kind):
+            let isFallback = if case .fallback = kind { true } else { false }
+            (view as? SectionHeaderView)?.configure(title, showsSettings: isFallback)
+        case .item(let item):
+            switch (item.kind, view) {
+            case (.calculator(let result), let view as CalculatorRowView):
+                view.configure(expression: item.title, result: result)
+                view.isHovered = row == hoveredRow
+            case (.color(let color), let view as ColorRowView):
+                view.configure(color)
+            case (_, let view as ResultRowView):
+                view.configure(item, preferences: preferences[item.id])
+                view.showsRunning = isRunning(item)
+                view.isHovered = row == hoveredRow
+            default: break
+            }
+        }
+        // A reused row may still carry the number of the row it showed before.
+        (view as? NumberHinting)?.numberHint.show(number(ofRow: row, in: numberedRows), animated: false)
     }
 
     /// Selects the top row, which the selection then follows as the rows change.

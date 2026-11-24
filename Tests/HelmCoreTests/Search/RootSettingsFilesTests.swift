@@ -102,6 +102,12 @@ struct RootSettingsFilesTests {
         #expect(!sections("lo", files: [Self.file("/Users/al/lo.txt")]).contains { $0.kind == .files })
     }
 
+    @Test func aTypedPathAsksForNoFiles() {
+        #expect(RootSearch.fileTerm(for: " /usr/bin") == nil)
+        #expect(RootSearch.fileTerm(for: "~/Documents") == nil)
+        #expect(RootSearch.fileTerm(for: "usr/bin") == "usr/bin")
+    }
+
     @Test func appsAndPackageFilesStayOutOfFiles() {
         let found = [
             Self.file("/Users/al/x/LoginHelper.app"), Self.file("/Users/al/web/node_modules/login-pkg"),

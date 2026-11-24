@@ -510,7 +510,7 @@ When the panel hides, Helm schedules a pop to root. The delay starts as the time
 | ⌃⇧Q, ⌃⌥⇧Q | Quit or force quit an app |
 | ⌘R | Restart an app |
 | ⌘N | Create Quicklink from Search Quicklinks, Create Snippet from Search Snippets |
-| Tab | Quick AI from root search, or the next argument field |
+| Tab | Complete the selected row's path while root search holds a typed path, else Quick AI from root search, or the next argument field |
 | ⇧Tab | The previous argument field |
 
 `LauncherPanel.performKeyEquivalent` and the search field's `control(_:textView:doCommandBy:)` read one shortcut table. Neither handles a key while the field editor `hasMarkedText()`, so Return, arrows, and Esc reach the input method during composition.
@@ -563,6 +563,18 @@ Helm uses this model [V].
 With an empty query, the sections are **Favorites** (by favorite order), **Suggestions** (at most 5 items with a score above 1 that are neither favorites nor bound to a hotkey, by frecency), **Commands** (A to Z), and **Applications** (A to Z). No item shows twice.
 
 With a typed query, the sections are the inline results (**Calculator**, then **Color** [U]; no query parses as both today), then **Results**, then **Files** (at most 8, a name equal to the query first, then the query plus an extension, shortest first, then by fuzzy score on the name, then by last use), then `Use “<term>” with…`, in curly quotes, with a gear after it that opens the Commands settings. A file row shows the name, the parent folder with `~`, and the file's icon; ↵ opens it and ⌘K has the Search Files actions. The fallback section lists every enabled fallback command, by fallback order, that is not already in Results. The Calculator row is hidden when a Results title or alias starts with the query.
+
+A typed path shows **Files**, then `Use "<term>" with…`, and leaves out Results, Calculator, and Color. Its Files rows are the folder's children, and it starts no Spotlight query. See Typed paths.
+
+### Typed paths
+
+- A query is a path when, after leading spaces, it is `~`, starts with `~/`, or starts with `/`. Spaces inside it are kept. `~user` and names without a leading `/` are not paths.
+- The folder is the text through the last `/`, with `~` expanded to the home folder and `.` and `..` resolved. The text after the last `/` is the prefix; a lone `.` means the folder itself. `~` alone names the home folder inside its parent.
+- **Files** lists the folder's children whose names start with the prefix, ignoring case and diacritics, hidden files included. The exact name comes first, then the newest modification date, then the name. It shows at most 12 rows, about ten show at once. An empty folder with no prefix shows one row for the folder itself, so ↵ opens it. A path that matches nothing, or a folder that is missing or unreadable, shows only the fallbacks.
+- Row: file icon, name, and the parent folder with `~` for the home folder, as in File search.
+- `PathListingCache` keeps the last folder's children, so typing within one folder ranks at once. A keystroke rereads the folder off the main thread, one read per folder, at most once a second while the folder stays the same, and **Move to Trash** rereads at once. The same thread sorts the children by date and name, folds their names, and compares them with the shown listing, so a key on the main thread only walks the sorted names until 12 match. A read redraws only when the listing changed, and only once no key came for 0.1 s; while keys keep coming, the next key shows it. A redraw between two keys delayed the next one by about 20 ms in helm-vm. Tab first redraws a landed listing. While the typed folder's read is still in flight, Tab waits for it without holding the main thread: the read redraws at once when it lands, and Tab then completes, unless the field changed meanwhile. A folder with a read in flight starts no second one, so a slow or unmounted volume never blocks the panel or the reads of other folders. Each read logs `path_list_ms` and its entry count.
+- Actions are File search's, with **Open in Terminal** after **Open With…** for a folder. ↵ opens a folder in Finder and a file in its default app. **Move to Trash** refreshes the list.
+- Tab sets the field to the selected row's path as typed plus its name, with a trailing `/` for a folder, so the next Tab steps into it. An app or other package completes without the `/`. Tab never opens Quick AI while the field holds a path, and the header hint reads **Complete ⇥** in place of **Quick AI ⇥**. Tab does nothing when the field already reads the completion, the row is the typed folder itself, the folder is missing or unreadable, or the folder's read never lands, as on a hung volume.
 
 ## Command configuration
 
