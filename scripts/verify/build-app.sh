@@ -10,7 +10,8 @@
 # Run it as HELM_LANE=<lane> build-app.sh ... to lease the build: the lease is <build>/leases/<lane>, helmctl teardown
 # drops it. A lease is live while it was touched in the window below or its lane holds a VM lock (lock.sh).
 # --twin builds the A/A twin of <sha> instead: a local commit on top of <sha> with the same tree, never pushed, so
-# perf-gate.swift can measure what two builds of the same code differ by.
+# perf-gate.swift can measure what two builds of the same code differ by. The local ref refs/helm-twin/<sha> holds the
+# twin; --gc --apply drops it with the twin's build.
 # --gc lists builds with no live lease: of commits merged into origin/main over 3 hours ago (lease window 6 hours), and
 # of other commits whose folder and leases are over 3 hours old. --apply unregisters them from Launch Services and
 # deletes them.
@@ -86,6 +87,8 @@ gc() {
     done < <(find "$root" -name Helm.app -type d -prune)
     [ ! -e "$root/src/.git" ] || git --git-dir="$repo" worktree remove --force "$root/src"
     rm -rf "$root"
+    git --git-dir="$repo" for-each-ref --format='%(refname)' --points-at "$full" refs/helm-twin/ |
+      while IFS= read -r ref; do git --git-dir="$repo" update-ref -d "$ref"; done
     exec 9>&-
     echo "deleted $root"
   done
@@ -116,6 +119,8 @@ if [ "$twin" = 1 ]; then
   twin_sha=$(GIT_AUTHOR_NAME=helm-verify GIT_AUTHOR_EMAIL=helm-verify@localhost GIT_AUTHOR_DATE=$date \
     GIT_COMMITTER_NAME=helm-verify GIT_COMMITTER_EMAIL=helm-verify@localhost GIT_COMMITTER_DATE=$date \
     git --git-dir="$repo" commit-tree "$sha^{tree}" -p "$sha" -m "A/A twin of $sha")
+  # No branch holds the twin, so this ref keeps `git gc` from pruning it while its build lives.
+  git --git-dir="$repo" update-ref "refs/helm-twin/$sha" "$twin_sha"
   sha=${twin_sha:0:7}
   echo "twin $sha has the tree of $(git --git-dir="$repo" rev-parse --short=7 "$sha^")"
 fi
