@@ -61,6 +61,19 @@ struct CaretCenterTests {
         #expect(clip.bounds.minY == scrolled)
     }
 
+    /// Deleting most of a note taller than the window shrinks the view to the visible area at once, so there is no
+    /// empty space below the text to scroll into.
+    @Test func deletingTheEndShrinksTheView() throws {
+        let (view, window) = noteTypedToTheCap(zoom: 1)
+        let start = 5 * "dbl.\n".count
+        view.setSelectedRange(NSRange(location: start, length: (view.string as NSString).length - start))
+        view.delete(nil)
+        window.displayIfNeeded()
+        let clip = try #require(window.contentView as? NSScrollView).contentView
+        let visible = clip.bounds.height - clip.contentInsets.top - clip.contentInsets.bottom
+        #expect(abs(view.frame.height - visible) < 0.5, "\(view.frame) visible \(visible)")
+    }
+
     /// A notes editor at the window's 860-point cap after typing 41 lines, and its window.
     private func noteTypedToTheCap(zoom: Double) -> (NotesTextView, NSWindow) {
         let view = NotesTextView()
