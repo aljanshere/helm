@@ -16,6 +16,8 @@ final class HoverButton: NSButton {
     override init(frame: NSRect) {
         super.init(frame: frame)
         isBordered = false
+        // Without its own layer, a favorite's app icon drew from a different image rep.
+        wantsLayer = true
         // Helm's panels never activate Helm, so the area has to track while another app is active.
         addTrackingArea(NSTrackingArea(
             rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self
