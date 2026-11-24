@@ -196,7 +196,7 @@ private extension SettingsPage {
         case .clipboard: "Search what you copied before and paste it again."
         case .snippets: "Type a keyword in any app to insert saved text."
         case .windowManagement: "Move and resize the windows of other apps."
-        case .general, .commands, .hyperKey, .mouseScrolling, .permissions: ""
+        case .general, .theme, .commands, .hyperKey, .mouseScrolling, .permissions: ""
         }
     }
 }

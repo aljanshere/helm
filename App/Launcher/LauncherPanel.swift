@@ -2,7 +2,7 @@ import AppKit
 import HelmCore
 import NotesUI
 
-final class LauncherPanel: NSPanel {
+final class LauncherPanel: NSPanel, GlassWindow {
     let surface = NSView()
     var onShortcut: (Shortcut) -> Bool = { _ in false }
     var onNumber: (Int) -> Bool = { _ in false }
@@ -10,6 +10,8 @@ final class LauncherPanel: NSPanel {
     var onDrag: () -> Void = {}
     private(set) var markedRangeAtKeyDown: NSRange?
     private var isShaking = false
+    var glassContent: NSView { surface }
+    let glassCornerRadius = Tokens.windowRadius
 
     init() {
         super.init(
@@ -35,7 +37,7 @@ final class LauncherPanel: NSPanel {
         canHide = false
         alphaValue = 0
         ignoresMouseEvents = true
-        contentView = PanelSurface(cornerRadius: Tokens.windowRadius, content: surface)
+        showGlass()
         // The content keeps the full panel's height pinned to the top, so the compact panel shows its search bar
         // and resizing never lays the content out again.
         surface.autoresizingMask = [.width, .minYMargin]

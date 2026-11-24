@@ -5,7 +5,7 @@ import NotesCore
 import NotesUI
 import SwiftUI
 
-final class NotesPanel: ClosablePanel, NSWindowDelegate {
+final class NotesPanel: ClosablePanel, NSWindowDelegate, GlassWindow {
     private let log = Logger(subsystem: "com.aljan.helm", category: "notes")
     private let store: NoteStore
     private let settings: NotesCore.Settings
@@ -33,6 +33,9 @@ final class NotesPanel: ClosablePanel, NSWindowDelegate {
     /// `hide` is fading the window out; it orders out when the fade ends unless a show came first.
     private var isHiding = false
     var onCreateQuicklink: (_ name: String, _ link: String) -> Void = { _, _ in }
+    /// The SwiftUI notes view, set once in `init`.
+    private(set) var glassContent = NSView()
+    let glassCornerRadius = Theme.windowRadius
 
     init(store: NoteStore, settings: NotesCore.Settings) {
         self.store = store
@@ -73,7 +76,8 @@ final class NotesPanel: ClosablePanel, NSWindowDelegate {
         host.sizingOptions = []
         // SwiftUI drops clicks in the hidden title bar's safe area, so the top 32 points of the top buttons missed.
         host.safeAreaRegions = []
-        contentView = NotesSurface(content: host)
+        glassContent = host
+        showGlass()
 
         // The saved position is the window's top-left corner. At first use: centred, 20 pt below the menu bar.
         if let origin = settings.windowOrigin {

@@ -64,6 +64,13 @@ final class NotesActionPanelWindow: NSPanel, NSWindowDelegate {
 
     override var canBecomeKey: Bool { true }
 
+    /// The search field's selection takes Settings › Theme's accent.
+    override func fieldEditor(_ createFlag: Bool, for object: Any?) -> NSText? {
+        let editor = super.fieldEditor(createFlag, for: object)
+        if let editor = editor as? NSTextView { Theme.applySelectionAccent(to: editor) }
+        return editor
+    }
+
     // AppKit's private hook, as popovers use it: while this child is key, the notes window keeps its key look, so
     // its traffic lights stay colored.
     @objc(_sharesParentKeyState) var sharesParentKeyState: Bool { true }

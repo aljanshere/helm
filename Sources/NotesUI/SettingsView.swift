@@ -31,7 +31,7 @@ struct SettingsView: View {
                 "Escape Key Loses Focus",
                 "When enabled, pressing Escape in Notes makes the window lose focus instead of closing it."
             ) {
-                Toggle("", isOn: escapeLosesFocus).toggleStyle(.switch).labelsHidden()
+                Toggle("", isOn: escapeLosesFocus).toggleStyle(.switch).labelsHidden().tint(Theme.accent)
             }
             row("Zoom", "Adjust the zoom level in the Notes content.") {
                 HStack(spacing: 6) {

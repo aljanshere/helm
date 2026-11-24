@@ -28,6 +28,7 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
         maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
         typingAttributes = typingAttributes(for: .paragraph)
         layoutManager.delegate = self
+        followAccent()
     }
 
     @available(*, unavailable)
@@ -240,22 +241,6 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
             nil, end: nil, contentsEnd: &end, for: NSRange(location: location, length: 0)
         )
         return end
-    }
-
-    func caretLineRect() -> NSRect? {
-        guard let textLayoutManager, let contentStorage = textLayoutManager.textContentManager,
-              let location = contentStorage.location(
-                  contentStorage.documentRange.location, offsetBy: selectedRange().location
-              )
-        else { return nil }
-        var line: NSRect?
-        textLayoutManager.enumerateTextSegments(
-            in: NSTextRange(location: location), type: .standard, options: .rangeNotRequired
-        ) { _, segment, _, _ in
-            line = segment.offsetBy(dx: textContainerOrigin.x, dy: textContainerOrigin.y)
-            return false
-        }
-        return line
     }
 
     func typingAttributes(for block: BlockAttr) -> [NSAttributedString.Key: Any] {
