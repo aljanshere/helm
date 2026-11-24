@@ -8,15 +8,17 @@ final class SectionHeaderView: NSTableRowView {
     static let firstHeight: CGFloat = 16
     private let title = NSTextField(labelWithString: "")
     /// An 11-point outline gear 12 after the title's last glyph, in the title's color [V helm-vm2].
-    private let settings = NSButton()
+    private let settings = HoverButton()
+    /// Room for the hover fill around the 13-point gear image.
+    private static let settingsSize: CGFloat = 20
 
     init() {
         super.init(frame: .zero)
         clipsToBounds = false
         settings.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: "Fallback Commands Settings")?
             .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 10, weight: .semibold))
-        settings.isBordered = false
         settings.contentTintColor = Tokens.textSecondary
+        settings.toolTip = "Fallback Commands Settings"
         settings.target = self
         settings.action = #selector(settingsPressed)
         settings.setAccessibilityIdentifier("helm.section.settings")
@@ -30,8 +32,11 @@ final class SectionHeaderView: NSTableRowView {
             addSubview(view)
         }
         NSLayoutConstraint.activate([
-            settings.leadingAnchor.constraint(equalTo: title.trailingAnchor, constant: 10),
+            // Centered where the 13-wide image sat 10 after the title, so the glyph keeps its place.
+            settings.centerXAnchor.constraint(equalTo: title.trailingAnchor, constant: 10 + 13 / 2),
             settings.centerYAnchor.constraint(equalTo: title.centerYAnchor),
+            settings.widthAnchor.constraint(equalToConstant: Self.settingsSize),
+            settings.heightAnchor.constraint(equalToConstant: Self.settingsSize),
             settings.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -Tokens.rowPadding),
             title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Tokens.rowPadding),
             title.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -Tokens.rowPadding),
