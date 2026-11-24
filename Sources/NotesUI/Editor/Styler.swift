@@ -123,15 +123,21 @@ extension NotesTextView {
         return NSPoint(x: origin.x, y: origin.y + firstLineSpacing)
     }
 
-    /// TextKit sizes the view to its laid-out text and insets, which leave out the first line's spacing.
+    /// Sizes the view to the laid-out text with its insets and the first line's spacing, which TextKit's own size
+    /// leaves out.
     ///
-    /// Typing scrolls to the caret before TextKit lays out the typed line, and the view grows once it does. When the
-    /// note's end was in view and the caret is in its last paragraph, the end stays in view.
+    /// During an edit TextKit has laid out only part of the text and guesses the rest short, so the view does not
+    /// shrink then: the scroll view would pull the text down to the shorter end. Typing scrolls to the caret before
+    /// the typed line is laid out, and the view grows once it is; when the note's end was in view and the caret is in
+    /// its last paragraph, the end stays in view.
     override func sizeToFit() {
         let showedEnd = showsEnd
-        super.sizeToFit()
         let text = NSRect(x: 0, y: 0, width: frame.width, height: textHeight)
-        setConstrainedFrameSize(backingAlignedRect(text, options: .alignAllEdgesOutward).size)
+        var size = backingAlignedRect(text, options: .alignAllEdgesOutward).size
+        if textLayoutManager?.textContentManager?.hasEditingTransaction == true {
+            size.height = max(size.height, frame.height)
+        }
+        setConstrainedFrameSize(size)
         let content = string as NSString
         guard showedEnd, !showsEnd, content.paragraphRange(for: selectedRange()).upperBound == content.length
         else { return }
