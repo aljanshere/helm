@@ -69,7 +69,10 @@ extension PanelController {
                 log.reportError("setting file_kind_filter failed to save: \(error)")
             }
         }
-        screen.results.onSelectionChange = { [unowned self] in selectionChanged() }
+        screen.results.onSelectionChange = { [unowned self, unowned screen] in
+            selectionChanged()
+            screen.showPreview()
+        }
         return screen
     }
 

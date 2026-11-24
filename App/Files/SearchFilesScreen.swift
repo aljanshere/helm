@@ -1,6 +1,7 @@
 import AppKit
 import HelmCore
 import os
+import SwiftUI
 
 /// Each keystroke starts a new Spotlight search, which stops the one before it. Rows show only for the newest search,
 /// and they show as its queries find them.
@@ -16,6 +17,8 @@ final class SearchFilesScreen: ListScreenController, PanelShowObserver, HeaderCu
     private var shown = 0
     /// The text whose last rows have not shown yet. A hide stops its queries, so the next show runs them again.
     private var pending: String?
+    private let previewModel = FilePreviewModel()
+    private var previewTask: Task<Void, Never>?
 
     var headerAccessory: NSView { filterButton }
 
@@ -38,6 +41,29 @@ final class SearchFilesScreen: ListScreenController, PanelShowObserver, HeaderCu
     /// ⌘P opens and closes the type filter.
     func openFilter() {
         filterButton.toggle()
+    }
+
+    override func loadView() {
+        loadSplitView(detail: NSHostingView(rootView: FilePreviewView(model: previewModel)))
+    }
+
+    /// Runs on each selection change. Only the newest selection's preview lands; moving on cancels the one loading.
+    func showPreview() {
+        guard case .file(let file)? = results.selectedItem?.kind else {
+            previewTask?.cancel()
+            previewModel.preview = nil
+            return
+        }
+        guard file.url != previewModel.preview?.url else { return }
+        previewTask?.cancel()
+        let scale = view.window?.backingScaleFactor ?? 2
+        // The preview area of the 750 point panel less its padding.
+        let size = CGSize(width: 420, height: ClipboardDetailView.previewHeight - 48)
+        previewTask = Task { [weak self] in
+            let preview = await FilePreview.load(file, size: size, scale: scale)
+            guard !Task.isCancelled else { return }
+            self?.previewModel.preview = preview
+        }
     }
 
     override func viewDidLoad() {
