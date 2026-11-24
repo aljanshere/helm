@@ -152,7 +152,19 @@ extension NotesTextView {
 
     /// The laid-out text's height with its insets and the first line's spacing.
     var textHeight: CGFloat {
-        textContainerOrigin.y + (textLayoutManager?.usageBoundsForTextContainer.height ?? 0) + textContainerInset.height
+        textContainerOrigin.y + textBottom + textContainerInset.height
+    }
+
+    /// The last layout fragment's bottom: TextKit's usage bounds keep their old height after the note's end is deleted.
+    /// An empty note has no fragment, and the usage bounds hold its one line.
+    private var textBottom: CGFloat {
+        guard let manager = textLayoutManager else { return 0 }
+        var bottom = manager.usageBoundsForTextContainer.height
+        manager.enumerateTextLayoutFragments(from: manager.documentRange.endLocation, options: [.reverse]) { fragment in
+            bottom = fragment.layoutFragmentFrame.maxY
+            return false
+        }
+        return bottom
     }
 
     /// The first paragraph's line spacing, or the typing attributes' in an empty note.
