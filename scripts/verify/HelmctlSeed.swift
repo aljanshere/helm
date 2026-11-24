@@ -240,12 +240,42 @@ func perfFiles(_ options: Options) {
     let messages = logMessages(since: start, category: "perf", pid: pid)
     let samples = fileRowTimes(in: messages, textLength: text.count)
     emit([
+        "probe": "files",
         "text": text,
         "n": samples.count,
         "missed": options.count - samples.count,
         "p50_ms": percentile(0.5, of: samples) ?? -1,
         "p95_ms": percentile(0.95, of: samples) ?? -1,
         "max_ms": samples.max() ?? -1,
+        "samples_ms": samples
+    ])
+}
+
+/// Arrow keys over the shown list, ten down then ten up, read from Helm's `list_move_ms` lines: the key to the moved
+/// selection drawn.
+func perfMove(_ options: Options) {
+    guard let pid = helmPID(options), panelOnScreen(pid) else {
+        fail("usage: helmctl perf move [--n <count>] [--gap-ms <n>], panel showing a list")
+    }
+    guardPerfKeys(pid)
+    let gap = options.gap > 0 ? options.gap : 0.08
+    // `log show --start` reads whole seconds, so a move from just before the run would count.
+    Thread.sleep(forTimeInterval: 1.1)
+    let start = Date()
+    for step in 0..<options.count {
+        guard panelOnScreen(pid) else { fail("the panel hid during the run") }
+        post(combo(step % 20 < 10 ? "down" : "up"))
+        Thread.sleep(forTimeInterval: gap)
+    }
+    Thread.sleep(forTimeInterval: 1)
+    let samples = logMessages(since: start, category: "perf", pid: pid).compactMap { metric("list_move_ms", in: $0) }
+    emit([
+        "probe": "move",
+        "n": samples.count,
+        "p50_ms": percentile(0.5, of: samples) ?? -1,
+        "p95_ms": percentile(0.95, of: samples) ?? -1,
+        "max_ms": samples.max() ?? -1,
+        "gap_ms": gap * 1000,
         "samples_ms": samples
     ])
 }
