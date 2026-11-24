@@ -79,9 +79,11 @@ All input goes through `helmctl` and lands in the VM. `--bundle-id <id>` works o
 | `helmctl perf window --hotkey <combo> --n <count>` | Times the hotkey to the Helm window it shows, such as `opt+n` for notes, after one untimed open. |
 | `helmctl swatch <RRGGBB> <x> <y> [--seconds <n>]` | Shows a solid sRGB square from the driver process for Pick Color to read. Run it in the background. |
 | `helmctl windows` | Every on-screen window with its owner process name, as JSON. |
-| `helmctl caret` | The focused field's frame and the field editor's rect for its selection (`AXBoundsForRange`), as JSON. The rect's `y` reads one line height above the drawn caret, so the caret's top is `y + height`. |
+| `helmctl caret` | The focused field's frame and the field editor's rect for its selection (`AXBoundsForRange`), as JSON. The rect's `y` reads one line height above the drawn caret, so the caret's top is `y + height`. On a VM, `drawn` reads the pixels of the field: the `caret` rows, the `text` rows beside it (the placeholder of an empty field, else the typed text, from the top of the letters to their baseline), and `offset`, the caret center minus the text center in points. `drawn` is null when no selection is collapsed or the field shows no text. |
 | `helmctl perf sampler --n <count>` | ↵ on Pick Color to the loupe on screen, then Esc, as JSON with p50 and p95. |
 | `helmctl quit` | Quits Helm Verify and reports how long it took. |
+
+`scripts/verify/caret-walk.sh [launcher|forms|ai|settings|notes]...` walks Helm's text fields with `helmctl caret`, empty and with typed text, prints one line per reading, and exits 1 when a caret center is more than 1 point from the text center. Its header names the launch it needs. Run it after a change to a text field, a placeholder, or a field's box.
 
 Stable handles in `ax panel`: `helm.search`, `helm.results`, `helm.footer.primary`, `helm.footer.actions`, `helm.actionPanel`, `helm.actionPanel.search`, `helm.actionPanel.row`, `helm.hud`, `helm.toast`, `helm.statusItem`, `helm.settings.hotkey`, `helm.commands.search`. Helm's own log: `scripts/verify/vm sh "log show --last 2m --predicate 'subsystem == \"com.aljan.helm\"'"`.
 

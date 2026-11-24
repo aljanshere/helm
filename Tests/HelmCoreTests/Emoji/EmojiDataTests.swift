@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import HelmCore
 import Testing
 
@@ -29,6 +29,11 @@ struct EmojiDataTests {
 
     @Test func everyCategoryHasEntries() {
         #expect(Set(Self.records.map(\.category)) == Set(EmojiCategory.allCases))
+    }
+
+    @Test(arguments: EmojiCategory.allCases)
+    func everyCategorySymbolExists(category: EmojiCategory) {
+        #expect(NSImage(systemSymbolName: category.symbol, accessibilityDescription: nil) != nil)
     }
 
     @Test func everyEntryHasAName() {

@@ -73,8 +73,7 @@ struct FindReplaceBar: View {
         Button(action: action) {
             Image(systemName: icon).frame(width: 20, height: 20).contentShape(Rectangle())
         }
-        .buttonStyle(.borderless)
-        .foregroundStyle(Theme.secondary)
+        .buttonStyle(FormatButtonStyle())
         .focusable(false)
         .help(label)
         .accessibilityLabel(label)

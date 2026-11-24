@@ -82,18 +82,35 @@ func caret(_ options: Options) {
     AXUIElementSetMessagingTimeout(app, 2)
     guard let focused = axValue(app, kAXFocusedUIElementAttribute) else { fail("no focused element") }
     let field = unsafeBitCast(focused, to: AXUIElement.self)
-    var bounds: CFTypeRef?
-    var rect = CGRect.zero
-    guard let range = axValue(field, kAXSelectedTextRangeAttribute),
-          AXUIElementCopyParameterizedAttributeValue(
-              field, kAXBoundsForRangeParameterizedAttribute as CFString, range, &bounds
-          ) == .success, let bounds, CFGetTypeID(bounds) == AXValueGetTypeID(),
-          AXValueGetValue(unsafeBitCast(bounds, to: AXValue.self), .cgRect, &rect) else {
+    func bounds(of range: CFTypeRef) -> CGRect? {
+        var value: CFTypeRef?
+        var rect = CGRect.zero
+        guard AXUIElementCopyParameterizedAttributeValue(
+            field, kAXBoundsForRangeParameterizedAttribute as CFString, range, &value
+        ) == .success, let value, CFGetTypeID(value) == AXValueGetTypeID(),
+              AXValueGetValue(unsafeBitCast(value, to: AXValue.self), .cgRect, &rect) else { return nil }
+        return rect
+    }
+    guard let range = axValue(field, kAXSelectedTextRangeAttribute), let rect = bounds(of: range) else {
         fail("the focused element has no text range bounds")
+    }
+    var selection = CFRange()
+    var typed: CGRect?
+    if AXValueGetValue(unsafeBitCast(range, to: AXValue.self), .cfRange, &selection), selection.location > 0 {
+        var before = CFRange(location: 0, length: selection.location)
+        typed = AXValueCreate(.cfRange, &before).flatMap { bounds(of: $0) }
+    }
+    var position = CGPoint.zero
+    var size = CGSize.zero
+    var drawn: [String: Any]?
+    if let origin = axValue(field, kAXPositionAttribute), let extent = axValue(field, kAXSizeAttribute),
+       AXValueGetValue(unsafeBitCast(origin, to: AXValue.self), .cgPoint, &position),
+       AXValueGetValue(unsafeBitCast(extent, to: AXValue.self), .cgSize, &size) {
+        drawn = drawnCaret(field: CGRect(origin: position, size: size), caret: rect, typed: typed)
     }
     emit([
         "id": axText(field, "AXIdentifier") ?? "", "value": axText(field, kAXValueAttribute) ?? "",
-        "field": axFrame(field) ?? NSNull(), "caret": frame(rect)
+        "field": axFrame(field) ?? NSNull(), "caret": frame(rect), "drawn": drawn ?? NSNull()
     ])
 }
 

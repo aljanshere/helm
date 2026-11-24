@@ -33,6 +33,8 @@ public enum Theme {
     public static let selection = Color.primary.opacity(0.1)
     /// A button's fill under the pointer, as the launcher's `selection5`.
     public static let hover = Color.primary.opacity(0.05)
+    /// A pressed button's fill over its `selection` fill, one more 5 % step.
+    public static let pressed = Color.primary.opacity(0.15)
     /// Follows the macOS accent colour (System Settings › Appearance).
     public static let accent = Color(nsColor: .controlAccentColor)
 }
