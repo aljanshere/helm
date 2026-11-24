@@ -198,6 +198,33 @@ struct CrashLogTests {
         #expect(!missed)
     }
 
+    /// Two rounds in one test, because a wait that never closes leaves the count odd after one of any two waits in a
+    /// row, whatever ran before.
+    @Test func aHangRightAfterTheWaitForReportsIsCaught() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "error-reports-\(UUID())")
+        let reporter = Reporter(dsn: try #require(DSN("https://key@example.com/7")), directory: directory,
+                                app: .current(), send: FakeServer(status: 200).send)
+        for line in 1...2 {
+            reporter.record(ErrorReport(kind: .log, level: .fatal, message: "x",
+                                        frames: [.init(fileID: "Helm/A.swift", function: "f", line: line)]))
+            let sent = Mutex(false)
+            let waited = DispatchSemaphore(value: 0)
+            let judged = DispatchSemaphore(value: 0)
+            // The main thread stays blocked until the ping is judged, so a slow machine cannot answer it in time.
+            DispatchQueue.main.async {
+                sent.withLock { $0 = reporter.waitUntilSent(timeout: 30) }
+                waited.signal()
+                judged.wait()
+            }
+            waited.wait()
+            let missed = HangWatchdog.missedPing(threshold: 0.3)
+            judged.signal()
+            let wasSent = sent.withLock { $0 }
+            #expect(wasSent, "round \(line)")
+            #expect(missed, "round \(line)")
+        }
+    }
+
     @Test func aBlockedThreadsStackShowsWhereItWaits() {
         let blocked = DispatchSemaphore(value: 0)
         let port = Mutex<thread_t>(0)

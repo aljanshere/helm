@@ -49,6 +49,27 @@ struct FileRankerTests {
         ])
     }
 
+    @Test func typoMatchesComeLastWithFewerEditsFirst() {
+        let results = [
+            Self.file("/Users/al/devalopra", usedDaysAgo: 0), Self.file("/Users/al/Developer", usedDaysAgo: 1),
+            Self.file("/Users/al/xdevelopre.md", usedDaysAgo: 9), Self.file("/Users/al/old-developre.txt"),
+            Self.file("/Users/al/developre-notes.md")
+        ]
+        #expect(Self.paths(results, query: "developre") == [
+            "/Users/al/developre-notes.md", "/Users/al/old-developre.txt", "/Users/al/xdevelopre.md",
+            "/Users/al/Developer", "/Users/al/devalopra"
+        ])
+    }
+
+    @Test func aTypoMatchOfTheWholeNameBeatsALongerOne() {
+        let results = [
+            Self.file("/Users/al/applicationState.db", usedDaysAgo: 0), Self.file("/Users/al/Applications")
+        ]
+        #expect(Self.paths(results, query: "aplications") == [
+            "/Users/al/Applications", "/Users/al/applicationState.db"
+        ])
+    }
+
     @Test func equalScoresGoToTheMostRecentlyUsed() {
         let results = [
             Self.file("/Users/al/a/plan.md"),

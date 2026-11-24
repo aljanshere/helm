@@ -55,7 +55,8 @@ final class SearchFilesScreen: ListScreenController, PanelShowObserver, HeaderCu
         let predicate = QueryEscaping.fileNamePredicates(for: text)
         pending = text
         let queries = (predicate ?? [SpotlightQuery.recentFilesPredicate]).map { FileKind.restricting($0, to: kind) }
-        spotlight.start(queries, text: text) { [weak self] matches, isLast in
+        let typo = TypoMatch.predicate(for: text).map { FileKind.restricting($0, to: kind) }
+        spotlight.start(queries, typo: typo, text: text) { [weak self] matches, isLast in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     self?.show(matches, isRecent: predicate == nil, isLast: isLast, ticket: ticket, start: start)
