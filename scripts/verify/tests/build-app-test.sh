@@ -121,4 +121,18 @@ check "apply keeps the recent unmerged build" "$([ -e "$HELM_VERIFY_BUILDS/$unme
 check "apply deletes the stale unmerged build" "$([ -e "$HELM_VERIFY_BUILDS/$unmerged_stale" ] && echo kept || echo gone)" gone
 check "apply keeps the unmerged build a lane holds" "$([ -e "$HELM_VERIFY_BUILDS/$unmerged_owned" ] && echo kept || echo gone)" kept
 check "apply keeps a folder that is no build" "$([ -e "$HELM_VERIFY_BUILDS/bin" ] && echo kept || echo gone)" kept
+
+# The twin the script must make: the same tree, <sha> as parent, fixed names and dates.
+date=$(git --git-dir="$repo" log -1 --format=%cI "$sha")
+twin=$(GIT_AUTHOR_NAME=helm-verify GIT_AUTHOR_EMAIL=helm-verify@localhost GIT_AUTHOR_DATE=$date \
+  GIT_COMMITTER_NAME=helm-verify GIT_COMMITTER_EMAIL=helm-verify@localhost GIT_COMMITTER_DATE=$date \
+  git --git-dir="$repo" commit-tree "$sha^{tree}" -p "$sha" -m "A/A twin of $sha" | cut -c 1-7)
+root=$HELM_VERIFY_BUILDS/$twin
+stub
+"$build_app" "$sha" --twin > "$scratch/twin.log"
+check "--twin names its twin" "$(head -1 "$scratch/twin.log")" "twin $twin has the tree of $sha"
+check "--twin builds the twin" "$(tail -1 "$scratch/twin.log")" "built $root/Helm.app"
+check "the twin has the tree of <sha>" "$(git --git-dir="$repo" rev-parse "$twin^{tree}")" "$(git --git-dir="$repo" rev-parse "$sha^{tree}")"
+"$build_app" "$sha" --twin > /dev/null
+check "a second --twin reuses the twin's build" "$(runs)" 1
 echo "build-app-test: all passed"

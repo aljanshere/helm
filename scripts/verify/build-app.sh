@@ -1,5 +1,5 @@
 #!/bin/bash
-# Usage: build-app.sh <sha> [--bundle-id <id>] | build-app.sh --gc [--apply]
+# Usage: build-app.sh <sha> [--bundle-id <id>] [--twin] | build-app.sh --gc [--apply]
 # Builds Helm at <sha>, shortened to 7 characters, from /tmp/helm-verify/<sha>/src (added as a worktree when
 # missing) into /tmp/helm-verify/<sha>/Helm.app, with bundle identifier <id> (default com.aljan.helm.verify).
 # Another bundle id goes to /tmp/helm-verify/<sha>/<id>/Helm.app, so it never replaces the granted build.
@@ -9,11 +9,13 @@
 # and its DerivedData, so a build keeps only its apps, done markers, leases, and build.lock.
 # Run it as HELM_LANE=<lane> build-app.sh ... to lease the build: the lease is <build>/leases/<lane>, helmctl teardown
 # drops it. A lease is live while it was touched in the window below or its lane holds a VM lock (lock.sh).
+# --twin builds the A/A twin of <sha> instead: a local commit on top of <sha> with the same tree, never pushed, so
+# perf-gate.swift can measure what two builds of the same code differ by.
 # --gc lists builds with no live lease: of commits merged into origin/main over 3 hours ago (lease window 6 hours), and
 # of other commits whose folder and leases are over 3 hours old. --apply unregisters them from Launch Services and
 # deletes them.
 set -euo pipefail
-usage() { echo "usage: build-app.sh <sha> [--bundle-id <id>] | build-app.sh --gc [--apply]" >&2; exit 2; }
+usage() { echo "usage: build-app.sh <sha> [--bundle-id <id>] [--twin] | build-app.sh --gc [--apply]" >&2; exit 2; }
 builds=${HELM_VERIFY_BUILDS:-/tmp/helm-verify}
 lane=${HELM_LANE:-}
 [ -z "$lane" ] || [[ "$lane" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "build-app: lane '$lane' is not a plain name" >&2; exit 2; }
@@ -90,6 +92,7 @@ gc() {
 }
 
 sha=""
+twin=0
 bundle_id=com.aljan.helm.verify
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -98,6 +101,7 @@ while [ $# -gt 0 ]; do
       case "${2:-}" in --apply) gc 1 ;; "") gc 0 ;; *) usage ;; esac
       exit 0 ;;
     --bundle-id) [ $# -ge 2 ] || usage; bundle_id=$2; shift 2 ;;
+    --twin) twin=1; shift ;;
     -*) echo "build-app: unknown option $1" >&2; usage ;;
     *) [ -z "$sha" ] || usage; sha=$1; shift ;;
   esac
@@ -106,6 +110,15 @@ done
 [[ "$bundle_id" =~ ^[A-Za-z0-9.-]+$ ]] || { echo "build-app: bad bundle id $bundle_id" >&2; usage; }
 # One commit gets one folder, whatever SHA length the caller passed.
 sha=$(git --git-dir="$repo" rev-parse --verify --short=7 "$sha^{commit}")
+if [ "$twin" = 1 ]; then
+  # Fixed names and dates give one twin commit per <sha>, so a second --twin call reuses its build.
+  date=$(git --git-dir="$repo" log -1 --format=%cI "$sha")
+  twin_sha=$(GIT_AUTHOR_NAME=helm-verify GIT_AUTHOR_EMAIL=helm-verify@localhost GIT_AUTHOR_DATE=$date \
+    GIT_COMMITTER_NAME=helm-verify GIT_COMMITTER_EMAIL=helm-verify@localhost GIT_COMMITTER_DATE=$date \
+    git --git-dir="$repo" commit-tree "$sha^{tree}" -p "$sha" -m "A/A twin of $sha")
+  sha=${twin_sha:0:7}
+  echo "twin $sha has the tree of $(git --git-dir="$repo" rev-parse --short=7 "$sha^")"
+fi
 root=$builds/$sha
 src=$root/src
 out=$root
