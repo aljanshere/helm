@@ -27,10 +27,21 @@ struct TypoMatchTests {
     }
 
     @Test func keepsTheClosestNamesWhenMoreThanTheLimitMatch() {
-        let names: [String?] = (1...400).map { "developing \($0).txt" } + [nil, "kumquat.txt", "Developers", "Developer"]
-        let kept = TypoMatch.closest(names, to: "developre", limit: 200)
-        #expect(kept.count == 200)
-        #expect(Array(kept.prefix(2)) == [403, 402])
+        let names: [String?] = (1...400).map { "developing \($0).txt" }
+            + [nil, "kumquat.txt", "Developers", "Developer"]
+        let kept = TypoMatch.closest(names, to: "developre", limit: 200) { true }
+        #expect(kept?.count == 200)
+        #expect(kept.map { Array($0.prefix(2)) } == [403, 402])
+    }
+
+    @Test func stopsOnceTheSearchIsNoLongerWanted() {
+        var checks = 0
+        let kept = TypoMatch.closest(Array(repeating: "Developer", count: 10), to: "developre", limit: 200) {
+            checks += 1
+            return checks < 3
+        }
+        #expect(kept == nil)
+        #expect(checks == 3)
     }
 
     @Test func noPredicateUnderFiveLetters() {

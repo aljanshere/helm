@@ -175,7 +175,7 @@ final class SpotlightQuery: @unchecked Sendable {
         log.notice("mdquery.typo start")
     }
 
-    /// On `queue`: adds the names within `TypoMatch`'s edits of the text, and ends the search.
+    /// On `queue`: adds the names `TypoMatch.closest` keeps, and ends the search.
     private func readTypos(_ query: MDQuery, of search: Search) {
         var search = search
         let text = search.matches.text.trimmingCharacters(in: .whitespaces)
@@ -185,7 +185,10 @@ final class SpotlightQuery: @unchecked Sendable {
                 Unmanaged<CFString>.fromOpaque($0).takeUnretainedValue() as String
             }
         }
-        let kept = TypoMatch.closest(names, to: text, limit: Self.maxCount)
+        guard let kept = TypoMatch.closest(names, to: text, limit: Self.maxCount, while: { isWanted(search.ticket) })
+        else {
+            return log.notice("mdquery.typo stale names=\(count)")
+        }
         let found = results(of: query, at: kept, ticket: search.ticket)
         guard isWanted(search.ticket) else { return }
         log.notice("mdquery.typo end names=\(count) kept=\(kept.count)")

@@ -67,14 +67,18 @@ public enum TypoMatch {
     }
 
     /// The offsets of the `limit` names closest to `text`, fewest edits first, then shortest, as `FileRanker` orders
-    /// typo matches. Every name counts, so the meant name is kept however many farther ones come before it.
-    public static func closest(_ names: some Sequence<String?>, to text: String, limit: Int) -> [Int] {
-        var found: [(index: Int, edits: Int, length: Int)] = []
+    /// typo matches. Every name counts, so the meant name is kept however many farther ones come before it. Nil once
+    /// `isWanted` turns false, so a scan of thousands of names does not hold up the next keystroke's search.
+    public static func closest(
+        _ names: some Sequence<String?>, to text: String, limit: Int, while isWanted: () -> Bool
+    ) -> [Int]? {
+        var found: [(index: Int, rank: (edits: Int, length: Int))] = []
         for (index, name) in names.enumerated() {
+            guard isWanted() else { return nil }
             guard let name, let edits = edits(of: name, to: text) else { continue }
-            found.append((index, edits, name.count))
+            found.append((index, (edits, name.count)))
         }
-        return found.sorted { ($0.edits, $0.length, $0.index) < ($1.edits, $1.length, $1.index) }
+        return found.sorted { ($0.rank.edits, $0.rank.length, $0.index) < ($1.rank.edits, $1.rank.length, $1.index) }
             .prefix(limit).map(\.index)
     }
 
