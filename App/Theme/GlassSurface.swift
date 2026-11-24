@@ -79,6 +79,12 @@ final class ThemeSurface: NSView {
         addSubview(surface)
         if let focus, focus.isDescendant(of: content) { window?.makeFirstResponder(focus) }
     }
+
+    /// A surface out of every window while the theme changed, as a collapsed AI Chat pane is, catches up on showing.
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        showGlass()
+    }
 }
 
 enum GlassSurface {
