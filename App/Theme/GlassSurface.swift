@@ -2,16 +2,20 @@ import AppKit
 import HelmCore
 import NotesUI
 
-/// A window whose glass Settings › Theme picks: the launcher and the notes window. The glass is the window's content
-/// view with `glassContent` inside it, so each glass keeps the view tree it had before the theme existed, and Clear
-/// draws the launcher as before, pixel for pixel.
+/// A window whose glass Settings › Theme picks: the launcher, the notes window, and the borderless popovers. The glass
+/// is the window's content view with `glassContent` inside it, so each glass keeps the view tree it had before the
+/// theme existed, and Clear draws each window as before, pixel for pixel: a borderless window takes its shape from
+/// `PanelSurface` only while that is its content view.
 @MainActor
 protocol GlassWindow: NSWindow {
     var glassContent: NSView { get }
     var glassCornerRadius: CGFloat { get }
+    var clearGlass: ClearGlass { get }
 }
 
 extension GlassWindow {
+    var clearGlass: ClearGlass { .panel() }
+
     /// Puts `GlassSurface.glass` under the content. A change moves the content into the new glass with its frame,
     /// resizing, and focus.
     func showGlass() {
@@ -22,7 +26,8 @@ extension GlassWindow {
         let focus = firstResponder as? NSView
         content.removeFromSuperview()
         contentView = GlassSurface.make(
-            glass, frame: contentView?.frame ?? .zero, cornerRadius: glassCornerRadius, content: content
+            glass, frame: contentView?.frame ?? .zero, cornerRadius: glassCornerRadius, clear: clearGlass,
+            content: content
         )
         guard wasShown else { return }
         content.frame = frame
@@ -40,7 +45,8 @@ enum ClearGlass {
 }
 
 /// A surface inside a window's view tree whose glass Settings › Theme picks: `showGlass` swaps the glass under
-/// `content` in place, for a surface that is not its window's content view.
+/// `content` in place, for a surface that is not its window's content view or whose Clear look is system glass, which
+/// does not shape its window as `PanelSurface` does.
 final class ThemeSurface: NSView {
     private let cornerRadius: CGFloat
     private let clear: ClearGlass
@@ -65,8 +71,6 @@ final class ThemeSurface: NSView {
         let focus = window?.firstResponder as? NSView
         subviews.first?.removeFromSuperview()
         content.removeFromSuperview()
-        // System glass pins its content with constraints and turns this off; the other glasses size it by its mask.
-        content.translatesAutoresizingMaskIntoConstraints = true
         let surface = GlassSurface.make(
             glass, frame: bounds, cornerRadius: cornerRadius, clear: clear, content: content
         )
@@ -85,7 +89,9 @@ enum GlassSurface {
     @MainActor static func make(
         _ glass: ThemeGlass, frame: NSRect, cornerRadius: CGFloat, clear: ClearGlass = .panel(), content: NSView
     ) -> NSView {
-        switch (glass, clear) {
+        // System glass pins its content with constraints and turns this off; the other glasses size it by its mask.
+        content.translatesAutoresizingMaskIntoConstraints = true
+        return switch (glass, clear) {
         case let (.clear, .panel(popover, lightTint, edge)): PanelSurface(
             cornerRadius: cornerRadius, content: content, popover: popover, lightTint: lightTint, edge: edge
         )

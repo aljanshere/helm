@@ -331,10 +331,7 @@ private final class FooterTooltip {
         // 30 high with the 18-point keycaps centered.
         content.edgeInsets = NSEdgeInsets(top: 6, left: 10, bottom: 6, right: 5)
         size = content.fittingSize
-        window = NSPanel(
-            contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel],
-            backing: .buffered, defer: true
-        )
+        window = TooltipWindow(content: content, size: size)
         window.isOpaque = false
         window.backgroundColor = .clear
         window.hasShadow = true
@@ -342,9 +339,6 @@ private final class FooterTooltip {
         window.animationBehavior = .none
         // The verify driver tells this level-8 child from the launcher by its title.
         window.title = "Tooltip"
-        // A neutral gray in light mode, so the surface reads about 229 over the launcher, as measured on the reference.
-        let clear = ClearGlass.panel(popover: true, lightTint: NSColor(white: 0.9, alpha: 0.85))
-        window.contentView = ThemeSurface(cornerRadius: 10, clear: clear, content: content)
     }
 
     func show(over button: NSView) {
@@ -375,5 +369,21 @@ private final class FooterTooltip {
         Motion.fadeIn(window, over: Motion.tooltipFade, curve: .default) {
             parent.addChildWindow(window, ordered: .above)
         }
+    }
+}
+
+private final class TooltipWindow: NSPanel, GlassWindow {
+    let glassContent: NSView
+    let glassCornerRadius: CGFloat = 10
+    /// A neutral gray in light mode, so the surface reads about 229 over the launcher, as measured on the reference.
+    let clearGlass = ClearGlass.panel(popover: true, lightTint: NSColor(white: 0.9, alpha: 0.85))
+
+    init(content: NSView, size: NSSize) {
+        glassContent = content
+        super.init(
+            contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered, defer: true
+        )
+        showGlass()
     }
 }

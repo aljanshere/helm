@@ -5,8 +5,11 @@ import SwiftUI
 
 /// The action panel's own child window (panel.rs): borderless glass overlapping the notes window's bottom edge,
 /// closed when it resigns key. The notes window never resizes for it.
-final class NotesActionPanelWindow: NSPanel, NSWindowDelegate {
+final class NotesActionPanelWindow: NSPanel, NSWindowDelegate, GlassWindow {
     private let model = ActionPanelModel()
+    private(set) var glassContent = NSView()
+    let glassCornerRadius = Theme.panelRadius
+    let clearGlass = ClearGlass.panel(popover: true)
     private let settings: NotesCore.Settings
     /// The content's last reported height at zoom 1, capped.
     private var height = ActionPanelView.maxHeight
@@ -45,7 +48,8 @@ final class NotesActionPanelWindow: NSPanel, NSWindowDelegate {
             .zoomed(by: settings)
         )
         host.sizingOptions = []
-        contentView = ThemeSurface(cornerRadius: Theme.panelRadius, clear: .panel(popover: true), content: host)
+        glassContent = host
+        showGlass()
 
         model.onClose = { [weak self] in self?.hide() }
         model.onAction = { [weak self] id in

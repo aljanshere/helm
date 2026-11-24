@@ -1,7 +1,7 @@
 import AppKit
 import HelmCore
 
-final class ActionPanelWindow: NSPanel {
+final class ActionPanelWindow: NSPanel, GlassWindow {
     static let width: CGFloat = 350
     static let maximumHeight: CGFloat = 280
     static let cornerRadius: CGFloat = 18
@@ -13,6 +13,9 @@ final class ActionPanelWindow: NSPanel {
     static let chatTop: CGFloat = 90
 
     var onKeys: (KeyCombo) -> Bool = { _ in false }
+    private(set) var glassContent = NSView()
+    private(set) var glassCornerRadius: CGFloat = 0
+    private(set) var clearGlass = ClearGlass.panel()
 
     init() {
         super.init(
@@ -41,6 +44,14 @@ final class ActionPanelWindow: NSPanel {
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
+
+    /// Shows `list` on the theme's glass.
+    func host(_ list: ActionPanelViewController) {
+        glassContent = list.view
+        glassCornerRadius = list.style.cornerRadius
+        clearGlass = list.style.clearGlass
+        showGlass()
+    }
 
     /// From `present` until `dismiss`. The window stays on screen a moment longer while it fades out.
     var isShown: Bool { parent != nil }

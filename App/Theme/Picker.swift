@@ -6,7 +6,7 @@ import NotesUI
 /// ↑↓ and the pointer move the highlight, ↵ or a click picks, Esc clears the search and then closes, and a click
 /// elsewhere closes.
 @MainActor
-final class PickerWindow: NSPanel, NSTextFieldDelegate {
+final class PickerWindow: NSPanel, NSTextFieldDelegate, GlassWindow {
     static let width: CGFloat = 188
     static let maximumHeight: CGFloat = 280
     private static let cornerRadius: CGFloat = 18
@@ -28,6 +28,8 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
     var onClose: () -> Void = {}
     /// The tint and edge over the window's surface material, holding the field and the rows.
     private let content = NSView()
+    var glassContent: NSView { content }
+    var glassCornerRadius: CGFloat { Self.cornerRadius }
     private let field = InputField()
     private let rows = FlippedView()
     private let scroll = NSScrollView()
@@ -54,7 +56,8 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
         canHide = false
         // helmctl tells the launcher panel apart from its child windows by title.
         title = "Picker"
-        contentView = makeContent()
+        makeContent()
+        showGlass()
     }
 
     override var canBecomeKey: Bool { true }
@@ -83,7 +86,7 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
         }
     }
 
-    private func makeContent() -> NSView {
+    private func makeContent() {
         content.wantsLayer = true
         content.layer?.cornerRadius = Self.cornerRadius
         content.layer?.cornerCurve = .continuous
@@ -132,7 +135,6 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
             noResults.centerXAnchor.constraint(equalTo: scroll.centerXAnchor),
             noResults.centerYAnchor.constraint(equalTo: scroll.centerYAnchor)
         ])
-        return ThemeSurface(cornerRadius: Self.cornerRadius, content: content)
     }
 
     func show(_ model: PickerModel<String>, below anchor: NSView, onPick: @escaping (String) -> Void) {
