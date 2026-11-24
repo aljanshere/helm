@@ -48,8 +48,7 @@ extension PanelController {
         if handleInCompactPanel(shortcut) || handleOnGrid(shortcut) || handleOnScreen(shortcut)
             || moveArgumentFocus(shortcut) || shortcut == .nextField && (completePath() || quickAI()) { return true }
         switch shortcut {
-        case .previousRow: activeList?.moveSelection(by: -1)
-        case .nextRow: activeList?.moveSelection(by: 1)
+        case .previousRow, .nextRow: moveSelection(by: shortcut == .nextRow ? 1 : -1)
         case .previousSection: activeList?.moveSection(by: -1)
         case .nextSection: activeList?.moveSection(by: 1)
         case .closeWindow: send(.close(.default, at: Date()))
@@ -59,6 +58,16 @@ extension PanelController {
         default: return run(ShortcutTable.keys(for: shortcut), on: actionItem)
         }
         return true
+    }
+
+    /// Logs `list_move_ms`, the arrow key to the moved selection drawn, for `helmctl perf move`.
+    private func moveSelection(by offset: Int) {
+        guard let list = activeList else { return }
+        list.moveSelection(by: offset)
+        list.displayIfNeeded()
+        guard let event = NSApp.currentEvent, event.type == .keyDown else { return }
+        let elapsed = (ProcessInfo.processInfo.systemUptime - event.timestamp) * 1000
+        perfLog.notice("list_move_ms=\(elapsed, format: .fixed(precision: 2))")
     }
 
     /// An inline editor gets every key first, and its recorder refuses the reserved combos itself. A row's keys

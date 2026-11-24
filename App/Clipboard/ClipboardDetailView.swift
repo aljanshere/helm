@@ -47,11 +47,6 @@ final class ClipboardDetailModel {
 /// A preview over an Information list of rows on alternate fills.
 struct ClipboardDetailView: View {
     static let previewHeight: CGFloat = 216
-    /// Fg 2 %, so a striped row reads 34 over the dark pane's 30 and 241 over the light pane's 246 [V helm-vm2].
-    private static let stripe = NSColor(name: nil) { appearance in
-        let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        return (isDark ? NSColor.white : NSColor.black).withAlphaComponent(0.02)
-    }
     private static let copiedFormat: DateFormatter = {
         let format = DateFormatter()
         format.dateStyle = .medium
@@ -70,10 +65,7 @@ struct ClipboardDetailView: View {
                     .frame(height: Self.previewHeight)
                     .clipped()
                 ScrollView {
-                    information(content)
-                        .padding(.horizontal, 16)
-                        .padding(.top, 16)
-                        .padding(.bottom, 8)
+                    InformationList(rows: rows(content), identifier: "helm.clipboard.detail")
                 }
                 // A legacy scroller would take a column from the table, which spans the pane in the target.
                 .scrollIndicators(.never)
@@ -121,66 +113,33 @@ struct ClipboardDetailView: View {
         }
     }
 
-    private func information(_ content: ClipboardDetailContent) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Information")
-                .font(.custom("InterVariable", size: 11))
-                .foregroundStyle(Color(nsColor: Tokens.textSecondary))
-                .padding(.leading, 8)
-            VStack(spacing: 0) {
-                ForEach(Array(rows(content).enumerated()), id: \.element.label) { index, row in
-                    HStack(spacing: 6) {
-                        Text(row.label).foregroundStyle(Color(nsColor: Tokens.textSecondary))
-                        Spacer(minLength: 16)
-                        if let icon = row.icon { Image(nsImage: icon).resizable().frame(width: 16, height: 16) }
-                        Text(row.value)
-                            .foregroundStyle(Color(nsColor: Tokens.textPrimary))
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                            .accessibilityIdentifier("helm.clipboard.detail.\(row.label)")
-                    }
-                    .font(.custom("InterVariable", size: 11))
-                    .padding(.horizontal, 8)
-                    .frame(height: 28)
-                    .background(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(Color(nsColor: index.isMultiple(of: 2) ? Self.stripe : .clear))
-                    )
-                }
-            }
-        }
-    }
-
-    private struct Row {
-        let label: String
-        let value: String
-        var icon: NSImage?
-    }
-
-    private func rows(_ content: ClipboardDetailContent) -> [Row] {
+    private func rows(_ content: ClipboardDetailContent) -> [InformationRow] {
         let entry = content.entry
         let app = Self.app(entry.sourceBundleID)
-        var rows = [Row(label: "Source", value: app.name, icon: app.icon), Row(label: "Type", value: Self.type(entry))]
+        var rows = [
+            InformationRow(label: "Source", value: app.name, icon: app.icon),
+            InformationRow(label: "Type", value: Self.type(entry))
+        ]
         switch entry.kind {
         case .text:
-            rows.append(Row(label: "Characters", value: (content.detail.characterCount ?? 0).formatted()))
-            rows.append(Row(label: "Words", value: (content.detail.wordCount ?? 0).formatted()))
-        case .email: rows.append(Row(label: "Email", value: content.detail.preview ?? entry.title))
-        case .link: rows.append(Row(label: "URL", value: content.detail.preview ?? entry.title))
+            rows.append(InformationRow(label: "Characters", value: (content.detail.characterCount ?? 0).formatted()))
+            rows.append(InformationRow(label: "Words", value: (content.detail.wordCount ?? 0).formatted()))
+        case .email: rows.append(InformationRow(label: "Email", value: content.detail.preview ?? entry.title))
+        case .link: rows.append(InformationRow(label: "URL", value: content.detail.preview ?? entry.title))
         case .file:
             let path = entry.filePath.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? entry.title
-            rows.append(Row(label: "Path", value: path))
+            rows.append(InformationRow(label: "Path", value: path))
         case .image, .color: break
         }
         if let size = content.pixelSize {
-            rows.append(Row(label: "Dimensions", value: "\(Int(size.width))×\(Int(size.height))"))
+            rows.append(InformationRow(label: "Dimensions", value: "\(Int(size.width))×\(Int(size.height))"))
         }
         if let bytes = content.fileBytes {
-            rows.append(Row(
+            rows.append(InformationRow(
                 label: "Size", value: ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
             ))
         }
-        rows.append(Row(label: "Copied", value: Self.copiedFormat.string(from: entry.lastCopiedAt)))
+        rows.append(InformationRow(label: "Copied", value: Self.copiedFormat.string(from: entry.lastCopiedAt)))
         return rows
     }
 
