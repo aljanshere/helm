@@ -20,7 +20,7 @@ struct WindowManagementPage: View {
                 SettingsRow(title: "Screen Gap", subtitle: "Gap from windows to the screen edge") {
                     PickerField(options: Self.gaps, selection: $screenGap, identifier: "helm.settings.screenGap")
                 }
-                SettingsRow(title: "Cycling", subtitle: "Cycle sizes when using half commands") {
+                SettingsRow(title: "Cycling", subtitle: "What pressing a half command again does") {
                     PickerField(
                         options: WindowCycling.allCases.map { ($0, $0.title) }, selection: $cycling,
                         identifier: "helm.settings.windowCycling"
