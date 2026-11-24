@@ -88,15 +88,22 @@ public enum WindowCommand: String, CaseIterable, Codable, Sendable {
         .bottomHalf: [.bottomHalf, .bottomTwoThirds, .bottomThird],
         .centerHalf: [.centerHalf, .centerTwoThirds, .centerThird]
     ]
+    /// With display cycling, the tile a repeated command gives on the neighbor display, and which way that display
+    /// lies along x.
+    private static let crossings: [Self: (tile: Self, step: CGFloat)] = [
+        .leftHalf: (.rightHalf, -1),
+        .rightHalf: (.leftHalf, 1)
+    ]
     /// How far a window may sit from a size of the cycle and still count as on it, because some apps round their
     /// height down by a point.
     private static let cycleTolerance: CGFloat = 2
 
     /// The frame `window` should take. Nil for `.restore`, whose frame the app remembers, for `.toggleFullscreen`
-    /// and the minimize commands, which the app runs instead, and when `screens` is empty.
+    /// and the minimize commands, which the app runs instead, when `screens` is empty, and when display cycling has
+    /// no display left in the command's direction.
     public func frame(window: CGRect, screens: [CGRect], settings: WindowSettings = WindowSettings()) -> CGRect? {
         guard let visible = Self.screen(of: window, in: screens) else { return nil }
-        if Self.tiles[self] != nil { return tiled(window, in: visible, settings: settings) }
+        if Self.tiles[self] != nil { return tiled(window, in: visible, among: screens, settings: settings) }
         if let edge = Self.pushes[self] { return Self.push(window, to: edge, in: visible) }
         switch self {
         case .nextDisplay: return Self.move(window, from: visible, by: 1, among: screens)
@@ -106,8 +113,10 @@ public enum WindowCommand: String, CaseIterable, Codable, Sendable {
         }
     }
 
-    /// A window already on one size of its cycle takes the next one; any other window takes the first.
-    private func tiled(_ window: CGRect, in visible: CGRect, settings: WindowSettings) -> CGRect {
+    /// A window already on one size of its cycle takes the next one; any other window takes the first. With display
+    /// cycling, a window already on a crossing command's tile takes the mirror tile on the neighbor display.
+    private func tiled(_ window: CGRect, in visible: CGRect, among screens: [CGRect], settings: WindowSettings)
+        -> CGRect? {
         let steps = settings.cycling == .sizes ? Self.cycles[self] ?? [self] : [self]
         let frames = steps.compactMap { Self.tiles[$0] }.map { Self.place($0, in: visible, settings: settings) }
         let isOn = { (frame: CGRect) in
@@ -115,7 +124,19 @@ public enum WindowCommand: String, CaseIterable, Codable, Sendable {
                 .allSatisfy { abs($0) <= Self.cycleTolerance }
         }
         guard let index = frames.firstIndex(where: isOn) else { return frames[0] }
-        return frames[(index + 1) % frames.count]
+        guard settings.cycling == .displays, let crossing = Self.crossings[self], let tile = Self.tiles[crossing.tile]
+        else { return frames[(index + 1) % frames.count] }
+        return Self.neighbor(of: visible, step: crossing.step, among: screens).map {
+            Self.place(tile, in: $0, settings: settings)
+        }
+    }
+
+    /// The nearest screen wholly left (`step` -1) or right (`step` 1) of `source`, so a screen arranged above or
+    /// below it never counts.
+    private static func neighbor(of source: CGRect, step: CGFloat, among screens: [CGRect]) -> CGRect? {
+        let beside = screens.filter { step < 0 ? $0.maxX <= source.minX : $0.minX >= source.maxX }
+        let distance = { (screen: CGRect) in (abs(screen.midX - source.midX), abs(screen.midY - source.midY)) }
+        return beside.min { distance($0) < distance($1) }
     }
 
     /// Where a window that kept another size than `given` goes, keeping its size. Along each axis it takes the same
