@@ -36,6 +36,8 @@
 #   seed quicklinks --data <dir> --count <n> [--fallback]  write n quicklinks into a data folder Helm opened once (relaunch to read them); --fallback gives each one argument, the alias fb<i>, and a fallback order
 #   perf push --n <count> [--type <query>]  type <query> (default "search quicklinks") at root, then ↵ and Esc <count> times; p50 and p95 push_render_ms
 #   perf argfocus --n <count> [--type <alias>]  type <alias> (default fb0) and a space, then Esc, <count> times; p50 and p95 argument_focus_ms
+#   seed files --data <dir> --count <n>  write n empty files with made-up names under <dir>, a folder inside the lane's guest folder, for a Spotlight index as large as a real home folder; teardown deletes them
+#   perf files --type <text> [--n <count>] [--seconds <n>]  with the panel at root or on Search Files: type <text>, wait n s (default and most 3), Esc, <count> times; p50 and p95 of the last key to the first file rows (root_files_ms or file_results_ms), and how many searches landed none
 #   perf ai --n <count> [--type <query>]  type <query> (default hello) and Tab <count> times; Tab to AI Chat on screen, ai_window_ms, ai_first_token_ms
 #   watch panel --key <combo> [--seconds <n>]  post the key, then sample the panel's x every 5 ms (a shake moves it and brings it back)
 #   frames <ax id> --key <combo> [--seconds <n>]  post the key, then read the element's frame every 5 ms for n s (at most 3) and list each change with its time

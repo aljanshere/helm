@@ -152,6 +152,14 @@ private final class EmptyListArt: NSView {
 private final class EmptyStateButton: NSControl {
     var onClick: () -> Void = {}
     private let label = NSTextField(labelWithString: "")
+    /// The footer buttons' hover and pressed fills, over the surface fill.
+    private let overlay = CALayer()
+    private var isHovered = false {
+        didSet { if isHovered != oldValue { needsDisplay = true } }
+    }
+    private var isPressed = false {
+        didSet { if isPressed != oldValue { needsDisplay = true } }
+    }
 
     var title = "" {
         didSet {
@@ -167,6 +175,14 @@ private final class EmptyStateButton: NSControl {
         wantsLayer = true
         layer?.cornerRadius = 10
         layer?.borderWidth = Tokens.focusRingWidth
+        overlay.cornerRadius = 10
+        // Under the label's layer, which AppKit adds later.
+        overlay.zPosition = -1
+        layer?.addSublayer(overlay)
+        // The panel never activates Helm, so the area has to track while another app is active.
+        addTrackingArea(NSTrackingArea(
+            rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self
+        ))
         label.translatesAutoresizingMaskIntoConstraints = false
         addSubview(label)
         NSLayoutConstraint.activate([
@@ -185,16 +201,62 @@ private final class EmptyStateButton: NSControl {
 
     override var wantsUpdateLayer: Bool { true }
 
+    /// The fills switch in one frame, as the footer buttons' do.
     override func updateLayer() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
         layer?.backgroundColor = Tokens.surface.cgColor
         layer?.borderColor = Tokens.focusRing.cgColor
+        overlay.backgroundColor = isPressed ? Tokens.selection10.cgColor : isHovered ? Tokens.selection5.cgColor : nil
+    }
+
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        overlay.frame = bounds
+        CATransaction.commit()
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         frame.contains(point) ? self : nil
     }
 
+    override func mouseEntered(with event: NSEvent) {
+        isHovered = true
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        isHovered = false
+    }
+
+    /// A button hidden, or a panel hidden, under the pointer gets no exit event, so either clears the hover.
+    override func viewDidHide() {
+        super.viewDidHide()
+        isHovered = false
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        NotificationCenter.default.removeObserver(self, name: NSWindow.didResignKeyNotification, object: nil)
+        guard let window else { return }
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(windowResignedKey), name: NSWindow.didResignKeyNotification, object: window
+        )
+    }
+
+    @objc private func windowResignedKey() {
+        isHovered = false
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        isPressed = true
+    }
+
+    /// Runs on release inside, as a button does.
     override func mouseUp(with event: NSEvent) {
+        defer { isPressed = false }
         guard bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
         onClick()
     }
