@@ -21,6 +21,13 @@ public enum WindowAutoSize {
         max(128 * zoom, min(content + findBar + chrome, 860 * zoom))
     }
 
+    /// `frame` at `target`'s height with its top edge kept, but never past `visible`'s bottom: near the Dock the
+    /// window stops growing and the editor scrolls, so typing never moves the window or pushes it off screen.
+    public nonisolated static func fitted(_ frame: CGRect, to target: CGFloat, visible: CGRect) -> CGRect {
+        let height = min(target, frame.maxY - visible.minY)
+        return CGRect(x: frame.minX, y: frame.maxY - height, width: frame.width, height: height)
+    }
+
     /// A height more than 2 px off the one our last resize achieved, outside our own resize, is the user's.
     public nonisolated static func isManualResize(height: CGFloat, achieved: CGFloat, resizing: Bool) -> Bool {
         !resizing && abs(height - achieved) > 2

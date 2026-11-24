@@ -43,13 +43,11 @@ final class WindowAutoSizer {
 
     private func fit() {
         isScheduled = false
-        guard WindowAutoSize.isEnabled, let window,
+        guard WindowAutoSize.isEnabled, let window, let visible = window.screen?.visibleFrame,
               let target = WindowAutoSize.targetHeight(of: window, zoom: settings.zoom)
         else { return }
-        var frame = window.frame
-        guard abs(frame.height - target) >= 1 else { return }
-        frame.origin.y = frame.maxY - target
-        frame.size.height = target
+        let frame = WindowAutoSize.fitted(window.frame, to: target, visible: visible)
+        guard abs(frame.height - window.frame.height) >= 1 else { return }
         isResizing = true
         window.setFrame(frame, display: true, animate: false)
         isResizing = false
