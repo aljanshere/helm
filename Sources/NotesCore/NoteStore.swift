@@ -330,3 +330,11 @@ public final class NoteStore {
         }
     }
 }
+
+extension NoteStore {
+    /// Waits for the debounced saves scheduled so far, for tests.
+    func drain() async {
+        await editTask?.value
+        await caretTask?.value
+    }
+}

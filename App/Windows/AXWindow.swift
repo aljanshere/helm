@@ -78,6 +78,10 @@ struct AXWindow {
         return set(attribute, isFullScreen ? kCFBooleanFalse : kCFBooleanTrue, on: element)
     }
 
+    func minimize() -> Bool {
+        set(kAXMinimizedAttribute as CFString, kCFBooleanTrue, on: element)
+    }
+
     /// True once the window closed or its app quit.
     static func isClosed(_ element: AXUIElement) -> Bool {
         var role: CFTypeRef?

@@ -45,7 +45,7 @@
 #   swatch <RRGGBB> <x> <y> [--seconds <n>]  show a solid 160-point sRGB square at global top-left x,y from this process for n s (default 120); run it in the background
 #   windows                          every on-screen window with its owner process name, as JSON
 #   open-docs <n>                    open n blank TextEdit documents, scratch2.txt and on in the guest root; teardown deletes them
-#   caret                            the focused field's frame and its field editor's rect for the selection, as JSON
+#   caret                            the focused field's frame, its field editor's rect for the selection, and (on a VM) the caret and the text beside it as drawn, as JSON
 #   perf sampler --n <count>         with the launcher hidden: hotkey, type "pick color", ↵ to the loupe on screen, then Esc; p50 and p95 over <count> picks
 #   hid mapping                      every keyboard service's UserKeyMapping from hidutil, in hex, and how many are Helm's Caps Lock to F18
 #   capslock                         whether Caps Lock is on

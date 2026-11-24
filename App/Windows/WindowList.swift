@@ -68,6 +68,26 @@ enum WindowList {
         publish(list)
     }
 
+    /// Minimizes every window of another app whose middle is on `display`, a Cocoa screen frame. The minimizing runs
+    /// off the main thread.
+    @MainActor static func minimizeWindows(on display: CGRect) async {
+        var listed: [ListedWindow] = []
+        await load { listed = $0 }
+        let flip = NSScreen.screens.first?.frame.height ?? 0
+        let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+        let middles = (info as? [[String: Any]] ?? []).reduce(into: [CGWindowID: CGPoint]()) { middles, window in
+            guard let number = (window[kCGWindowNumber as String] as? NSNumber)?.uint32Value,
+                  let bounds = window[kCGWindowBounds as String] as? NSDictionary,
+                  let frame = CGRect(dictionaryRepresentation: bounds) else { return }
+            middles[number] = CGPoint(x: frame.midX, y: flip - frame.midY)
+        }
+        let shown = listed.filter { window in
+            !window.record.isMinimized && middles[window.record.windowNumber].map(display.contains) == true
+        }
+        log.notice("window.minimize_on_display windows=\(shown.count)")
+        for window in shown { Task.detached { WindowControl.minimize(window) } }
+    }
+
     private static func frontToBack() -> [CGWindowID] {
         let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
         return (info as? [[String: Any]] ?? []).compactMap { window in

@@ -3,7 +3,8 @@ public enum Shortcut: CaseIterable, Sendable {
     case escape, popToRoot, toggleActionPanel, toggleAboutMenu, openSettings, closeWindow
     case toggleFavorite, moveFavoriteUp, moveFavoriteDown, disableCommand, copy, edit, duplicate, pin
     case delete, deleteAll, quickLook, filterDropdown, nextField, previousField
-    case tertiaryAction, previousCell, nextCell, pasteAsPlainText, create
+    case tertiaryAction, previousCell, nextCell, pasteAsPlainText
+    case openRecent, showPackageContents, copySecondary, copyName, hide, quit, forceQuit, refresh, create
 }
 
 /// The keyboard table of `docs/spec.md`.
@@ -19,7 +20,10 @@ public enum ShortcutTable {
         ("cmd+e", .edit), ("cmd+d", .duplicate), ("cmd+.", .pin), ("ctrl+x", .delete), ("ctrl+shift+x", .deleteAll),
         ("cmd+y", .quickLook), ("cmd+p", .filterDropdown), ("tab", .nextField),
         ("shift+tab", .previousField), ("shift+cmd+return", .tertiaryAction), ("left", .previousCell),
-        ("right", .nextCell), ("opt+return", .pasteAsPlainText), ("cmd+n", .create)
+        ("right", .nextCell), ("opt+return", .pasteAsPlainText), ("cmd+o", .openRecent),
+        ("opt+cmd+i", .showPackageContents), ("opt+cmd+c", .copySecondary), ("ctrl+cmd+c", .copyName),
+        ("shift+cmd+h", .hide), ("ctrl+shift+q", .quit), ("ctrl+opt+shift+q", .forceQuit), ("cmd+r", .refresh),
+        ("cmd+n", .create)
     ].map { text, shortcut in
         guard let keys = KeyCombo(text) else { preconditionFailure("\(text) is not a key combination") }
         return (keys, shortcut)

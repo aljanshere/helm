@@ -27,6 +27,7 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
 
     private var stack: [Level] = []
     private var rows: [ActionRowView] = []
+    private var pendingViews: (() -> Void)?
     private var selection = 0
     private var editor: NSView?
 
@@ -140,6 +141,9 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
 
     var isEditing: Bool { editor != nil }
 
+    /// The rows the panel opened with, whatever submenu or search shows now.
+    var rootActions: [Action] { stack.first?.sections.flatMap(\.actions) ?? [] }
+
     func closeEditor() {
         guard let editor else { return }
         editor.removeFromSuperview()
@@ -177,6 +181,7 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
                 setPlaceholder(stack.count > 1 ? "Search…" : "Search for actions…")
                 field.stringValue = level.query
                 refilter()
+                addPendingViews()
                 scroll.contentView.scroll(to: level.scrollOrigin)
                 if let row = rows.firstIndex(where: { $0.action.id == level.openedRow }) { select(row) }
             } else {
@@ -193,7 +198,7 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
         return true
     }
 
-    private func run(_ action: Action) {
+    func run(_ action: Action) {
         guard case .submenu(let sections) = action.kind else {
             onRun(action)
             return
@@ -206,42 +211,76 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
         setPlaceholder("Search…")
         refilter()
     }
+}
 
+extension ActionPanelViewController {
+    /// Builds the views that fit the panel now and the rest on the next turn of the run loop: building every row of
+    /// an app's 17 actions at once made each ⌘K open about 15 ms slower.
     private func render(_ visible: [ActionSection]) -> CGFloat {
         list.arrangedSubviews.forEach { $0.removeFromSuperview() }
         rows = []
-        var height = Tokens.listPadding * 2
         // One row's icon indents every title, so the titles stay in one column.
         let hasIcons = visible.contains { section in
             section.actions.contains { $0.icon != nil || ActionIcons.symbol(for: $0.id) != nil }
         }
-        for (index, section) in visible.enumerated() {
-            if let title = section.title {
-                add(SectionTitle(title), height: Self.sectionHeight)
-                height += Self.sectionHeight
-            } else if index > 0, style == .launcher {
-                add(Separator(), height: Self.separatorHeight)
-                height += Self.separatorHeight
-            } else if index > 0 {
-                // AI Chat's group line spans the panel and fades out toward its edges.
-                add(FadedSeparator(), height: Self.separatorHeight, inset: 0)
-                height += Self.separatorHeight
-            }
-            for action in section.actions {
-                let row = ActionRowView(action, hasIconColumn: hasIcons, metrics: style.rowMetrics)
-                let rowIndex = rows.count
-                row.onClick = { [unowned self] in
-                    select(rowIndex)
-                    run(action)
-                }
-                rows.append(row)
-                add(row, height: Self.rowHeight)
-                height += Self.rowHeight
-            }
+        let views = listViews(for: visible, hasIcons: hasIcons)
+        var height = Tokens.listPadding * 2
+        var firstCount = 0
+        for view in views {
+            if height < style.maximumHeight { firstCount += 1 }
+            height += view.height
         }
+        views.prefix(firstCount).forEach { $0.add() }
+        pendingViews = { views.dropFirst(firstCount).forEach { $0.add() } }
+        DispatchQueue.main.async { [weak self] in self?.addPendingViews() }
         scroll.contentView.scroll(to: .zero)
         select(0)
         return min(height + 1 + style.fieldHeight, style.maximumHeight)
+    }
+
+    /// A later render can run first and leave its own views pending; adding them early is harmless.
+    private func addPendingViews() {
+        let pending = pendingViews
+        pendingViews = nil
+        pending?()
+    }
+
+    /// Removes the hidden panel's views, so the next ⌘K open does not pay for it: removing an app's 21 views took
+    /// about 5 ms of each open.
+    func clearList() {
+        pendingViews = nil
+        list.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        rows = []
+    }
+
+    /// Each header, separator, and row of the list, with its height and a step that adds it; a row joins `rows` then.
+    private func listViews(for visible: [ActionSection], hasIcons: Bool) -> [(height: CGFloat, add: () -> Void)] {
+        visible.enumerated().flatMap { index, section in
+            let top: [(height: CGFloat, add: () -> Void)] = if let title = section.title {
+                [(Self.sectionHeight, { [unowned self] in add(SectionTitle(title), height: Self.sectionHeight) })]
+            } else if index > 0, style == .launcher {
+                [(Self.separatorHeight, { [unowned self] in add(Separator(), height: Self.separatorHeight) })]
+            } else if index > 0 {
+                // AI Chat's group line spans the panel and fades out toward its edges.
+                [(Self.separatorHeight, { [unowned self] in
+                    add(FadedSeparator(), height: Self.separatorHeight, inset: 0)
+                })]
+            } else {
+                []
+            }
+            return top + section.actions.map { action in
+                (Self.rowHeight, { [unowned self] in
+                    let row = ActionRowView(action, hasIconColumn: hasIcons, metrics: style.rowMetrics)
+                    let rowIndex = rows.count
+                    row.onClick = { [unowned self] in
+                        select(rowIndex)
+                        run(action)
+                    }
+                    rows.append(row)
+                    add(row, height: Self.rowHeight)
+                })
+            }
+        }
     }
 
     private func add(_ subview: NSView, height: CGFloat, inset: CGFloat = Tokens.listPadding) {
@@ -347,44 +386,4 @@ private final class OverlayScrollView: NSScrollView {
         get { .overlay }
         set { _ = newValue }
     }
-}
-
-private final class SectionTitle: NSView {
-    init(_ text: String) {
-        super.init(frame: .zero)
-        let label = NSTextField(
-            labelWithAttributedString: NSAttributedString(string: text, attributes: Tokens.sectionText)
-        )
-        label.setAccessibilityIdentifier("helm.actionPanel.section")
-        label.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(label)
-        NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Tokens.rowPadding),
-            label.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -6)
-        ])
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
-}
-
-private final class Separator: NSView {
-    init() {
-        super.init(frame: .zero)
-        let line = NSBox()
-        line.boxType = .custom
-        line.borderWidth = 0
-        line.fillColor = Tokens.separator
-        line.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(line)
-        NSLayoutConstraint.activate([
-            line.leadingAnchor.constraint(equalTo: leadingAnchor),
-            line.trailingAnchor.constraint(equalTo: trailingAnchor),
-            line.centerYAnchor.constraint(equalTo: centerYAnchor),
-            line.heightAnchor.constraint(equalToConstant: 1)
-        ])
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 }

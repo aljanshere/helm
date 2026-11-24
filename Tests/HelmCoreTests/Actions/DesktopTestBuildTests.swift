@@ -19,7 +19,8 @@ struct DesktopTestBuildTests {
                     "helm.search-emoji", "helm.search-menu-items", "helm.toggle-notes", "helm.unknown"] {
             #expect(!DesktopTestBuild.allows("open", on: command(raw)), "\(raw)")
         }
-        for action in ["open", "showInFinder", "copyPath", "quit", "forceQuit", "setHotkey"] {
+        for action in ["open", "showInFinder", "copyPath", "quit", "forceQuit", "setHotkey", "newWindow", "openRecent",
+                       "showPackageContents", "copyName", "copyBundleID", "hide", "restart"] {
             #expect(!DesktopTestBuild.allows(action, on: app), "\(action)")
         }
         #expect(!DesktopTestBuild.allows("open", on: .quicklink(QuicklinkID("google"))))

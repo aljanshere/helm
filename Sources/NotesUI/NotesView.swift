@@ -6,15 +6,6 @@ import SwiftUI
 
 private let log = Logger(subsystem: "com.aljan.helm", category: "notes")
 
-/// Whether the notes window, or a window over it (⌘K, a popover, a sheet), has the keyboard. The window's chrome
-/// (top pill, format bar toggle) shows only then; the notes window sets it.
-@MainActor @Observable
-public final class NotesWindowFocus {
-    // shortcut: one notes window, so one shared state; pass an instance if a second window appears.
-    public static let shared = NotesWindowFocus()
-    public var isFocused = false
-}
-
 public struct NotesView: View {
     let store: NoteStore
     let settings: NotesCore.Settings
@@ -25,7 +16,8 @@ public struct NotesView: View {
     /// The text, note, zoom, find bar or deleted preview changed: window auto-size re-measures.
     let onContentChange: () -> Void
     private let find = FindController.shared
-    private let focus = NotesWindowFocus.shared
+    /// The pointer is over the window: its controls show.
+    @State private var isHovered = false
 
     public init(
         store: NoteStore, settings: NotesCore.Settings, onAction: @escaping (String) -> Void = { _ in },
@@ -50,17 +42,19 @@ public struct NotesView: View {
         }
             .overlay(alignment: .top) {
                 Text(Format.untitled((preview ?? store.currentNote)?.title))
-                    .foregroundStyle(Theme.secondary)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Theme.foreground.opacity(0.66))
                     .lineLimit(1)
-                    .padding(.horizontal, 112)
+                    .padding(.horizontal, 124)
                     .frame(maxWidth: .infinity)
-                    .frame(height: NotesEditor.chromeInsets.top)
-                    .opacity(focus.isFocused ? 1 : 0.6)
+                    .frame(height: NotesChrome.size + NotesChrome.inset * 2)
                     .zoomed(by: settings)
             }
-            .overlay(alignment: .topTrailing) {
-                if focus.isFocused {
-                    TopPill(onAction: onAction, onOpenPanel: onOpenPanel).zoomed(by: settings)
+            .overlay(alignment: .top) {
+                if isHovered {
+                    TopChrome(onAction: onAction, onOpenPanel: onOpenPanel)
+                        .zoomed(by: settings)
+                        .transition(.opacity)
                 }
             }
             .overlay(alignment: .top) {
@@ -70,7 +64,8 @@ public struct NotesView: View {
             }
             .overlay(alignment: .bottom) {
                 if preview == nil {
-                    BottomBar(isFocused: focus.isFocused) { onAction("format-link") }.zoomed(by: settings)
+                    BottomBar(isHovered: isHovered, shareText: store.currentNote?.text ?? "", onAction: onAction)
+                        .zoomed(by: settings)
                 }
             }
             .overlay(alignment: .topTrailing) {
@@ -95,7 +90,10 @@ public struct NotesView: View {
                 }
             }
             .overlay(alignment: .top) { ToastHost() }
+            .background(Theme.windowShade)
+            .clipShape(.rect(cornerRadius: Theme.windowRadius, style: .continuous))
             .ignoresSafeArea()
+            .background(PointerHover { hovering in withAnimation(NotesChrome.fade) { isHovered = hovering } })
             .environment(\.notesZoom, settings.zoom)
             .onAppear(perform: onContentChange)
             .onChange(of: store.currentNote?.id, onContentChange)
