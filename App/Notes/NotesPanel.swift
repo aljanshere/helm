@@ -32,6 +32,8 @@ final class NotesPanel: ClosablePanel, NSWindowDelegate, GlassWindow {
     private let shadowWindow = NotesShadowWindow()
     /// `hide` is fading the window out; it orders out when the fade ends unless a show came first.
     private var isHiding = false
+    /// Waits for the drag's button to come up, then keeps the window inside the screen (`windowDidMove`).
+    private var clampTask: Task<Void, Never>?
     var onCreateQuicklink: (_ name: String, _ link: String) -> Void = { _, _ in }
     /// The SwiftUI notes view, set once in `init`.
     private(set) var glassContent = NSView()
@@ -240,6 +242,27 @@ final class NotesPanel: ClosablePanel, NSWindowDelegate, GlassWindow {
     func windowDidResize(_ notification: Notification) {
         shadowWindow.follow(frame)
         autoSizer.windowDidResize()
+    }
+
+    /// A drag into the Dock leaves the window where AppKit's frame no longer says (issue #8), and its bottom bar off
+    /// screen, so the ⌘K panel and the popovers opened off screen. Once the button is up, the window moves fully
+    /// inside the visible frame, as the launcher's drag keeps it, which also gives AppKit and the screen one frame.
+    /// The window server drags the window itself and Helm gets no mouse-up, so the button is polled.
+    func windowDidMove(_ notification: Notification) {
+        guard clampTask == nil else { return }
+        clampTask = Task { [weak self] in
+            while NSEvent.pressedMouseButtons != 0 { try? await Task.sleep(for: .milliseconds(50)) }
+            self?.clampTask = nil
+            self?.keepInsideScreen()
+        }
+    }
+
+    private func keepInsideScreen() {
+        guard let visible = screen?.visibleFrame else { return }
+        let inside = PanelFrame.clamped(frame, to: visible)
+        guard inside != frame else { return }
+        setFrame(inside, display: false)
+        log.notice("notes.clamped to=\(NSStringFromRect(inside), privacy: .public)")
     }
 
     func windowDidEndLiveResize(_ notification: Notification) {
