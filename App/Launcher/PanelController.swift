@@ -238,6 +238,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 
     private func searchTextChanged() {
+        pathListing.dropWaiter()
         if focusArgumentsOnAliasSpace() { return }
         refreshSearch()
         activeList?.displayIfNeeded()

@@ -1,5 +1,4 @@
 import Foundation
-import HelmCore
 import os
 
 /// The last listed folder's children, so typing within one folder ranks them at once. A request rereads the folder
@@ -7,7 +6,7 @@ import os
 /// the listing calls `onChange` with that folder once typing pauses. So a hung volume holds one read at most and never
 /// delays the reads of other folders.
 @MainActor
-final class PathListingCache {
+public final class PathListingCache {
     /// One read, so a landing read can tell whether it is still the folder's current one.
     private final class Read: Sendable {}
 
@@ -23,13 +22,14 @@ final class PathListingCache {
     private var wanted: URL?
     private var lastAsked: TimeInterval = 0
     private var pendingChange: (folder: URL, work: DispatchWorkItem)?
-    /// A Tab pressed before its folder's listing landed. It runs once that listing lands and shows.
+    /// A Tab pressed before its folder's listing landed. It runs once that listing lands and shows, unless another
+    /// folder was asked for or the field changed since, so a later landing never completes text Tab was not pressed on.
     private var waiter: (folder: URL, run: () -> Void)?
     /// The redraw `onChange` makes asks for the folder again and gets the cache only, so a folder that keeps changing
     /// never rereads in a loop.
     private var isNotifying = false
 
-    init(onChange: @escaping (URL) -> Void) {
+    public init(onChange: @escaping (URL) -> Void) {
         self.onChange = onChange
     }
 
@@ -38,8 +38,9 @@ final class PathListingCache {
     private var lastRead: (folder: URL, at: TimeInterval)?
 
     /// The cached children of `folder`, or nil until its first read lands or when it cannot be read.
-    func listing(for folder: URL) -> PathListing? {
+    public func listing(for folder: URL) -> PathListing? {
         wanted = folder
+        if waiter?.folder != folder { waiter = nil }
         // This redraw shows the cache, so a landed listing needs no redraw of its own.
         pendingChange?.work.cancel()
         pendingChange = nil
@@ -56,25 +57,30 @@ final class PathListingCache {
     }
 
     /// The next request rereads at once, such as after a row's file moved to the Trash.
-    func rereadNext() {
+    public func rereadNext() {
         lastRead = nil
     }
 
     /// True once a read of `folder` landed, even one that found it missing or unreadable.
-    func isListed(_ folder: URL) -> Bool {
+    public func isListed(_ folder: URL) -> Bool {
         cached?.folder == folder
     }
 
     /// Tab completes from the rows shown, so it redraws a landed listing at once.
-    func showLanded() {
+    public func showLanded() {
         guard let pending = pendingChange else { return }
         pending.work.cancel()
         notify(pending.folder)
     }
 
     /// Runs `run` once a read of `folder` lands and its rows show, in place of an earlier waiter.
-    func whenListed(_ folder: URL, run: @escaping () -> Void) {
+    public func whenListed(_ folder: URL, run: @escaping () -> Void) {
         waiter = (folder, run)
+    }
+
+    /// The field changed, so a waiting Tab no longer applies.
+    public func dropWaiter() {
+        waiter = nil
     }
 
     /// The compare and the sort run here too, because both take milliseconds in a folder of thousands.
