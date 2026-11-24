@@ -21,13 +21,27 @@ extension ResultsTableView {
 
     /// The first section header is shorter than its gear's circle, which reaches above the table into the top
     /// padding. The clip view tests only points over the table, so the list asks that header for its gear first.
+    /// The table passes a press to a view inside it only over a row, so the list takes the press itself and hands
+    /// it to the gear.
     override func hitTest(_ point: NSPoint) -> NSView? {
+        guard frame.contains(point), let gear = gear(at: point) else { return super.hitTest(point) }
+        return NSApp.currentEvent?.type == .leftMouseDown ? self : gear
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        guard let superview, let gear = gear(at: superview.convert(event.locationInWindow, from: nil)) else {
+            return super.mouseDown(with: event)
+        }
+        gear.mouseDown(with: event)
+    }
+
+    /// The first header's gear under a point in the list's superview.
+    private func gear(at point: NSPoint) -> NSView? {
         // `rowView(atRow:)` throws for a row the table does not have, such as row 0 of an empty list.
-        guard frame.contains(point), let table = documentView as? NSTableView, table.numberOfRows > 0,
-              let header = table.rowView(atRow: 0, makeIfNecessary: false) as? SectionHeaderView,
-              let gear = header.gear(at: table.convert(point, from: superview))
-        else { return super.hitTest(point) }
-        return gear
+        guard let table = documentView as? NSTableView, table.numberOfRows > 0,
+              let header = table.rowView(atRow: 0, makeIfNecessary: false) as? SectionHeaderView
+        else { return nil }
+        return header.gear(at: table.convert(point, from: superview))
     }
 
     /// The list lights the section gear as it lights its rows: AppKit ends a tracking area at the table's top, and
