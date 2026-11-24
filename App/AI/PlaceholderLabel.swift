@@ -13,6 +13,8 @@ final class PlaceholderLabel: NSTextField {
     func show(in textView: NSTextView) {
         translatesAutoresizingMaskIntoConstraints = false
         textView.addSubview(self)
+        // Accessibility does not see a text view's subviews, so VoiceOver reads the hint from the text view.
+        textView.setAccessibilityPlaceholderValue(stringValue)
         let inset = textView.textContainerInset
         let trailing = trailingAnchor.constraint(equalTo: textView.trailingAnchor)
         // The text view has no width before its scroll view lays it out.
