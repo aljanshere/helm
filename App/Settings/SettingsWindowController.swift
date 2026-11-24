@@ -95,9 +95,11 @@ private struct SettingsView: View {
                     ToolbarItemGroup(placement: .navigation) {
                         Button("Back", systemImage: "chevron.left") { navigation.history.goBack() }
                             .disabled(!navigation.history.canGoBack)
+                            .help("Back")
                             .accessibilityIdentifier("helm.settings.back")
                         Button("Forward", systemImage: "chevron.right") { navigation.history.goForward() }
                             .disabled(!navigation.history.canGoForward)
+                            .help("Forward")
                             .accessibilityIdentifier("helm.settings.forward")
                     }
                 }
@@ -136,14 +138,27 @@ private struct SidebarRow: View {
             .padding(.horizontal, 6)
             .frame(height: 32)
             .contentShape(Rectangle())
-            .background(
-                Color(nsColor: isSelected ? Tokens.selection10 : isHovered ? Tokens.selection5 : .clear),
-                in: RoundedRectangle(cornerRadius: Tokens.rowRadius, style: .continuous)
-            )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(Fill(isSelected: isSelected, isHovered: isHovered))
         .onHover { isHovered = $0 }
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("helm.settings.page.\(page.rawValue)")
+    }
+
+    /// A held row takes one step more than it shows: `selection10` over a row, `selection15` over the shown page.
+    private struct Fill: ButtonStyle {
+        let isSelected: Bool
+        let isHovered: Bool
+
+        func makeBody(configuration: Configuration) -> some View {
+            let color = switch (configuration.isPressed, isSelected) {
+            case (true, true): Tokens.selection15
+            case (true, false), (false, true): Tokens.selection10
+            case (false, false): isHovered ? Tokens.selection5 : .clear
+            }
+            return configuration.label.background(
+                Color(nsColor: color), in: RoundedRectangle(cornerRadius: Tokens.rowRadius, style: .continuous)
+            )
+        }
     }
 }

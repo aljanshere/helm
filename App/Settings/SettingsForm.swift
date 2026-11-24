@@ -164,10 +164,10 @@ struct SettingsButtonStyle: ButtonStyle {
 }
 
 extension Tokens {
-    /// A Settings pill (button or hotkey recorder): `selection10` at rest, the `border` tone under the pointer or
-    /// pressed.
+    /// A Settings pill (button or hotkey recorder): `selection10` at rest, the `border` tone under the pointer, and
+    /// `pillPressed` while held.
     static func pillFill(pressed: Bool, hovered: Bool) -> NSColor {
-        pressed || hovered ? border : selection10
+        pressed ? pillPressed : hovered ? border : selection10
     }
 }
 

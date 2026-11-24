@@ -45,6 +45,8 @@ struct AIPage: View {
                         Button("Anthropic") { providers.append(.new(.anthropic)) }
                         Button("OpenAI-Compatible") { providers.append(.new(.openAICompatible)) }
                     }
+                    .menuStyle(.button)
+                    .buttonStyle(SettingsButtonStyle())
                     .labelsHidden()
                     .fixedSize()
                     .accessibilityIdentifier("helm.ai.addProvider")

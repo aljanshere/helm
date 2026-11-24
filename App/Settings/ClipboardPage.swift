@@ -30,6 +30,7 @@ struct ClipboardPage: View {
                     Button("Add Application…", systemImage: "plus", action: addApp)
                         .labelStyle(.iconOnly)
                         .buttonStyle(SettingsButtonStyle(isIconOnly: true))
+                        .help("Add Application…")
                         .accessibilityIdentifier("helm.settings.clipboard.addApp")
                 }
                 ForEach(ignoredApps, id: \.self) { bundleID in

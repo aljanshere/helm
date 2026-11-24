@@ -12,6 +12,8 @@ enum Tokens {
     static let selection5 = foreground(0.05)
     static let selection10 = foreground(0.1)
     static let selection15 = foreground(0.15)
+    /// A Settings pill while it is held, one step over its `border` hover.
+    static let pillPressed = foreground(0.3)
     static let focusRing = foreground(0.3)
     /// The AI Chat window's chat pane over the panel surface: 17 over a black and 24 over a silver desktop in dark
     /// mode, as the target's chat pane; solid white in light mode.
