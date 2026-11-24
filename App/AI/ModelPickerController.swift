@@ -329,7 +329,8 @@ extension ModelPickerController {
             .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 14, weight: .regular))
         info.isBordered = false
         info.imagePosition = .imageOnly
-        info.setButtonType(.toggle)
+        // A `.toggle` button ignores the tint while off, so the hover could not light it.
+        info.setButtonType(.pushOnPushOff)
         info.state = .on
         info.refusesFirstResponder = true
         info.target = self
