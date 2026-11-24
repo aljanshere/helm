@@ -1,5 +1,6 @@
 import AppKit
 import HelmCore
+import NotesUI
 
 /// The chat: its transcript, the Helm mark while it has no messages, and the input bar. The bar grows with its text
 /// up to six lines in the window and four in the launcher.
@@ -193,6 +194,7 @@ final class ChatPaneController: NSViewController {
         input.font = Self.inputFont
         input.textColor = Tokens.textPrimary
         input.insertionPointColor = Tokens.textPrimary
+        Theme.applySelectionAccent(to: input)
         input.drawsBackground = false
         input.textContainerInset = NSSize(width: 0, height: 8)
         input.textContainer?.lineFragmentPadding = 0
