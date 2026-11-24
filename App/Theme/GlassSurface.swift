@@ -21,7 +21,9 @@ extension GlassWindow {
         let (wasShown, frame, mask) = (content.superview != nil, content.frame, content.autoresizingMask)
         let focus = firstResponder as? NSView
         content.removeFromSuperview()
-        contentView = GlassSurface.make(glass, cornerRadius: glassCornerRadius, content: content)
+        contentView = GlassSurface.make(
+            glass, frame: contentView?.frame ?? .zero, cornerRadius: glassCornerRadius, content: content
+        )
         guard wasShown else { return }
         content.frame = frame
         content.autoresizingMask = mask
@@ -33,10 +35,11 @@ enum GlassSurface {
     /// Set by Settings › Theme before any window is built.
     @MainActor static var glass = ThemeGlass.clear
 
-    @MainActor static func make(_ glass: ThemeGlass, cornerRadius: CGFloat, content: NSView) -> NSView {
+    /// `frame` is the window's content frame the glass replaces.
+    @MainActor static func make(_ glass: ThemeGlass, frame: NSRect, cornerRadius: CGFloat, content: NSView) -> NSView {
         switch glass {
         case .clear: PanelSurface(cornerRadius: cornerRadius, content: content)
-        case .dark: DarkGlass(cornerRadius: cornerRadius, content: content)
+        case .dark: DarkGlass(frame: frame, cornerRadius: cornerRadius, content: content)
         }
     }
 
@@ -51,9 +54,11 @@ enum GlassSurface {
 
 /// Notes' glass before the theme: Liquid Glass tinted black at 45 % in dark mode and white at 35 % in light mode,
 /// measured against the reference over the same backdrop, with `DarkShade` over it.
+/// It is built at its final size: `NSGlassEffectView` sizes its `contentView` only at the next layout, so content
+/// put into a smaller one grows by the difference then and leaves the window.
 private final class DarkGlass: NSView {
-    init(cornerRadius: CGFloat, content: NSView) {
-        super.init(frame: .zero)
+    init(frame: NSRect, cornerRadius: CGFloat, content: NSView) {
+        super.init(frame: frame)
         wantsLayer = true
         layer?.cornerRadius = cornerRadius
         layer?.cornerCurve = .continuous
