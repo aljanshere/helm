@@ -1,8 +1,16 @@
 import AppKit
 
 /// A borderless button that lights under the pointer as the footer buttons do: a `selection5` fill with round ends and
-/// a `textPrimary` glyph, both in one frame.
+/// a `textPrimary` glyph, both in one frame, and `selection10` while it is held.
 final class HoverButton: NSButton {
+    /// The cell highlights while the mouse is down inside, as the button tracks it.
+    private final class Cell: NSButtonCell {
+        override func highlight(_ flag: Bool, withFrame cellFrame: NSRect, in controlView: NSView) {
+            super.highlight(flag, withFrame: cellFrame, in: controlView)
+            (controlView as? HoverButton)?.updateFill()
+        }
+    }
+
     private var restingTint: NSColor?
     private var isHovered = false {
         didSet {
@@ -26,6 +34,7 @@ final class HoverButton: NSButton {
 
     override init(frame: NSRect) {
         super.init(frame: frame)
+        cell = Cell()
         isBordered = false
         wantsLayer = true
         layer?.insertSublayer(fill, at: 0)
@@ -59,7 +68,8 @@ final class HoverButton: NSButton {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            fill.backgroundColor = isHovered ? Tokens.selection5.cgColor : nil
+            fill.backgroundColor = isHighlighted ? Tokens.selection10.cgColor
+                : isHovered ? Tokens.selection5.cgColor : nil
         }
         CATransaction.commit()
     }
@@ -69,6 +79,14 @@ final class HoverButton: NSButton {
     }
 
     override func mouseExited(with event: NSEvent) {
+        isHovered = false
+    }
+
+    /// The press tracks the mouse until its release and swallows the exit event, so a release outside clears the
+    /// hover here.
+    override func mouseDown(with event: NSEvent) {
+        super.mouseDown(with: event)
+        guard let window, !bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil)) else { return }
         isHovered = false
     }
 
