@@ -15,12 +15,11 @@ final class SpotlightQuery: @unchecked Sendable {
     private static let maxCount = 200
     private static let finished = kMDQueryDidFinishNotification as String
 
-    /// The queries of one search, the closest first, which all run at once.
+    /// The queries of one search, the closest first.
     private struct Search {
         let ticket: Int
         let queries: [MDQuery]
-        /// How many rows of each query are read, or nil once the query has finished or stopped.
-        var read: [Int?]
+        var states: FileQueries
         var matches: FileMatches
         let predicates: String
         let onRows: (FileMatches, Bool) -> Void
@@ -50,10 +49,10 @@ final class SpotlightQuery: @unchecked Sendable {
         observers.forEach(NotificationCenter.default.removeObserver)
     }
 
-    /// Runs the predicates at once; they list the closest names first. `onRows` gets the rows found so far, in
-    /// `FileMatches` order for `text`, each time new ones arrive, and with `isLast` once every query has finished or
-    /// stopped. Spotlight finds the first names in a few milliseconds but needs up to a second to finish, so the
-    /// rows show as they arrive.
+    /// Runs the predicates, which list the closest names first, as `FileQueries` orders them. `onRows` gets the rows
+    /// found so far, in `FileMatches` order for `text`, each time new ones arrive, and with `isLast` once every query
+    /// has finished or stopped. Spotlight finds the first names in a few milliseconds but needs up to a second to
+    /// finish, so the rows show as they arrive.
     func start(
         _ predicates: [String], text: String, onRows: @escaping @Sendable (FileMatches, _ isLast: Bool) -> Void
     ) {
@@ -72,25 +71,31 @@ final class SpotlightQuery: @unchecked Sendable {
                 log.reportError("mdquery.create failed created=\(queries.count) of=\(predicates.count)")
                 return onRows(matches, true)
             }
-            running = Search(
-                ticket: ticket, queries: queries, read: queries.map { _ in 0 }, matches: matches,
-                predicates: joined, onRows: onRows
+            let search = Search(
+                ticket: ticket, queries: queries, states: FileQueries(count: queries.count, cap: Self.maxCount),
+                matches: matches, predicates: joined, onRows: onRows
             )
+            running = search
             log.notice("mdquery.start predicate=\(joined, privacy: .public)")
-            for query in queries {
-                // By default a query hands over nothing for 200 ms, which is all of most searches. Reading a row's
-                // path takes about 1 ms in the test VM, so the first batch is only as many rows as root search shows.
-                var batching = MDQueryGetBatchingParameters(query)
-                (batching.first_max_num, batching.first_max_ms) = (RootSearch.fileLimit, 10)
-                (batching.progress_max_num, batching.progress_max_ms) = (Self.maxCount, 100)
-                MDQuerySetBatchingParameters(query, batching)
-                MDQuerySetSearchScope(query, [home.path, "/Applications"] as CFArray, 0)
-                MDQuerySetDispatchQueue(query, queue)
-                guard MDQueryExecute(query, 0) else {
-                    log.reportError("mdquery.execute failed queries=\(queries.count)")
-                    stopRunning()
-                    return onRows(matches, true)
-                }
+            execute([queries.count - 1], of: search)
+        }
+    }
+
+    /// On `queue`: starts the queries at `indices`. A query that fails to start ends the search.
+    private func execute(_ indices: [Int], of search: Search) {
+        for index in indices {
+            let query = search.queries[index]
+            // By default a query hands over nothing for 200 ms, which is all of most searches.
+            var batching = MDQueryGetBatchingParameters(query)
+            (batching.first_max_num, batching.first_max_ms) = (RootSearch.fileLimit, 10)
+            (batching.progress_max_num, batching.progress_max_ms) = (Self.maxCount, 100)
+            MDQuerySetBatchingParameters(query, batching)
+            MDQuerySetSearchScope(query, [home.path, "/Applications"] as CFArray, 0)
+            MDQuerySetDispatchQueue(query, queue)
+            guard MDQueryExecute(query, 0) else {
+                log.reportError("mdquery.execute failed queries=\(search.queries.count)")
+                stopRunning()
+                return search.onRows(search.matches, true)
             }
         }
     }
@@ -104,26 +109,30 @@ final class SpotlightQuery: @unchecked Sendable {
         wanted.withLock { $0 == ticket }
     }
 
-    /// On `queue`: adds the rows the query found since its last notification. A query that reaches the cap stops,
-    /// and so do the wider ones after it, whose other rows would all rank below the rows it found.
+    /// On `queue`: adds the rows the query found since its last notification, up to the cap, then stops and starts
+    /// queries as `FileQueries` says.
     private func read(_ notified: AnyObject?, finished: Bool) {
-        guard var search = running, let index = search.queries.firstIndex(where: { $0 === notified }),
-              let from = search.read[index] else { return }
+        guard var search = running, let index = search.queries.firstIndex(where: { $0 === notified }) else { return }
         let query = search.queries[index]
-        let count = max(MDQueryGetResultCount(query), from)
-        let found = results(of: query, in: from..<count, ticket: search.ticket)
-        // The read gave up for a replaced search. Its `stopRunning` waits on `queue` and stops the queries.
-        guard isWanted(search.ticket) else { return }
-        let grew = search.matches.add(found)
-        search.read[index] = count
-        let ended = count >= Self.maxCount ? Array(index..<search.queries.count) : finished ? [index] : []
-        for ended in ended where search.read[ended] != nil {
-            MDQueryStop(search.queries[ended])
-            search.read[ended] = nil
+        let count = MDQueryGetResultCount(query)
+        var grew = false
+        // A search's first rows show after as many reads as root search shows, before the rest of the batch is read.
+        while let rows = search.states.next(
+            index, count: count, chunk: search.matches.rows.isEmpty ? RootSearch.fileLimit : Self.maxCount
+        ) {
+            if grew { search.onRows(search.matches, false) }
+            let found = results(of: query, in: rows, ticket: search.ticket)
+            // The read gave up for a replaced search. Its `stopRunning` waits on `queue` and stops the queries.
+            guard isWanted(search.ticket) else { return }
+            search.states.read(index, to: rows.upperBound)
+            grew = search.matches.add(found)
         }
-        let isLast = search.read.allSatisfy { $0 == nil }
+        let (start, stop) = search.states.settle(index, finished: finished)
+        stop.forEach { MDQueryStop(search.queries[$0]) }
+        let isLast = search.states.isDone
         running = isLast ? nil : search
         if grew || isLast { search.onRows(search.matches, isLast) }
+        execute(start, of: search)
     }
 
     /// Stops early once `ticket` is no longer the wanted search, so a new search does not wait for this read.
@@ -145,7 +154,7 @@ final class SpotlightQuery: @unchecked Sendable {
     private func stopRunning() {
         guard let search = running else { return }
         running = nil
-        for (query, read) in zip(search.queries, search.read) where read != nil { MDQueryStop(query) }
+        search.states.running.forEach { MDQueryStop(search.queries[$0]) }
         log.notice("mdquery.stop predicate=\(search.predicates, privacy: .public)")
     }
 }
