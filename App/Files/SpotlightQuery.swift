@@ -14,11 +14,15 @@ final class SpotlightQuery: @unchecked Sendable {
     /// later.
     private static let maxCount = 200
     private static let finished = kMDQueryDidFinishNotification as String
+    private static let typoPause: TimeInterval = 0.1
 
     /// The queries of one search, the closest first.
     private struct Search {
         let ticket: Int
         let queries: [MDQuery]
+        /// The `TypoMatch` query. It runs after the name queries end with few rows, so it never delays their rows.
+        let typo: MDQuery?
+        var typoStarted = false
         var states: FileQueries
         var matches: FileMatches
         let predicates: String
@@ -49,12 +53,13 @@ final class SpotlightQuery: @unchecked Sendable {
         observers.forEach(NotificationCenter.default.removeObserver)
     }
 
-    /// Runs the predicates, which list the closest names first, as `FileQueries` orders them. `onRows` gets the rows
-    /// found so far, in `FileMatches` order for `text`, each time new ones arrive, and with `isLast` once every query
-    /// has finished or stopped. Spotlight finds the first names in a few milliseconds but needs up to a second to
-    /// finish, so the rows show as they arrive.
+    /// Runs the predicates, which list the closest names first, as `FileQueries` orders them, then `typo` when they
+    /// listed fewer than `TypoMatch.fewRows` rows. `onRows` gets the rows found so far, in `FileMatches` order for
+    /// `text`, each time new ones arrive, and with `isLast` once every query has finished or stopped. Spotlight finds
+    /// the first names in a few milliseconds but needs up to a second to finish, so the rows show as they arrive.
     func start(
-        _ predicates: [String], text: String, onRows: @escaping @Sendable (FileMatches, _ isLast: Bool) -> Void
+        _ predicates: [String], typo: String? = nil, text: String,
+        onRows: @escaping @Sendable (FileMatches, _ isLast: Bool) -> Void
     ) {
         let ticket = wanted.withLock { number in
             number += 1
@@ -67,12 +72,17 @@ final class SpotlightQuery: @unchecked Sendable {
             let joined = predicates.joined(separator: " ; ")
             let matches = FileMatches(text: text, limit: Self.maxCount)
             let queries = predicates.compactMap { MDQueryCreate(kCFAllocatorDefault, $0 as CFString, nil, nil) }
-            guard queries.count == predicates.count else {
+            // The typo query hands over thousands of names, which only a value list reads fast.
+            let typoQuery = typo.flatMap {
+                MDQueryCreate(kCFAllocatorDefault, $0 as CFString, [kMDItemFSName] as CFArray, nil)
+            }
+            guard queries.count == predicates.count, (typoQuery == nil) == (typo == nil) else {
                 log.reportError("mdquery.create failed created=\(queries.count) of=\(predicates.count)")
                 return onRows(matches, true)
             }
             let search = Search(
-                ticket: ticket, queries: queries, states: FileQueries(count: queries.count, cap: Self.maxCount),
+                ticket: ticket, queries: queries, typo: typoQuery,
+                states: FileQueries(count: queries.count, cap: Self.maxCount),
                 matches: matches, predicates: joined, onRows: onRows
             )
             running = search
@@ -112,7 +122,13 @@ final class SpotlightQuery: @unchecked Sendable {
     /// On `queue`: adds the rows the query found since its last notification, up to the cap, then stops and starts
     /// queries as `FileQueries` says.
     private func read(_ notified: AnyObject?, finished: Bool) {
-        guard var search = running, let index = search.queries.firstIndex(where: { $0 === notified }) else { return }
+        guard var search = running else { return }
+        if let typo = search.typo, typo === notified {
+            if finished { readTypos(typo, of: search) }
+            return
+        }
+        // Once the typo query runs, the name queries have ended and only it may end the search.
+        guard !search.typoStarted, let index = search.queries.firstIndex(where: { $0 === notified }) else { return }
         let query = search.queries[index]
         let count = MDQueryGetResultCount(query)
         var grew = false
@@ -121,7 +137,7 @@ final class SpotlightQuery: @unchecked Sendable {
             index, count: count, chunk: search.matches.rows.isEmpty ? RootSearch.fileLimit : Self.maxCount
         ) {
             if grew { search.onRows(search.matches, false) }
-            let found = results(of: query, in: rows, ticket: search.ticket)
+            let found = results(of: query, at: rows, ticket: search.ticket)
             // The read gave up for a replaced search. Its `stopRunning` waits on `queue` and stops the queries.
             guard isWanted(search.ticket) else { return }
             search.states.read(index, to: rows.upperBound)
@@ -129,16 +145,59 @@ final class SpotlightQuery: @unchecked Sendable {
         }
         let (start, stop) = search.states.settle(index, finished: finished)
         stop.forEach { MDQueryStop(search.queries[$0]) }
-        let isLast = search.states.isDone
+        let namesDone = search.states.isDone
+        let typo = search.typo.flatMap { namesDone && search.matches.rows.count < TypoMatch.fewRows ? $0 : nil }
+        search.typoStarted = typo != nil
+        let isLast = namesDone && typo == nil
         running = isLast ? nil : search
-        if grew || isLast { search.onRows(search.matches, isLast) }
+        if grew || namesDone { search.onRows(search.matches, isLast) }
         execute(start, of: search)
+        if let typo { startTypo(typo, of: search) }
+    }
+
+    /// On `queue`: starts the typo query once typing pauses, and `readTypos` reads it once it has finished. A typo
+    /// query for each keystroke scanned every name while the next keystroke's queries ran, and slowed their rows.
+    private func startTypo(_ query: MDQuery, of search: Search) {
+        queue.asyncAfter(deadline: .now() + Self.typoPause) { [self] in
+            guard isWanted(search.ticket), running?.ticket == search.ticket else { return }
+            executeTypo(query, of: search)
+        }
+    }
+
+    private func executeTypo(_ query: MDQuery, of search: Search) {
+        MDQuerySetSearchScope(query, [home.path, "/Applications"] as CFArray, 0)
+        MDQuerySetDispatchQueue(query, queue)
+        guard MDQueryExecute(query, 0) else {
+            log.reportError("mdquery.execute failed typo")
+            stopRunning()
+            return search.onRows(search.matches, true)
+        }
+        log.notice("mdquery.typo start")
+    }
+
+    /// On `queue`: adds the names within `TypoMatch`'s edits of the text, and ends the search.
+    private func readTypos(_ query: MDQuery, of search: Search) {
+        var search = search
+        let text = search.matches.text.trimmingCharacters(in: .whitespaces)
+        let count = MDQueryGetResultCount(query)
+        var kept: [Int] = []
+        for index in 0..<count where kept.count < Self.maxCount {
+            guard let raw = MDQueryGetAttributeValueOfResultAtIndex(query, kMDItemFSName, index) else { continue }
+            let name = Unmanaged<CFString>.fromOpaque(raw).takeUnretainedValue() as String
+            if TypoMatch.edits(of: name, to: text) != nil { kept.append(index) }
+        }
+        let found = results(of: query, at: kept, ticket: search.ticket)
+        guard isWanted(search.ticket) else { return }
+        log.notice("mdquery.typo end names=\(count) kept=\(kept.count)")
+        running = nil
+        _ = search.matches.add(found)
+        search.onRows(search.matches, true)
     }
 
     /// Stops early once `ticket` is no longer the wanted search, so a new search does not wait for this read.
-    private func results(of query: MDQuery, in range: Range<Int>, ticket: Int) -> [FileResult] {
+    private func results(of query: MDQuery, at indices: some Sequence<Int>, ticket: Int) -> [FileResult] {
         var found: [FileResult] = []
-        for index in range {
+        for index in indices {
             guard isWanted(ticket) else { break }
             guard let raw = MDQueryGetResultAtIndex(query, index) else { continue }
             let item = Unmanaged<MDItem>.fromOpaque(raw).takeUnretainedValue()
@@ -155,6 +214,7 @@ final class SpotlightQuery: @unchecked Sendable {
         guard let search = running else { return }
         running = nil
         search.states.running.forEach { MDQueryStop(search.queries[$0]) }
+        if search.typoStarted, let typo = search.typo { MDQueryStop(typo) }
         log.notice("mdquery.stop predicate=\(search.predicates, privacy: .public)")
     }
 }

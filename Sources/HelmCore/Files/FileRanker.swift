@@ -30,9 +30,9 @@ public enum FileRanker {
         Array(results.sorted { $0.lastUsed ?? .distantPast > $1.lastUsed ?? .distantPast }.prefix(recentLimit))
     }
 
-    /// How closely a name matches the query, closest first.
-    enum Closeness: Int {
-        case exact, exactWithExtension, startsWith, wordStartsWith, rest
+    /// How closely a name matches the query, closest first. A typo match does not hold the query.
+    enum Closeness: Comparable {
+        case exact, exactWithExtension, startsWith, wordStartsWith, rest, typo(edits: Int)
     }
 
     private static let folding: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
@@ -46,29 +46,33 @@ public enum FileRanker {
             return .exactWithExtension
         }
         var rest = name.startIndex..<name.endIndex
+        var holds = false
         while let match = name.range(of: term, options: folding, range: rest) {
             guard match.lowerBound > name.startIndex else { return .startsWith }
             let (before, first) = (name[name.index(before: match.lowerBound)], name[match.lowerBound])
             let startsWord = !before.isLetter && !before.isNumber || before.isLetter != first.isLetter
                 || before.isLowercase && first.isUppercase
             if startsWord { return .wordStartsWith }
+            holds = true
             rest = name.index(after: match.lowerBound)..<name.endIndex
         }
-        return .rest
+        guard !holds, let edits = TypoMatch.edits(of: name, to: term) else { return .rest }
+        return .typo(edits: edits)
     }
 
     /// A name that is the query comes first, then a name that is the query plus an extension, shortest first; then
-    /// names that start with the query, names with a word that starts with it, and the rest. Within each of these
-    /// the fuzzy score orders the names, and ties go to the most recently used, then to the order of `results`.
-    /// A name Spotlight matched but FuzzyMatch does not is kept, since Spotlight already chose it.
+    /// names that start with the query, names with a word that starts with it, the rest, and last the typo matches,
+    /// fewest edits first, then shortest first. Within each of these the fuzzy score orders the names, and ties go to
+    /// the most recently used, then to the order of `results`. A name Spotlight matched but FuzzyMatch does not is
+    /// kept, since Spotlight already chose it.
     public static func rank(_ results: [FileResult], query: String, matcher: Matcher = Matcher()) -> [FileResult] {
         let scores = matcher.scores(for: query, in: results.map(\.name))
         let term = query.trimmingCharacters(in: .whitespaces)
-        let closeness = results.map { Self.closeness(of: $0.name, to: term).rawValue }
+        let closeness = results.map { Self.closeness(of: $0.name, to: term) }
         return results.indices.sorted { lhs, rhs in
             if closeness[lhs] != closeness[rhs] { return closeness[lhs] < closeness[rhs] }
             let (left, right) = (results[lhs].name.count, results[rhs].name.count)
-            if closeness[lhs] == Closeness.exactWithExtension.rawValue, left != right { return left < right }
+            if closeness[lhs] == .exactWithExtension || closeness[lhs] > .rest, left != right { return left < right }
             if scores[lhs] != scores[rhs] { return (scores[lhs] ?? -1) > (scores[rhs] ?? -1) }
             return results[lhs].lastUsed ?? .distantPast > results[rhs].lastUsed ?? .distantPast
         }.map { results[$0] }
