@@ -12,6 +12,25 @@ public enum EmojiCategory: String, CaseIterable, Codable, Sendable {
     case math = "Math"
     case currency = "Currency"
     case keys = "Keys"
+
+    /// The SF Symbol in front of the category in the filter menu.
+    public var symbol: String {
+        switch self {
+        case .smileysAndEmotion: "face.smiling"
+        case .peopleAndBody: "person"
+        case .animalsAndNature: "pawprint"
+        case .foodAndDrink: "mug"
+        case .travelAndPlaces: "airplane"
+        case .activities: "gamecontroller"
+        case .objects: "lightbulb"
+        case .symbols: "heart"
+        case .flags: "flag"
+        case .arrows: "arrow.left.arrow.right"
+        case .math: "plus.forwardslash.minus"
+        case .currency: "dollarsign.circle"
+        case .keys: "command"
+        }
+    }
 }
 
 public struct EmojiRecord: Equatable, Codable, Sendable {

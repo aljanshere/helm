@@ -56,6 +56,8 @@ final class LauncherPanel: NSPanel, GlassWindow {
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
+    /// The launcher is never main, so without this its edge, shadow, and footer glass change while a child is key.
+    @objc(hasKeyAppearance) var hasKeyAppearance: Bool { keepsKeyLook }
 
     /// System uptime of the last show, the clock of `NSEvent.timestamp`.
     private(set) var shownAt: TimeInterval = 0
@@ -108,9 +110,15 @@ final class LauncherPanel: NSPanel, GlassWindow {
         onNumberHints(true)
     }
 
+    override func becomeKey() {
+        super.becomeKey()
+        updateCaret()
+    }
+
     override func resignKey() {
         super.resignKey()
         holdCommand(alone: false)
+        updateCaret()
     }
 
     /// The search bar and the bottom bar move the panel, unless what is under the pointer takes the click.

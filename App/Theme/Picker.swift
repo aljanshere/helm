@@ -3,7 +3,8 @@ import HelmCore
 import NotesUI
 
 /// The open dropdown: a search field over the options, grouped apart. It takes key while it shows, so typing filters;
-/// ↑↓ move the highlight, ↵ or a click picks, Esc clears the search and then closes, and a click elsewhere closes.
+/// ↑↓ and the pointer move the highlight, ↵ or a click picks, Esc clears the search and then closes, and a click
+/// elsewhere closes.
 @MainActor
 final class PickerWindow: NSPanel, NSTextFieldDelegate {
     static let width: CGFloat = 188
@@ -107,6 +108,9 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
         scroll.drawsBackground = false
         // The target shows no scroller, not even the flash an overlay scroller gives on open; the wheel still scrolls.
         scroll.hasVerticalScroller = false
+        scroll.addTrackingArea(NSTrackingArea(
+            rect: .zero, options: [.mouseMoved, .activeAlways, .inVisibleRect], owner: self
+        ))
         rows.setAccessibilityRole(.menu)
         rows.setAccessibilityIdentifier("helm.picker")
         for view in [field, hairline, scroll, noResults] as [NSView] {
@@ -219,6 +223,14 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
         showHighlight()
     }
 
+    /// Only a real pointer move highlights the row under it; rows that open or scroll under a still pointer do not.
+    override func mouseMoved(with event: NSEvent) {
+        guard let hit = contentView?.hitTest(event.locationInWindow),
+              let index = rowViews.firstIndex(where: { $0 === hit }), index != model.highlighted else { return }
+        model.highlight(index)
+        showHighlight(scrolling: false)
+    }
+
     private func pickHighlighted() {
         guard let value = model.highlightedValue else { return }
         close(returningKey: true)
@@ -265,11 +277,12 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
         return min(Self.fieldHeight + listHeight, Self.maximumHeight)
     }
 
-    private func showHighlight() {
-        for (index, row) in rows.subviews.compactMap({ $0 as? PickerRow }).enumerated() {
-            row.isHighlighted = index == model.highlighted
-        }
-        if let index = model.highlighted { rows.scrollToVisible(rowFrames[index].insetBy(dx: 0, dy: -Self.inset)) }
+    private var rowViews: [PickerRow] { rows.subviews.compactMap { $0 as? PickerRow } }
+
+    private func showHighlight(scrolling: Bool = true) {
+        for (index, row) in rowViews.enumerated() { row.isHighlighted = index == model.highlighted }
+        guard scrolling, let index = model.highlighted else { return }
+        rows.scrollToVisible(rowFrames[index].insetBy(dx: 0, dy: -Self.inset))
     }
 }
 
