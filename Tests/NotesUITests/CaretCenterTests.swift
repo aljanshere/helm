@@ -1,5 +1,6 @@
 import AppKit
 import NotesCore
+import SwiftUI
 import Testing
 @testable import NotesUI
 
@@ -37,6 +38,32 @@ struct CaretCenterTests {
         let wrapped = editor(String(repeating: "dbl ", count: 60), zoom: zoom)
         let lines = (wrapped.textHeight - insets) / line
         #expect(lines > 2 && abs(lines - lines.rounded()) < 0.01)
+    }
+
+    /// Typing line after line in a note taller than the window keeps the whole last line, and the padding under it,
+    /// above the bottom bar.
+    @Test(arguments: [0.75, 1, 1.25, 1.5])
+    func typingAtTheEndShowsTheLastLine(_ zoom: Double) {
+        let view = NotesTextView()
+        let scrollView = NotesEditor.scrollView(for: view)
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: Theme.windowWidth, height: 860), styleMask: .borderless,
+            backing: .buffered, defer: false
+        )
+        window.contentView = scrollView
+        var environment = EnvironmentValues()
+        environment.notesZoom = zoom
+        NotesEditor.apply(environment, to: scrollView)
+        let typed = NSRange(location: NSNotFound, length: 0)
+        for _ in 0..<40 {
+            view.insertText("dbl.", replacementRange: typed)
+            view.insertNewline(nil)
+            window.displayIfNeeded()
+        }
+        view.insertText("dbl.", replacementRange: typed)
+        window.displayIfNeeded()
+        let clip = scrollView.contentView
+        #expect(abs(clip.bounds.maxY - clip.contentInsets.bottom - view.frame.height) < 0.5, "\(clip.bounds)")
     }
 
     private func editor(_ markdown: String, zoom: Double) -> NotesTextView {
