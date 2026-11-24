@@ -180,12 +180,12 @@ final class SpotlightQuery: @unchecked Sendable {
         var search = search
         let text = search.matches.text.trimmingCharacters(in: .whitespaces)
         let count = MDQueryGetResultCount(query)
-        var kept: [Int] = []
-        for index in 0..<count where kept.count < Self.maxCount {
-            guard let raw = MDQueryGetAttributeValueOfResultAtIndex(query, kMDItemFSName, index) else { continue }
-            let name = Unmanaged<CFString>.fromOpaque(raw).takeUnretainedValue() as String
-            if TypoMatch.edits(of: name, to: text) != nil { kept.append(index) }
+        let names = (0..<count).lazy.map { index in
+            MDQueryGetAttributeValueOfResultAtIndex(query, kMDItemFSName, index).map {
+                Unmanaged<CFString>.fromOpaque($0).takeUnretainedValue() as String
+            }
         }
+        let kept = TypoMatch.closest(names, to: text, limit: Self.maxCount)
         let found = results(of: query, at: kept, ticket: search.ticket)
         guard isWanted(search.ticket) else { return }
         log.notice("mdquery.typo end names=\(count) kept=\(kept.count)")

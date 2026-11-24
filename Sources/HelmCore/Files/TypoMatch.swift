@@ -66,6 +66,15 @@ public enum TypoMatch {
         return best.flatMap { $0 <= allowed ? $0 : nil }
     }
 
+    /// The offsets of the names within the allowed edits of `text`, at most `limit`.
+    public static func closest(_ names: some Sequence<String?>, to text: String, limit: Int) -> [Int] {
+        var kept: [Int] = []
+        for (index, name) in names.enumerated() where kept.count < limit {
+            if let name, edits(of: name, to: text) != nil { kept.append(index) }
+        }
+        return kept
+    }
+
     private static func fold(_ text: String) -> [Character] {
         Array(text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil))
     }
