@@ -20,7 +20,7 @@ final class ModelPickerController: NSResponder, NSTextFieldDelegate {
     private let list = ModelListWindow()
     private let detail = ModelCardWindow()
     private let field = InputField()
-    private let info = NSButton()
+    private let info = HoverButton()
     private let rows = FlippedView()
     private let scroll = NSScrollView()
     private let card = ModelDetailView()
@@ -235,7 +235,8 @@ final class ModelPickerController: NSResponder, NSTextFieldDelegate {
 
     private func showInfoState() {
         info.contentTintColor = info.state == .on ? Tokens.textPrimary : Tokens.textSecondary
-        info.setAccessibilityLabel(info.state == .on ? "Hide Details" : "Show Details")
+        info.toolTip = info.state == .on ? "Hide Details" : "Show Details"
+        info.setAccessibilityLabel(info.toolTip)
     }
 
     private func pickHighlighted() {
@@ -359,15 +360,16 @@ extension ModelPickerController {
             view.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(view)
         }
-        // The info symbol's image pads its 14-point glyph 1 at the right, so the glyph ends 13 from the edge.
+        // The info symbol's image pads its 14-point glyph 1 at the right, so the glyph ends 13 from the edge. The
+        // button is 2 points wider on each side than its image, so its round hover fill shows around the glyph.
         NSLayoutConstraint.activate([
             field.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 16),
-            field.trailingAnchor.constraint(equalTo: info.leadingAnchor, constant: -8),
+            field.trailingAnchor.constraint(equalTo: info.leadingAnchor, constant: -6),
             field.centerYAnchor.constraint(equalTo: content.topAnchor, constant: 19),
-            info.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -12),
+            info.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -10),
             info.centerYAnchor.constraint(equalTo: content.topAnchor, constant: 20),
-            info.widthAnchor.constraint(equalToConstant: 16),
-            info.heightAnchor.constraint(equalToConstant: 16),
+            info.widthAnchor.constraint(equalToConstant: 20),
+            info.heightAnchor.constraint(equalToConstant: 20),
             hairline.topAnchor.constraint(equalTo: content.topAnchor, constant: ModelPickerLayout.searchHeight),
             hairline.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             hairline.trailingAnchor.constraint(equalTo: content.trailingAnchor),

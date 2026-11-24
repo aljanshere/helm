@@ -160,12 +160,16 @@ final class ChatSidebarController: NSViewController, NSTableViewDataSource, NSTa
     }
 
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
-        ListRowView()
+        let view = ListRowView()
+        if rows[row] == .section("Archive") { view.fillTopInset = Self.archiveGap }
+        return view
     }
 
     /// Archive sits 10 points further down than a row, apart from the chats above it.
+    private static let archiveGap: CGFloat = 10
+
     func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
-        rows[row] == .section("Archive") ? Self.rowHeight + 10 : Self.rowHeight
+        rows[row] == .section("Archive") ? Self.rowHeight + Self.archiveGap : Self.rowHeight
     }
 
     /// Only a real pointer move lights a row, as in `ResultsTableView`: the window can show under a still pointer.
@@ -177,14 +181,13 @@ final class ChatSidebarController: NSViewController, NSTableViewDataSource, NSTa
         hoveredRow = nil
     }
 
-    /// Only chat rows light up under the pointer, as only they can be selected.
+    /// Chat rows and the Archive toggle light up under the pointer, as only they take a click.
     private func updateHover(_ event: NSEvent) {
         let row = table.row(at: table.convert(event.locationInWindow, from: nil))
-        guard rows.indices.contains(row), case .chat = rows[row] else {
-            hoveredRow = nil
-            return
+        switch rows.indices.contains(row) ? rows[row] : nil {
+        case .chat, .section("Archive"): hoveredRow = row
+        default: hoveredRow = nil
         }
-        hoveredRow = row
     }
 
     func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool {
