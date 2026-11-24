@@ -44,13 +44,10 @@ final class LauncherPanel: NSPanel, GlassWindow {
         watchCommandKey()
     }
 
-    /// The caret is the text color: an accent caret made the first key of each launcher query about 5 ms slower at
-    /// p95 [V m1-desk]. The selection takes Settings › Theme's accent.
+    /// The caret is the text color, not the system accent color.
     override func fieldEditor(_ createFlag: Bool, for object: Any?) -> NSText? {
         let editor = super.fieldEditor(createFlag, for: object)
-        guard let editor = editor as? NSTextView else { return editor }
-        editor.insertionPointColor = Tokens.textPrimary
-        Theme.applySelectionAccent(to: editor)
+        (editor as? NSTextView)?.insertionPointColor = Tokens.textPrimary
         return editor
     }
 
