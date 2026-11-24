@@ -129,7 +129,7 @@ extension NotesTextView {
     /// During an edit TextKit has laid out only part of the text and guesses the rest short, so the view does not
     /// shrink then: the scroll view would pull the text down to the shorter end. Typing scrolls to the caret before
     /// the typed line is laid out, and the view grows once it is; when the note's end was in view and the caret is in
-    /// its last paragraph, the end stays in view.
+    /// its last paragraph, the end stays in view. A selection, such as an undone delete, keeps its own scroll.
     override func sizeToFit() {
         let showedEnd = showsEnd
         let text = NSRect(x: 0, y: 0, width: frame.width, height: textHeight)
@@ -139,7 +139,9 @@ extension NotesTextView {
         }
         setConstrainedFrameSize(size)
         let content = string as NSString
-        guard showedEnd, !showsEnd, content.paragraphRange(for: selectedRange()).upperBound == content.length
+        let selection = selectedRange()
+        guard showedEnd, !showsEnd, selection.length == 0,
+              content.paragraphRange(for: selection).upperBound == content.length
         else { return }
         scrollToVisible(NSRect(x: 0, y: frame.height - 1, width: 1, height: 1))
     }
