@@ -84,7 +84,7 @@ final class ActionPanelViewController: NSViewController, NSTextFieldDelegate {
             field.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: style.fieldPadding),
             field.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -style.fieldPadding)
         ])
-        view = makeSurface(around: surface)
+        view = surface
     }
 
     private func trackPointer() {
@@ -337,23 +337,15 @@ extension ActionPanelViewController {
             self == .launcher ? ActionPanelWindow.cornerRadius : ActionPanelWindow.chatCornerRadius
         }
 
+        /// AI Chat's list is system glass: over the chat it reads 46 with a lit top and bottom edge, as the target's.
+        var clearGlass: ClearGlass { self == .aiChat ? .system : .panel(popover: true, edge: .lit) }
+
         var fieldHeight: CGFloat { self == .launcher ? 40 : 39 }
 
         /// Puts the caret 16 points in and the placeholder 18, as the target's.
         var fieldPadding: CGFloat { self == .launcher ? 16 : 17 }
 
         var rowMetrics: ActionRowView.Metrics { self == .launcher ? .launcher : .aiChat }
-    }
-
-    /// AI Chat's list is system glass: over the chat it reads 46 with a lit top and bottom edge, as the target's.
-    private func makeSurface(around content: NSView) -> NSView {
-        guard style == .aiChat else {
-            return PanelSurface(cornerRadius: style.cornerRadius, content: content, popover: true, edge: .lit)
-        }
-        let glass = NSGlassEffectView()
-        glass.cornerRadius = style.cornerRadius
-        glass.contentView = content
-        return glass
     }
 
     private func placementConstraints(in surface: NSView) -> [NSLayoutConstraint] {

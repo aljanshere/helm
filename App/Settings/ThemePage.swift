@@ -69,7 +69,8 @@ extension AppDelegate {
         NSApp.appearance = settings.value(.themeAppearance).appKit
         for window in NSApp.windows {
             (window as? any GlassWindow)?.showGlass()
-            window.contentView.map(Self.accentTextViews(in:))
+            (window as? AIChatWindow)?.showGlass()
+            window.contentView.map(Self.showTheme(in:))
         }
         appLog.notice("""
             theme glass=\(GlassSurface.glass.rawValue, privacy: .public) \
@@ -78,10 +79,11 @@ extension AppDelegate {
             """)
     }
 
-    /// The selection color is set on each text view, so a new accent has to reach every one.
-    private static func accentTextViews(in view: NSView) {
+    /// The selection color is set on each text view and the glass on each surface, so a change has to reach every one.
+    private static func showTheme(in view: NSView) {
         if let text = view as? NSTextView { Theme.applySelectionAccent(to: text) }
-        view.subviews.forEach(accentTextViews)
+        (view as? ThemeSurface)?.showGlass()
+        view.subviews.forEach(showTheme)
     }
 }
 

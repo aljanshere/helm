@@ -2,9 +2,11 @@ import AppKit
 import HelmCore
 import NotesUI
 
-final class ConfirmAlert: NSPanel {
+final class ConfirmAlert: NSPanel, GlassWindow {
     private static let width: CGFloat = 280
 
+    private(set) var glassContent = NSView()
+    let glassCornerRadius: CGFloat = 18
     var onConfirm: () -> Void = {}
     var onCancel: () -> Void = {}
     private let titleLabel = NSTextField(labelWithString: "")
@@ -28,7 +30,8 @@ final class ConfirmAlert: NSPanel {
         hasShadow = true
         canHide = false
         title = "Confirm"
-        contentView = makeContent()
+        glassContent = makeContent()
+        showGlass()
     }
 
     override var canBecomeKey: Bool { true }
@@ -84,7 +87,7 @@ final class ConfirmAlert: NSPanel {
             buttons.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -32),
             messageLabel.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -32)
         ])
-        return PanelSurface(cornerRadius: 18, content: surface)
+        return surface
     }
 
     /// Shows the alert over the center of `parent`; it takes key, so ↵ and Esc pressed 250 ms or more after it shows

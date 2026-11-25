@@ -98,6 +98,7 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
         window.title = ChatThread.untitled
         window.isReleasedWhenClosed = false
         window.minSize = NSSize(width: 640, height: 420)
+        window.showGlass()
         super.init(window: window)
         window.delegate = self
         actionPanel.delegate = self
@@ -311,6 +312,14 @@ final class AIChatWindow: NSWindow {
     var focusOrder: [NSView] = []
     /// Without this the glass buttons outside the toolbar dim while the model picker or ⌘K is key.
     @objc(hasKeyAppearance) var hasKeyAppearance: Bool { keepsKeyLook }
+
+    /// The panes' Dark glass reads what draws behind it in the window, so under Dark the window draws nothing and the
+    /// glass shows the desktop. Clear's surface blends behind the window, so the window keeps its background.
+    func showGlass() {
+        let dark = GlassSurface.glass == .dark
+        isOpaque = !dark
+        backgroundColor = dark ? .clear : .windowBackgroundColor
+    }
 
     override func becomeKey() {
         super.becomeKey()
