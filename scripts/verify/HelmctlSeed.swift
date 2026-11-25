@@ -153,6 +153,133 @@ func perfPush(_ options: Options) {
     ])
 }
 
+/// SplitMix64, so every `seed files` run writes the same names.
+struct SeededGenerator: RandomNumberGenerator {
+    var state: UInt64
+
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var mixed = state
+        mixed = (mixed ^ (mixed >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        mixed = (mixed ^ (mixed >> 27)) &* 0x94D0_49BB_1331_11EB
+        return mixed ^ (mixed >> 31)
+    }
+}
+
+/// Writes `--count` empty files with made-up names in folders under `--data`, a folder inside the lane's folder, so
+/// Spotlight indexes as many names as a real home folder holds; the VMs hold too few to show a slow file search.
+/// A name is one or two words from the system word list, now and then a common file word, joined the ways file
+/// names join words.
+func seedFiles(_ options: Options) {
+    guard options.words == ["seed", "files"], let folder = options.dataDirectory, options.seedCount > 0 else {
+        fail("usage: helmctl seed files --data <dir> --count <n>")
+    }
+    guard DesktopPolicy.isInside(folder, laneFolder()) else { fail("--data must be inside \(laneFolder())") }
+    guard let list = try? String(contentsOfFile: "/usr/share/dict/words", encoding: .utf8) else {
+        fail("/usr/share/dict/words is missing")
+    }
+    let words = list.split(separator: "\n").map { $0.lowercased() }.filter { (2...10).contains($0.count) }
+    let common = [
+        "doc", "docs", "document", "develop", "developer", "config", "index", "main", "test", "readme", "notes",
+        "report", "build", "data", "image", "photo", "draft", "final", "backup", "plan", "spec", "todo", "download",
+        "invoice", "project", "screenshot", "budget", "resume", "meeting", "summary"
+    ]
+    let extensions = ["txt", "md", "pdf", "png", "jpg", "json", "swift", "js", "html", "csv"]
+    let joins: [(String, String) -> String] = [
+        { first, _ in first }, { first, _ in first }, { "\($0)-\($1)" }, { "\($0)_\($1)" }, { "\($0) \($1)" },
+        { $0 + $1.capitalized }, { $0 + $1 }
+    ]
+    var generator = SeededGenerator(state: 91)
+    func word() -> String {
+        let list = Int.random(in: 0..<50, using: &generator) == 0 ? common : words
+        return list[Int.random(in: 0..<list.count, using: &generator)]
+    }
+    var parent = folder
+    for index in 0..<options.seedCount {
+        if index.isMultiple(of: 300) {
+            parent = "\(folder)/\(word())/\(word())-\(index / 300)"
+            do {
+                try FileManager.default.createDirectory(atPath: parent, withIntermediateDirectories: true)
+            } catch {
+                fail("could not create \(parent): \(error)")
+            }
+        }
+        let name = joins[Int.random(in: 0..<joins.count, using: &generator)](word(), word())
+        let type = extensions[Int.random(in: 0..<extensions.count, using: &generator)]
+        guard FileManager.default.createFile(atPath: "\(parent)/\(name).\(type)", contents: nil) else {
+            fail("could not create a file in \(parent)")
+        }
+    }
+    emit(["path": folder, "files": options.seedCount])
+}
+
+/// The last key of a typed text to the first file rows of its search, at root or on Search Files, whichever shows,
+/// read from Helm's `root_files_ms` and `file_results_ms` lines. Esc clears the text after each search, so each one
+/// types the whole text again. A search that lands no rows within `--seconds` (at most 3) counts as missed.
+func perfFiles(_ options: Options) {
+    guard let pid = helmPID(options), panelOnScreen(pid), let text = options.thenType else {
+        fail("usage: helmctl perf files --type <text> [--n <count>] [--gap-ms <n>] [--seconds <n>], panel showing")
+    }
+    guardPerfKeys(pid)
+    let search = {
+        for character in text {
+            guard panelOnScreen(pid) else { fail("the panel hid during the run; stopped typing") }
+            postText(String(character))
+            Thread.sleep(forTimeInterval: options.gap > 0 ? options.gap : 0.04)
+        }
+        Thread.sleep(forTimeInterval: min(options.seconds, 3))
+        post(combo("esc"))
+        Thread.sleep(forTimeInterval: 0.4)
+    }
+    // An untimed first search keeps the cold first query after launch out of the samples.
+    search()
+    Thread.sleep(forTimeInterval: 1.1)
+    let start = Date()
+    (0..<options.count).forEach { _ in search() }
+    Thread.sleep(forTimeInterval: 1)
+    let messages = logMessages(since: start, category: "perf", pid: pid)
+    let samples = fileRowTimes(in: messages, textLength: text.count)
+    emit([
+        "probe": "files",
+        "text": text,
+        "n": samples.count,
+        "missed": options.count - samples.count,
+        "p50_ms": percentile(0.5, of: samples) ?? -1,
+        "p95_ms": percentile(0.95, of: samples) ?? -1,
+        "max_ms": samples.max() ?? -1,
+        "samples_ms": samples
+    ])
+}
+
+/// Arrow keys over the shown list, ten down then ten up, read from Helm's `list_move_ms` lines: the key to the moved
+/// selection drawn.
+func perfMove(_ options: Options) {
+    guard let pid = helmPID(options), panelOnScreen(pid) else {
+        fail("usage: helmctl perf move [--n <count>] [--gap-ms <n>], panel showing a list")
+    }
+    guardPerfKeys(pid)
+    let gap = options.gap > 0 ? options.gap : 0.08
+    // `log show --start` reads whole seconds, so a move from just before the run would count.
+    Thread.sleep(forTimeInterval: 1.1)
+    let start = Date()
+    for step in 0..<options.count {
+        guard panelOnScreen(pid) else { fail("the panel hid during the run") }
+        post(combo(step % 20 < 10 ? "down" : "up"))
+        Thread.sleep(forTimeInterval: gap)
+    }
+    Thread.sleep(forTimeInterval: 1)
+    let samples = logMessages(since: start, category: "perf", pid: pid).compactMap { metric("list_move_ms", in: $0) }
+    emit([
+        "probe": "move",
+        "n": samples.count,
+        "p50_ms": percentile(0.5, of: samples) ?? -1,
+        "p95_ms": percentile(0.95, of: samples) ?? -1,
+        "max_ms": samples.max() ?? -1,
+        "gap_ms": gap * 1000,
+        "samples_ms": samples
+    ])
+}
+
 /// Alias plus space to the caret in the first argument field, read from Helm's `argument_focus_ms` lines. Esc clears
 /// the search text after each run, which hides the argument fields again.
 func perfArgFocus(_ options: Options) {

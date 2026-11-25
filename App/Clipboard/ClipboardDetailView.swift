@@ -65,12 +65,10 @@ struct ClipboardDetailView: View {
                     .frame(height: Self.previewHeight)
                     .clipped()
                 ScrollView {
-                    information(content)
-                        .padding(.horizontal, 16)
-                        .padding(.top, 16)
-                        .padding(.bottom, 8)
+                    InformationList(rows: rows(content), identifier: "helm.clipboard.detail")
                 }
-                .scrollIndicators(.automatic)
+                // A legacy scroller would take a column from the table, which spans the pane in the target.
+                .scrollIndicators(.never)
             }
             .accessibilityIdentifier("helm.clipboard.detail")
         } else {
@@ -90,91 +88,58 @@ struct ClipboardDetailView: View {
                 .padding(24)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if case .color = content.entry.kind, let color = ColorValue(content.detail.preview ?? "") {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 13) {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .fill(Color(nsColor: ContentIcon.color(color)))
                     .frame(width: 180, height: 120)
                 Text(content.detail.preview ?? "")
-                    .font(.custom("InterVariable", size: 12))
+                    .font(.custom("InterVariable", size: 11))
                     .foregroundStyle(Color.black)
                     .padding(.leading, 4)
             }
             .padding(4)
-            .padding(.bottom, 12)
+            .padding(.bottom, 13)
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollView {
                 Text(content.detail.preview ?? "")
-                    .font(Font(Tokens.mono(size: 13)))
+                    .font(Font(Tokens.mono(size: 11)))
                     .foregroundStyle(Color(nsColor: Tokens.textPrimary))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 24)
-                    .padding(.top, 15)
+                    .padding(.top, 16)
             }
         }
     }
 
-    private func information(_ content: ClipboardDetailContent) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Information")
-                .font(.custom("InterVariable", size: 11))
-                .foregroundStyle(Color(nsColor: Tokens.textSecondary))
-                .padding(.leading, 8)
-            VStack(spacing: 0) {
-                ForEach(Array(rows(content).enumerated()), id: \.element.label) { index, row in
-                    HStack(spacing: 6) {
-                        Text(row.label).foregroundStyle(Color(nsColor: Tokens.textSecondary))
-                        Spacer(minLength: 16)
-                        if let icon = row.icon { Image(nsImage: icon).resizable().frame(width: 16, height: 16) }
-                        Text(row.value)
-                            .foregroundStyle(Color(nsColor: Tokens.textPrimary))
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                            .accessibilityIdentifier("helm.clipboard.detail.\(row.label)")
-                    }
-                    .font(.custom("InterVariable", size: 12))
-                    .padding(.horizontal, 8)
-                    .frame(height: 28)
-                    .background(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(Color(nsColor: index.isMultiple(of: 2) ? Tokens.selection5 : .clear))
-                    )
-                }
-            }
-        }
-    }
-
-    private struct Row {
-        let label: String
-        let value: String
-        var icon: NSImage?
-    }
-
-    private func rows(_ content: ClipboardDetailContent) -> [Row] {
+    private func rows(_ content: ClipboardDetailContent) -> [InformationRow] {
         let entry = content.entry
         let app = Self.app(entry.sourceBundleID)
-        var rows = [Row(label: "Source", value: app.name, icon: app.icon), Row(label: "Type", value: Self.type(entry))]
+        var rows = [
+            InformationRow(label: "Source", value: app.name, icon: app.icon),
+            InformationRow(label: "Type", value: Self.type(entry))
+        ]
         switch entry.kind {
         case .text:
-            rows.append(Row(label: "Characters", value: (content.detail.characterCount ?? 0).formatted()))
-            rows.append(Row(label: "Words", value: (content.detail.wordCount ?? 0).formatted()))
-        case .email: rows.append(Row(label: "Email", value: content.detail.preview ?? entry.title))
-        case .link: rows.append(Row(label: "URL", value: content.detail.preview ?? entry.title))
+            rows.append(InformationRow(label: "Characters", value: (content.detail.characterCount ?? 0).formatted()))
+            rows.append(InformationRow(label: "Words", value: (content.detail.wordCount ?? 0).formatted()))
+        case .email: rows.append(InformationRow(label: "Email", value: content.detail.preview ?? entry.title))
+        case .link: rows.append(InformationRow(label: "URL", value: content.detail.preview ?? entry.title))
         case .file:
             let path = entry.filePath.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? entry.title
-            rows.append(Row(label: "Path", value: path))
+            rows.append(InformationRow(label: "Path", value: path))
         case .image, .color: break
         }
         if let size = content.pixelSize {
-            rows.append(Row(label: "Dimensions", value: "\(Int(size.width))×\(Int(size.height))"))
+            rows.append(InformationRow(label: "Dimensions", value: "\(Int(size.width))×\(Int(size.height))"))
         }
         if let bytes = content.fileBytes {
-            rows.append(Row(
+            rows.append(InformationRow(
                 label: "Size", value: ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
             ))
         }
-        rows.append(Row(label: "Copied", value: Self.copiedFormat.string(from: entry.lastCopiedAt)))
+        rows.append(InformationRow(label: "Copied", value: Self.copiedFormat.string(from: entry.lastCopiedAt)))
         return rows
     }
 

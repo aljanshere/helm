@@ -1,3 +1,4 @@
+import ErrorReports
 import NotesCore
 import SwiftUI
 
@@ -18,10 +19,16 @@ public final class ToastCenter {
     private(set) var current: Toast?
     @ObservationIgnored private var nextID = 0
 
-    public func show(title: String, message: String? = nil, variant: ToastVariant, symbol: String? = nil) {
+    /// A failure is also reported with its title's literal text; the message may hold a file name, so it never is.
+    public func show(title: ReportMessage, message: String? = nil, variant: ToastVariant, symbol: String? = nil,
+                     fileID: StaticString = #fileID, function: StaticString = #function, line: Int = #line) {
+        if variant == .failure {
+            let site = ErrorReport.Frame(fileID: fileID, function: function, line: line)
+            ErrorReports.record(.toast, .warning, title, site: site)
+        }
         nextID += 1
         let id = nextID
-        current = Toast(id: id, title: title, message: message, variant: variant, symbol: symbol)
+        current = Toast(id: id, title: title.shown, message: message, variant: variant, symbol: symbol)
         Task {
             try? await Task.sleep(for: .seconds(3))
             if current?.id == id { current = nil }

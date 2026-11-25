@@ -69,5 +69,8 @@ struct QuicklinksRepositoryTests {
         #expect(url("file:///tmp/a.txt")?.isFileURL == true)
         #expect(url("slack://open")?.scheme == "slack")
         #expect(url("example.com") == nil)
+        #expect(url("https://example.com/one\ntwo")?.absoluteString == "https://example.com/one" + "two")
+        #expect(url("https://exam\r\nple.com/a")?.absoluteString == "https://example.com/a")
+        #expect(url("/tmp/helm-\nverify/target.txt") == URL(fileURLWithPath: "/tmp/helm-verify/target.txt"))
     }
 }

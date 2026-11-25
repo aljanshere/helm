@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import HelmCore
 import SwiftUI
 
@@ -50,40 +51,7 @@ final class ClipboardHistoryScreen: ListScreenController, HeaderCustomizing {
     }
 
     override func loadView() {
-        let container = NSView()
-        let detail = NSHostingView(rootView: ClipboardDetailView(model: detailModel))
-        let separator = NSBox()
-        separator.boxType = .custom
-        separator.borderWidth = 0
-        separator.fillColor = Tokens.separator
-        for subview in [emptyState, results, separator, detail] as [NSView] {
-            subview.translatesAutoresizingMaskIntoConstraints = false
-            container.addSubview(subview)
-        }
-        NSLayoutConstraint.activate([
-            results.topAnchor.constraint(equalTo: container.topAnchor),
-            results.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-            results.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: Tokens.listPadding),
-            // The list pane takes 38% of the width, 285 of the 750 point panel; the list's own right padding holds
-            // its scroller, so the rows end 8 points before the divider.
-            results.widthAnchor.constraint(
-                equalTo: container.widthAnchor, multiplier: 0.38, constant: -Tokens.listPadding
-            ),
-            emptyState.topAnchor.constraint(equalTo: container.topAnchor),
-            emptyState.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-            emptyState.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            emptyState.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-            separator.leadingAnchor.constraint(equalTo: results.trailingAnchor),
-            separator.topAnchor.constraint(equalTo: container.topAnchor),
-            separator.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-            separator.widthAnchor.constraint(equalToConstant: 1),
-            detail.topAnchor.constraint(equalTo: container.topAnchor),
-            // The footer pills float over the bottom of the screen, so the metadata ends above them.
-            detail.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -Tokens.footerHeight),
-            detail.leadingAnchor.constraint(equalTo: separator.trailingAnchor),
-            detail.trailingAnchor.constraint(equalTo: container.trailingAnchor)
-        ])
-        view = container
+        loadSplitView(detail: NSHostingView(rootView: ClipboardDetailView(model: detailModel)))
     }
 
     /// ⌘P opens and closes the type filter.
@@ -98,7 +66,7 @@ final class ClipboardHistoryScreen: ListScreenController, HeaderCustomizing {
         do {
             entries = try repository.entries(matching: text, kind: kind)
         } catch {
-            ClipboardCommands.log.error("clipboard.search failed: \(error, privacy: .public)")
+            ClipboardCommands.log.reportError("clipboard.search failed: \(error, privacy: .public)")
             entries = []
         }
         let row = { [repository] (entry: ClipboardEntry) in

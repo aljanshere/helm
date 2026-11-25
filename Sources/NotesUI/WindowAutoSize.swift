@@ -15,10 +15,24 @@ public enum WindowAutoSize {
     /// The find bar's height at zoom 1 while shown; `NotesView` sets it.
     static var findBarHeight: CGFloat = 0
 
+    /// The smallest auto-size height at zoom 1.
+    public nonisolated static let minimumHeight: CGFloat = 128
+
     public nonisolated static func computeTargetHeight(
         content: CGFloat, findBar: CGFloat, chrome: CGFloat, zoom: CGFloat
     ) -> CGFloat {
-        max(128 * zoom, min(content + findBar + chrome, 860 * zoom))
+        max(minimumHeight * zoom, min(content + findBar + chrome, 860 * zoom))
+    }
+
+    /// `frame` at `target`'s height with its top edge kept, but never past `visible`'s bottom: near the Dock the
+    /// window stops growing and the editor scrolls, so typing never moves the window or pushes it off screen.
+    /// When less than `minimum` fits under the top (the Dock grew under the window), the window keeps `minimum`
+    /// and moves up onto `visible`'s bottom.
+    public nonisolated static func fitted(
+        _ frame: CGRect, to target: CGFloat, minimum: CGFloat, visible: CGRect
+    ) -> CGRect {
+        let height = min(target, max(minimum, frame.maxY - visible.minY))
+        return CGRect(x: frame.minX, y: max(frame.maxY - height, visible.minY), width: frame.width, height: height)
     }
 
     /// A height more than 2 px off the one our last resize achieved, outside our own resize, is the user's.
@@ -33,10 +47,9 @@ public enum WindowAutoSize {
               let layoutManager = textView.textLayoutManager, let insets = textView.enclosingScrollView?.contentInsets
         else { return nil }
         layoutManager.ensureLayout(for: layoutManager.documentRange)
-        let text = layoutManager.usageBoundsForTextContainer.height + textView.textContainerInset.height * 2
         let zoom = CGFloat(zoom)
         return computeTargetHeight(
-            content: text, findBar: findBarHeight * zoom, chrome: insets.top + insets.bottom, zoom: zoom
+            content: textView.textHeight, findBar: findBarHeight * zoom, chrome: insets.top + insets.bottom, zoom: zoom
         ).rounded(.up)
     }
 

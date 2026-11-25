@@ -1,10 +1,17 @@
 import AppKit
+import ErrorReports
 import HelmCore
 
 extension PanelController {
     var activeList: ResultsTableView? {
         guard let top = navigation.top?.content else { return results }
         return (top as? ListScreenController)?.results
+    }
+
+    /// The row ↵, the footer, and ⌘K act on. Kill Process narrows it to a row the user can see (`actionItem`).
+    var actionItem: RootItem? {
+        if let screen = navigation.top?.content as? KillProcessScreen { return screen.actionItem }
+        return activeList?.selectedItem
     }
 
     /// ⌘1 to ⌘9 select that result of the list or grid on top, then run ↵ on it.
@@ -40,7 +47,7 @@ extension PanelController {
         _ command: CommandID, byHotkey: Bool, query: String? = nil, didRun: @escaping () -> Void = {}
     ) -> Bool {
         if let system = SystemCommand(command) {
-            runSystemCommand(system, didRun: didRun)
+            runSystemCommand(system, query: query, didRun: didRun)
             return false
         }
         didRun()
@@ -54,7 +61,12 @@ extension PanelController {
         if let window = WindowManagementCommands.command(for: command) {
             return runWindowCommand(window, id: command, byHotkey: byHotkey)
         }
-        if let run = [PanelPositionCommand.reset: resetPanelPosition, OnboardingCommand.show: showOnboarding][command] {
+        let runs: [CommandID: () -> Void] = [
+            PanelPositionCommand.reset: resetPanelPosition, OnboardingCommand.show: showOnboarding,
+            ScrollToggle.smooth.id: { self.runScrollToggle(.smooth) },
+            ScrollToggle.reverse.id: { self.runScrollToggle(.reverse) }
+        ]
+        if let run = runs[command] {
             log.notice("command.open command=\(command.raw, privacy: .public) hotkey=\(byHotkey)")
             run()
             return false
@@ -69,9 +81,10 @@ extension PanelController {
             return true
         }
         guard let screen = quicklinkScreen(for: command) ?? fileScreen(for: command) ?? snippetScreen(for: command)
-            ?? menuItemsScreen(for: command) ?? clipboardScreen(for: command)
+            ?? menuItemsScreen(for: command) ?? clipboardScreen(for: command) ?? windowLayoutScreen(for: command)
+            ?? processScreen(for: command)
         else {
-            log.error("command.open unknown command=\(command.raw, privacy: .public)")
+            log.reportError("command.open unknown command=\(command.raw, privacy: .public)")
             return false
         }
         log.notice("command.open command=\(command.raw, privacy: .public) hotkey=\(byHotkey)")
@@ -114,6 +127,7 @@ extension PanelController {
         ])
         if let list = screen as? ListScreenController {
             list.results.onClick = { [unowned self] in _ = handle(.primaryAction) }
+            list.emptyState.onCreate = { [unowned self] in _ = handle(.primaryAction) }
             list.filter("")
         }
         showTop()
@@ -122,6 +136,13 @@ extension PanelController {
         let elapsed = (ProcessInfo.processInfo.systemUptime - event.timestamp) * 1000
         let raw = command.raw
         perfLog.notice("push_render_ms=\(elapsed, format: .fixed(precision: 2)) command=\(raw, privacy: .public)")
+    }
+
+    /// The list's create command, such as Create Snippet from Search Snippets.
+    func openCreate(of list: ListScreenController) -> Bool {
+        guard let create = list.emptyList?.create else { return false }
+        openCommand(create.command, byHotkey: false)
+        return true
     }
 
     func escape(searchHasText: Bool) {
@@ -165,6 +186,7 @@ extension PanelController {
     func showTop() {
         let top = navigation.top?.content
         for screen in navigation.screens { screen.content.view.isHidden = screen.content !== top }
+        startFileQuery()
         if top == nil {
             showResults()
         } else {
@@ -208,6 +230,7 @@ extension PanelController {
         quickLook.close(unlessPreviewing: item)
         let isFallback = navigation.top == nil && item.map { fallbackIDs.contains($0.id) } == true
         header.showArguments(isFallback || isCompact ? [] : item?.arguments ?? [], for: item)
+        header.tabCompletes = pathTab != nil
         updateFooter()
     }
 
@@ -229,9 +252,23 @@ extension PanelController {
             footer.primaryKeys = ShortcutTable.keys(for: .secondaryAction)
             return
         }
+        // An empty list offers only its create command, and its header shows no field.
+        let emptyList = (navigation.top?.content as? ListScreenController).flatMap { $0.isShowingEmptyList ? $0 : nil }
+        if header.field.isHidden != (emptyList != nil) {
+            header.field.isHidden = emptyList != nil
+            // Hiding the focused field hands the keyboard to the window, where Esc reaches nothing.
+            if emptyList != nil { header.field.selectText(nil) }
+        }
+        footer.showsActions = emptyList == nil
+        screenPill.isDimmed = emptyList != nil
+        if let create = emptyList?.emptyList?.create {
+            footer.primaryTitle = create.title
+            footer.primaryKeys = ShortcutTable.keys(for: create.shortcut)
+            return
+        }
         let isPermission = navigation.top?.content is PermissionScreen
         let gridTitle = (navigation.top?.content as? GridScreenController)?.primaryTitle
-        footer.primaryTitle = isPermission ? "Open System Settings" : gridTitle ?? selectedActions.first?.title
+        footer.primaryTitle = isPermission ? "Open System Settings" : gridTitle ?? primaryActionTitle
         footer.primaryKeys = ShortcutTable.keys(for: .primaryAction)
     }
 }

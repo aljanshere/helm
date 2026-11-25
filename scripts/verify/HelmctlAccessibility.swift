@@ -20,7 +20,9 @@ func axFrame(_ element: AXUIElement) -> [String: Double]? {
     guard let position = axValue(element, kAXPositionAttribute), let size = axValue(element, kAXSizeAttribute),
           CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID(),
           AXValueGetValue(unsafeBitCast(position, to: AXValue.self), .cgPoint, &origin),
-          AXValueGetValue(unsafeBitCast(size, to: AXValue.self), .cgSize, &extent) else { return nil }
+          AXValueGetValue(unsafeBitCast(size, to: AXValue.self), .cgSize, &extent),
+          // A SwiftUI lazy stack reports rows it has not laid out at an infinite position, which JSON cannot hold.
+          [origin.x, origin.y, extent.width, extent.height].allSatisfy(\.isFinite) else { return nil }
     return frame(CGRect(origin: origin, size: extent))
 }
 
@@ -30,7 +32,8 @@ func axTree(_ element: AXUIElement, depth: Int, into nodes: inout [[String: Any]
     let attributes = [("id", "AXIdentifier"), ("title", kAXTitleAttribute), ("description", kAXDescriptionAttribute),
                       ("value", kAXValueAttribute), ("selected", kAXSelectedAttribute),
                       ("main", kAXMainAttribute), ("minimized", kAXMinimizedAttribute),
-                      ("focused", kAXFocusedAttribute)]
+                      ("focused", kAXFocusedAttribute), ("help", kAXHelpAttribute),
+                      ("placeholder", "AXPlaceholderValue")]
     for (key, attribute) in attributes {
         if let text = axText(element, attribute), !text.isEmpty { node[key] = text }
     }
@@ -80,18 +83,35 @@ func caret(_ options: Options) {
     AXUIElementSetMessagingTimeout(app, 2)
     guard let focused = axValue(app, kAXFocusedUIElementAttribute) else { fail("no focused element") }
     let field = unsafeBitCast(focused, to: AXUIElement.self)
-    var bounds: CFTypeRef?
-    var rect = CGRect.zero
-    guard let range = axValue(field, kAXSelectedTextRangeAttribute),
-          AXUIElementCopyParameterizedAttributeValue(
-              field, kAXBoundsForRangeParameterizedAttribute as CFString, range, &bounds
-          ) == .success, let bounds, CFGetTypeID(bounds) == AXValueGetTypeID(),
-          AXValueGetValue(unsafeBitCast(bounds, to: AXValue.self), .cgRect, &rect) else {
+    func bounds(of range: CFTypeRef) -> CGRect? {
+        var value: CFTypeRef?
+        var rect = CGRect.zero
+        guard AXUIElementCopyParameterizedAttributeValue(
+            field, kAXBoundsForRangeParameterizedAttribute as CFString, range, &value
+        ) == .success, let value, CFGetTypeID(value) == AXValueGetTypeID(),
+              AXValueGetValue(unsafeBitCast(value, to: AXValue.self), .cgRect, &rect) else { return nil }
+        return rect
+    }
+    guard let range = axValue(field, kAXSelectedTextRangeAttribute), let rect = bounds(of: range) else {
         fail("the focused element has no text range bounds")
+    }
+    var selection = CFRange()
+    var typed: CGRect?
+    if AXValueGetValue(unsafeBitCast(range, to: AXValue.self), .cfRange, &selection), selection.location > 0 {
+        var before = CFRange(location: 0, length: selection.location)
+        typed = AXValueCreate(.cfRange, &before).flatMap { bounds(of: $0) }
+    }
+    var position = CGPoint.zero
+    var size = CGSize.zero
+    var drawn: [String: Any]?
+    if let origin = axValue(field, kAXPositionAttribute), let extent = axValue(field, kAXSizeAttribute),
+       AXValueGetValue(unsafeBitCast(origin, to: AXValue.self), .cgPoint, &position),
+       AXValueGetValue(unsafeBitCast(extent, to: AXValue.self), .cgSize, &size) {
+        drawn = drawnCaret(field: CGRect(origin: position, size: size), caret: rect, typed: typed)
     }
     emit([
         "id": axText(field, "AXIdentifier") ?? "", "value": axText(field, kAXValueAttribute) ?? "",
-        "field": axFrame(field) ?? NSNull(), "caret": frame(rect)
+        "field": axFrame(field) ?? NSNull(), "caret": frame(rect), "drawn": drawn ?? NSNull()
     ])
 }
 
@@ -113,19 +133,55 @@ func axNodes(of pid: Int) -> [[String: Any]] {
     return nodes
 }
 
+/// The first Helm element whose identifier, title, or description is `name`.
+func axElement(named name: String, in pid: Int) -> AXUIElement? {
+    func find(_ element: AXUIElement, depth: Int) -> AXUIElement? {
+        let names = ["AXIdentifier", kAXTitleAttribute, kAXDescriptionAttribute].compactMap { axText(element, $0) }
+        if names.contains(name) { return element }
+        guard depth < 16 else { return nil }
+        return (axValue(element, kAXChildrenAttribute) as? [AXUIElement] ?? []).lazy
+            .compactMap { find($0, depth: depth + 1) }.first
+    }
+    return axRoots(of: pid).lazy.compactMap { find($0, depth: 0) }.first
+}
+
+/// Posts the key, then reads the element's frame every 5 ms, so an animation shows as the frames it draws. Only
+/// changes are kept, each with its time since the key.
+func frames(_ options: Options) {
+    guard options.words.count == 2 else { fail("usage: helmctl frames <ax id> --key <combo> [--seconds <n>]") }
+    guard let pid = helmPID(options) else { fail("\(options.bundleID) is not running") }
+    guard let element = axElement(named: options.words[1], in: pid) else {
+        fail("no Helm element named \(options.words[1])")
+    }
+    AXUIElementSetMessagingTimeout(element, 0.5)
+    let first = axFrame(element)
+    if let keys = options.keys {
+        requireKeyTarget(options, helm: pid)
+        post(combo(keys))
+    }
+    let start = DispatchTime.now().uptimeNanoseconds
+    var samples: [[String: Any]] = []
+    var last = first
+    var reads = 0
+    while elapsedMS(since: start) < min(options.seconds, 3) * 1000 {
+        let current = axFrame(element)
+        reads += 1
+        if let current, current != last {
+            samples.append(["ms": (elapsedMS(since: start) * 10).rounded() / 10, "frame": current])
+            last = current
+        }
+        usleep(5000)
+    }
+    emit(["id": options.words[1], "key": options.keys ?? NSNull(), "start": first ?? NSNull(), "reads": reads,
+          "changes": samples])
+}
+
 /// A press that opens a menu returns only when the menu closes, so a timeout after the press is reported, not
 /// treated as a failure.
 func press(_ options: Options) {
     guard options.words.count == 2 else { fail("usage: helmctl press <ax id or title>") }
     guard let pid = helmPID(options) else { fail("\(options.bundleID) is not running") }
-    func find(_ element: AXUIElement, depth: Int) -> AXUIElement? {
-        let names = ["AXIdentifier", kAXTitleAttribute, kAXDescriptionAttribute].compactMap { axText(element, $0) }
-        if names.contains(options.words[1]) { return element }
-        guard depth < 16 else { return nil }
-        return (axValue(element, kAXChildrenAttribute) as? [AXUIElement] ?? []).lazy
-            .compactMap { find($0, depth: depth + 1) }.first
-    }
-    guard let target = axRoots(of: pid).lazy.compactMap({ find($0, depth: 0) }).first else {
+    guard let target = axElement(named: options.words[1], in: pid) else {
         fail("no Helm element named \(options.words[1])")
     }
     AXUIElementSetMessagingTimeout(target, 1)
@@ -217,6 +273,7 @@ func tableRows(_ nodes: [[String: Any]], tableID: String) -> [[String: Any]] {
 func shot(_ options: Options) {
     guard options.words.count == 2 else { fail("usage: helmctl shot <out.png> [--into <bundle id>]") }
     let out = options.words[1]
+    if onDesktop, !DesktopPolicy.isInside(out, laneFolder()) { fail("on a desktop, shots go inside \(laneFolder())") }
     let owner = options.into.map { helmProcesses($0).first.map { Int($0.processIdentifier) } } ?? helmPID(options)
     let layers = options.into == nil ? [0, notesLayer, panelLayer, hudLayer] : [0]
     guard let owner else { fail("no on-screen window to capture") }
@@ -225,12 +282,20 @@ func shot(_ options: Options) {
     try? FileManager.default.createDirectory(
         atPath: (out as NSString).deletingLastPathComponent, withIntermediateDirectories: true
     )
-    // One window keeps its transparent corners; the launcher with ⌘K is captured as the screen area they cover.
+    // One window keeps its transparent corners. On a VM the launcher with ⌘K is captured as the screen area they
+    // cover; on a desktop that area can show its owner's windows, so each window goes to its own file, <name>-1.png on.
+    var paths = [out]
     if windows.count == 1 {
         run("/usr/sbin/screencapture", ["-x", "-o", "-l", String(first.number), out])
+    } else if onDesktop {
+        let stem = (out as NSString).deletingPathExtension
+        paths += (1..<windows.count).map { "\(stem)-\($0).png" }
+        for (window, path) in zip(windows, paths) {
+            run("/usr/sbin/screencapture", ["-x", "-o", "-l", String(window.number), path])
+        }
     } else {
         let area = windows.map(\.frame).reduce(first.frame) { $0.union($1) }
         run("/usr/sbin/screencapture", ["-x", "-R", "\(area.minX),\(area.minY),\(area.width),\(area.height)", out])
     }
-    emit(["path": out, "windows": windows.map(json)])
+    emit(["path": out, "paths": paths, "windows": windows.map(json)])
 }

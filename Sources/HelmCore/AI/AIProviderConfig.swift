@@ -2,7 +2,7 @@ import Foundation
 
 /// One configured provider, as stored in the `ai_providers` setting. Its API key lives only in the Keychain.
 public struct AIProviderConfig: Codable, Equatable, Identifiable, Sendable {
-    public enum Kind: String, Codable, Sendable {
+    public enum Kind: String, Codable, CaseIterable, Sendable {
         case claudeCode, anthropic, openAICompatible
     }
 
@@ -128,12 +128,12 @@ extension SettingKey where Value == AIModelChoice? {
     }
 }
 
-/// Which side panes of the AI Chat window show. A new data folder shows the sidebar and hides Chat Settings.
+/// Which side panes of the AI Chat window show. A new data folder hides both.
 public struct AIChatLayout: Codable, Equatable, Sendable {
     public var showsSidebar: Bool
     public var showsChatSettings: Bool
 
-    public init(showsSidebar: Bool = true, showsChatSettings: Bool = false) {
+    public init(showsSidebar: Bool = false, showsChatSettings: Bool = false) {
         self.showsSidebar = showsSidebar
         self.showsChatSettings = showsChatSettings
     }

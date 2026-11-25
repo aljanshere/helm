@@ -13,6 +13,7 @@ final class ChatSidebarController: NSViewController, NSTableViewDataSource, NSTa
     private var selected: ChatID?
     private var showsArchive = false
     private var rows: [ChatSidebar.Row] = []
+    private static let rowHeight: CGFloat = 32
     /// One hovered row for the whole list, as in `ResultsTableView`.
     private var hoveredRow: Int? {
         didSet {
@@ -73,7 +74,7 @@ final class ChatSidebarController: NSViewController, NSTableViewDataSource, NSTa
         table.selectionHighlightStyle = .none
         table.backgroundColor = .clear
         table.intercellSpacing = .zero
-        table.rowHeight = 30
+        table.rowHeight = Self.rowHeight
         table.dataSource = self
         table.delegate = self
         table.target = self
@@ -149,17 +150,26 @@ final class ChatSidebarController: NSViewController, NSTableViewDataSource, NSTa
         let hasIcon = icon.image != nil
         NSLayoutConstraint.activate([
             icon.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: Tokens.rowPadding + 5),
-            icon.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
+            icon.centerYAnchor.constraint(equalTo: title.centerYAnchor),
             icon.widthAnchor.constraint(equalToConstant: hasIcon ? 16 : 0),
             title.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: hasIcon ? 8 : 0),
             title.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -8),
-            title.centerYAnchor.constraint(equalTo: cell.centerYAnchor)
+            title.centerYAnchor.constraint(equalTo: cell.bottomAnchor, constant: -Self.rowHeight / 2)
         ])
         return cell
     }
 
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
-        ListRowView()
+        let view = ListRowView()
+        if rows[row] == .section("Archive") { view.fillTopInset = Self.archiveGap }
+        return view
+    }
+
+    /// Archive sits 10 points further down than a row, apart from the chats above it.
+    private static let archiveGap: CGFloat = 10
+
+    func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
+        rows[row] == .section("Archive") ? Self.rowHeight + Self.archiveGap : Self.rowHeight
     }
 
     /// Only a real pointer move lights a row, as in `ResultsTableView`: the window can show under a still pointer.
@@ -171,14 +181,22 @@ final class ChatSidebarController: NSViewController, NSTableViewDataSource, NSTa
         hoveredRow = nil
     }
 
-    /// Only chat rows light up under the pointer, as only they can be selected.
+    /// Chat rows and the Archive toggle light up under the pointer, as only they take a click.
     private func updateHover(_ event: NSEvent) {
-        let row = table.row(at: table.convert(event.locationInWindow, from: nil))
-        guard rows.indices.contains(row), case .chat = rows[row] else {
-            hoveredRow = nil
-            return
+        let row = row(at: event.locationInWindow)
+        switch row.map({ rows[$0] }) {
+        case .chat, .section("Archive"): hoveredRow = row
+        default: hoveredRow = nil
         }
-        hoveredRow = row
+    }
+
+    /// The row under a window point. The gap above Archive draws no fill, so it belongs to no row.
+    private func row(at locationInWindow: NSPoint) -> Int? {
+        let point = table.convert(locationInWindow, from: nil)
+        let row = table.row(at: point)
+        guard rows.indices.contains(row) else { return nil }
+        if rows[row] == .section("Archive"), point.y < table.rect(ofRow: row).minY + Self.archiveGap { return nil }
+        return row
     }
 
     func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool {
@@ -194,7 +212,8 @@ final class ChatSidebarController: NSViewController, NSTableViewDataSource, NSTa
     }
 
     @objc private func clicked() {
-        guard rows.indices.contains(table.clickedRow), rows[table.clickedRow] == .section("Archive") else { return }
+        guard let event = NSApp.currentEvent, let row = row(at: event.locationInWindow), row == table.clickedRow,
+              rows[row] == .section("Archive") else { return }
         showsArchive.toggle()
         reload()
     }

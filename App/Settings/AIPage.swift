@@ -4,6 +4,7 @@ import SwiftUI
 /// The providers AI Chat lists models from. A key is written to the Keychain on Save Key and never read back into
 /// the page, which shows only whether one is saved.
 struct AIPage: View {
+    private static let fieldWidth: CGFloat = 280
     let save: ([AIProviderConfig]) -> Void
     /// Returns why the key failed to save, or nil once it is saved. An empty key removes it.
     let saveKey: (_ key: String, _ provider: String) -> String?
@@ -15,9 +16,9 @@ struct AIPage: View {
     @State private var modelTexts: [String: String] = [:]
 
     var body: some View {
-        Form {
+        SettingsForm(header: .aiChat) {
             ForEach($providers) { $provider in
-                Section(provider.name) {
+                SettingsCard(title: provider.name) {
                     if provider.kind != .claudeCode {
                         field("Name", text: $provider.name, id: "helm.ai.provider.name.\(provider.id)")
                         field("Base URL", text: $provider.baseURL, id: "helm.ai.provider.baseURL.\(provider.id)")
@@ -28,46 +29,65 @@ struct AIPage: View {
                     )
                     if provider.kind != .claudeCode {
                         keyRow(provider.id)
-                        Button("Remove Provider", role: .destructive) { remove(provider.id) }
-                            .accessibilityIdentifier("helm.ai.provider.remove.\(provider.id)")
+                        SettingsRow(title: "Remove Provider") {
+                            Button("Remove", role: .destructive) { remove(provider.id) }
+                                .buttonStyle(SettingsButtonStyle())
+                                .foregroundStyle(Color(nsColor: Tokens.red))
+                                .accessibilityLabel("Remove Provider")
+                                .accessibilityIdentifier("helm.ai.provider.remove.\(provider.id)")
+                        }
                     }
                 }
             }
-            Section {
-                Menu("Add Provider") {
-                    Button("Anthropic") { providers.append(.new(.anthropic)) }
-                    Button("OpenAI-Compatible") { providers.append(.new(.openAICompatible)) }
+            SettingsCard {
+                SettingsRow(title: "Add Provider") {
+                    Menu("Add Provider") {
+                        Button("Anthropic") { providers.append(.new(.anthropic)) }
+                        Button("OpenAI-Compatible") { providers.append(.new(.openAICompatible)) }
+                    }
+                    .menuStyle(.button)
+                    .buttonStyle(SettingsButtonStyle())
+                    .labelsHidden()
+                    .fixedSize()
+                    .accessibilityIdentifier("helm.ai.addProvider")
                 }
-                .accessibilityIdentifier("helm.ai.addProvider")
             }
         }
-        .formStyle(.grouped)
         .textFieldStyle(FieldBoxStyle())
         .onAppear { savedKeys = Set(providers.map(\.id).filter(hasKey)) }
         .onChange(of: providers) { _, providers in save(providers) }
     }
 
-    /// A grouped Form draws a titled text field in its own row style, so the field hides its title and the row's
-    /// label shows it, which lets `FieldBoxStyle` draw the field.
     private func field(_ title: String, text: Binding<String>, prompt: Text? = nil, id: String) -> some View {
-        FieldRow(title: title) {
+        SettingsRow(title: title) {
             TextField(title, text: text, prompt: prompt)
                 .labelsHidden()
+                .frame(width: Self.fieldWidth)
                 .accessibilityIdentifier(id)
         }
     }
 
     private func keyRow(_ id: String) -> some View {
-        FieldRow(title: "API Key") {
-            HStack {
-                SecureField("API Key", text: typedKey(id), prompt: Text(savedKeys.contains(id) ? "Saved" : "Not Set"))
+        SettingsRow(title: "API Key") {
+            VStack(alignment: .trailing, spacing: 4) {
+                HStack(spacing: 8) {
+                    SecureField(
+                        "API Key", text: typedKey(id), prompt: Text(savedKeys.contains(id) ? "Saved" : "Not Set")
+                    )
                     .labelsHidden()
                     .accessibilityIdentifier("helm.ai.provider.key.\(id)")
                     .onSubmit { storeKey(id) }
-                Button("Save Key") { storeKey(id) }
-                    .accessibilityIdentifier("helm.ai.provider.saveKey.\(id)")
+                    Button("Save Key") { storeKey(id) }
+                        .buttonStyle(SettingsButtonStyle())
+                        .fixedSize()
+                        .accessibilityIdentifier("helm.ai.provider.saveKey.\(id)")
+                }
+                if let error = keyErrors[id] {
+                    Text(error).font(.settingsDetail).foregroundStyle(Color(nsColor: Tokens.red))
+                }
             }
-            if let error = keyErrors[id] { Text(error).foregroundStyle(.red) }
+            .frame(width: Self.fieldWidth)
+            .alignmentGuide(VerticalAlignment.center) { $0[.top] + Tokens.fieldHeight / 2 }
         }
     }
 

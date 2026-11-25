@@ -13,6 +13,9 @@ class ListRowView: NSTableRowView, NumberHinting {
         }
     }
 
+    /// Space above the fill, for a row that stands apart from the rows above it.
+    var fillTopInset: CGFloat = 0
+
     init() {
         super.init(frame: .zero)
         wantsLayer = true
@@ -33,7 +36,7 @@ class ListRowView: NSTableRowView, NumberHinting {
         super.layout()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        fill.frame = bounds
+        fill.frame = bounds.divided(atDistance: fillTopInset, from: isFlipped ? .minYEdge : .maxYEdge).remainder
         CATransaction.commit()
     }
 
@@ -45,8 +48,9 @@ class ListRowView: NSTableRowView, NumberHinting {
     private func updateFill(fading: Bool) {
         let color = isSelected ? Tokens.selection10 : isHovered ? Tokens.selection5 : .clear
         CATransaction.begin()
-        CATransaction.setAnimationDuration(fading ? 0.07 : 0)
-        CATransaction.setDisableActions(!fading)
+        let fades = fading && !Motion.isReduced
+        CATransaction.setAnimationDuration(fades ? Motion.hoverOut : 0)
+        CATransaction.setDisableActions(!fades)
         effectiveAppearance.performAsCurrentDrawingAppearance { fill.backgroundColor = color.cgColor }
         CATransaction.commit()
     }

@@ -106,8 +106,74 @@ enum Styler {
         case .heading: style.paragraphSpacingBefore = 12 * scale
         case .code: break
         default:
-            style.minimumLineHeight = Theme.bodyLineHeight * scale
-            style.maximumLineHeight = Theme.bodyLineHeight * scale
+            // A line taller than its font gets the extra above its letters, and the caret spans the whole line, so
+            // the line keeps its font's height and line spacing above it makes up the rest.
+            let font = NSFont.systemFont(ofSize: Theme.bodySize * scale)
+            style.minimumLineHeight = font.ascender - font.descender + font.leading
+            style.maximumLineHeight = style.minimumLineHeight
+            style.lineSpacing = Theme.bodyLineHeight * scale - style.minimumLineHeight
         }
+    }
+}
+
+extension NotesTextView {
+    /// TextKit sets a body line's spacing above every line but the note's first, so the first line's spacing goes
+    /// above the text container: its letters then sit where they would on any later line.
+    override var textContainerOrigin: NSPoint {
+        let origin = super.textContainerOrigin
+        return NSPoint(x: origin.x, y: origin.y + firstLineSpacing)
+    }
+
+    /// Sizes the view to the laid-out text with its insets and the first line's spacing, which TextKit's own size
+    /// leaves out.
+    ///
+    /// During an edit TextKit has laid out only part of the text and guesses the rest short, so the view does not
+    /// shrink then: the scroll view would pull the text down to the shorter end. Typing scrolls to the caret before
+    /// the typed line is laid out, and the view grows once it is; when the note's end was in view and the caret is in
+    /// its last paragraph, the end stays in view. A selection, such as an undone delete, keeps its own scroll.
+    override func sizeToFit() {
+        let showedEnd = showsEnd
+        let text = NSRect(x: 0, y: 0, width: frame.width, height: textHeight)
+        var size = backingAlignedRect(text, options: .alignAllEdgesOutward).size
+        if textLayoutManager?.textContentManager?.hasEditingTransaction == true {
+            size.height = max(size.height, frame.height)
+        }
+        setConstrainedFrameSize(size)
+        let content = string as NSString
+        let selection = selectedRange()
+        guard showedEnd, !showsEnd, selection.length == 0,
+              content.paragraphRange(for: selection).upperBound == content.length
+        else { return }
+        scrollToVisible(NSRect(x: 0, y: frame.height - 1, width: 1, height: 1))
+    }
+
+    /// The view's bottom edge is above the scroll view's bottom inset.
+    private var showsEnd: Bool {
+        guard let clip = enclosingScrollView?.contentView else { return false }
+        return clip.bounds.maxY - clip.contentInsets.bottom >= frame.height - 0.5
+    }
+
+    /// The laid-out text's height with its insets and the first line's spacing.
+    var textHeight: CGFloat {
+        textContainerOrigin.y + textBottom + textContainerInset.height
+    }
+
+    /// The last layout fragment's bottom: TextKit's usage bounds keep their old height after the note's end is deleted.
+    /// An empty note has no fragment, and the usage bounds hold its one line.
+    private var textBottom: CGFloat {
+        guard let manager = textLayoutManager else { return 0 }
+        var bottom = manager.usageBoundsForTextContainer.height
+        manager.enumerateTextLayoutFragments(from: manager.documentRange.endLocation, options: [.reverse]) { fragment in
+            bottom = fragment.layoutFragmentFrame.maxY
+            return false
+        }
+        return bottom
+    }
+
+    /// The first paragraph's line spacing, or the typing attributes' in an empty note.
+    private var firstLineSpacing: CGFloat {
+        let style = (textStorage?.length ?? 0) > 0
+            ? textStorage?.attribute(.paragraphStyle, at: 0, effectiveRange: nil) : typingAttributes[.paragraphStyle]
+        return (style as? NSParagraphStyle)?.lineSpacing ?? 0
     }
 }

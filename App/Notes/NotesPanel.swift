@@ -5,7 +5,7 @@ import NotesCore
 import NotesUI
 import SwiftUI
 
-final class NotesPanel: NSPanel, NSWindowDelegate {
+final class NotesPanel: ClosablePanel, NSWindowDelegate, GlassWindow {
     private let log = Logger(subsystem: "com.aljan.helm", category: "notes")
     private let store: NoteStore
     private let settings: NotesCore.Settings
@@ -29,23 +29,30 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
     /// Created on first open.
     private var actionPanel: NotesActionPanelWindow?
     private lazy var autoSizer = WindowAutoSizer(window: self, settings: settings)
+    private let shadowWindow = NotesShadowWindow()
+    /// `hide` is fading the window out; it orders out when the fade ends unless a show came first.
+    private var isHiding = false
     var onCreateQuicklink: (_ name: String, _ link: String) -> Void = { _, _ in }
+    /// The SwiftUI notes view, set once in `init`.
+    private(set) var glassContent = NSView()
+    let glassCornerRadius = Theme.windowRadius
 
     init(store: NoteStore, settings: NotesCore.Settings) {
         self.store = store
         self.settings = settings
         super.init(
             contentRect: NSRect(origin: .zero, size: Self.initialSize(saved: settings.windowSize)),
-            styleMask: [.borderless, .resizable, .nonactivatingPanel],
+            styleMask: NotesWindowStyle.mask,
             backing: .buffered,
             defer: false
         )
-        minSize = Self.minimumSize
+        NotesWindowStyle.apply(to: self)
         // The title names the window in the window list, where helmctl finds it.
         title = "Notes"
-        // Shows with a short fade (`show`) and hides at once.
+        // Shows and hides with a short fade (`fade`).
         animationBehavior = .none
-        hasShadow = true
+        // `shadowWindow` draws the soft, wide shadow; the system shadow is tighter and darker.
+        hasShadow = false
         isMovableByWindowBackground = true
         isFloatingPanel = true
         level = .floating
@@ -56,6 +63,7 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
         backgroundColor = .clear
         isOpaque = false
         delegate = self
+        onClose = { [weak self] in self?.hide() }
 
         let host = NSHostingView(rootView: NotesView(store: store, settings: settings) { [weak self] id in
             guard let self else { return }
@@ -66,16 +74,10 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
             self?.autoSizer.scheduleFit()
         })
         host.sizingOptions = []
-        let glass = StableGlass()
-        glass.style = .regular
-        glass.cornerRadius = Theme.windowRadius
-        glass.tintColor = NSColor(name: nil) { appearance in
-            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-                ? .black.withAlphaComponent(0.27) : .white.withAlphaComponent(0.27)
-        }
-        glass.contentView = host
-        // The surface's rounded mask shapes the window and its shadow; the glass alone leaves them square.
-        contentView = PanelSurface(cornerRadius: Theme.windowRadius, content: glass)
+        // SwiftUI drops clicks in the hidden title bar's safe area, so the top 32 points of the top buttons missed.
+        host.safeAreaRegions = []
+        glassContent = host
+        showGlass()
 
         // The saved position is the window's top-left corner. At first use: centred, 20 pt below the menu bar.
         if let origin = settings.windowOrigin {
@@ -91,13 +93,14 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
         }
     }
 
-    /// The actions panel's width plus margins, and the auto-size floor. A drag by hand stops at 162 pt tall (measured).
-    static let minimumSize = NSSize(width: ActionPanelView.width + 16, height: 128)
-
-    /// The size the window had when last saved, or one line of text at first use, never under the minimum.
+    /// The size the window had when last saved, or one line of text at first use, within the sizes a drag allows.
     private static func initialSize(saved: NSSize?) -> NSSize {
         let size = saved ?? NSSize(width: Theme.windowWidth, height: 181)
-        return NSSize(width: max(size.width, minimumSize.width), height: max(size.height, minimumSize.height))
+        let minimum = NotesWindowStyle.minSize
+        return NSSize(
+            width: min(max(size.width, minimum.width), NotesWindowStyle.maxSize.width),
+            height: max(size.height, minimum.height)
+        )
     }
 
     override var canBecomeKey: Bool { true }
@@ -113,7 +116,7 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
     }
 
     func toggle() {
-        guard NotesHotkey.togglesToHide(isVisible: isVisible, isFocused: isFocused) else {
+        guard NotesHotkey.togglesToHide(isVisible: isVisible && !isHiding, isFocused: isFocused) else {
             show()
             return
         }
@@ -122,16 +125,27 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
 
     func show() {
         moveToPointerScreen()
-        let wasVisible = isVisible
-        if !wasVisible { alphaValue = 0 }
-        makeKeyAndOrderFront(nil)
-        if !wasVisible {
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.07
-                animator().alphaValue = 1
-            }
+        isHiding = false
+        if !isVisible {
+            alphaValue = 0
+            shadowWindow.alphaValue = 0
         }
+        makeKeyAndOrderFront(nil)
+        if shadowWindow.parent == nil {
+            shadowWindow.follow(frame)
+            addChildWindow(shadowWindow, ordered: .below)
+        }
+        if alphaValue < 1 { fade(to: 1) }
         log.notice("notes.shown")
+    }
+
+    /// Show and hide both fade over 0.07 s, as measured on the reference.
+    private func fade(to alpha: CGFloat, completion: (@Sendable () -> Void)? = nil) {
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.07
+            animator().alphaValue = alpha
+            shadowWindow.animator().alphaValue = alpha
+        } completionHandler: { completion?() }
     }
 
     /// The window shows on the screen the user works on, the one under the pointer, as the launcher does.
@@ -149,8 +163,18 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
         actionPanel?.dismiss()
         store.commitEditorEdit()
         Task { _ = await store.flushForCriticalTransition() }
-        orderOut(nil)
         saveFrame()
+        isHiding = true
+        fade(to: 0) { [weak self] in
+            MainActor.assumeIsolated {
+                // A show during the fade cancels the hide.
+                guard let self, self.isHiding else { return }
+                self.isHiding = false
+                self.removeChildWindow(self.shadowWindow)
+                self.shadowWindow.orderOut(nil)
+                self.orderOut(nil)
+            }
+        }
         log.notice("notes.hidden")
     }
 
@@ -195,7 +219,7 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
     private func run(_ id: String) {
         if let change = Keymap.zoom(for: id, from: settings.zoom) {
             settings.zoom = change.zoom
-            ToastCenter.shared.show(title: change.toast, variant: .success)
+            ToastCenter.shared.show(title: "\(change.toast, privacy: .public)", variant: .success)
         } else if id == "open-settings" {
             showSettings()
         } else if id == "close-window" {
@@ -214,15 +238,28 @@ final class NotesPanel: NSPanel, NSWindowDelegate {
     }
 
     func windowDidResize(_ notification: Notification) {
+        shadowWindow.follow(frame)
         autoSizer.windowDidResize()
+    }
+
+    /// A drag into the Dock leaves the window where AppKit's frame no longer says (issue #8), and its bottom bar off
+    /// screen, so the ⌘K panel and the popovers opened off screen. When the drag's button comes up, the window moves
+    /// fully inside the visible frame, as the launcher's drag keeps it, which also gives AppKit and the screen one
+    /// frame. The window server sends no end-of-move notification, but the mouse-up still reaches the window.
+    override func sendEvent(_ event: NSEvent) {
+        super.sendEvent(event)
+        if event.type == .leftMouseUp { keepInsideScreen() }
+    }
+
+    private func keepInsideScreen() {
+        guard let visible = screen?.visibleFrame else { return }
+        let inside = PanelFrame.clamped(frame, to: visible)
+        guard inside != frame else { return }
+        setFrame(inside, display: false)
+        log.notice("notes.clamped to=\(NSStringFromRect(inside), privacy: .public)")
     }
 
     func windowDidEndLiveResize(_ notification: Notification) {
         saveFrame()
-    }
-
-    func windowShouldClose(_ sender: NSWindow) -> Bool {
-        hide()
-        return false
     }
 }

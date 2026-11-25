@@ -16,6 +16,8 @@ extension AIChatWindowController: NSToolbarDelegate {
         windowPane.onPlus = { [unowned self] in openActionPanel() }
         chatSettings.onClose = { [unowned self] in toggleChatSettings(nil) }
         chatSettings.onModel = { [unowned self] in showModelPicker() }
+        modelPicker.onPick = { [unowned self] choice in pick(choice) }
+        modelPicker.onClose = { [unowned self] in chatSettings.showPickerOpen(false) }
         chatSettings.onFolder = { [unowned self] path in setFolder(path) }
         chatSettings.onInstructions = { [unowned self] text in setInstructions(text) }
         windowPane.input.delegate = self
@@ -26,8 +28,9 @@ extension AIChatWindowController: NSToolbarDelegate {
         let chatItem = NSSplitViewItem(viewController: windowPane)
         chatItem.minimumThickness = Self.chatMinWidth
         let inspector = NSSplitViewItem(inspectorWithViewController: chatSettings)
-        inspector.minimumThickness = 280
-        inspector.maximumThickness = 340
+        inspector.minimumThickness = Self.chatSettingsWidth
+        inspector.maximumThickness = Self.chatSettingsWidth
+        split.onToggleSidebar = { [unowned self] in setPane(.sidebar, shown: !panes.showsSidebar) }
         let layout = settings.value(.aiChatLayout)
         sidebarItem.isCollapsed = !layout.showsSidebar
         inspector.isCollapsed = !layout.showsChatSettings
@@ -36,18 +39,20 @@ extension AIChatWindowController: NSToolbarDelegate {
         sidebar.view.frame.size.width = Self.sidebarWidth
         split.splitViewItems = [sidebarItem, chatItem, inspector]
         // Behind-window blending replaces what draws under it in the window (the sidebar and inspector materials, the
-        // window background), so each pane shows the launcher panel's surface. The chat draws nearly solid over it.
+        // window background), so each pane shows the launcher panel's surface. Every pane draws nearly solid over it,
+        // the side panes a step lighter than the chat.
         for pane in [sidebar, windowPane, chatSettings] {
-            let surface = PanelSurface(cornerRadius: 0, content: pane === windowPane ? ChatPaneFill() : NSView())
+            let fill = ChatPaneFill(pane === windowPane ? Tokens.chatPaneFill : Tokens.chatSidePaneFill)
+            let surface = ThemeSurface(cornerRadius: 0, content: fill)
             surface.frame = pane.view.bounds
             surface.autoresizingMask = [.width, .height]
             pane.view.addSubview(surface, positioned: .below, relativeTo: nil)
         }
+        addPaneEdges()
         // The title bar takes its style and the toolbar before the content: set after it, they rework the content's
         // title bar area and add about 3 ms to each open in helm-vm.
         window?.toolbarStyle = .unified
-        // The chat draws the title over the model as Quick AI's header does; the window keeps its title for the
-        // Window menu and Accessibility.
+        // The chat draws its own title; the window keeps its title for the Window menu and Accessibility.
         window?.titleVisibility = .hidden
         let toolbar = NSToolbar(identifier: "helm.ai")
         toolbar.delegate = self
@@ -58,11 +63,30 @@ extension AIChatWindowController: NSToolbarDelegate {
         layoutObservers = [sidebarItem, inspector].map { item in
             item.observe(\.isCollapsed) { [unowned self] _, _ in
                 saveLayout()
-                placeTitles()
+                placeHeader()
             }
         }
         (window as? AIChatWindow)?.focusOrder = sidebar.keyViews + [windowPane.input] + chatSettings.keyViews
         addTitles()
+    }
+
+    /// A 1-point `separator` edge where each side pane meets the chat.
+    private func addPaneEdges() {
+        for (pane, onTrailing) in [(sidebar.view, true), (chatSettings.view, false)] {
+            let line = NSBox()
+            line.boxType = .custom
+            line.borderWidth = 0
+            line.fillColor = Tokens.separator
+            line.translatesAutoresizingMaskIntoConstraints = false
+            pane.addSubview(line)
+            NSLayoutConstraint.activate([
+                onTrailing ? line.trailingAnchor.constraint(equalTo: pane.trailingAnchor)
+                    : line.leadingAnchor.constraint(equalTo: pane.leadingAnchor),
+                line.topAnchor.constraint(equalTo: pane.topAnchor),
+                line.bottomAnchor.constraint(equalTo: pane.bottomAnchor),
+                line.widthAnchor.constraint(equalToConstant: 1)
+            ])
+        }
     }
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -70,42 +94,40 @@ extension AIChatWindowController: NSToolbarDelegate {
          .aiChatSettings, .inspectorTrackingSeparator]
     }
 
-    /// The chat's title (13 points) over its model (11 points, `textSecondary`), as in Quick AI's header, centered in
-    /// the toolbar band over the chat and in line with the transcript's text. A toolbar item would draw them on glass.
+    /// The chat's title on one line (13 points, `textSecondary`), centered on the toolbar's buttons over the chat. A
+    /// toolbar item would draw it on glass. The model shows in Chat Settings.
     private func addTitles() {
         let title = NSTextField(labelWithString: ChatThread.untitled)
         title.font = Tokens.inter(size: 13, weight: 400)
-        title.textColor = Tokens.textPrimary
-        let model = NSTextField(labelWithString: "")
-        model.font = Tokens.inter(size: 11, weight: 400)
-        model.textColor = Tokens.textSecondary
-        for label in [title, model] { label.lineBreakMode = .byTruncatingTail }
+        title.textColor = Tokens.textSecondary
+        title.lineBreakMode = .byTruncatingTail
+        // A title that held its width would make the chat wider than `chatMinWidth`, and a pane that opens in a narrow
+        // window would then widen the window.
+        title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         title.setAccessibilityIdentifier("helm.ai.windowTitle")
-        windowPane.onChatShown = { title.stringValue = $0; model.stringValue = $1 }
+        windowPane.onChatShown = { name, _ in title.stringValue = name }
         windowPane.onChatShown(window?.title ?? ChatThread.untitled, modelTitle)
-        let titles = NSStackView(views: [title, model])
-        titles.orientation = .vertical
-        titles.alignment = .leading
-        titles.spacing = 1
-        titles.translatesAutoresizingMaskIntoConstraints = false
+        title.translatesAutoresizingMaskIntoConstraints = false
         let pane = windowPane.view
-        pane.addSubview(titles)
-        titlesLeading = titles.leadingAnchor.constraint(equalTo: pane.leadingAnchor)
-        placeTitles()
+        pane.addSubview(title)
+        titlesLeading = title.leadingAnchor.constraint(equalTo: pane.leadingAnchor)
+        placeHeader()
         NSLayoutConstraint.activate([
             titlesLeading,
             // Clear of the ⌘ and sliders buttons on the right.
-            titles.trailingAnchor.constraint(lessThanOrEqualTo: pane.trailingAnchor, constant: -100),
-            titles.centerYAnchor.constraint(equalTo: pane.safeAreaLayoutGuide.topAnchor, constant: -26)
+            title.trailingAnchor.constraint(lessThanOrEqualTo: pane.trailingAnchor, constant: -100),
+            title.centerYAnchor.constraint(equalTo: pane.safeAreaLayoutGuide.topAnchor, constant: -26)
         ])
     }
 
-    /// With the sidebar hidden, the window buttons, the sidebar button, and New Chat sit over the chat, so the titles
-    /// start after them.
-    func placeTitles() {
+    /// With the sidebar hidden, the window buttons, the sidebar button, and New Chat sit over the chat, so the title
+    /// starts after them. While Chat Settings shows, its close button stands in for the sliders button.
+    func placeHeader() {
         let sidebarShows = split.splitViewItems.first?.isCollapsed == false
         // shortcut: the measured width of those buttons on macOS 27, not read from the toolbar; re-measure if it moves.
-        titlesLeading.constant = Tokens.headerPadding + (sidebarShows ? 0 : 180)
+        titlesLeading.constant = Tokens.headerPadding + (sidebarShows ? 0 : 176)
+        let settingsShows = split.splitViewItems.last?.isCollapsed == false
+        window?.toolbar?.items.first { $0.itemIdentifier == .aiChatSettings }?.isHidden = settingsShows
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -126,7 +148,9 @@ extension AIChatWindowController: NSToolbarDelegate {
         ]
         guard let (symbol, label) = buttons[identifier], let action = actions[identifier] else { return nil }
         let item = NSToolbarItem(itemIdentifier: identifier)
-        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
+        // 16-point wide glyphs, as on the target's toolbar.
+        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)?
+            .withSymbolConfiguration(.init(pointSize: 12, weight: .regular))
         item.label = label
         item.toolTip = label
         item.isBordered = true
@@ -136,9 +160,15 @@ extension AIChatWindowController: NSToolbarDelegate {
     }
 }
 
-/// `chatPaneFill` over the chat's panel surface, redrawn with the current appearance's color.
+/// A pane's fill over its panel surface, redrawn with the current appearance's color. Over the Dark glass it lets the
+/// glass show through, as the other windows show it.
 private final class ChatPaneFill: NSView {
-    init() {
+    private static let darkGlassAlpha: CGFloat = 0.6
+
+    private let color: NSColor
+
+    init(_ color: NSColor) {
+        self.color = color
         super.init(frame: .zero)
         wantsLayer = true
     }
@@ -149,6 +179,7 @@ private final class ChatPaneFill: NSView {
     override var wantsUpdateLayer: Bool { true }
 
     override func updateLayer() {
-        layer?.backgroundColor = Tokens.chatPaneFill.cgColor
+        let fill = GlassSurface.glass == .dark ? color.withAlphaComponent(Self.darkGlassAlpha) : color
+        layer?.backgroundColor = fill.cgColor
     }
 }

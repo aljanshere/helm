@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import HelmCore
 import os
 
@@ -67,6 +68,26 @@ enum WindowList {
         publish(list)
     }
 
+    /// Minimizes every window of another app whose middle is on `display`, a Cocoa screen frame. The minimizing runs
+    /// off the main thread.
+    @MainActor static func minimizeWindows(on display: CGRect) async {
+        var listed: [ListedWindow] = []
+        await load { listed = $0 }
+        let flip = NSScreen.screens.first?.frame.height ?? 0
+        let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+        let middles = (info as? [[String: Any]] ?? []).reduce(into: [CGWindowID: CGPoint]()) { middles, window in
+            guard let number = (window[kCGWindowNumber as String] as? NSNumber)?.uint32Value,
+                  let bounds = window[kCGWindowBounds as String] as? NSDictionary,
+                  let frame = CGRect(dictionaryRepresentation: bounds) else { return }
+            middles[number] = CGPoint(x: frame.midX, y: flip - frame.midY)
+        }
+        let shown = listed.filter { window in
+            !window.record.isMinimized && middles[window.record.windowNumber].map(display.contains) == true
+        }
+        log.notice("window.minimize_on_display windows=\(shown.count)")
+        for window in shown { Task.detached { WindowControl.minimize(window) } }
+    }
+
     private static func frontToBack() -> [CGWindowID] {
         let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
         return (info as? [[String: Any]] ?? []).compactMap { window in
@@ -81,7 +102,7 @@ enum WindowList {
         var value: CFTypeRef?
         let error = AXUIElementCopyAttributeValue(app(pid), kAXWindowsAttribute as CFString, &value)
         guard error == .success, let elements = value as? [AXUIElement] else {
-            if error == .cannotComplete { log.error("window.list app did not answer pid=\(pid)") }
+            if error == .cannotComplete { log.reportError("window.list app did not answer pid=\(pid)") }
             return []
         }
         let attributes = [kAXTitleAttribute, kAXMinimizedAttribute] as CFArray
@@ -146,7 +167,7 @@ enum WindowControl {
         var button: CFTypeRef?
         let error = AXUIElementCopyAttributeValue(window.element, kAXCloseButtonAttribute as CFString, &button)
         guard error == .success, let button, CFGetTypeID(button) == AXUIElementGetTypeID() else {
-            log.error("window.close no close button error=\(error.rawValue)")
+            log.reportError("window.close no close button error=\(error.rawValue)")
             return
         }
         let close = unsafeDowncast(button, to: AXUIElement.self)
@@ -160,7 +181,7 @@ enum WindowControl {
         for step in steps {
             let error = step()
             guard error != .success else { continue }
-            log.error("window.\(name, privacy: .public) failed error=\(error.rawValue) window=\(number)")
+            log.reportError("window.\(name, privacy: .public) failed error=\(error.rawValue) window=\(number)")
             if error == .cannotComplete { return }
             failed = true
         }

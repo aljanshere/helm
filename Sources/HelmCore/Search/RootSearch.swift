@@ -2,6 +2,8 @@ import Foundation
 
 public enum SectionKind: Equatable, Sendable {
     case calculator, color, favorites, suggestions, commands, applications, results
+    /// Spotlight's files and folders whose name holds the query, or the children of a typed path's folder.
+    case files
     case fallback(term: String)
 }
 
@@ -19,26 +21,90 @@ public struct ResultSection: Sendable {
 
 public struct RootSearch: Sendable {
     static let suggestionLimit = 5
+    public static let fileLimit = 8
+    /// Shorter queries match too many names to be worth a Spotlight query.
+    public static let fileQueryMinLength = 3
 
     private let matcher: Matcher
     /// The cached currency rates the Calculator row converts with. Nil hides currency rows.
     public var rates: CurrencyRates?
+    /// Spotlight's results for this query or an earlier one; only the names that hold the query show.
+    public var files: [FileResult] = []
 
     public init(matcher: Matcher = Matcher(), rates: CurrencyRates? = nil) {
         self.matcher = matcher
         self.rates = rates
     }
 
-    /// Empty sections are left out, disabled items never show, and no item shows twice.
+    /// Empty sections are left out, disabled items never show, and no item shows twice. `pathListing` returns a
+    /// folder's children for a typed path, or nil when they are not known.
     public func sections(
         for query: String, items: [RootItem], frecency: [ItemID: FrecencyRecord],
-        preferences: [ItemID: ItemPreferences] = [:], now: Date
+        preferences: [ItemID: ItemPreferences] = [:], now: Date,
+        pathListing: (URL) -> PathListing? = { _ in nil },
+        home: URL = FileManager.default.homeDirectoryForCurrentUser
     ) -> [ResultSection] {
         let anyDisabled = preferences.values.contains { !$0.isEnabled }
         let enabled = anyDisabled ? items.filter { preferences[$0.id]?.isEnabled ?? true } : items
+        // A typed path shows its matching children on top; the other items and the inline rows stay out.
+        if let path = PathQuery(query, home: home) {
+            let listing = pathListing(path.folder)
+            var rows = (listing?.rank(prefix: path.prefix) ?? []).map { entry in
+                RootItem(file: FileResult(url: entry.url, lastUsed: entry.modified, home: home))
+            }
+            // An empty folder shows itself, so ↵ still opens it.
+            if listing?.entries.isEmpty == true, path.prefix.isEmpty {
+                rows = [RootItem(file: FileResult(url: path.folder, lastUsed: nil, home: home))]
+            }
+            let term = query.trimmingCharacters(in: .whitespaces)
+            let fallbacks = Fallbacks.section(term: term, items: enabled, preferences: preferences, results: [])
+            return ([ResultSection(kind: .files, title: "Files", rows: rows), fallbacks].compactMap { $0 })
+                .filter { !$0.rows.isEmpty }
+        }
         return Matcher.normalize(query).isEmpty
             ? rootSections(items: enabled, frecency: frecency, preferences: preferences, now: now)
             : results(for: query, items: enabled, frecency: frecency, preferences: preferences, now: now)
+    }
+
+    /// The text root search asks Spotlight for, or nil when its `FileNameQuery` name is too short or the query names a
+    /// path, whose folder lists its children instead.
+    public static func fileTerm(for query: String) -> String? {
+        let term = query.trimmingCharacters(in: .whitespaces)
+        guard PathQuery(query, home: FileManager.default.homeDirectoryForCurrentUser) == nil else { return nil }
+        return FileNameQuery(term).name.count >= fileQueryMinLength ? term : nil
+    }
+
+    /// Spotlight matched `*term*` on the name, so a result for an earlier, shorter query still shows when its name
+    /// holds the new term, and the section never empties while the next query runs. An app is already a Results row,
+    /// and a package's `node_modules` and the caches and logs in `~/Library` would bury the files the user wrote.
+    /// iCloud Drive lives in `~/Library/Mobile Documents`, so that folder stays in.
+    private func listedFiles(for query: String) -> [FileResult] {
+        guard let term = Self.fileTerm(for: query) else { return [] }
+        let typed = FileNameQuery(term)
+        let held = files.filter { file in
+            file.name.range(of: typed.name, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+                && typed.holds(file)
+                && file.url.pathExtension != "app" && !file.url.pathComponents.contains("node_modules")
+                && (!"\(file.parentPath)/".hasPrefix("~/Library/")
+                    || file.parentPath.hasPrefix("~/Library/Mobile Documents/"))
+        }
+        return Array(FileRanker.rank(held, query: typed.name).prefix(Self.fileLimit))
+    }
+
+    private func fileSection(for query: String) -> ResultSection {
+        ResultSection(kind: .files, title: "Files", rows: listedFiles(for: query).map(RootItem.init(file:)))
+    }
+
+    /// Takes the files the running search found so far, and returns whether the section lists one of them. The first
+    /// rows of a search are few, so until its last rows land, the files the section listed before stay with them:
+    /// the section never shrinks and grows again while rows arrive.
+    public mutating func land(_ found: [FileResult], isLast: Bool, for query: String) -> Bool {
+        let listed = isLast ? [] : listedFiles(for: query)
+        files = found
+        let listsFound = !listedFiles(for: query).isEmpty
+        let urls = Set(found.map(\.url))
+        files += listed.filter { !urls.contains($0.url) }
+        return listsFound
     }
 
     private func rootSections(
@@ -56,10 +122,12 @@ public struct RootSearch: Sendable {
         let shown = favored.union(suggestions.map(\.id))
         let rest = items.filter { !shown.contains($0.id) }.sorted(by: isAlphabetical)
         let isApplication: (RootItem) -> Bool = { if case .application = $0.kind { true } else { false } }
+        // System Settings pages show only once used or typed for, so they never bury the commands.
+        let isCommand: (RootItem) -> Bool = { if case .systemSetting = $0.kind { false } else { !isApplication($0) } }
         return [
             ResultSection(kind: .favorites, title: "Favorites", rows: favorites),
             ResultSection(kind: .suggestions, title: "Suggestions", rows: suggestions),
-            ResultSection(kind: .commands, title: "Commands", rows: rest.filter { !isApplication($0) }),
+            ResultSection(kind: .commands, title: "Commands", rows: rest.filter(isCommand)),
             ResultSection(kind: .applications, title: "Applications", rows: rest.filter(isApplication))
         ].filter { !$0.rows.isEmpty }
     }
@@ -104,8 +172,8 @@ public struct RootSearch: Sendable {
         let fallbacks = Fallbacks.section(term: term, items: items, preferences: preferences, results: ranked)
         let calculation = calculator(for: term, results: ranked, items: items, preferences: preferences, now: now)
         let color = ColorValue(query).map { ResultSection(kind: .color, title: "Color", rows: [RootItem(color: $0)]) }
-        return ([calculation, color, ResultSection(kind: .results, title: "Results", rows: ranked), fallbacks]
-            .compactMap { $0 })
+        let resultSection = ResultSection(kind: .results, title: "Results", rows: ranked)
+        return ([calculation, color, resultSection, fileSection(for: query), fallbacks].compactMap { $0 })
             .filter { !$0.rows.isEmpty }
     }
 

@@ -2,9 +2,11 @@ import AppKit
 import HelmCore
 import NotesUI
 
-final class ConfirmAlert: NSPanel {
+final class ConfirmAlert: NSPanel, GlassWindow {
     private static let width: CGFloat = 280
 
+    private(set) var glassContent = NSView()
+    let glassCornerRadius: CGFloat = 18
     var onConfirm: () -> Void = {}
     var onCancel: () -> Void = {}
     private let titleLabel = NSTextField(labelWithString: "")
@@ -28,7 +30,8 @@ final class ConfirmAlert: NSPanel {
         hasShadow = true
         canHide = false
         title = "Confirm"
-        contentView = makeContent()
+        glassContent = makeContent()
+        showGlass()
     }
 
     override var canBecomeKey: Bool { true }
@@ -84,11 +87,11 @@ final class ConfirmAlert: NSPanel {
             buttons.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -32),
             messageLabel.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -32)
         ])
-        return PanelSurface(cornerRadius: 18, content: surface)
+        return surface
     }
 
-    /// Shows the alert over the center of `parent`; it takes key, so ↵ and Esc pressed after it shows reach its
-    /// buttons.
+    /// Shows the alert over the center of `parent`; it takes key, so ↵ and Esc pressed 250 ms or more after it shows
+    /// reach its buttons.
     func show(title: String, message: String, confirmTitle: String, over parent: NSWindow) {
         titleLabel.attributedStringValue = NSAttributedString(string: title, attributes: [
             .font: Tokens.inter(size: 13, weight: 600), .foregroundColor: Tokens.textPrimary
@@ -103,7 +106,7 @@ final class ConfirmAlert: NSPanel {
         let size = contentView?.fittingSize ?? frame.size
         let origin = NSPoint(x: parent.frame.midX - Self.width / 2, y: parent.frame.midY - size.height / 2)
         setFrame(NSRect(origin: origin, size: NSSize(width: Self.width, height: size.height)), display: false)
-        keyGate = AlertKeyGate(shownAt: ProcessInfo.processInfo.systemUptime)
+        keyGate = .confirm(shownAt: ProcessInfo.processInfo.systemUptime)
         parent.addChildWindow(self, ordered: .above)
         orderFront(nil)
         makeKey()

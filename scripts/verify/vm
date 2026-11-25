@@ -32,11 +32,12 @@ ax() {
 running() { tart_vm list 2>/dev/null | grep -E "^local +$vm " | grep -q running; }
 start() {
   if [ -z "$vm_host" ]; then
-    nohup tart run --no-graphics --no-clipboard "$vm" > /dev/null 2>&1 &
+    # No audio: the VM would open the host's Bluetooth mic, which switches headphones to call mode and moves the volume.
+    nohup tart run --no-graphics --no-clipboard --no-audio "$vm" > /dev/null 2>&1 &
     return
   fi
   # The VM must outlive this SSH session, so the remote shell detaches it.
-  ssh -T -o BatchMode=yes -o ConnectTimeout=10 "$vm_host" "nohup ~/bin/tart run --no-graphics --no-clipboard $(remote_args "$vm")> /dev/null 2>&1 &"
+  ssh -T -o BatchMode=yes -o ConnectTimeout=10 "$vm_host" "nohup ~/bin/tart run --no-graphics --no-clipboard --no-audio $(remote_args "$vm")> /dev/null 2>&1 &"
 }
 boot() {
   running || start
@@ -44,6 +45,15 @@ boot() {
   for attempt in $(seq 1 36); do tart_vm exec "$vm" true 2> /dev/null && return 0; sleep 5; done
   echo "vm: $vm did not boot" >&2; exit 1
 }
+
+# A desktop is someone's real Mac: it has no lifecycle, and quit, reset, install and keys could hit their own apps, and a shot would capture their whole screen.
+if [ -n "$desktop" ]; then
+  case "$command" in
+    status) guest 'echo "reachable, macOS $(sw_vers -productVersion)"' || echo "not reachable"; exit 0 ;;
+    sh) ;;
+    *) echo "vm: $vm is a real Mac's desktop; only status and sh run there (use helmctl)" >&2; exit 1 ;;
+  esac
+fi
 
 case "$command" in
   create)

@@ -1,7 +1,7 @@
 #!/bin/bash
-# Usage: lock.sh acquire <lane> | acquire-any <lane> [--kind functional|perf] [--timeout <s>] | release <lane> | renew <lane> | status
+# Usage: lock.sh acquire <lane> | acquire-any <lane> [--kind functional|perf|desktop] [--timeout <s>] | release <lane> | renew <lane> | status
 # One live lane drives a VM's keyboard, pointer, and global hotkey at a time. Each VM ($HELM_VM) has its own lock.
-# acquire-any takes the lock of the first free, running VM of that kind (default functional) in scripts/verify/pool,
+# acquire-any takes the lock of the first free, running VM that lists that kind (default functional) in scripts/verify/pool,
 # waits up to <s> seconds (default 540) for one, and prints only its name on stdout: vm=$(lock.sh acquire-any <lane>).
 set -euo pipefail
 dir=$(cd "$(dirname "$0")" && pwd)
@@ -39,6 +39,11 @@ take() {
 running() (
   vm=$1
   source "$dir/vm-host.sh"
+  # A desktop is no VM; it runs while its Mac answers.
+  if [ -n "$desktop" ]; then
+    ssh -T -o BatchMode=yes -o ConnectTimeout=10 "$vm_host" true 2> /dev/null
+    return
+  fi
   tart_vm list 2> /dev/null | grep -E "^local +$vm " | grep -q running
 )
 case "${1:-}" in
@@ -53,7 +58,7 @@ case "${1:-}" in
     done
     echo "lock: acquired by $name" ;;
   acquire-any)
-    usage="usage: lock.sh acquire-any <lane> [--kind functional|perf] [--timeout <s>]"
+    usage="usage: lock.sh acquire-any <lane> [--kind functional|perf|desktop] [--timeout <s>]"
     name=${2:?$usage}
     shift 2
     kind=functional
@@ -65,8 +70,10 @@ case "${1:-}" in
         *) echo "$usage" >&2; exit 2 ;;
       esac
     done
-    [[ "$kind" =~ ^(functional|perf)$ && "$timeout" =~ ^[0-9]+$ ]] || { echo "$usage" >&2; exit 2; }
-    vms=$(awk -v kind="$kind" '$2 == kind { print $1 }' "$pool")
+    [[ "$kind" =~ ^(functional|perf|desktop)$ && "$timeout" =~ ^[0-9]+$ ]] || { echo "$usage" >&2; exit 2; }
+    # A line may list several kinds, such as `m1-desk desktop perf`; the file's order is the order of the tries, and
+    # # starts a comment that runs to the end of the line.
+    vms=$(awk -v kind="$kind" '{ sub(/#.*/, ""); for (i = 2; i <= NF; i++) if ($i == kind) { print $1; next } }' "$pool")
     [ -n "$vms" ] || { echo "lock: $pool lists no $kind VM" >&2; exit 1; }
     deadline=$((SECONDS + timeout))
     said=""

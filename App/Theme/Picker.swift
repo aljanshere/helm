@@ -2,145 +2,11 @@ import AppKit
 import HelmCore
 import NotesUI
 
-/// Helm's one dropdown: a trigger that shows the current choice and opens `PickerWindow` under itself.
-@MainActor
-final class PickerButton: NSView {
-    var options: [PickerOption<String>] = [] {
-        didSet { showSelection() }
-    }
-    var selected = "" {
-        didSet { showSelection() }
-    }
-    var onPick: (String) -> Void = { _ in }
-    var iconConfiguration: NSImage.SymbolConfiguration? {
-        didSet { showSelection() }
-    }
-    private let icon = SymbolImageView()
-    private let title = NSTextField(labelWithString: "")
-    private let chevron = SymbolImageView()
-    /// Made on first open, so a screen with a dropdown opens without building a window.
-    private var popover: PickerWindow?
-
-    /// In a form the trigger fills its field: the title in `textPrimary`, a small chevron at the field's right edge,
-    /// and no fill of its own while open.
-    private let fillsField: Bool
-
-    init(identifier: String, fillsField: Bool = false) {
-        self.fillsField = fillsField
-        super.init(frame: .zero)
-        wantsLayer = true
-        layer?.cornerRadius = 10
-        layer?.cornerCurve = .continuous
-        icon.contentTintColor = Tokens.textSecondary
-        chevron.contentTintColor = Tokens.textSecondary
-        // Measured on the target trigger: the icon's glyph 13 from the left, the text 9.5 after it, a 10 by 6 chevron
-        // glyph 12 after the text and 11 from the right, so "All Types" makes it 125 wide [V helm-vm2]. The symbol
-        // images pad their glyphs, so the gaps here are between images.
-        let stack = NSStackView(views: [icon, title])
-        stack.addView(chevron, in: fillsField ? .trailing : .leading)
-        stack.spacing = 6
-        stack.setCustomSpacing(8, after: title)
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(stack)
-        // The header's search field gives way to the trigger, never the other way round.
-        for view in [icon, title, chevron] {
-            view.setContentCompressionResistancePriority(.required, for: .horizontal)
-        }
-        NSLayoutConstraint.activate([
-            heightAnchor.constraint(equalToConstant: 32),
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: fillsField ? 0 : 11),
-            // The chevron image pads its glyph, so in a field it reaches past the edge to end the glyph 14 from it.
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: fillsField ? 2.5 : -9),
-            stack.centerYAnchor.constraint(equalTo: centerYAnchor)
-        ])
-        setAccessibilityElement(true)
-        setAccessibilityRole(.popUpButton)
-        setAccessibilityIdentifier(identifier)
-        showOpen(false)
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
-
-    var isOpen: Bool { popover?.isVisible == true }
-
-    func toggle() {
-        if let popover, popover.isVisible { return popover.close(returningKey: true) }
-        guard window != nil else { return }
-        let popover = popover ?? PickerWindow()
-        popover.onClose = { [weak self] in self?.showOpen(false) }
-        self.popover = popover
-        popover.show(PickerModel(options: options, selected: selected), below: self) { [weak self] value in
-            guard let self else { return }
-            selected = value
-            onPick(value)
-        }
-        showOpen(true)
-    }
-
-    /// A form's dropdown takes Tab focus; the header filter leaves focus in the search field.
-    var takesKeyboardFocus = false
-
-    override var acceptsFirstResponder: Bool { takesKeyboardFocus }
-    override var canBecomeKeyView: Bool { takesKeyboardFocus }
-
-    /// Space, ↵, and ↓ open it, as they open a pop-up button.
-    override func keyDown(with event: NSEvent) {
-        guard [49, 36, 76, 125].contains(event.keyCode), event.modifierFlags.isDisjoint(with: [.command, .control])
-        else { return super.keyDown(with: event) }
-        toggle()
-    }
-
-    /// The title label would take the click otherwise.
-    override func hitTest(_ point: NSPoint) -> NSView? {
-        frame.contains(point) ? self : nil
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        if takesKeyboardFocus { window?.makeFirstResponder(self) }
-        toggle()
-    }
-
-    override func accessibilityPerformPress() -> Bool {
-        toggle()
-        return true
-    }
-
-    /// A screen that goes away takes its open picker with it, so the picker never floats over the next screen.
-    override func viewWillMove(toWindow newWindow: NSWindow?) {
-        super.viewWillMove(toWindow: newWindow)
-        popover?.close(returningKey: false)
-    }
-
-    override func viewDidChangeEffectiveAppearance() {
-        super.viewDidChangeEffectiveAppearance()
-        showOpen(isOpen)
-    }
-
-    private func showSelection() {
-        let option = options.first { $0.value == selected }
-        title.attributedStringValue = NSAttributedString(
-            string: option?.title ?? "", attributes: fillsField ? Tokens.bodyText : Tokens.secondaryText
-        )
-        let image = option?.icon.flatMap(PickerWindow.image)
-        icon.image = iconConfiguration.flatMap { image?.withSymbolConfiguration($0) } ?? image
-        icon.isHidden = icon.image == nil
-        setAccessibilityLabel(option?.title)
-    }
-
-    private func showOpen(_ open: Bool) {
-        chevron.image = NSImage(systemSymbolName: open ? "chevron.up" : "chevron.down", accessibilityDescription: nil)?
-            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: fillsField ? 7 : 12, weight: .bold))
-        effectiveAppearance.performAsCurrentDrawingAppearance {
-            layer?.backgroundColor = (open && !fillsField ? Tokens.selection5 : .clear).cgColor
-        }
-    }
-}
-
 /// The open dropdown: a search field over the options, grouped apart. It takes key while it shows, so typing filters;
-/// ↑↓ move the highlight, ↵ or a click picks, Esc clears the search and then closes, and a click elsewhere closes.
+/// ↑↓ and the pointer move the highlight, ↵ or a click picks, Esc clears the search and then closes, and a click
+/// elsewhere closes.
 @MainActor
-final class PickerWindow: NSPanel, NSTextFieldDelegate {
+final class PickerWindow: NSPanel, NSTextFieldDelegate, GlassWindow {
     static let width: CGFloat = 188
     static let maximumHeight: CGFloat = 280
     private static let cornerRadius: CGFloat = 18
@@ -162,6 +28,8 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
     var onClose: () -> Void = {}
     /// The tint and edge over the window's surface material, holding the field and the rows.
     private let content = NSView()
+    var glassContent: NSView { content }
+    var glassCornerRadius: CGFloat { Self.cornerRadius }
     private let field = InputField()
     private let rows = FlippedView()
     private let scroll = NSScrollView()
@@ -171,6 +39,7 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
     private var model = PickerModel<String>(options: [], selected: nil)
     private var onPick: (String) -> Void = { _ in }
     private var rowFrames: [NSRect] = []
+    private var isClosing = false
 
     init() {
         super.init(
@@ -187,7 +56,8 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
         canHide = false
         // helmctl tells the launcher panel apart from its child windows by title.
         title = "Picker"
-        contentView = makeContent()
+        makeContent()
+        showGlass()
     }
 
     override var canBecomeKey: Bool { true }
@@ -195,7 +65,7 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
 
     /// The launcher reads a resign to a showing picker as a resign to its own child window.
     static func isShown(over parent: NSWindow) -> Bool {
-        parent.childWindows?.contains { $0 is PickerWindow && $0.isVisible } == true
+        parent.childWindows?.contains { ($0 as? PickerWindow)?.isOpen == true } == true
     }
 
     /// A child window orders out with its parent and back in with it, so a parent that hides closes its picker first.
@@ -205,10 +75,8 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
 
     static func image(for icon: HelmCore.IconRef) -> NSImage? {
         switch icon {
-        // A one-letter name draws that letter in the serif face, such as Text Only's "T".
-        case .symbol(let name) where name.count == 1: ContentIcon.letter(name)
         case .symbol(let name):
-            NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+            ContentIcon.outline(name) ?? NSImage(systemSymbolName: name, accessibilityDescription: nil)?
                 .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 13, weight: .semibold))
         case .file(let url): NSWorkspace.shared.icon(forFile: url.path)
         case .tile(let symbol, let group): TileIcon.image(symbol: symbol, group: group)
@@ -218,7 +86,7 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
         }
     }
 
-    private func makeContent() -> NSView {
+    private func makeContent() {
         content.wantsLayer = true
         content.layer?.cornerRadius = Self.cornerRadius
         content.layer?.cornerCurve = .continuous
@@ -243,6 +111,9 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
         scroll.drawsBackground = false
         // The target shows no scroller, not even the flash an overlay scroller gives on open; the wheel still scrolls.
         scroll.hasVerticalScroller = false
+        scroll.addTrackingArea(NSTrackingArea(
+            rect: .zero, options: [.mouseMoved, .activeAlways, .inVisibleRect], owner: self
+        ))
         rows.setAccessibilityRole(.menu)
         rows.setAccessibilityIdentifier("helm.picker")
         for view in [field, hairline, scroll, noResults] as [NSView] {
@@ -264,7 +135,6 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
             noResults.centerXAnchor.constraint(equalTo: scroll.centerXAnchor),
             noResults.centerYAnchor.constraint(equalTo: scroll.centerYAnchor)
         ])
-        return PanelSurface(cornerRadius: Self.cornerRadius, content: content)
     }
 
     func show(_ model: PickerModel<String>, below anchor: NSView, onPick: @escaping (String) -> Void) {
@@ -278,25 +148,39 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
         setFrame(NSRect(
             x: anchorFrame.minX - 5, y: anchorFrame.minY - 9 - height, width: Self.width, height: height
         ), display: false)
+        isClosing = false
+        ignoresMouseEvents = false
         parent.addChildWindow(self, ordered: .above)
+        animateOpen()
         orderFront(nil)
         makeKey()
         makeFirstResponder(field)
+        (field.currentEditor() as? NSTextView)?.insertionPointColor = Tokens.textPrimary  // not the accent color
     }
+
+    /// Shown and not fading out.
+    var isOpen: Bool { isVisible && !isClosing }
 
     /// Returns key to the window it opened over only when the picker closes by key or pick, not by a click elsewhere.
     func close(returningKey: Bool) {
-        guard isVisible else { return }
+        guard isOpen else { return }
         let parent = parent
         parent?.removeChildWindow(self)
-        orderOut(nil)
+        isClosing = true
+        ignoresMouseEvents = true
+        fadeOut { [weak self] in
+            // A reopen during the fade keeps the window.
+            guard let self, isClosing else { return }
+            orderOut(nil)
+            alphaValue = 1
+        }
         if returningKey { parent?.makeKey() }
         onClose()
     }
 
     override func resignKey() {
         super.resignKey()
-        guard isVisible else { return }
+        guard isOpen else { return }
         let parent = parent
         close(returningKey: false)
         // The window it opened over hears the resign as from its own child, so a click on another app hides it.
@@ -339,6 +223,14 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
     private func move(by offset: Int) {
         model.move(by: offset)
         showHighlight()
+    }
+
+    /// Only a real pointer move highlights the row under it; rows that open or scroll under a still pointer do not.
+    override func mouseMoved(with event: NSEvent) {
+        guard let hit = contentView?.hitTest(event.locationInWindow),
+              let index = rowViews.firstIndex(where: { $0 === hit }), index != model.highlighted else { return }
+        model.highlight(index)
+        showHighlight(scrolling: false)
     }
 
     private func pickHighlighted() {
@@ -387,11 +279,12 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate {
         return min(Self.fieldHeight + listHeight, Self.maximumHeight)
     }
 
-    private func showHighlight() {
-        for (index, row) in rows.subviews.compactMap({ $0 as? PickerRow }).enumerated() {
-            row.isHighlighted = index == model.highlighted
-        }
-        if let index = model.highlighted { rows.scrollToVisible(rowFrames[index].insetBy(dx: 0, dy: -Self.inset)) }
+    private var rowViews: [PickerRow] { rows.subviews.compactMap { $0 as? PickerRow } }
+
+    private func showHighlight(scrolling: Bool = true) {
+        for (index, row) in rowViews.enumerated() { row.isHighlighted = index == model.highlighted }
+        guard scrolling, let index = model.highlighted else { return }
+        rows.scrollToVisible(rowFrames[index].insetBy(dx: 0, dy: -Self.inset))
     }
 }
 

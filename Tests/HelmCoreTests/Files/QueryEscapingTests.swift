@@ -20,4 +20,14 @@ struct QueryEscapingTests {
     func blankTextHasNoPredicate(_ text: String) {
         #expect(QueryEscaping.fileNamePredicate(for: text) == nil)
     }
+
+    @Test func asksForTheClosestNamesFirst() {
+        #expect(QueryEscaping.fileNamePredicates(for: #" a"b "#) == [
+            #"kMDItemFSName == "a\"b"cd || kMDItemFSName == "a\"b.*"cd"#,
+            #"kMDItemFSName == "a\"b*"cd"#,
+            #"kMDItemFSName == "a\"b*"cdw"#,
+            #"kMDItemFSName == "*a\"b*"cd"#
+        ])
+        #expect(QueryEscaping.fileNamePredicates(for: "  ") == nil)
+    }
 }

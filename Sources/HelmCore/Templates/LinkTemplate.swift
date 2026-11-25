@@ -18,9 +18,14 @@ public enum TemplatePart: Equatable, Sendable {
 
 /// A quicklink's link with its placeholders parsed. Text in braces that is no placeholder stays literal text.
 public struct LinkTemplate: Equatable, Sendable {
-    public struct Argument: Equatable, Sendable {
+    public struct Argument: Hashable, Sendable {
         public let name: String?
         public let defaultValue: String?
+
+        public init(name: String?, defaultValue: String? = nil) {
+            self.name = name
+            self.defaultValue = defaultValue
+        }
 
         public var isRequired: Bool { defaultValue == nil }
     }

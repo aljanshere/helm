@@ -7,10 +7,17 @@ final class SearchSnippetsScreen: ListScreenController {
 
     private let snippet: (ItemID) -> Snippet?
     private let detail = NSTextView(usingTextLayoutManager: true)
+    private var panes: [NSView] = []
 
     init(snippet: @escaping (ItemID) -> Snippet?) {
         self.snippet = snippet
         super.init(title: "Search Snippets", icon: SnippetCommands.icon, sectionTitle: "Snippets")
+        emptyList = EmptyList(
+            title: "No Snippets Found",
+            description: "Write faster by storing and inserting frequently used text.\n"
+                + "Create your first snippet to get started.",
+            create: .init(title: "Create Snippet", command: SnippetCommands.create, shortcut: .primaryAction)
+        )
     }
 
     override func loadView() {
@@ -30,11 +37,17 @@ final class SearchSnippetsScreen: ListScreenController {
         let divider = NSBox()
         divider.boxType = .separator
         let container = NSView()
-        for subview in [list, divider, scroll] {
+        // The empty state spans both panes, which hide while it shows.
+        for subview in [list, divider, scroll, emptyState] {
             subview.translatesAutoresizingMaskIntoConstraints = false
             container.addSubview(subview)
         }
+        panes = [divider, scroll]
         NSLayoutConstraint.activate([
+            emptyState.topAnchor.constraint(equalTo: container.topAnchor),
+            emptyState.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            emptyState.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            emptyState.trailingAnchor.constraint(equalTo: container.trailingAnchor),
             list.topAnchor.constraint(equalTo: container.topAnchor),
             list.bottomAnchor.constraint(equalTo: container.bottomAnchor),
             list.leadingAnchor.constraint(equalTo: container.leadingAnchor),
@@ -52,6 +65,7 @@ final class SearchSnippetsScreen: ListScreenController {
 
     override func show(_ rows: [RootItem], section title: String, keeping kept: ItemID?) {
         super.show(rows, section: title, keeping: kept)
+        for pane in panes { pane.isHidden = rows.isEmpty }
         showDetail()
     }
 

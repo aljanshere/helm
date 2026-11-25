@@ -1,5 +1,6 @@
 import AppKit
 import HelmCore
+import NotesUI
 
 /// The chat: its transcript, the Helm mark while it has no messages, and the input bar. The bar grows with its text
 /// up to six lines in the window and four in the launcher.
@@ -49,7 +50,9 @@ final class ChatPaneController: NSViewController {
         emptyMark.image = NSImage(systemSymbolName: "helm", accessibilityDescription: nil)
         emptyMark.imageScaling = .scaleProportionallyUpOrDown
         emptyMark.contentTintColor = Tokens.textTertiary
-        emptyMark.alphaValue = 0.5
+        // The window's mark is a faint watermark, about 10% white over the chat.
+        emptyMark.alphaValue = style == .window ? 0.25 : 0.5
+        let markSize: CGFloat = style == .window ? 60 : 56
         for subview in [transcript, emptyMark, bar, toast] as [NSView] {
             subview.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(subview)
@@ -61,8 +64,8 @@ final class ChatPaneController: NSViewController {
             transcript.bottomAnchor.constraint(equalTo: bar.topAnchor, constant: -8),
             emptyMark.centerXAnchor.constraint(equalTo: transcript.centerXAnchor),
             emptyMark.centerYAnchor.constraint(equalTo: transcript.centerYAnchor),
-            emptyMark.widthAnchor.constraint(equalToConstant: 56),
-            emptyMark.heightAnchor.constraint(equalToConstant: 56),
+            emptyMark.widthAnchor.constraint(equalToConstant: markSize),
+            emptyMark.heightAnchor.constraint(equalToConstant: markSize),
             bar.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: Self.inputBarBottom),
             bar.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -Self.inputBarBottom),
             bar.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -Self.inputBarBottom),
@@ -72,32 +75,41 @@ final class ChatPaneController: NSViewController {
         view = content
     }
 
-    /// An edged pill with + inside it, bottom-aligned so the pill grows upward.
+    /// A glass pill, as the toolbar's buttons, with + inside it, bottom-aligned so the pill grows upward.
     private func makeInputBar() -> NSView {
         let plus = button(
             "plus", label: "Actions", toolTip: "Actions (⌘K)", id: "helm.ai.plus", action: #selector(plusPressed)
         )
         // Draws the glyph 14 points wide.
         plus.image = plus.image?.withSymbolConfiguration(.init(pointSize: 17, weight: .regular))
+        plus.contentTintColor = Tokens.textPrimary
         configureInput()
-        let pill = ControlFill(radius: Self.inputMinHeight / 2)
-        pill.setAccessibilityIdentifier("helm.ai.inputBar")
-        for subview in [plus, inputScroll, placeholder] as [NSView] {
+        let pill = NSView()
+        let glass = NSGlassEffectView()
+        glass.cornerRadius = Self.inputMinHeight / 2
+        glass.contentView = pill
+        glass.setAccessibilityIdentifier("helm.ai.inputBar")
+        pill.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            pill.topAnchor.constraint(equalTo: glass.topAnchor),
+            pill.bottomAnchor.constraint(equalTo: glass.bottomAnchor),
+            pill.leadingAnchor.constraint(equalTo: glass.leadingAnchor),
+            pill.trailingAnchor.constraint(equalTo: glass.trailingAnchor)
+        ])
+        for subview in [plus, inputScroll] as [NSView] {
             subview.translatesAutoresizingMaskIntoConstraints = false
             pill.addSubview(subview)
         }
         NSLayoutConstraint.activate([
-            plus.leadingAnchor.constraint(equalTo: pill.leadingAnchor, constant: 8),
+            plus.leadingAnchor.constraint(equalTo: pill.leadingAnchor, constant: 10),
             plus.bottomAnchor.constraint(equalTo: pill.bottomAnchor, constant: -9),
             inputScroll.leadingAnchor.constraint(equalTo: plus.trailingAnchor, constant: 8),
             inputScroll.trailingAnchor.constraint(equalTo: pill.trailingAnchor, constant: -16),
             inputScroll.topAnchor.constraint(equalTo: pill.topAnchor, constant: Tokens.focusRingWidth),
             inputScroll.bottomAnchor.constraint(equalTo: pill.bottomAnchor, constant: -Tokens.focusRingWidth),
-            inputHeight,
-            placeholder.leadingAnchor.constraint(equalTo: inputScroll.leadingAnchor),
-            placeholder.centerYAnchor.constraint(equalTo: plus.centerYAnchor)
+            inputHeight
         ])
-        return pill
+        return glass
     }
 
     /// A round + (New Chat), the input pill, and a round ⌘ (actions), bottom-aligned so the pill grows upward.
@@ -118,10 +130,8 @@ final class ChatPaneController: NSViewController {
         configureInput()
         let pill = ControlFill(radius: Self.inputMinHeight / 2)
         pill.setAccessibilityIdentifier("helm.ai.inputBar")
-        for subview in [inputScroll, placeholder] as [NSView] {
-            subview.translatesAutoresizingMaskIntoConstraints = false
-            pill.addSubview(subview)
-        }
+        inputScroll.translatesAutoresizingMaskIntoConstraints = false
+        pill.addSubview(inputScroll)
         for subview in [plus, pill, actions] as [NSView] {
             subview.translatesAutoresizingMaskIntoConstraints = false
             row.addSubview(subview)
@@ -133,8 +143,6 @@ final class ChatPaneController: NSViewController {
             inputScroll.topAnchor.constraint(equalTo: pill.topAnchor, constant: Tokens.focusRingWidth),
             inputScroll.bottomAnchor.constraint(equalTo: pill.bottomAnchor, constant: -Tokens.focusRingWidth),
             inputHeight,
-            placeholder.leadingAnchor.constraint(equalTo: inputScroll.leadingAnchor),
-            placeholder.bottomAnchor.constraint(equalTo: inputScroll.bottomAnchor, constant: -9),
             plus.leadingAnchor.constraint(equalTo: row.leadingAnchor),
             plus.bottomAnchor.constraint(equalTo: row.bottomAnchor),
             pill.leadingAnchor.constraint(equalTo: plus.trailingAnchor, constant: 8),
@@ -165,7 +173,7 @@ final class ChatPaneController: NSViewController {
     private func button(
         _ symbol: String, label: String, toolTip: String, id: String, action: Selector, size: CGFloat = 18
     ) -> NSButton {
-        let button = NSButton(
+        let button = HoverButton(
             image: NSImage(systemSymbolName: symbol, accessibilityDescription: label) ?? NSImage(),
             target: self, action: action
         )
@@ -186,6 +194,7 @@ final class ChatPaneController: NSViewController {
         input.font = Self.inputFont
         input.textColor = Tokens.textPrimary
         input.insertionPointColor = Tokens.textPrimary
+        Theme.applySelectionAccent(to: input)
         input.drawsBackground = false
         input.textContainerInset = NSSize(width: 0, height: 8)
         input.textContainer?.lineFragmentPadding = 0
@@ -201,9 +210,13 @@ final class ChatPaneController: NSViewController {
         inputScroll.hasVerticalScroller = true
         inputScroll.autohidesScrollers = true
         inputScroll.scrollerStyle = .overlay
+        // Inside the window bar's glass, AppKit gives the clip view 6 points of content insets at the top and bottom.
+        // They let the text rest 6 points off its line after the bar grows or shrinks.
+        inputScroll.contentView.automaticallyAdjustsContentInsets = false
 
         placeholder.font = Self.inputFont
         placeholder.textColor = Tokens.textPlaceholder
+        placeholder.show(in: input)
     }
 
     func setInput(_ text: String) {

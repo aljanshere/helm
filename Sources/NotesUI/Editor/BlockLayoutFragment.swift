@@ -81,10 +81,6 @@ final class BlockLayoutFragment: NSTextLayoutFragment {
         textLineFragments.first?.typographicBounds ?? .zero
     }
 
-    private var baseline: CGFloat {
-        firstLine.minY + (textLineFragments.first?.glyphOrigin.y ?? 0)
-    }
-
     /// The text container's full width at the fragment's height.
     private var containerRect: CGRect {
         CGRect(
@@ -114,7 +110,7 @@ final class BlockLayoutFragment: NSTextLayoutFragment {
         let gutter = gutterRect.offsetBy(dx: point.x, dy: point.y)
         switch block {
         case .bullet, .ordered, .task:
-            Self.drawListMarker(block, number: number, gutter: gutter, baseline: point.y + baseline, scale: scale)
+            Self.drawListMarker(block, number: number, gutter: gutter, scale: scale)
         case .quote:
             let bar = CGRect(x: area.minX, y: area.minY, width: 3 * scale, height: area.height)
             context.saveGState()
@@ -134,15 +130,13 @@ final class BlockLayoutFragment: NSTextLayoutFragment {
         super.draw(at: point, in: context)
     }
 
-    /// A list item's bullet, number, or checkbox in `gutter`, the marker cell of the line on `baseline`. Also drawn
+    /// A list item's bullet, number, or checkbox in `gutter`, the marker cell as tall as its first line. Also drawn
     /// by `NotesTextView` for the empty last paragraph, which has no fragment of its own.
-    static func drawListMarker(_ block: BlockAttr, number: Int, gutter: CGRect, baseline: CGFloat, scale: CGFloat) {
+    static func drawListMarker(_ block: BlockAttr, number: Int, gutter: CGRect, scale: CGFloat) {
         let markerFont = NSFont.monospacedDigitSystemFont(ofSize: Theme.bodySize * scale, weight: .regular)
         // Bullet and checkbox share a 14 pt cell at the gutter's leading edge, 8 pt before the text; the
-        // number sits 0.3 em left of the text. Both centre on the first line's x-height.
-        let cell = CGRect(
-            x: gutter.minX, y: baseline - markerFont.xHeight / 2 - 7 * scale, width: 14 * scale, height: 14 * scale
-        )
+        // number sits 0.3 em left of the text. All centre on the line's middle, where the caret's middle is.
+        let cell = CGRect(x: gutter.minX, y: gutter.midY - 7 * scale, width: 14 * scale, height: 14 * scale)
         switch block {
         case .bullet:
             NSColor(Theme.accent).setFill()
@@ -151,8 +145,15 @@ final class BlockLayoutFragment: NSTextLayoutFragment {
             let text = NSAttributedString(
                 string: "\(number).", attributes: [.font: markerFont, .foregroundColor: NSColor(Theme.accent)]
             )
+            // Digits stand cap-height tall on their baseline. The text system moves a baseline that falls between
+            // device pixels down to the next one, so round it to the nearest one here.
+            var baseline = CGPoint(x: 0, y: gutter.midY + markerFont.capHeight / 2)
+            if let context = NSGraphicsContext.current?.cgContext {
+                let device = context.convertToDeviceSpace(baseline)
+                baseline = context.convertToUserSpace(CGPoint(x: device.x, y: device.y.rounded()))
+            }
             text.draw(at: CGPoint(
-                x: gutter.maxX - 4 * scale - text.size().width, y: baseline - markerFont.ascender
+                x: gutter.maxX - 4 * scale - text.size().width, y: baseline.y - markerFont.ascender
             ))
         case let .task(_, checked): drawCheckbox(checked, in: cell, scale: scale)
         default: break
@@ -213,21 +214,17 @@ extension NotesTextView {
     /// The empty last paragraph has no character, so no `BlockLayoutFragment`: its list block lives only in the
     /// typing attributes, and its marker is drawn here, at the caret's line.
     func drawEmptyLastItemMarker() {
-        guard let textStorage = textStorage as? NotesTextStorage, let font = typingAttributes[.font] as? NSFont,
+        guard let textStorage = textStorage as? NotesTextStorage,
               let block = typingAttributes[.noteBlock] as? BlockAttr, let indent = block.listIndent,
               (string as NSString).paragraphRange(for: selectedRange()).length == 0,
-              let origin = caretLineOrigin()
+              let line = caretLineRect()
         else { return }
         let scale = CGFloat(zoom)
         let open = block == .ordered(indent: indent) ? textStorage.orderedCounts.open : []
         let number = (indent < open.count ? open[indent] : 0) + 1
-        let gutter = CGRect(x: origin.x - Styler.gutter * scale, y: origin.y, width: Styler.gutter * scale, height: 0)
-        // TextKit puts a line's baseline at its font's ascender, rounded, or, in a taller minimum line height, the
-        // font's descender, rounded, above the line's bottom.
-        let natural = font.ascender - font.descender + font.leading
-        let lineHeight = (typingAttributes[.paragraphStyle] as? NSParagraphStyle)?.minimumLineHeight ?? 0
-        let baseline = origin.y
-            + (lineHeight > natural ? lineHeight - (-font.descender).rounded() : font.ascender.rounded())
-        BlockLayoutFragment.drawListMarker(block, number: number, gutter: gutter, baseline: baseline, scale: scale)
+        let gutter = CGRect(
+            x: line.minX - Styler.gutter * scale, y: line.minY, width: Styler.gutter * scale, height: line.height
+        )
+        BlockLayoutFragment.drawListMarker(block, number: number, gutter: gutter, scale: scale)
     }
 }

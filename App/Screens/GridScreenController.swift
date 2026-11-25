@@ -18,6 +18,7 @@ final class GridScreenController: NSViewController, PushedScreen, HeaderCustomiz
     NSCollectionViewDelegate {
     static let columns = 8
     private static let log = Logger(subsystem: "com.aljan.helm", category: "grid")
+    private static let perfLog = Logger(subsystem: "com.aljan.helm", category: "perf")
 
     let navigationTitle: String
     let icon: HelmCore.IconRef
@@ -153,6 +154,8 @@ final class GridScreenController: NSViewController, PushedScreen, HeaderCustomiz
                                                     .nextRow: .rowBelow]
         if let move = moves[shortcut] {
             guard let position else { return false }
+            // The key takes over from the pointer, as in `ResultsTableView.moveSelection`.
+            collection.hoveredPath = nil
             let shown = shownRect
             let selected = collection.layoutAttributesForItem(at: IndexPath(item: position.item,
                                                                             section: position.section))
@@ -161,6 +164,11 @@ final class GridScreenController: NSViewController, PushedScreen, HeaderCustomiz
                 visible: cells(fullyIn: shown), hovered: nil, down: [.right, .rowBelow].contains(move)
             )
             select(start ?? position.moved(move, counts: sections.map(\.cells.count), columns: Self.columns))
+            collection.displayIfNeeded()
+            if let event = NSApp.currentEvent, event.type == .keyDown {
+                let elapsed = (ProcessInfo.processInfo.systemUptime - event.timestamp) * 1000
+                Self.perfLog.notice("grid_move_ms=\(elapsed, format: .fixed(precision: 2))")
+            }
             return true
         }
         guard let position, [.primaryAction, .secondaryAction, .tertiaryAction].contains(shortcut),
@@ -244,6 +252,7 @@ final class GridScreenController: NSViewController, PushedScreen, HeaderCustomiz
 
     @objc private func contentScrolled() {
         fitFade()
+        if collection.hoveredPath != nil { collection.updateHover() }
         if showsNumbers { updateNumbers() }
     }
 
@@ -265,6 +274,12 @@ final class GridScreenController: NSViewController, PushedScreen, HeaderCustomiz
         let path = IndexPath(item: next.item, section: next.section)
         collection.selectionIndexPaths = [path]
         collection.scrollToItems(at: [path], scrollPosition: .nearestHorizontalEdge)
+        // A cell in its section's first row brings the section's title into view with it.
+        if next.item < Self.columns, let header = collection.layoutAttributesForSupplementaryElement(
+            ofKind: NSCollectionView.elementKindSectionHeader, at: IndexPath(item: 0, section: next.section)
+        ) {
+            collection.scrollToVisible(header.frame)
+        }
         Self.log.notice("""
             grid.selected section=\(next.section) item=\(next.item) value=\(self.cell(at: next).value, privacy: .public)
             """)
@@ -284,6 +299,7 @@ final class GridScreenController: NSViewController, PushedScreen, HeaderCustomiz
         (item as? GridCellItem)?.configure(sections[indexPath.section].cells[indexPath.item])
         // A reused cell may still carry the number of the cell it showed before.
         (item as? GridCellItem)?.numberHint.show(number(at: indexPath), animated: false)
+        (item as? GridCellItem)?.isHovered = indexPath == collection.hoveredPath
         return item
     }
 
@@ -331,21 +347,5 @@ extension PanelController {
               let action = grid.action(for: keys, on: cell)
         else { return false }
         return runOnGrid(action)
-    }
-}
-
-/// Clicks leave the search field focused.
-private final class GridCollectionView: NSCollectionView {
-    var onClick: (IndexPath) -> Void = { _ in }
-
-    override var acceptsFirstResponder: Bool { false }
-
-    override func mouseDown(with event: NSEvent) {
-        super.mouseDown(with: event)
-        // A double click runs one action: its second press would run the cell the first one put under the pointer.
-        guard event.clickCount < 2, let path = indexPathForItem(at: convert(event.locationInWindow, from: nil)) else {
-            return
-        }
-        onClick(path)
     }
 }

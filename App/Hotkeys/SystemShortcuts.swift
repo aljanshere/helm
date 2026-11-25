@@ -1,4 +1,5 @@
 import Carbon.HIToolbox
+import ErrorReports
 import HelmCore
 import os
 
@@ -11,7 +12,7 @@ enum SystemShortcuts {
         var list: Unmanaged<CFArray>?
         let status = CopySymbolicHotKeys(&list)
         guard status == noErr, let entries = list?.takeRetainedValue() as? [[String: Any]] else {
-            log.error("CopySymbolicHotKeys failed: \(status)")
+            log.reportError("CopySymbolicHotKeys failed: \(status)")
             return []
         }
         return Set(entries.compactMap { entry in

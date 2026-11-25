@@ -37,7 +37,6 @@ final class QuickAIScreen: NSViewController, PushedScreen, PanelShowObserver {
         let open = headerButton("arrow.up.forward.square", label: "Open in AI Chat", toolTip: "Open in AI Chat (⌘O)",
                                 id: "helm.ai.openInWindow", action: #selector(openPressed))
         open.image = open.image?.withSymbolConfiguration(.init(pointSize: 18, weight: .regular))
-        open.contentTintColor = Tokens.textPrimary
         titleLabel.font = Tokens.inter(size: 13, weight: 400)
         titleLabel.textColor = Tokens.textPrimary
         titleLabel.lineBreakMode = .byTruncatingTail
@@ -74,7 +73,7 @@ final class QuickAIScreen: NSViewController, PushedScreen, PanelShowObserver {
     private func headerButton(
         _ symbol: String, label: String, toolTip: String, id: String, action: Selector
     ) -> NSButton {
-        let button = NSButton(
+        let button = HoverButton(
             image: NSImage(systemSymbolName: symbol, accessibilityDescription: label) ?? NSImage(),
             target: self, action: action
         )

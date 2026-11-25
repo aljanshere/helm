@@ -4,7 +4,9 @@ public actor AppIndex {
     public static let defaultFolders = [
         "/Applications", "/Applications/Utilities", "/System/Applications", "/System/Applications/Utilities",
         FileManager.default.homeDirectoryForCurrentUser.appending(path: "Applications").path,
-        "/System/Library/CoreServices/Applications"
+        "/System/Library/CoreServices/Applications",
+        // Finder sits among dozens of system helper apps, so the entry is the app itself, not its folder.
+        "/System/Library/CoreServices/Finder.app"
     ].map { URL(fileURLWithPath: $0, isDirectory: true) }
 
     private let folders: [URL]
@@ -33,7 +35,8 @@ public actor AppIndex {
 
     private static func scan(_ folder: URL) -> [AppRecord] {
         // /Applications/Safari.app is a symlink with the hidden flag, so hidden entries stay in.
-        let entries = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        let entries = folder.pathExtension == "app" ? [folder]
+            : (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
         return entries.filter { $0.pathExtension == "app" }.map { url in
             let info = NSDictionary(contentsOf: url.appending(path: "Contents/Info.plist"))
             // The localized name keeps ".app" when the user shows all file extensions.

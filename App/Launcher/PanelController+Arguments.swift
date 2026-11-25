@@ -27,8 +27,12 @@ extension PanelController {
         if navigation.top == nil, fallbackIDs.contains(quicklink.itemID) {
             return [header.field.stringValue.trimmingCharacters(in: .whitespaces)]
         }
-        let values = header.arguments.item == quicklink.itemID ? header.arguments.values : []
-        let arguments = LinkTemplate(lenient: quicklink.link).arguments
+        return argumentValues(of: quicklink.itemID, LinkTemplate(lenient: quicklink.link).arguments)
+    }
+
+    /// The values typed in the argument fields of `item`. Nil while a required argument is empty.
+    func argumentValues(of item: ItemID, _ arguments: [LinkTemplate.Argument]) -> [String]? {
+        let values = header.arguments.item == item ? header.arguments.values : []
         let missing = arguments.indices.contains { index in
             arguments[index].isRequired
                 && (values.indices.contains(index) ? values[index] : "").trimmingCharacters(in: .whitespaces).isEmpty
@@ -45,6 +49,21 @@ extension PanelController {
         }
     }
 
+    func showResults(keeping kept: ItemID? = nil) {
+        shownQuery = header.field.stringValue
+        let sections = search.sections(
+            for: header.field.stringValue, items: items, frecency: frecency, preferences: preferences.all, now: Date(),
+            pathListing: { [pathListing] in pathListing.listing(for: $0) }
+        )
+        results.preferences = preferences.all
+        startFileQuery()
+        showRootSections(sections, keeping: kept)
+        // A preference change on a pushed screen refreshes root search, which stays hidden under the screen.
+        let isPushed = navigation.top != nil
+        results.isHidden = sections.isEmpty || isPushed
+        emptyState.isHidden = !sections.isEmpty || isPushed
+    }
+
     /// The table reports a selection change only for another item, so the same item moving between Results and the
     /// fallback section reports its own, as that shows or hides its argument fields. The panel then takes the size
     /// the query asks for, and an empty query refreshes the compact search bar's favorites.
@@ -57,6 +76,8 @@ extension PanelController {
             header.setFavorites(sections.first { $0.kind == .favorites }?.rows ?? [])
         }
         updatePanelSize()
+        // Typing the rest of the selected row's name keeps the row, so the hint is checked on every redraw.
+        header.tabCompletes = pathTab != nil
         guard let before, results.selectedItem?.id == before.id,
               fallbackIDs.contains(before.id) != before.isFallback else { return }
         selectionChanged()

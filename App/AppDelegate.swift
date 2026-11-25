@@ -8,7 +8,6 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let appLog = Logger(subsystem: "com.aljan.helm", category: "app")
     private let perfLog = Logger(subsystem: "com.aljan.helm", category: "perf")
-    let policy = ActivationPolicy()
     let statusItem = StatusItemController()
     private(set) var panelController: PanelController?
     private(set) var notes: NotesController?
@@ -26,11 +25,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var currencyTimer: Timer?
     private let eventTaps = EventTapThread()
     private lazy var hyperKey = HyperKeyController(thread: eventTaps)
+    lazy var mouseScroll = MouseScrollController(thread: eventTaps)
     private var keywordMonitor: KeywordMonitor?
     private(set) var clipboardHistory: ClipboardHistory?
 
     static func main() {
-        let app = NSApplication.shared
+        let app = HelmApplication.shared
         let delegate = AppDelegate()
         app.delegate = delegate
         app.run()
@@ -45,33 +45,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let frecency: [ItemID: FrecencyRecord]
         let settings: SettingsStore
         let preferences: PreferencesRepository
-        let quicklinks: QuicklinksRepository
+        let quicklinks: QuicklinksRepository, windowLayouts: WindowLayoutsRepository
         let snippets: SnippetsRepository
         do {
-            let dataDirectory = try DataDirectory.resolve(environment: environment, bundleIdentifier: bundleIdentifier)
+            let dataDirectory = try resolveDataDirectory(environment: environment, bundleIdentifier: bundleIdentifier)
             let database = try HelmDatabase.open(in: dataDirectory)
             frecencyStore = FrecencyRepository(database)
             frecency = try frecencyStore.all()
             settings = try SettingsStore(database)
             preferences = try PreferencesRepository(database)
-            quicklinks = try QuicklinksRepository(database)
+            (quicklinks, windowLayouts) = try (QuicklinksRepository(database), WindowLayoutsRepository(database))
             snippets = try SnippetsRepository(database)
             currency = try CurrencyRatesRepository(database)
             notes = try NotesController(dataDirectory: dataDirectory)
             chats = try ChatRepository(database)
             clipboardHistory = ClipboardHistory(database: database, dataDirectory: dataDirectory, settings: settings)
         } catch {
-            exitWithFault("data directory failed: \(error.localizedDescription)")
+            exitWithFault("data directory failed: \(error, privacy: .public)")
         }
         NSApp.mainMenu = MainMenu.make()
         logPermissions()
-        registerFonts()
+        setUpLook(settings)
         let center = makeHotkeyCenter()
         // The launcher registers before the item hotkeys, so it keeps its keys if an item holds the same ones.
         let hotkeyRegistered = startHotkey(center, settings: settings, environment: environment)
         panelController = PanelController(
             frecencyStore: frecencyStore, frecency: frecency, preferences: preferences, quicklinks: quicklinks,
-            snippets: snippets, hotkeys: center, settings: settings, policy: policy,
+            windowLayouts: windowLayouts, snippets: snippets, hotkeys: center, settings: settings,
             clipboard: clipboardHistory?.repository
         )
         keychain = KeychainStore(service: bundleIdentifier)
@@ -81,9 +81,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         connectNotes()
         panelController?.onOpenSettings = { [unowned self] in openSettings($0) }
         panelController?.aiChat = { [unowned self] in aiChat() }
-        // A crash leaves the mapping set, so every launch puts it back in line with the setting.
-        hyperKey.apply(enabled: settings.value(.hyperKeyEnabled), includeShift: settings.value(.hyperKeyIncludeShift))
-        startKeywordMonitor(snippets, settings: settings)
+        startEventTaps(settings, environment: environment)
+        startKeyServices(snippets, settings: settings)
         // With no working hotkey, the menu bar item is the way into Settings to pick another one.
         statusItem.isShown = !hotkeyRegistered || settings.value(.showMenuBarIcon)
         appearanceObservation = Tokens.logAppearanceChanges(to: appLog)
@@ -127,12 +126,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         do {
             hotkey = try settings.launcherHotkey(environment: environment)
         } catch {
-            exitWithFault("HELM_LAUNCHER_HOTKEY \(error.text) is not a key combination like ctrl+opt+cmd+f19")
+            exitWithFault("""
+                HELM_LAUNCHER_HOTKEY \(error.text, privacy: .public) is not a key combination like ctrl+opt+cmd+f19
+                """)
         }
         do {
             try center.register(hotkey)
         } catch {
-            appLog.error("hotkey \(hotkey?.description ?? "none", privacy: .public) failed to register: \(error)")
+            appLog.reportError("hotkey \(hotkey?.description ?? "none", privacy: .public) failed to register: \(error)")
             return false
         }
         return true
@@ -153,7 +154,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 try await currency.refreshIfDue(with: CurrencyRatesFetcher())
                 panelController?.search.rates = currency.rates
             } catch {
-                appLog.error("\(String(describing: error), privacy: .public)")
+                appLog.reportError("\(error, privacy: .public)")
             }
             currencyRefresh = nil
             scheduleCurrencyRefresh()
@@ -189,7 +190,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// A Caps Lock left mapped to F18 with no tap to read it would do nothing. Stopping the reply terminates a
     /// running Claude Code process, which would otherwise outlive Helm.
     func applicationWillTerminate(_ notification: Notification) {
-        hyperKey.apply(enabled: false, includeShift: false)
+        if !DesktopTestBuild.isActive { hyperKey.apply(enabled: false, includeShift: false) }
+        mouseScroll.apply(ScrollSettings())
         aiChatWindow?.stopReply()
     }
 
@@ -200,28 +202,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// A `SettingsPage` sender, from root search, opens that page, and AI Chat's Open AI Settings action opens the
     /// AI page; otherwise Settings shows the page it showed last.
     @objc func openSettings(_ sender: Any?) {
-        guard let controller = settingsWindow ?? makeSettingsWindow() else { return }
+        guard panelController?.refusedOnDesktop("open", on: .command(SettingsPage.openID)) != true,
+              let controller = settingsWindow ?? makeSettingsWindow() else { return }
         settingsWindow = controller
         if let page = sender as? SettingsPage { controller.show(page) }
         if sender is AIChatWindowController { controller.show(.aiChat) }
         present(controller, as: "settings")
     }
 
+    // swiftlint:disable:next cyclomatic_complexity
     private func makeSettingsWindow() -> SettingsWindowController? {
         guard let settings, let panelController, keychain != nil, let clipboardHistory else { return nil }
         return SettingsWindowController { [unowned self] page in
             switch page {
             case .general: AnyView(makeGeneralPage(settings))
+            case .theme: AnyView(makeThemePage(settings))
             case .commands: AnyView(CommandsPage(panelController))
             case .hyperKey: AnyView(makeHyperKeyPage(settings))
+            case .mouseScrolling: AnyView(makeMouseScrollingPage(settings))
             case .permissions: AnyView(PermissionsPage())
             case .aiChat: AnyView(makeAIPage())
             case .clipboard: AnyView(clipboardHistory.makePage())
             case .snippets: AnyView(makeSnippetsPage(settings))
+            case .windowManagement: AnyView(makeWindowManagementPage(settings))
             }
         } onClose: { [unowned self] in
             settingsWindow = nil
-            windowClosed("settings")
+            windowClosed()
             appLog.notice("settings.closed")
         }
     }
@@ -237,7 +244,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         do {
             try hotkeyCenter?.register(combo)
         } catch {
-            appLog.error("hotkey \(combo?.description ?? "none", privacy: .public) failed to register: \(error)")
+            appLog.reportError("hotkey \(combo?.description ?? "none", privacy: .public) failed to register: \(error)")
             return combo.map { HotkeyRefusal.notAllowed($0).message }
         }
         save(combo, for: .launcherHotkey)
@@ -249,13 +256,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         do {
             try settings?.set(value, for: key)
         } catch {
-            appLog.error("setting \(key.name, privacy: .public) failed to save: \(error)")
+            appLog.reportError("setting \(key.name, privacy: .public) failed to save: \(error)")
         }
-    }
-
-    private func exitWithFault(_ message: String) -> Never {
-        appLog.fault("\(message, privacy: .public)")
-        exit(1)
     }
 }
 
@@ -276,9 +278,11 @@ extension AppDelegate {
             """)
     }
 
-    /// Loads the emoji index and draws one emoji, so the first grid open waits on neither the JSON nor the font.
+    /// Loads the emoji index and tints and draws one emoji, so the first grid open waits on neither JSON nor font.
     private func warmEmoji() {
-        Task.detached(priority: .utility) { _ = EmojiCommands.index }
+        Task.detached(priority: .utility) {
+            for record in EmojiCommands.index.records { _ = EmojiTint.color(of: record.value) }
+        }
         let image = NSImage(size: NSSize(width: 40, height: 40), flipped: false) { rect in
             NSAttributedString(string: "😀", attributes: [.font: NSFont.systemFont(ofSize: 32)]).draw(in: rect)
             return true
@@ -304,14 +308,6 @@ extension AppDelegate {
             """)
     }
 
-    private func registerFonts() {
-        do {
-            try Tokens.registerFonts()
-        } catch {
-            exitWithFault("font registration failed: \(error.localizedDescription)")
-        }
-    }
-
     private func makeHyperKeyPage(_ settings: SettingsStore) -> HyperKeyPage {
         HyperKeyPage(
             setEnabled: { [unowned self] isOn, includeShift in
@@ -323,6 +319,14 @@ extension AppDelegate {
             isEnabled: settings.value(.hyperKeyEnabled),
             includeShift: settings.value(.hyperKeyIncludeShift)
         )
+    }
+
+    /// The desktop test build never remaps its owner's keys or types snippets into his apps.
+    private func startKeyServices(_ snippets: SnippetsRepository, settings: SettingsStore) {
+        guard !DesktopTestBuild.isActive else { return }
+        // A crash leaves the mapping set, so every launch puts it back in line with the setting.
+        hyperKey.apply(enabled: settings.value(.hyperKeyEnabled), includeShift: settings.value(.hyperKeyIncludeShift))
+        startKeywordMonitor(snippets, settings: settings)
     }
 
     private func startKeywordMonitor(_ snippets: SnippetsRepository, settings: SettingsStore) {
@@ -346,7 +350,6 @@ extension AppDelegate {
     @objc func openAIChat(_ sender: Any?) {
         guard let controller = aiChat() else { return }
         rememberAppBeforeWindow()
-        policy.update { $0.open("aiChat") }
         let request = sender as? AIChatRequest
         controller.show(sending: request?.query, chat: request?.chat, keyDown: request?.keyDown)
     }
@@ -359,7 +362,7 @@ extension AppDelegate {
             environment: .init(ProcessInfo.processInfo.environment)
         ) { [unowned self] in
             aiChatWindow = nil
-            windowClosed("aiChat")
+            windowClosed()
         }
         aiChatWindow = controller
         return controller
@@ -376,7 +379,9 @@ extension AppDelegate {
                 do {
                     try keychain.setKey(key, for: provider)
                 } catch {
-                    appLog.error("ai.key.save failed provider=\(provider, privacy: .public) \(error, privacy: .public)")
+                    appLog.reportError("""
+                        ai.key.save failed provider=\(provider, privacy: .public) \(error, privacy: .public)
+                        """)
                     return "Failed to Save Key"
                 }
                 appLog.notice("ai.key.saved provider=\(provider, privacy: .public) removed=\(key.isEmpty)")

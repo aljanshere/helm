@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import HelmCore
 
 enum EmojiCommands {
@@ -9,7 +10,9 @@ enum EmojiCommands {
     static let table = [search]
     /// A category's value is its title, which no "all" can match.
     static let filters = [PickerOption(value: "all", title: "All Categories", icon: .symbol("square.grid.3x3.square"))]
-        + EmojiCategory.allCases.map { PickerOption(value: $0.rawValue, title: $0.rawValue, group: 1) }
+        + EmojiCategory.allCases.map {
+            PickerOption(value: $0.rawValue, title: $0.rawValue, icon: .symbol($0.symbol), group: 1)
+        }
 
     static func item(_ value: String) -> ItemID {
         ItemID("emoji:\(value)")
@@ -125,7 +128,7 @@ extension PanelController {
             return
         }
         guard let target = pasteTarget else {
-            log.error("emoji.paste no paste target")
+            log.reportError("emoji.paste no paste target")
             return
         }
         send(.commandRan(closesWindow: true, at: Date()))

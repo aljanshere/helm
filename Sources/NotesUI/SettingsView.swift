@@ -22,7 +22,7 @@ struct SettingsView: View {
                         .frame(width: 22, height: 22)
                         .contentShape(.rect)
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(FormatButtonStyle())
                 .keyboardShortcut(.cancelAction)
                 .help("Close")
                 .accessibilityLabel("Close")
@@ -31,7 +31,7 @@ struct SettingsView: View {
                 "Escape Key Loses Focus",
                 "When enabled, pressing Escape in Notes makes the window lose focus instead of closing it."
             ) {
-                Toggle("", isOn: escapeLosesFocus).toggleStyle(.switch).labelsHidden()
+                Toggle("", isOn: escapeLosesFocus).toggleStyle(.switch).labelsHidden().tint(Theme.accent)
             }
             row("Zoom", "Adjust the zoom level in the Notes content.") {
                 HStack(spacing: 6) {
@@ -39,8 +39,10 @@ struct SettingsView: View {
                         settings.zoom = Zoom.default
                     } label: {
                         Image(systemName: "arrow.counterclockwise")
+                            .frame(width: 22, height: 22)
+                            .contentShape(.rect)
                     }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(FormatButtonStyle())
                     .help("Reset to Default")
                     .disabled(settings.zoom == Zoom.default)
                     Text("\(Int((settings.zoom * 100).rounded()))%")

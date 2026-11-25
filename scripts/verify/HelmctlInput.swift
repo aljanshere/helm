@@ -10,27 +10,37 @@ let functionKeyCodes = Set((1...20).compactMap { KeyCombo.keyCodes["f\($0)"] })
 /// Function keys carry the fn flag, as a real keyboard sends them; without it Carbon never matches an F19 hotkey.
 func postKey(
     _ keyCode: UInt16, modifiers: Modifiers = [], text: String? = nil, directions: [Bool] = [true, false],
-    isRepeat: Bool = false
+    isRepeat: Bool = false, waitForGuard: Bool = true
 ) {
     var flags = [(Modifiers.ctrl, CGEventFlags.maskControl), (.opt, .maskAlternate), (.shift, .maskShift),
                  (.cmd, .maskCommand)].filter { modifiers.contains($0.0) }.reduce(CGEventFlags()) { $0.union($1.1) }
     if functionKeyCodes.contains(keyCode) { flags.insert(.maskSecondaryFn) }
+    // A key event's flags stay in the session's flags state until the next event. The key-up carries only the
+    // modifiers a `cmd:down` step holds, as when a person lets go of ⌘ before K, so a combo posts no modifier events.
+    let stepHeld = heldLock.withLock { heldByCall }
+    let upFlags = flags.intersection(
+        CGEventFlags(stepHeld.compactMap { ModifierStep("\($0):down")?.flags }).union(.maskSecondaryFn)
+    )
+    // Between the key-down and the key-up the combo's modifiers count as held, so a fail() in between releases them.
+    let comboHeld = modifierNames(modifiers).subtracting(stepHeld)
+    heldLock.withLock { heldByCall.formUnion(comboHeld) }
+    defer { if directions.last == false { heldLock.withLock { heldByCall.subtract(comboHeld) } } }
     for isDown in directions {
         guard let event = CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: isDown) else {
             fail("could not create a key event")
         }
-        event.flags = flags
+        event.flags = isDown ? flags : upFlags
         if isRepeat { event.setIntegerValueField(.keyboardEventAutorepeat, value: 1) }
         if let text {
             let units = Array(text.utf16)
             event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
         }
-        event.post(tap: .cghidEventTap)
+        deliver(event, waitForGuard: waitForGuard)
     }
 }
 
-func post(_ combo: KeyCombo) {
-    postKey(combo.keyCode, modifiers: combo.modifiers)
+func post(_ combo: KeyCombo, waitForGuard: Bool = true) {
+    postKey(combo.keyCode, modifiers: combo.modifiers, waitForGuard: waitForGuard)
 }
 
 func postText(_ text: String) {
@@ -44,21 +54,6 @@ func postText(_ text: String) {
     }
 }
 
-func requireKeyTarget(_ options: Options, helm pid: Int?) {
-    let helmVisible = panelOnScreen(pid) || notesOnScreen(pid)
-    guard let target = options.into else {
-        guard helmVisible else { fail("refusing to post: no Helm window is on screen") }
-        return
-    }
-    guard !helmVisible else { fail("refusing to post into \(target): a Helm window is on screen") }
-    guard let front = NSWorkspace.shared.frontmostApplication, front.bundleIdentifier == target,
-          windowRecords(.optionOnScreenOnly).contains(where: {
-              $0.ownerPID == Int(front.processIdentifier) && $0.layer == 0
-          }) else {
-        fail("refusing to post: \(target) is not frontmost with a window on screen")
-    }
-}
-
 func waitForPanelChange(_ pid: Int?, from before: Bool, timeout: TimeInterval) -> Int? {
     let start = Date()
     return waitUntil(timeout: timeout) { panelOnScreen(pid) != before } ? milliseconds(since: start) : nil
@@ -67,9 +62,15 @@ func waitForPanelChange(_ pid: Int?, from before: Bool, timeout: TimeInterval) -
 func hotkey(_ options: Options) {
     guard let pid = helmPID(options) else { fail("\(options.bundleID) is not running") }
     let before = panelOnScreen(pid)
+    guardPerfKeys(pid)
     post(combo(launcherHotkey))
     if let text = options.thenType {
         Thread.sleep(forTimeInterval: options.gap)
+        // A VM run may type before the panel shows, to test early keys; a desktop types only into the shown panel.
+        if onDesktop {
+            _ = waitUntil(timeout: 1) { panelOnScreen(pid) }
+            requireKeyTarget(options, helm: pid)
+        }
         postText(text)
     }
     let changedMS = waitForPanelChange(pid, from: before, timeout: 1)
@@ -79,6 +80,7 @@ func hotkey(_ options: Options) {
 
 func key(_ options: Options) {
     guard options.words.count == 2 else { fail("usage: helmctl key <combo> [--into <bundle id>]") }
+    if onDesktop { refuseClipboardKeys(options.words[1]) }
     if options.words[1].contains(" ") || ModifierStep(options.words[1]) != nil { return keySteps(options) }
     let pressed = combo(options.words[1])
     let pid = helmPID(options)
@@ -114,8 +116,8 @@ func click(_ options: Options) {
         (0...panelLayer).contains($0.layer) && $0.frame.contains(point) && $0.alpha > 0
     }) else { fail("no window at \(left),\(top)") }
     let pid = helmPID(options)
-    let allowed = [pid].compactMap { $0 } + helmProcesses("com.apple.TextEdit").map { Int($0.processIdentifier) }
-    guard allowed.contains(hit.ownerPID) || hit.name == swatchTitle else {
+    let textEdits = onDesktop ? [] : helmProcesses("com.apple.TextEdit").map { Int($0.processIdentifier) }
+    guard ([pid].compactMap { $0 } + textEdits).contains(hit.ownerPID) || (!onDesktop && hit.name == swatchTitle) else {
         fail("refusing to click: the window at \(left),\(top) belongs to pid \(hit.ownerPID), not Helm, TextEdit, " +
              "or a swatch")
     }
@@ -181,20 +183,6 @@ func move(_ options: Options) {
     emit(["mouse": mouseJSON()])
 }
 
-/// Posts <lines> one-line wheel steps at the pointer; a positive count shows later rows, as a swipe up does.
-func scroll(_ options: Options) {
-    guard options.words.count == 2, let lines = Int32(options.words[1]), lines != 0 else {
-        fail("usage: helmctl scroll <lines>")
-    }
-    for _ in 0..<abs(lines) {
-        CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: lines > 0 ? -1 : 1, wheel2: 0,
-                wheel3: 0)?.post(tap: .cghidEventTap)
-        Thread.sleep(forTimeInterval: 0.02)
-    }
-    Thread.sleep(forTimeInterval: 0.3)
-    emit(["scrolled_lines": lines, "mouse": mouseJSON()])
-}
-
 func warp(_ options: Options) {
     let screens = NSScreen.screens
     guard options.words.count == 2, let index = Int(options.words[1]), screens.indices.contains(index) else {
@@ -229,6 +217,7 @@ func perfKeystroke(_ options: Options) {
         fail("usage: helmctl perf keystroke --script <file> [--gap-ms <n>]")
     }
     guard let pid = helmPID(options) else { fail("\(options.bundleID) is not running") }
+    guardPerfKeys(pid)
     let lines = script.split(separator: "\n").map(String.init).filter { !$0.isEmpty }
     let gap = options.gap > 0 ? options.gap : 0.05
     if !panelOnScreen(pid) {
@@ -285,6 +274,7 @@ func logMessages(since start: Date, category: String, pid: Int) -> [String] {
 
 func perfCmdK(_ options: Options) {
     guard let pid = helmPID(options), panelOnScreen(pid) else { fail("show the launcher with a row selected first") }
+    guardPerfKeys(pid)
     let cmdK = combo("cmd+k")
     func waitForActionPanel(onScreen: Bool) -> Bool {
         waitUntil(timeout: 1) { (actionPanel(of: pid)?.isOnScreen ?? false) == onScreen }
@@ -364,6 +354,7 @@ func perfSettings(_ options: Options) {
 
 func perfHotkey(_ options: Options) {
     guard let pid = helmPID(options), let window = panel(of: pid) else { fail("Helm and its panel are not running") }
+    guardPerfKeys(pid)
     let hotkey = combo(launcherHotkey)
     func isOnScreen() -> Bool {
         windowRecords(.optionIncludingWindow, CGWindowID(window.number)).first?.isOnScreen ?? false
@@ -371,21 +362,25 @@ func perfHotkey(_ options: Options) {
     guard waitUntil(timeout: 1, { !isOnScreen() }) else { fail("the panel is on screen before the run") }
     var samples: [Double] = []
     var pollCosts: [Double] = []
+    // The hotkey never reaches the guard when Helm takes it, so a wait on the guard would add 0.2 s to each sample.
     for _ in 0..<options.count {
         Thread.sleep(forTimeInterval: 0.25)
         let start = DispatchTime.now().uptimeNanoseconds
-        post(hotkey)
+        post(hotkey, waitForGuard: false)
         while true {
             let pollStart = DispatchTime.now().uptimeNanoseconds
             let visible = isOnScreen()
             pollCosts.append(elapsedMS(since: pollStart))
             if visible { break }
+            requireNothingDropped()
             guard elapsedMS(since: start) < 2000 else { fail("the panel did not show within 2 s") }
             usleep(250)
         }
         samples.append(elapsedMS(since: start))
-        post(hotkey)
-        guard waitUntil(timeout: 1, { !isOnScreen() }) else { fail("the panel did not hide within 1 s") }
+        post(hotkey, waitForGuard: false)
+        let hidden = waitUntil(timeout: 1) { !isOnScreen() }
+        requireNothingDropped()
+        guard hidden else { fail("the panel did not hide within 1 s") }
     }
     emit([
         "n": samples.count,

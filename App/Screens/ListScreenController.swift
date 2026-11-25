@@ -20,11 +20,16 @@ class ListScreenController: NSViewController, PushedScreen {
     let icon: HelmCore.IconRef
     let results = ResultsTableView()
     let emptyState = EmptyStateView()
+    /// Shown instead of "No Results" while the screen holds no items at all.
+    var emptyList: EmptyList?
     private let sectionTitle: String
     private let sortsByTitle: Bool
     private let matcher = Matcher()
     private var items: [RootItem] = []
     private var searchText = ""
+
+    /// The header hides its field then, and ↵ runs the empty list's create command.
+    var isShowingEmptyList: Bool { emptyList != nil && items.isEmpty }
 
     /// Without `sortsByTitle`, an empty search keeps the items in the order `setItems` gave them.
     init(title: String, icon: HelmCore.IconRef, sectionTitle: String, sortsByTitle: Bool = true) {
@@ -53,6 +58,43 @@ class ListScreenController: NSViewController, PushedScreen {
             results.bottomAnchor.constraint(equalTo: container.bottomAnchor),
             results.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: Tokens.listPadding),
             results.trailingAnchor.constraint(equalTo: container.trailingAnchor)
+        ])
+        view = container
+    }
+
+    /// The list on the left and `detail` on the right, for a `loadView` override.
+    func loadSplitView(detail: NSView) {
+        let container = NSView()
+        let separator = NSBox()
+        separator.boxType = .custom
+        separator.borderWidth = 0
+        separator.fillColor = Tokens.separator
+        for subview in [emptyState, results, separator, detail] as [NSView] {
+            subview.translatesAutoresizingMaskIntoConstraints = false
+            container.addSubview(subview)
+        }
+        NSLayoutConstraint.activate([
+            results.topAnchor.constraint(equalTo: container.topAnchor),
+            results.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            results.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: Tokens.listPadding),
+            // The list pane takes 38% of the width, 285 of the 750 point panel; the list's own right padding holds
+            // its scroller, so the rows end at 277 and the divider stands at 284 [V helm-vm2].
+            results.widthAnchor.constraint(
+                equalTo: container.widthAnchor, multiplier: 0.38, constant: -Tokens.listPadding
+            ),
+            emptyState.topAnchor.constraint(equalTo: container.topAnchor),
+            emptyState.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            emptyState.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            emptyState.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            separator.leadingAnchor.constraint(equalTo: results.trailingAnchor, constant: -1),
+            separator.topAnchor.constraint(equalTo: container.topAnchor),
+            separator.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            separator.widthAnchor.constraint(equalToConstant: 1),
+            detail.topAnchor.constraint(equalTo: container.topAnchor),
+            // The footer pills float over the bottom of the screen, so the metadata ends above them.
+            detail.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -Tokens.footerHeight),
+            detail.leadingAnchor.constraint(equalTo: separator.trailingAnchor),
+            detail.trailingAnchor.constraint(equalTo: container.trailingAnchor)
         ])
         view = container
     }
@@ -86,5 +128,6 @@ class ListScreenController: NSViewController, PushedScreen {
         results.show(sections, keeping: kept)
         results.isHidden = rows.isEmpty
         emptyState.isHidden = !rows.isEmpty
+        emptyState.show(isShowingEmptyList ? emptyList : nil)
     }
 }

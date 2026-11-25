@@ -32,6 +32,7 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
         layoutManager.delegate = self
         contentStorage.delegate = self
         addTrackingArea(NSTrackingArea(rect: .zero, options: Self.foldTracking, owner: self))
+        followAccent()
     }
 
     @available(*, unavailable)
@@ -226,10 +227,10 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
         super.draw(dirtyRect)
         drawEmptyLastItemMarker()
         positionChevrons()
-        guard let placeholder, let origin = caretLineOrigin() else { return }
+        guard let placeholder, let line = caretLineRect() else { return }
         var attributes = typingAttributes
         attributes[.foregroundColor] = NSColor.tertiaryLabelColor
-        (placeholder as NSString).draw(at: origin, withAttributes: attributes)
+        (placeholder as NSString).draw(at: line.origin, withAttributes: attributes)
     }
 
     /// "Start writing…" for an empty note; "Heading N" for an empty heading paragraph at the caret.
@@ -249,22 +250,6 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
             nil, end: nil, contentsEnd: &end, for: NSRange(location: location, length: 0)
         )
         return end
-    }
-
-    func caretLineOrigin() -> NSPoint? {
-        guard let textLayoutManager, let contentStorage = textLayoutManager.textContentManager,
-              let location = contentStorage.location(
-                  contentStorage.documentRange.location, offsetBy: selectedRange().location
-              )
-        else { return nil }
-        var origin: NSPoint?
-        textLayoutManager.enumerateTextSegments(
-            in: NSTextRange(location: location), type: .standard, options: .rangeNotRequired
-        ) { _, segment, _, _ in
-            origin = NSPoint(x: segment.minX + textContainerOrigin.x, y: segment.minY + textContainerOrigin.y)
-            return false
-        }
-        return origin
     }
 
     func typingAttributes(for block: BlockAttr) -> [NSAttributedString.Key: Any] {

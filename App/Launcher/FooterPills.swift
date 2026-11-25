@@ -3,6 +3,12 @@ import HelmCore
 import NotesUI
 
 final class FooterPills: NSView {
+    /// "Actions" reads fg 60 % beside the primary title's fg 100 % [V helm-vm2].
+    private static let actionsText = {
+        var text = Tokens.actionText
+        text[.foregroundColor] = Tokens.textSecondary
+        return text
+    }()
     private let title = NSTextField(labelWithString: "")
     private let primaryCaps = NSStackView(views: Keycap.caps(for: ShortcutTable.keys(for: .primaryAction)))
     private let primaryButton: PillButton
@@ -12,7 +18,7 @@ final class FooterPills: NSView {
         // A long app name in "Paste to <app>" truncates here, so the ↵ keycap stays whole.
         title.widthAnchor.constraint(lessThanOrEqualToConstant: 280).isActive = true
         let actions = NSTextField(
-            labelWithAttributedString: NSAttributedString(string: "Actions", attributes: Tokens.actionText)
+            labelWithAttributedString: NSAttributedString(string: "Actions", attributes: Self.actionsText)
         )
         primaryButton = Self.button([title, primaryCaps])
         actionsButton = Self.button([actions] + Keycap.caps(for: ShortcutTable.keys(for: .toggleActionPanel)))
@@ -60,7 +66,7 @@ final class FooterPills: NSView {
         }
     }
 
-    /// A form's footer shows only its submit button.
+    /// A form's footer, and an empty list's, shows only its submit or create button.
     var showsActions = true {
         didSet { actionsButton.isHidden = !showsActions }
     }
@@ -229,6 +235,11 @@ final class ScreenPill: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
+    /// Dimmed to `textSecondary`, which is `textPrimary` at 60 %, while the screen shows its empty list.
+    var isDimmed = false {
+        didSet { title.alphaValue = isDimmed ? 0.6 : 1 }
+    }
+
     func show(_ screen: any PushedScreen) {
         title.attributedStringValue = NSAttributedString(string: screen.navigationTitle, attributes: Tokens.actionText)
         switch screen.icon {
@@ -299,12 +310,9 @@ final class AboutPill: NSView {
 }
 
 /// A label with keycaps above a footer button, in a child window of the launcher so it can reach past the panel's edge.
-/// It shows 266 ms after the hover starts and fades in over 150 ms on the default curve, fitted to
-/// 60 fps recordings of the reference.
+/// It waits `Motion.tooltipDelay` after the hover starts, then fades in.
 @MainActor
 private final class FooterTooltip {
-    private static let delay: TimeInterval = 0.266
-    private static let fadeIn: TimeInterval = 0.15
     private static let gap: CGFloat = 2
 
     private let window: NSPanel
@@ -323,10 +331,7 @@ private final class FooterTooltip {
         // 30 high with the 18-point keycaps centered.
         content.edgeInsets = NSEdgeInsets(top: 6, left: 10, bottom: 6, right: 5)
         size = content.fittingSize
-        window = NSPanel(
-            contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel],
-            backing: .buffered, defer: true
-        )
+        window = TooltipWindow(content: content, size: size)
         window.isOpaque = false
         window.backgroundColor = .clear
         window.hasShadow = true
@@ -334,10 +339,6 @@ private final class FooterTooltip {
         window.animationBehavior = .none
         // The verify driver tells this level-8 child from the launcher by its title.
         window.title = "Tooltip"
-        // A neutral gray in light mode, so the surface reads about 229 over the launcher, as measured on the reference.
-        window.contentView = PanelSurface(
-            cornerRadius: 10, content: content, popover: true, lightTint: NSColor(white: 0.9, alpha: 0.85)
-        )
     }
 
     func show(over button: NSView) {
@@ -347,7 +348,7 @@ private final class FooterTooltip {
             present(over: button.convert(button.bounds, to: nil), in: parent)
         }
         pending = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.delay, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + Motion.tooltipDelay, execute: work)
     }
 
     func hide() {
@@ -365,12 +366,24 @@ private final class FooterTooltip {
             x: (anchor.midX - size.width / 2).rounded(.down), y: anchor.maxY + Tokens.pillPadding + Self.gap,
             width: size.width, height: size.height
         ), display: true)
-        window.alphaValue = 0
-        parent.addChildWindow(window, ordered: .above)
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = Self.fadeIn
-            context.timingFunction = CAMediaTimingFunction(name: .default)
-            window.animator().alphaValue = 1
+        Motion.fadeIn(window, over: Motion.tooltipFade, curve: .default) {
+            parent.addChildWindow(window, ordered: .above)
         }
+    }
+}
+
+private final class TooltipWindow: NSPanel, GlassWindow {
+    let glassContent: NSView
+    let glassCornerRadius: CGFloat = 10
+    /// A neutral gray in light mode, so the surface reads about 229 over the launcher, as measured on the reference.
+    let clearGlass = ClearGlass.panel(popover: true, lightTint: NSColor(white: 0.9, alpha: 0.85))
+
+    init(content: NSView, size: NSSize) {
+        glassContent = content
+        super.init(
+            contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered, defer: true
+        )
+        showGlass()
     }
 }

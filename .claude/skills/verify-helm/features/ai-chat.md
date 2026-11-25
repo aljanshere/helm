@@ -1,17 +1,17 @@
 # AI Chat, Quick AI, and Ask AI
 
-AI Chat is one window, and every picker and list opens inside it: a sidebar (Search chats, Recent, Archive), the chat with an "Ask anything…" input bar and + at its left, a Chat Settings inspector (model, Claude Code working folder, Additional Instructions), a model picker popover, and the ⌘K action list. ↵ sends, ⇧↵ adds a line, and ⌘N starts a chat. In root search, Tab shows the chat inside the launcher as Quick AI and sends the query, and the header shows "Quick AI ⇥" while Tab would do that. Ask AI is a fallback row that does the same. Replies stream in. Claude Code chats resume their CLI session and show tool calls as collapsed rows. Lanes never reach a paid provider: they use `scripts/verify/ai-stub.swift` and `scripts/verify/claude-stub.sh`.
+AI Chat is one window, and every picker and list opens inside it: a sidebar (Search chats, Recent, Archive), the chat with an "Ask anything…" input bar and + at its left, a Chat Settings inspector (model, Claude Code working folder, Additional Instructions), the model picker's two cards, and the ⌘K action list. ↵ sends, ⇧↵ adds a line, and ⌘N starts a chat. In root search, Tab shows the chat inside the launcher as Quick AI and sends the query, and the header shows "Quick AI ⇥" while Tab would do that. Ask AI is a fallback row that does the same. Replies stream in. Claude Code chats resume their CLI session and show tool calls as collapsed rows. Lanes never reach a paid provider: they use `scripts/verify/ai-stub.swift` and `scripts/verify/claude-stub.sh`.
 
 ## Sub-features
 
 - `quick-ai` shows the chat inside the launcher from root search with Tab and sends the query; ⌘O moves it to the window.
-- `ask-ai` sends the query from the Ask AI row of the `Use "<query>" with…` section.
+- `ask-ai` sends the query from the Ask AI row of the `Use “<query>” with…` section.
 - `streaming` draws the reply as chunks arrive. `multiline` sends one message with two lines after ⇧↵.
 - `new-chat` (⌘N) adds a chat to the list. `persist` keeps chats and messages across a relaunch.
 - `retry` shows a yellow "<provider> Error 500, Retrying" toast, then a red "<provider> Error 500" toast.
 - `keychain` keeps API keys only in the Keychain item with service `com.aljan.helm.verify` and account `ai`.
 - `claude-code` resumes the CLI session on the second message and shows `▸ Bash` collapsed.
-- `policy` makes Helm `regular` while AI Chat is open and `accessory` after it closes.
+- `policy` keeps Helm `accessory` while AI Chat is open, so it has no Dock icon and no ⌘Tab entry.
 - `model-picker` (⇧⌘M) filters models as you type and picks one with ↵, saved as `ai_default_model`.
 - `instructions` saves Additional Instructions per chat and sends them as the system prompt.
 - `folder` refuses a path that is no folder with "No Such Folder" and saves a real one.
@@ -20,7 +20,7 @@ AI Chat is one window, and every picker and list opens inside it: a sidebar (Sea
 
 ## How to get to it (user POV)
 
-- Type a query in root search and press Tab, or pick Ask AI under `Use "<query>" with…`.
+- Type a query in root search and press Tab, or pick Ask AI under `Use “<query>” with…`.
 - Type "ai chat" and press Return to open the window with no message.
 - Settings, AI tab: Add Provider adds Anthropic or an OpenAI-compatible provider. Save Key stores its key.
 - The sliders button at the top right opens Chat Settings. Its Model button opens the model picker; Working Folder shows for Claude Code.
@@ -46,8 +46,8 @@ Preconditions:
 - **Retry.** `ai-stub.sh start --fail 2` and an HTTP provider. The log shows `ai.toast style=warning` and then `ai.toast style=failure text=<provider> Error 500`. `ai-stub.sh log` shows two `status=500` requests.
 - **Key.** In Settings, AI tab, Add Provider, Anthropic, type the key into `helm.ai.provider.key.<id>`, and press Save Key. `scripts/verify/vmssh -- "security find-generic-password -s com.aljan.helm.verify -a ai"` finds the item. The stub logs `key_ok=true`. Search Helm's log for the key afterwards: it must not match.
 - **Claude Code.** Send two messages in one chat. `scripts/verify/vmssh -- "cat /Users/admin/helm-verify/claude-stub.log"` shows `resumed=none` for the first call and the first call's session id for the second.
-- **Policy.** `helmctl snap` reports the activation policy, and the log has `activation_policy=regular` on open and `accessory` after `helmctl key cmd+w --into com.aljan.helm.verify`.
-- **Model picker.** `helmctl key shift+cmd+m --into ...`, `helmctl type large --into ...`, `helmctl key return --into ...`. `helmctl shot --into` captures only the window, so capture the popover with `scripts/verify/vm shot <png>`. Read the pick with `sqlite3 <dir>/helm.sqlite "SELECT value FROM settings WHERE key='ai_default_model'"`.
+- **Policy.** `helmctl snap` reports `"activation_policy":"accessory"` with the window open and after `helmctl key cmd+w --into com.aljan.helm.verify`.
+- **Model picker.** `helmctl key shift+cmd+m --into ...`, `helmctl type large --into ...`, `helmctl key return --into ...`. `helmctl shot --into` captures only the window, so capture the picker's cards with `scripts/verify/vm shot <png>`. Read the pick with `sqlite3 <dir>/helm.sqlite "SELECT value FROM settings WHERE key='ai_default_model'"`.
 - **Instructions and folder.** Find `helm.ai.instructions` and `helm.ai.folder` frames in `ax app`, `helmctl click` into them, and type. A Claude Code call then logs `--append-system-prompt <text>` and `cwd=<folder>` in `claude-stub.log`; `ai_chats` holds `instructions` and `folder`. `helm.ai.folder.error` reads "No Such Folder" for a bad path.
 - **Actions.** `helmctl key cmd+k --into ...` shows `helm.actionPanel.row` rows in `ax app` (their `description` is the title). Type to filter and Return to run.
 - **Perf.** `helmctl perf ai --n 20` types `hello` and presses Tab each time. A build that opens the window is timed to the window on screen and closed with ⌘W; a build with Quick AI in the launcher goes back and hides with Esc twice. It prints Tab to window on screen, `ai_window_ms`, `quick_ai_render_ms` (Helm's `push_render_ms` for `helm.quick-ai`), and `ai_first_token_ms`.

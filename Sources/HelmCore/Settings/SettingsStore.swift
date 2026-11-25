@@ -1,3 +1,4 @@
+import ErrorReports
 import GRDB
 import os
 
@@ -7,6 +8,8 @@ public final class SettingsStore {
     private let writer: any DatabaseWriter
     private let log = Logger(subsystem: "com.aljan.helm", category: "settings")
     private var stored: [String: String]
+    /// Keys whose unreadable value was reported this launch: the theme reads its keys on every change.
+    private var reportedUnreadable: Set<String> = []
 
     public init(_ writer: any DatabaseWriter) throws {
         self.writer = writer
@@ -37,7 +40,8 @@ public final class SettingsStore {
     public func value<Value>(_ key: SettingKey<Value>) -> Value {
         guard let text = stored[key.name] else { return key.defaultValue }
         guard let value = key.parse(text) else {
-            log.error("setting \(key.name, privacy: .public) has unreadable value \(text, privacy: .public)")
+            guard reportedUnreadable.insert(key.name).inserted else { return key.defaultValue }
+            log.reportError("setting \(key.name, privacy: .public) has unreadable value \(text, privacy: .public)")
             return key.defaultValue
         }
         return value

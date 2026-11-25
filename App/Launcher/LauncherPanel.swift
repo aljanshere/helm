@@ -2,7 +2,7 @@ import AppKit
 import HelmCore
 import NotesUI
 
-final class LauncherPanel: NSPanel {
+final class LauncherPanel: NSPanel, GlassWindow {
     let surface = NSView()
     var onShortcut: (Shortcut) -> Bool = { _ in false }
     var onNumber: (Int) -> Bool = { _ in false }
@@ -10,6 +10,8 @@ final class LauncherPanel: NSPanel {
     var onDrag: () -> Void = {}
     private(set) var markedRangeAtKeyDown: NSRange?
     private var isShaking = false
+    var glassContent: NSView { surface }
+    let glassCornerRadius = Tokens.windowRadius
 
     init() {
         super.init(
@@ -35,7 +37,7 @@ final class LauncherPanel: NSPanel {
         canHide = false
         alphaValue = 0
         ignoresMouseEvents = true
-        contentView = PanelSurface(cornerRadius: Tokens.windowRadius, content: surface)
+        showGlass()
         // The content keeps the full panel's height pinned to the top, so the compact panel shows its search bar
         // and resizing never lays the content out again.
         surface.autoresizingMask = [.width, .minYMargin]
@@ -51,6 +53,8 @@ final class LauncherPanel: NSPanel {
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
+    /// The launcher is never main, so without this its edge, shadow, and footer glass change while a child is key.
+    @objc(hasKeyAppearance) var hasKeyAppearance: Bool { keepsKeyLook }
 
     /// System uptime of the last show, the clock of `NSEvent.timestamp`.
     private(set) var shownAt: TimeInterval = 0
@@ -103,9 +107,15 @@ final class LauncherPanel: NSPanel {
         onNumberHints(true)
     }
 
+    override func becomeKey() {
+        super.becomeKey()
+        updateCaret()
+    }
+
     override func resignKey() {
         super.resignKey()
         holdCommand(alone: false)
+        updateCaret()
     }
 
     /// The search bar and the bottom bar move the panel, unless what is under the pointer takes the click.

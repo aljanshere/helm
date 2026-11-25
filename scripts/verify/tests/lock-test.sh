@@ -3,7 +3,7 @@
 set -euo pipefail
 lock_sh=$(cd "$(dirname "$0")/.." && pwd)/lock.sh
 scratch=$(mktemp -d)
-trap 'kill $(jobs -p) 2> /dev/null; rm -rf "$scratch"' EXIT
+trap 'kill $(jobs -p) 2> /dev/null || true; rm -rf "$scratch"' EXIT
 export HELM_VERIFY_LOCK=$scratch/driver.lock
 check() { [ "$2" = "$3" ] || { echo "FAIL: $1 (got '$2', want '$3')" >&2; exit 1; }; echo "ok: $1"; }
 
@@ -44,6 +44,11 @@ for odd in '../c' '.' '..' 'a/b' 'a b' '-rf'; do
   check "teardown refuses lane '$odd'" "$refused" yes
   check "teardown of '$odd' stops at the name check" "$(grep -c 'is not a plain name' "$scratch/teardown.err")" 1
 done
+for command in launch shot hotkey; do
+  HELM_LANE='../c' "$(dirname "$lock_sh")/helmctl" "$command" /x 2> "$scratch/$command.err" && refused=no || refused=yes
+  check "$command refuses lane '../c'" "$refused" yes
+  check "$command with lane '../c' stops at the name check" "$(grep -c 'is not a plain name' "$scratch/$command.err")" 1
+done
 check "refused teardowns keep the owner" "$("$lock_sh" status)" c
 
 # A crashed lane leaves no process to check, so only the idle time frees its lock.
@@ -61,8 +66,9 @@ check "an idle lock is recovered" "$("$lock_sh" status)" d
 unset HELM_VERIFY_LOCK
 export HELM_VERIFY_LOCK_DIR=$scratch/locks HELM_VERIFY_POOL=$scratch/pool
 mkdir -p "$scratch/stub" "$HELM_VERIFY_LOCK_DIR"
-printf '%s\n' 'p-0 perf' 'f-1 functional' 'f-off functional' 'f-2 functional' 'f-3 functional' > "$HELM_VERIFY_POOL"
-printf '%s\n' '#!/bin/bash' '[ "$1" = list ] && printf "local %s x running\n" p-0 f-1 f-2 f-3 && echo "local f-off x stopped"' > "$scratch/stub/tart"
+printf '%s\n' 'p-0 perf' 'f-1 functional' 'f-off functional' 'f-2 functional' 'f-3 functional' 'd-1 desktop perf' \
+  > "$HELM_VERIFY_POOL"
+printf '%s\n' '#!/bin/bash' '[ "$1" = list ] && printf "local %s x running\n" p-0 f-1 f-2 f-3 d-1 && echo "local f-off x stopped"' > "$scratch/stub/tart"
 chmod +x "$scratch/stub/tart"
 export PATH=$scratch/stub:$PATH
 free_all() { rm -rf "$HELM_VERIFY_LOCK_DIR"/*; }
@@ -71,6 +77,19 @@ check "acquire-any prints only the VM name" "$("$lock_sh" acquire-any solo 2> /d
 check "the VM's own lock names the lane" "$(HELM_VM=f-1 "$lock_sh" status)" solo
 check "acquire-any skips a busy VM" "$("$lock_sh" acquire-any next 2> /dev/null)" f-2
 check "acquire-any --kind perf takes the perf VM" "$("$lock_sh" acquire-any perfer --kind perf 2> /dev/null)" p-0
+check "a second perf lane takes the line that lists perf second" \
+  "$("$lock_sh" acquire-any perfer2 --kind perf 2> /dev/null)" d-1
+HELM_VM=p-0 "$lock_sh" release perfer > /dev/null
+check "a freed first perf VM is taken first again" "$("$lock_sh" acquire-any perfer3 --kind perf 2> /dev/null)" p-0
+HELM_VM=d-1 "$lock_sh" release perfer2 > /dev/null
+check "acquire-any --kind desktop takes the line that lists desktop first" \
+  "$("$lock_sh" acquire-any desk --kind desktop 2> /dev/null)" d-1
+HELM_VM=d-1 "$lock_sh" release desk > /dev/null
+HELM_VERIFY_POOL=$scratch/commented-pool
+printf '%s\n' '# d-1 desktop' '#d-1 desktop' '  # d-1 desktop' 'p-0 perf # desktop' > "$HELM_VERIFY_POOL"
+"$lock_sh" acquire-any commented --kind desktop --timeout 0 2> "$scratch/commented.err" && refused=no || refused=yes
+check "a comment, indented or mid-line, lists no VM" "$refused$(grep -c 'lists no desktop VM' "$scratch/commented.err")" yes1
+HELM_VERIFY_POOL=$scratch/pool
 HELM_VM=f-1 "$lock_sh" release solo > /dev/null
 check "release by VM frees it for acquire-any" "$("$lock_sh" acquire-any again 2> /dev/null)" f-1
 "$lock_sh" acquire-any last --timeout 0 > /dev/null 2>&1

@@ -3,10 +3,11 @@
 # Builds scripts/verify/ai-stub.swift on the host, copies it into the test VM ($HELM_VM, else helm-vm), and runs it
 # there on 127.0.0.1 in the background, logging to ai-stub.log in the guest root (guest-root.sh).
 # `start` replaces a running stub. It also copies claude-stub.sh to the guest root's bin. Launch Helm with
-# `--env HELM_AI_BASE_URL=http://127.0.0.1:8765 --env HELM_CLAUDE_BIN=/Users/admin/helm-verify/bin/claude-stub.sh`.
+# `--env HELM_AI_BASE_URL=http://127.0.0.1:8765 --env HELM_CLAUDE_BIN=<guest root>/bin/claude-stub.sh`.
 set -euo pipefail
 dir=$(cd "$(dirname "$0")" && pwd)
 source "$dir/guest-root.sh"
+[ -z "$desktop" ] || { echo "ai-stub: $vm is a real Mac's desktop; a stub server must not outlive the lane there" >&2; exit 1; }
 bin=/tmp/helm-verify/bin
 guest_bin=$guest_root/bin
 log=$guest_root/ai-stub.log

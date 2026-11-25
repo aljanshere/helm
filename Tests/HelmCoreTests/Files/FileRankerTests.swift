@@ -30,6 +30,46 @@ struct FileRankerTests {
         #expect(Self.paths(results, query: "plan") == ["/Users/al/plan.md", "/Users/al/my-plan-draft.md"])
     }
 
+    @Test func aNameThatIsTheQueryComesFirstEvenWhenUsedEarlier() {
+        let results = [
+            Self.file("/Users/al/a/my-login.js", usedDaysAgo: 0),
+            Self.file("/Users/al/b/npm-login.md", usedDaysAgo: 0),
+            Self.file("/Users/al/c/Login.py", usedDaysAgo: 9)
+        ]
+        #expect(Self.paths(results, query: "login").first == "/Users/al/c/Login.py")
+    }
+
+    @Test func theQueryItselfBeatsTheQueryWithAnExtensionAndShorterExtensionsComeFirst() {
+        let results = [
+            Self.file("/Users/al/web/login.html", usedDaysAgo: 0), Self.file("/Users/al/login.py", usedDaysAgo: 0),
+            Self.file("/Users/al/app/login", usedDaysAgo: 5)
+        ]
+        #expect(Self.paths(results, query: "login") == [
+            "/Users/al/app/login", "/Users/al/login.py", "/Users/al/web/login.html"
+        ])
+    }
+
+    @Test func typoMatchesComeLastWithFewerEditsFirst() {
+        let results = [
+            Self.file("/Users/al/devalopra", usedDaysAgo: 0), Self.file("/Users/al/Developer", usedDaysAgo: 1),
+            Self.file("/Users/al/xdevelopre.md", usedDaysAgo: 9), Self.file("/Users/al/old-developre.txt"),
+            Self.file("/Users/al/developre-notes.md")
+        ]
+        #expect(Self.paths(results, query: "developre") == [
+            "/Users/al/developre-notes.md", "/Users/al/old-developre.txt", "/Users/al/xdevelopre.md",
+            "/Users/al/Developer", "/Users/al/devalopra"
+        ])
+    }
+
+    @Test func aTypoMatchOfTheWholeNameBeatsALongerOne() {
+        let results = [
+            Self.file("/Users/al/applicationState.db", usedDaysAgo: 0), Self.file("/Users/al/Applications")
+        ]
+        #expect(Self.paths(results, query: "aplications") == [
+            "/Users/al/Applications", "/Users/al/applicationState.db"
+        ])
+    }
+
     @Test func equalScoresGoToTheMostRecentlyUsed() {
         let results = [
             Self.file("/Users/al/a/plan.md"),

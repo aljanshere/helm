@@ -317,8 +317,7 @@ struct MenuIconButton: View {
         Button(action: action) {
             Image(systemName: icon).frame(width: 24, height: 24).contentShape(Rectangle())
         }
-        .buttonStyle(.borderless)
-        .foregroundStyle(Theme.secondary)
+        .buttonStyle(FormatButtonStyle())
         .help(help)
     }
 }

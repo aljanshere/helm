@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import ErrorReports
 import HelmCore
 
 enum SnippetCommands {
@@ -76,22 +77,28 @@ extension PanelController {
         return list
     }
 
+    private static let snippetHint =
+        "Include {Dynamic Placeholders} for context like the copied text or the current date"
+
     private func makeSnippetForm(editing snippet: Snippet?) -> FormScreenController {
         let languages = SnippetCommands.languageTitles.map { FormModel.Option(title: $1, value: $0.rawValue) }
         let model = FormModel(fields: [
+            .init(id: "text", title: "Snippet", kind: .textArea, isRequired: true, hint: Self.snippetHint,
+                  value: snippet?.text ?? ""),
             .init(id: "name", title: "Name", kind: .text(placeholder: "Snippet name"), isRequired: true,
                   value: snippet?.name ?? ""),
-            .init(id: "text", title: "Snippet", kind: .textArea, isRequired: true, value: snippet?.text ?? ""),
-            .init(id: "keyword", title: "Keyword", kind: .text(placeholder: ";sig"), value: snippet?.keyword ?? ""),
+            .init(id: "keyword", title: "Keyword", kind: .text(placeholder: "Keyword"), value: snippet?.keyword ?? ""),
             .init(id: "language", title: "Language", kind: .dropdown(languages),
                   value: (snippet?.language ?? .plain).rawValue)
         ])
         let form = FormScreenController(
             title: snippet == nil ? "Create Snippet" : "Edit Snippet", icon: SnippetCommands.icon,
-            submitTitle: snippet == nil ? "Create Snippet" : "Save Snippet", model: model
+            submitTitle: "Save Snippet", model: model, layout: .columns
         )
         form.styleTextArea = { storage, model in
-            SnippetHighlighter.highlight(storage, language: SnippetLanguage(rawValue: model["language"]) ?? .plain)
+            SnippetHighlighter.highlight(
+                storage, language: SnippetLanguage(rawValue: model["language"]) ?? .plain, textColor: Tokens.textPrimary
+            )
         }
         form.onSubmit = { [unowned self, unowned form] model in save(model, editing: snippet?.id, in: form) }
         form.onEscape = { [unowned self] in escape(searchHasText: false) }
@@ -101,7 +108,7 @@ extension PanelController {
     private func save(_ model: FormModel, editing id: String?, in form: FormScreenController) {
         let keyword = model["keyword"].trimmingCharacters(in: .whitespaces)
         if let id, snippets[id] == nil {
-            log.error("snippet.save missing id=\(id, privacy: .public)")
+            log.reportError("snippet.save missing id=\(id, privacy: .public)")
             popScreen()
             toast.show("Snippet No Longer Exists", style: .failure)
             return
@@ -124,7 +131,7 @@ extension PanelController {
             show(error, keyword: keyword, in: form)
             return
         } catch {
-            log.error("snippet.save failed: \(error, privacy: .public)")
+            log.reportError("snippet.save failed: \(error, privacy: .public)")
             toast.show("Failed to Save Snippet", style: .failure)
             return
         }
@@ -146,9 +153,9 @@ extension PanelController {
         case .invalidKeyword where keyword.count > KeywordBuffer.capacity:
             form.showError("Keyword is longer than \(KeywordBuffer.capacity) characters", for: "keyword")
         case .invalidKeyword:
-            form.showError("Keyword can’t contain spaces, quotes, or backticks", for: "keyword")
-        case .keywordTaken(let owner):
-            form.showError("Used by \(owner)", for: "keyword")
+            form.showError("No spaces, quotes, or backticks", for: "keyword")
+        case .keywordTaken:
+            form.showError("This keyword is already in use", for: "keyword")
         }
     }
 
@@ -177,7 +184,7 @@ extension PanelController {
             return
         }
         guard let target = pasteTarget else {
-            log.error("snippet.paste no paste target")
+            log.reportError("snippet.paste no paste target")
             return
         }
         let expansion = KeywordMonitor.expand(snippet)
@@ -195,7 +202,7 @@ extension PanelController {
         do {
             copy = try snippets.duplicate(snippet.id)
         } catch {
-            log.error("snippet.duplicate failed: \(error, privacy: .public)")
+            log.reportError("snippet.duplicate failed: \(error, privacy: .public)")
             toast.show("Failed to Duplicate Snippet", style: .failure)
             return
         }
@@ -223,7 +230,7 @@ extension PanelController {
         do {
             try snippets.delete(snippet.id)
         } catch {
-            log.error("snippet.delete failed: \(error, privacy: .public)")
+            log.reportError("snippet.delete failed: \(error, privacy: .public)")
             toast.show("Failed to Delete Snippet", style: .failure)
             return
         }

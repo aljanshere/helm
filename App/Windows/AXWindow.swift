@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import HelmCore
 import os
 
@@ -77,6 +78,10 @@ struct AXWindow {
         return set(attribute, isFullScreen ? kCFBooleanFalse : kCFBooleanTrue, on: element)
     }
 
+    func minimize() -> Bool {
+        set(kAXMinimizedAttribute as CFString, kCFBooleanTrue, on: element)
+    }
+
     /// True once the window closed or its app quit.
     static func isClosed(_ element: AXUIElement) -> Bool {
         var role: CFTypeRef?
@@ -100,7 +105,7 @@ struct AXWindow {
     private func set(_ attribute: CFString, _ value: CFTypeRef, on element: AXUIElement) -> Bool {
         let error = AXUIElementSetAttributeValue(element, attribute, value)
         guard error != .success else { return true }
-        Self.log.error("ax.set \(attribute as String, privacy: .public) failed: \(error.rawValue)")
+        Self.log.reportError("ax.set \(attribute as String, privacy: .public) failed: \(error.rawValue)")
         return false
     }
 

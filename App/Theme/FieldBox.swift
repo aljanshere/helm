@@ -11,6 +11,8 @@ final class FieldBox: NSView {
         /// 2-point ring sits half outside, as a form's does on the target.
         let outerRing: NSColor?
         let padding: CGFloat
+        /// How far a one-line field's text sits above the box's center, and a text area above its top inset.
+        var lineRaise: CGFloat = 0
 
         static let standard = Style(
             fill: Tokens.selection5, border: Tokens.border, focusRing: Tokens.focusRing, outerRing: nil,
@@ -20,6 +22,15 @@ final class FieldBox: NSView {
             fill: Tokens.formFieldFill, border: Tokens.formFieldBorder, focusRing: Tokens.formFocusRing,
             outerRing: Tokens.focusRing, padding: Tokens.formFieldPadding
         )
+        static let formColumns = Style(
+            fill: form.fill, border: form.border, focusRing: form.focusRing, outerRing: form.outerRing,
+            padding: Tokens.formColumnFieldPadding, lineRaise: Tokens.formColumnLineRaise
+        )
+        /// The Model dropdown in Chat Settings: the standard fill under a form's edge and half-outside ring.
+        static let dropdown = Style(
+            fill: Tokens.selection5, border: Tokens.formFieldBorder, focusRing: Tokens.formFocusRing,
+            outerRing: Tokens.focusRing, padding: Tokens.fieldPadding
+        )
     }
 
     private let style: Style
@@ -27,6 +38,18 @@ final class FieldBox: NSView {
     private var focusObservation: NSKeyValueObservation?
     private var isFocused = false {
         didSet { if isFocused != oldValue { needsDisplay = true } }
+    }
+    /// A form field's edge and ring turn red while its value has an error.
+    var showsError = false {
+        didSet { if showsError != oldValue { needsDisplay = true } }
+    }
+    /// Shows the ring without focus, as a dropdown's box does while its picker is open.
+    var showsRing = false {
+        didSet { if showsRing != oldValue { needsDisplay = true } }
+    }
+    /// A `selection10` fill, as a dropdown's box shows under the pointer, the fill a header dropdown takes.
+    var showsHover = false {
+        didSet { if showsHover != oldValue { needsDisplay = true } }
     }
 
     /// With a height, `content` is one line centered in the box; without one, it fills the box, as a text area does.
@@ -59,12 +82,13 @@ final class FieldBox: NSView {
         if let height {
             NSLayoutConstraint.activate([
                 heightAnchor.constraint(equalToConstant: height),
-                content.centerYAnchor.constraint(equalTo: centerYAnchor)
+                content.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -style.lineRaise)
             ])
         } else {
+            let inset = Tokens.focusRingWidth
             NSLayoutConstraint.activate([
-                content.topAnchor.constraint(equalTo: topAnchor, constant: Tokens.focusRingWidth),
-                content.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Tokens.focusRingWidth)
+                content.topAnchor.constraint(equalTo: topAnchor, constant: inset - style.lineRaise),
+                content.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -inset - style.lineRaise)
             ])
         }
     }
@@ -75,18 +99,24 @@ final class FieldBox: NSView {
     override var wantsUpdateLayer: Bool { true }
 
     override func updateLayer() {
-        layer?.backgroundColor = style.fill.cgColor
-        layer?.borderColor = (isFocused ? style.focusRing : style.border).cgColor
+        layer?.backgroundColor = (showsHover ? Tokens.selection10 : style.fill).cgColor
+        let ringShows = isFocused || showsRing
+        layer?.borderColor = switch (ringShows, showsError) {
+        case (true, true): Tokens.formErrorRing.cgColor
+        case (false, true): Tokens.formErrorEdge.cgColor
+        case (true, false): style.focusRing.cgColor
+        case (false, false): style.border.cgColor
+        }
         guard let outerRing = style.outerRing else {
-            layer?.borderWidth = isFocused ? Tokens.focusRingWidth : 1
+            layer?.borderWidth = ringShows ? Tokens.focusRingWidth : 1
             return
         }
         layer?.masksToBounds = false
         // A layer AppKit does not own fades on change; the ring switches in one frame, as the edge does.
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        outerRingLayer.isHidden = !isFocused
-        outerRingLayer.borderColor = outerRing.cgColor
+        outerRingLayer.isHidden = !ringShows
+        outerRingLayer.borderColor = (showsError ? Tokens.formErrorRing : outerRing).cgColor
         CATransaction.commit()
     }
 

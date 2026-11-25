@@ -60,6 +60,7 @@ final class GridCellItem: NSCollectionViewItem {
     func configure(_ cell: GridCell) {
         label.stringValue = cell.value
         view.setAccessibilityLabel(cell.name)
+        (view as? GridCellView)?.tint = EmojiTint.color(of: cell.value)
     }
 
     override var isSelected: Bool {
@@ -68,45 +69,67 @@ final class GridCellItem: NSCollectionViewItem {
             view.setAccessibilitySelected(isSelected)
         }
     }
-}
 
-/// The selected tile's radial tint: its center in unit layer space (y up), its radius in units, and colors by
-/// distance from the center, measured on the target's selected tile [V helm-vm2].
-private struct SelectedGlow {
-    static let dark = SelectedGlow(
-        center: CGPoint(x: 0.5, y: 0.7), radius: 0.7,
-        stops: [(0, 0x5D2824), (0.64, 0x5A2A27), (0.79, 0x542624), (1, 0x432424)]
-    )
-    static let light = SelectedGlow(
-        center: CGPoint(x: 0.5, y: 0.5), radius: 0.55,
-        stops: [(0, 0xFFC4C0), (0.45, 0xFFC6C2), (0.64, 0xFFCAC6), (0.82, 0xFFCFCC), (1, 0xFFD3D0)]
-    )
-
-    let center: CGPoint
-    let radius: CGFloat
-    let stops: [(location: Double, hex: Int)]
-
-    func apply(to layer: CAGradientLayer) {
-        layer.type = .radial
-        layer.startPoint = center
-        layer.endPoint = CGPoint(x: center.x + radius, y: center.y + radius)
-        layer.locations = stops.map { NSNumber(value: $0.location) }
-        layer.colors = stops.map { stop in
-            CGColor(srgbRed: CGFloat(stop.hex >> 16 & 0xFF) / 255, green: CGFloat(stop.hex >> 8 & 0xFF) / 255,
-                    blue: CGFloat(stop.hex & 0xFF) / 255, alpha: 1)
-        }
+    /// Set only by the grid, which keeps one hovered cell, as `ResultsTableView` keeps one hovered row.
+    var isHovered = false {
+        didSet { (view as? GridCellView)?.isHovered = isHovered }
     }
 }
 
-/// A tile under every cell. The selected one is a red radial tint inside a 2-point red border, with a 1-point ring of
-/// the panel's own tone between them, as the target's reads over the launcher's surface [V helm-vm2].
+/// The selected tile's look, each part its emoji's tint mixed into a fixed color, fitted on the target's selected
+/// tiles of four emoji [V, Aljan's shots]: a 2-point border, a 1-point ring, and a radial glow of the tint over the
+/// tile, its center in unit layer space (y up), its radius in units, and the tint's share by distance from the center.
+private struct SelectedTile {
+    static let dark = SelectedTile(
+        border: (0xFFFFFF, 0.43), ring: (0x000000, 0.06), base: 0x212224,
+        center: CGPoint(x: 0.5, y: 0.7), radius: 0.7, glow: [(0, 0.28), (0.5, 0.23), (0.8, 0.21), (1, 0.14)]
+    )
+    /// Fitted on the target's one light selected tile, a red emoji's [V helm-vm2].
+    static let light = SelectedTile(
+        border: (0x000000, 0.51), ring: (0xFFFFFF, 0.1), base: 0xFFFFFF,
+        center: CGPoint(x: 0.5, y: 0.5), radius: 0.55,
+        glow: [(0, 0.315), (0.45, 0.3), (0.64, 0.28), (0.82, 0.26), (1, 0.235)]
+    )
+
+    /// A fixed color and the tint's share in it.
+    let border: (hex: Int, tint: CGFloat)
+    let ring: (hex: Int, tint: CGFloat)
+    let base: Int
+    let center: CGPoint
+    let radius: CGFloat
+    let glow: [(location: Double, tint: CGFloat)]
+
+    static func mix(_ hex: Int, _ tint: CGColor, _ share: CGFloat) -> CGColor {
+        let fixed = [hex >> 16 & 0xFF, hex >> 8 & 0xFF, hex & 0xFF].map { CGFloat($0) / 255 }
+        let mixed = zip(fixed, tint.components ?? []).map { $0 + ($1 - $0) * share }
+        return CGColor(srgbRed: mixed[0], green: mixed[1], blue: mixed[2], alpha: 1)
+    }
+
+    func apply(_ tint: CGColor, border borderLayer: CALayer, ring ringLayer: CALayer, fill: CAGradientLayer) {
+        borderLayer.backgroundColor = Self.mix(border.hex, tint, border.tint)
+        ringLayer.backgroundColor = Self.mix(ring.hex, tint, ring.tint)
+        fill.backgroundColor = Self.mix(base, tint, 0)
+        fill.type = .radial
+        fill.startPoint = center
+        fill.endPoint = CGPoint(x: center.x + radius, y: center.y + radius)
+        fill.locations = glow.map { NSNumber(value: $0.location) }
+        fill.colors = glow.map { tint.copy(alpha: $0.tint) as Any }
+    }
+}
+
+/// A tile under every cell. The selected one wears its emoji's tint: a glow inside a light border, with a dark ring
+/// between them, as the target's reads over the launcher's surface.
 private final class GridCellView: NSView {
-    private static let selectedBorder = Tokens.appearanceColor(dark: 0xFEAFA9, light: 0x7C2D28)
-    private static let selectedRing = Tokens.appearanceColor(dark: 0x1A1111, light: 0xF5EDEC)
     private static let borderWidth: CGFloat = 2
     private static let ringWidth: CGFloat = 1
 
     var isSelected = false {
+        didSet { needsDisplay = true }
+    }
+    var isHovered = false {
+        didSet { if isHovered != oldValue { needsDisplay = true } }
+    }
+    var tint = CGColor(srgbRed: 0.5, green: 0.5, blue: 0.5, alpha: 1) {
         didSet { needsDisplay = true }
     }
     private let ring = CALayer()
@@ -129,11 +152,18 @@ private final class GridCellView: NSView {
     override var wantsUpdateLayer: Bool { true }
 
     override func updateLayer() {
-        layer?.backgroundColor = (isSelected ? Self.selectedBorder : Tokens.selection5).cgColor
+        // The ring and fill are plain sublayers, so a change would fade in over 0.25 s and show the border's color
+        // through the new tile's fill.
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
         ring.isHidden = !isSelected
-        ring.backgroundColor = Self.selectedRing.cgColor
+        guard isSelected, let layer else {
+            layer?.backgroundColor = (isHovered ? Tokens.selection10 : Tokens.selection5).cgColor
+            return
+        }
         let isDark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        (isDark ? SelectedGlow.dark : SelectedGlow.light).apply(to: fill)
+        (isDark ? SelectedTile.dark : SelectedTile.light).apply(tint, border: layer, ring: ring, fill: fill)
     }
 
     override func layout() {

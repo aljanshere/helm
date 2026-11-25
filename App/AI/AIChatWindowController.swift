@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import HelmCore
 import os
 
@@ -25,6 +26,7 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
     struct ActiveReply {
         let chat: ChatID
         let provider: String
+        let kind: AIProviderConfig.Kind
         /// The chat's folder when the reply started, where a Claude Code session lives.
         let folder: String
         var reply = ChatReply()
@@ -35,10 +37,14 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
     }
 
     static let retryDelay = Duration.seconds(1)
-    /// The chat keeps this width while the side panes show; opening Chat Settings widens the window for it.
-    static let chatMinWidth: CGFloat = 440
+    /// The chat keeps this width beside the side panes: a pane that opens hides the other one rather than widen the
+    /// window. The narrowest window still fits the chat beside Chat Settings.
+    static let chatMinWidth: CGFloat = 340
+    static let chatSettingsWidth: CGFloat = 300
     /// The sidebar's width as the window opens, as the target's 280.
     static let sidebarWidth: CGFloat = 280
+    /// The frame the window last closed with: a reopened window keeps it until Helm quits.
+    private static var closedFrame: NSRect?
 
     let repository: ChatRepository
     let settings: SettingsStore
@@ -54,11 +60,11 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
     /// last takes it, and a streaming reply follows it there.
     private(set) var chatPane: ChatPaneController
     let chatSettings = ChatSettingsPane()
-    let split = NSSplitViewController()
+    let split = ChatSplitViewController()
     let actionPanel = ActionPanelWindow()
-    let actionList = ActionPanelViewController()
+    let actionList = ActionPanelViewController(style: .aiChat)
     var actionPanelClickMonitor: Any?
-    let modelPicker = NSPopover()
+    let modelPicker = ModelPickerController()
     let confirmAlert = ConfirmAlert()
     var transcript: ChatTranscriptView { chatPane.transcript }
     var input: NSTextView { chatPane.input }
@@ -67,6 +73,9 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
     private(set) var messages: [ChatMessage] = []
     var active: ActiveReply?
     var layoutObservers: [NSKeyValueObservation] = []
+    /// The side panes' target while a transition runs, nil between transitions.
+    var paneTarget: AIChatLayout?
+    var onPanesShown: (() -> Void)?
     var titlesLeading = NSLayoutConstraint()
 
     init(
@@ -89,16 +98,21 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
         window.title = ChatThread.untitled
         window.isReleasedWhenClosed = false
         window.minSize = NSSize(width: 640, height: 420)
+        window.showGlass()
         super.init(window: window)
         window.delegate = self
         actionPanel.delegate = self
         window.onKeys = { [unowned self] keys in runShortcut(keys) }
         makeContent()
+        if let frame = Self.closedFrame {
+            window.setFrame(frame, display: false)
+            return
+        }
         // A content view controller sizes the window to its fitting width: each open pane's width, at least its
         // minimum. Summing them skips the full layout solve that `fittingSize` runs as the window opens.
         let fitting = split.splitViewItems.filter { !$0.isCollapsed }
             .map { max($0.minimumThickness, $0.viewController.view.frame.width) }.reduce(0, +)
-        window.setContentSize(NSSize(width: max(860, fitting), height: 600))
+        window.setContentSize(NSSize(width: max(750, fitting), height: 600))
         window.center()
     }
 
@@ -188,7 +202,7 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
             select(try repository.createChat(folder: "~").id)
             chatPane.setInput("")
         } catch {
-            log.error("ai.chat.create failed: \(error, privacy: .public)")
+            log.reportError("ai.chat.create failed: \(error, privacy: .public)")
             showToast("Failed to Create Chat", style: .failure)
         }
     }
@@ -213,7 +227,7 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
         do {
             messages = try repository.messages(in: selected)
         } catch {
-            log.error("ai.messages.read failed: \(error, privacy: .public)")
+            log.reportError("ai.messages.read failed: \(error, privacy: .public)")
             messages = []
         }
         let reply = active?.chat == selected ? active?.reply : nil
@@ -243,37 +257,49 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func pick(_ choice: AIModelChoice) {
-        modelPicker.close()
         do {
             try settings.set(choice, for: .aiDefaultModel)
         } catch {
-            log.error("ai.model.save failed: \(error, privacy: .public)")
+            log.reportError("ai.model.save failed: \(error, privacy: .public)")
             showToast("Failed to Save Model", style: .failure)
         }
         log.notice("ai.model.picked provider=\(choice.providerID, privacy: .public)")
         reloadModels()
     }
 
-    func showToast(_ text: String, style: ToastPill.Style) {
-        chatPane.toast.show(text, style: style)
-        log.notice("ai.toast style=\(String(describing: style), privacy: .public) text=\(text, privacy: .public)")
+    func showToast(_ text: ReportMessage, style: ToastPill.Style, fileID: StaticString = #fileID,
+                   function: StaticString = #function, line: Int = #line) {
+        chatPane.toast.show(text, style: style, fileID: fileID, function: function, line: line)
+        log.notice("ai.toast style=\(String(describing: style), privacy: .public) text=\(text.shown, privacy: .public)")
     }
 
     /// Another app or Helm window took the keyboard: the actions list closes, or it would float over that app.
     func windowDidResignKey(_ notification: Notification) {
-        guard notification.object as? NSWindow === actionPanel, actionPanel.isVisible else { return }
+        guard notification.object as? NSWindow === actionPanel, actionPanel.isShown else { return }
         dismissActionPanel()
     }
 
     func windowWillClose(_ notification: Notification) {
         closeActionPanel()
+        // The list goes with the window, not after its fade.
+        actionPanel.orderOut(nil)
         confirmAlert.dismiss()
-        modelPicker.close()
+        modelPicker.close(returningKey: false)
         stopReply()
         chatPane.toast.dismiss()
+        Self.closedFrame = window?.frame
         window?.contentViewController = nil
         onClose()
         log.notice("ai_chat.closed")
+    }
+}
+
+/// Hands the sidebar button to the window controller, which keeps the window's frame as the sidebar shows.
+final class ChatSplitViewController: NSSplitViewController {
+    var onToggleSidebar: () -> Void = {}
+
+    override func toggleSidebar(_ sender: Any?) {
+        onToggleSidebar()
     }
 }
 
@@ -284,6 +310,26 @@ final class AIChatWindow: NSWindow {
     /// is skipped. AppKit's own key view loop also stops at toolbar buttons and the transcript, and does not leave the
     /// input bar.
     var focusOrder: [NSView] = []
+    /// Without this the glass buttons outside the toolbar dim while the model picker or ⌘K is key.
+    @objc(hasKeyAppearance) var hasKeyAppearance: Bool { keepsKeyLook }
+
+    /// The panes' Dark glass reads what draws behind it in the window, so under Dark the window draws nothing and the
+    /// glass shows the desktop. Clear's surface blends behind the window, so the window keeps its background.
+    func showGlass() {
+        let dark = GlassSurface.glass == .dark
+        isOpaque = !dark
+        backgroundColor = dark ? .clear : .windowBackgroundColor
+    }
+
+    override func becomeKey() {
+        super.becomeKey()
+        updateCaret()
+    }
+
+    override func resignKey() {
+        super.resignKey()
+        updateCaret()
+    }
 
     override func selectNextKeyView(_ sender: Any?) {
         if !moveFocus(from: focusedField, by: 1) { super.selectNextKeyView(sender) }

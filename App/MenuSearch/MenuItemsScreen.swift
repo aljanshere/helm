@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import HelmCore
 import os
 
@@ -63,7 +64,7 @@ final class MenuItemsScreen: ListScreenController, PanelShowObserver {
         } else {
             showsEachMenu = false
         }
-        guard let app else { return Self.log.error("menu.walk no target app") }
+        guard let app else { return Self.log.reportError("menu.walk no target app") }
         let pid = app.processIdentifier
         let icon = app.bundleURL.map(HelmCore.IconRef.file) ?? .symbol("filemenu.and.selection")
         Self.log.notice("menu.walk start target=\(app.bundleIdentifier ?? "none", privacy: .public) pid=\(pid)")

@@ -8,6 +8,27 @@ final class PlaceholderLabel: NSTextField {
         isSelectable = false
     }
 
+    /// Puts the placeholder on the text view's first line, inside the text view, so it stays on the caret's line
+    /// however the text view scrolls or resizes. Set the text view's inset and line padding first.
+    func show(in textView: NSTextView) {
+        translatesAutoresizingMaskIntoConstraints = false
+        textView.addSubview(self)
+        // Accessibility does not see a text view's subviews, so VoiceOver reads the hint from the text view.
+        textView.setAccessibilityPlaceholderValue(stringValue)
+        let inset = textView.textContainerInset
+        let trailing = trailingAnchor.constraint(equalTo: textView.trailingAnchor)
+        // The text view has no width before its scroll view lays it out.
+        trailing.priority = .defaultHigh
+        NSLayoutConstraint.activate([
+            topAnchor.constraint(equalTo: textView.topAnchor, constant: inset.height),
+            leadingAnchor.constraint(
+                equalTo: textView.leadingAnchor,
+                constant: inset.width + (textView.textContainer?.lineFragmentPadding ?? 0)
+            ),
+            trailing
+        ])
+    }
+
     override func hitTest(_ point: NSPoint) -> NSView? {
         nil
     }

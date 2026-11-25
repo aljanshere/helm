@@ -1,4 +1,5 @@
 import AppKit
+import ErrorReports
 import os
 import NotesCore
 import SwiftUI
@@ -42,7 +43,7 @@ public struct NotesView: View {
             .overlay(alignment: .top) {
                 Text(Format.untitled((preview ?? store.currentNote)?.title))
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Theme.foreground.opacity(0.85))
+                    .foregroundStyle(Theme.foreground.opacity(0.66))
                     .lineLimit(1)
                     .padding(.horizontal, 124)
                     .frame(maxWidth: .infinity)
@@ -89,10 +90,10 @@ public struct NotesView: View {
                 }
             }
             .overlay(alignment: .top) { ToastHost() }
-            .background(Theme.windowShade)
+            .tint(Theme.accent)
             .clipShape(.rect(cornerRadius: Theme.windowRadius, style: .continuous))
             .ignoresSafeArea()
-            .onHover { hovering in withAnimation(NotesChrome.fade) { isHovered = hovering } }
+            .background(PointerHover { hovering in withAnimation(NotesChrome.fade) { isHovered = hovering } })
             .environment(\.notesZoom, settings.zoom)
             .onAppear(perform: onContentChange)
             .onChange(of: store.currentNote?.id, onContentChange)
@@ -109,7 +110,7 @@ public struct NotesView: View {
             do {
                 try await store.restoreNote(note.id)
             } catch {
-                log.error("Could not restore note: \(String(describing: error), privacy: .public)")
+                log.reportError("Could not restore note: \(error, privacy: .public)")
             }
         }
     }

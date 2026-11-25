@@ -18,11 +18,14 @@ public enum ItemKind: Sendable {
     case application(AppRecord)
     case command(CommandID)
     case quicklink(QuicklinkID)
+    case windowLayout(WindowLayoutID)
     /// The inline Calculator row; its title is the expression.
     case calculator(CalcResult)
     /// The inline row for a query that parses as a color. It is never ranked, so it has no type priority.
     case color(ColorValue)
-    /// A Search Files row. Files never enter root search.
+    /// A page of System Settings.
+    case systemSetting(SystemSettingsPane)
+    /// A Search Files row, or a row of root search's Files section, which never enters Results.
     case file(FileResult)
     /// A Search Snippets row, by snippet id. Snippets never enter root search.
     case snippet(String)
@@ -32,24 +35,29 @@ public enum ItemKind: Sendable {
     case clipboard(ClipboardEntry)
     /// A Switch Windows row. Windows never enter root search.
     case window(WindowRecord)
+    /// A Kill Process row. Processes never enter root search.
+    case process(ProcessRecord)
 
     public var typeLabel: String {
         switch self {
         case .application: "Application"
-        case .command: "Command"
+        case .command, .windowLayout: "Command"
         case .quicklink: "Quicklink"
         case .calculator: "Calculator"
         case .color: "Color"
+        case .systemSetting: "System Setting"
         case .file, .snippet, .menuItem, .clipboard, .window: ""
+        case .process(let record): record.usageLabel
         }
     }
 
     public var typePriority: Int {
         switch self {
         case .application: 5
-        case .command: 4
+        case .command, .windowLayout: 4
         case .quicklink: 3
-        case .calculator, .color, .file, .snippet, .menuItem, .clipboard, .window: 0
+        case .systemSetting: 2
+        case .calculator, .color, .file, .snippet, .menuItem, .clipboard, .window, .process: 0
         }
     }
 }
@@ -61,7 +69,7 @@ public struct RootItem: Sendable {
     public let keywords: [String]
     public let icon: IconRef
     public let kind: ItemKind
-    /// The arguments of a quicklink's link; empty for other items and for a link that does not parse.
+    /// The arguments of a quicklink's link or of a command; empty for other items and for a link that does not parse.
     public let arguments: [LinkTemplate.Argument]
     /// A quicklink with exactly one argument, or a command that takes the query, can be a fallback, which receives
     /// the query.
@@ -81,7 +89,15 @@ public struct RootItem: Sendable {
         self.init(
             id: ItemID("cmd:\(command.id.raw)"), title: command.title, subtitle: command.subtitle,
             keywords: command.keywords, icon: command.icon, kind: .command(command.id), bundleID: nil,
-            takesQuery: command.fallback == .takesQuery
+            arguments: command.arguments, takesQuery: command.fallback == .takesQuery
+        )
+    }
+
+    /// The id comes from the page's key, not its title, so a favorite or hotkey outlives a macOS renaming the page.
+    public init(systemSetting pane: SystemSettingsPane) {
+        self.init(
+            id: ItemID("setting:\(pane.key)"), title: pane.title, subtitle: "System Settings",
+            keywords: pane.keywords, icon: .file(pane.bundle), kind: .systemSetting(pane), bundleID: nil
         )
     }
 
@@ -112,10 +128,11 @@ public struct RootItem: Sendable {
 
     /// Root search matches the name only; Search Quicklinks passes the link as the subtitle.
     public init(quicklink: Quicklink, subtitle: String? = nil, icon: IconRef) {
+        let arguments = LinkTemplate(lenient: quicklink.link).arguments
         self.init(
             id: quicklink.itemID, title: quicklink.name, subtitle: subtitle, keywords: [], icon: icon,
-            kind: .quicklink(quicklink.id), bundleID: nil,
-            arguments: LinkTemplate(lenient: quicklink.link).arguments
+            kind: .quicklink(quicklink.id), bundleID: nil, arguments: arguments,
+            takesQuery: arguments.count == 1
         )
     }
 
@@ -144,6 +161,24 @@ public struct RootItem: Sendable {
         )
     }
 
+    /// The subtitle holds the pid and the enclosing app of a helper, so search finds a process by either.
+    public init(process: ProcessRecord) {
+        let subtitle = ["PID \(process.pid)", process.parentAppName].compactMap(\.self).joined(separator: " · ")
+        let icon: IconRef = (process.appURL ?? process.path.map(URL.init(fileURLWithPath:))).map(IconRef.file)
+            ?? .symbol("gearshape")
+        self.init(
+            id: ItemID("process:\(process.pid)"), title: process.name, subtitle: subtitle, keywords: [], icon: icon,
+            kind: .process(process), bundleID: nil
+        )
+    }
+
+    public init(layout: WindowLayout) {
+        self.init(
+            id: layout.itemID, title: layout.name, subtitle: "Window Layout", keywords: [],
+            icon: .tile(symbol: "rectangle.3.group", group: .windows), kind: .windowLayout(layout.id), bundleID: nil
+        )
+    }
+
     public init(expression: String, result: CalcResult) {
         self.init(
             id: ItemID("calculator"), title: expression, subtitle: nil, keywords: [],
@@ -169,7 +204,7 @@ public struct RootItem: Sendable {
         self.icon = icon
         self.kind = kind
         self.arguments = arguments
-        self.takesQuery = takesQuery || arguments.count == 1
+        self.takesQuery = takesQuery
         var fields: [(MatchField, String)] = [(.title, title)]
         if let subtitle, subtitle != title { fields.append((.subtitle, subtitle)) }
         fields += keywords.map { (.keyword, $0) }
