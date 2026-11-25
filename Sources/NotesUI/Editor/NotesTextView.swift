@@ -263,6 +263,8 @@ struct NotesEditor: NSViewRepresentable {
     static let chromeInsets = NSEdgeInsets(top: 80, left: 0, bottom: 72, right: 0)
 
     let store: NoteStore
+    /// A fold changes the text's height without an edit, so the window refits on it too.
+    var onFold: () -> Void = {}
 
     func makeCoordinator() -> Coordinator {
         Coordinator(store: store)
@@ -274,7 +276,10 @@ struct NotesEditor: NSViewRepresentable {
         let scrollView = Self.scrollView(for: textView)
         let coordinator = context.coordinator
         coordinator.textView = textView
-        textView.onFoldChange = { [weak coordinator] in coordinator?.saveFolds($0) }
+        textView.onFoldChange = { [weak coordinator, onFold] in
+            coordinator?.saveFolds($0)
+            onFold()
+        }
         FindController.shared.textView = textView
         store.onReloadContent = { [weak coordinator] note in coordinator?.load(note) }
         coordinator.load(store.currentNote)
