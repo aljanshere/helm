@@ -82,23 +82,28 @@ public enum FileRanker {
 /// The rows of one file search. Its queries run at once and each hands over names as it finds them, so the closest
 /// names do not arrive first and a file can arrive from several queries. Each file is listed once, and the rows are
 /// always in `FileRanker.rank` order for the search text: rows that arrive later join that order, and rows that tie
-/// stay in the order they arrived. Past `limit` rows the last ones go, so the closest names stay.
+/// stay in the order they arrived. Past `limit` rows the last ones go, so the closest names stay. A text with a `/`
+/// ranks by its `FileNameQuery` name and lists only the files in its folder.
 public struct FileMatches: Equatable, Sendable {
     public let text: String
+    public let query: FileNameQuery
     public let limit: Int
     public private(set) var rows: [FileResult] = []
     private var urls: Set<URL> = []
 
     public init(text: String, limit: Int = .max) {
         self.text = text
+        query = FileNameQuery(text)
         self.limit = limit
     }
 
+    // shortcut: the folder filters the at most 200 names each query hands over, so a name held by more files than
+    // that can miss the typed folder's file; list the folder's children too if that shows up.
     /// Adds the files not listed yet. Returns false when the rows stay as they are.
     public mutating func add(_ found: [FileResult]) -> Bool {
-        let new = found.filter { urls.insert($0.url).inserted }
+        let new = found.filter { query.holds($0) && urls.insert($0.url).inserted }
         guard !new.isEmpty else { return false }
-        let ranked = Array(FileRanker.rank(rows + new, query: text).prefix(limit))
+        let ranked = Array(FileRanker.rank(rows + new, query: query.name).prefix(limit))
         guard ranked != rows else { return false }
         rows = ranked
         return true

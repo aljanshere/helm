@@ -66,12 +66,12 @@ public struct RootSearch: Sendable {
             : results(for: query, items: enabled, frecency: frecency, preferences: preferences, now: now)
     }
 
-    /// The text root search asks Spotlight for, or nil when the query is too short or names a path, whose folder
-    /// lists its children instead.
+    /// The text root search asks Spotlight for, or nil when its `FileNameQuery` name is too short or the query names a
+    /// path, whose folder lists its children instead.
     public static func fileTerm(for query: String) -> String? {
         let term = query.trimmingCharacters(in: .whitespaces)
         guard PathQuery(query, home: FileManager.default.homeDirectoryForCurrentUser) == nil else { return nil }
-        return term.count >= fileQueryMinLength ? term : nil
+        return FileNameQuery(term).name.count >= fileQueryMinLength ? term : nil
     }
 
     /// Spotlight matched `*term*` on the name, so a result for an earlier, shorter query still shows when its name
@@ -80,13 +80,15 @@ public struct RootSearch: Sendable {
     /// iCloud Drive lives in `~/Library/Mobile Documents`, so that folder stays in.
     private func listedFiles(for query: String) -> [FileResult] {
         guard let term = Self.fileTerm(for: query) else { return [] }
+        let typed = FileNameQuery(term)
         let held = files.filter { file in
-            file.name.range(of: term, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+            file.name.range(of: typed.name, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+                && typed.holds(file)
                 && file.url.pathExtension != "app" && !file.url.pathComponents.contains("node_modules")
                 && (!"\(file.parentPath)/".hasPrefix("~/Library/")
                     || file.parentPath.hasPrefix("~/Library/Mobile Documents/"))
         }
-        return Array(FileRanker.rank(held, query: term).prefix(Self.fileLimit))
+        return Array(FileRanker.rank(held, query: typed.name).prefix(Self.fileLimit))
     }
 
     private func fileSection(for query: String) -> ResultSection {
