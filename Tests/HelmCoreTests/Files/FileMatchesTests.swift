@@ -34,6 +34,15 @@ struct FileMatchesTests {
         ])
     }
 
+    @Test func aPartialPathKeepsTheFilesInThatFolderRankedByTheName() {
+        var matches = FileMatches(text: "out/develop")
+        _ = matches.add([
+            Self.file("/Users/al/out/redevelop.txt"), Self.file("/Users/al/b/develop.md"),
+            Self.file("/Users/al/a/out/develop.md"), Self.file("/Users/al/checkout/develop.md")
+        ])
+        #expect(matches.rows.map(\.url.path) == ["/Users/al/a/out/develop.md", "/Users/al/out/redevelop.txt"])
+    }
+
     @Test func aFileThatArrivesAgainIsListedOnce() {
         var matches = FileMatches(text: "develop")
         let starts = Self.file("/Users/al/a/developer.md")

@@ -19,6 +19,7 @@ final class SearchFilesScreen: ListScreenController, PanelShowObserver, HeaderCu
     private var pending: String?
     /// The queries of the rows on screen, so a text that finds the same files does not search again.
     private var searchedQueries: [String]?
+    private var searchedFolder: String?
     private let previewModel = FilePreviewModel()
     private var previewTask: Task<Void, Never>?
     /// The file whose preview shows or is loading, so returning to a row cancels the one still loading.
@@ -80,17 +81,19 @@ final class SearchFilesScreen: ListScreenController, PanelShowObserver, HeaderCu
 
     override func filter(_ text: String, keeping kept: ItemID? = nil) {
         searchText = text
-        let predicate = QueryEscaping.fileNamePredicates(for: text)
+        let typed = FileNameQuery(text)
+        let predicate = QueryEscaping.fileNamePredicates(for: typed.name)
         let queries = (predicate ?? [SpotlightQuery.recentFilesPredicate]).map { FileKind.restricting($0, to: kind) }
         // A space before or after the text finds the same files, so the list and the user's row stay.
-        guard queries != searchedQueries else { return }
+        guard queries != searchedQueries || typed.folder != searchedFolder else { return }
         searchedQueries = queries
+        searchedFolder = typed.folder
         generation += 1
         let ticket = generation
         let event = NSApp.currentEvent
         let start = event?.type == .keyDown ? event?.timestamp : nil
         pending = text
-        let typo = TypoMatch.predicate(for: text).map { FileKind.restricting($0, to: kind) }
+        let typo = TypoMatch.predicate(for: typed.name).map { FileKind.restricting($0, to: kind) }
         spotlight.start(queries, typo: typo, text: text) { [weak self] matches, isLast in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {

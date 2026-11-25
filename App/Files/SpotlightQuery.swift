@@ -178,7 +178,7 @@ final class SpotlightQuery: @unchecked Sendable {
     /// On `queue`: adds the names `TypoMatch.closest` keeps, and ends the search.
     private func readTypos(_ query: MDQuery, of search: Search) {
         var search = search
-        let text = search.matches.text.trimmingCharacters(in: .whitespaces)
+        let text = search.matches.query.name
         let count = MDQueryGetResultCount(query)
         let names = (0..<count).lazy.map { index in
             MDQueryGetAttributeValueOfResultAtIndex(query, kMDItemFSName, index).map {

@@ -78,7 +78,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         panel.delegate = self
         panel.onShortcut = { [unowned self] shortcut in handleOnQuickAI(shortcut) ?? handle(shortcut) }
         panel.onDrag = { [unowned self] in dragPanel() }
-        actionPanel.contentViewController = actionList
+        actionPanel.host(actionList)
         actionPanel.delegate = self
         actionPanel.onKeys = { [unowned self] keys in handleActionPanelKeys(keys) }
         confirmAlert.delegate = self

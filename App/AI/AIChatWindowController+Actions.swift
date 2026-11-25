@@ -116,7 +116,7 @@ extension AIChatWindowController {
         guard let window, !actionPanel.isShown else { return }
         // A model picker waiting for a pane transition would take the keyboard from the list.
         onPanesShown = nil
-        actionPanel.contentViewController = actionList
+        actionPanel.host(actionList)
         actionList.onRun = { [unowned self] action in
             if let command = AIChatAction(rawValue: action.id) { run(command, on: selected) }
         }

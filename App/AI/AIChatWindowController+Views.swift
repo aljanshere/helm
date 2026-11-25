@@ -43,7 +43,7 @@ extension AIChatWindowController: NSToolbarDelegate {
         // the side panes a step lighter than the chat.
         for pane in [sidebar, windowPane, chatSettings] {
             let fill = ChatPaneFill(pane === windowPane ? Tokens.chatPaneFill : Tokens.chatSidePaneFill)
-            let surface = PanelSurface(cornerRadius: 0, content: fill)
+            let surface = ThemeSurface(cornerRadius: 0, content: fill)
             surface.frame = pane.view.bounds
             surface.autoresizingMask = [.width, .height]
             pane.view.addSubview(surface, positioned: .below, relativeTo: nil)
@@ -160,8 +160,11 @@ extension AIChatWindowController: NSToolbarDelegate {
     }
 }
 
-/// A pane's fill over its panel surface, redrawn with the current appearance's color.
+/// A pane's fill over its panel surface, redrawn with the current appearance's color. Over the Dark glass it lets the
+/// glass show through, as the other windows show it.
 private final class ChatPaneFill: NSView {
+    private static let darkGlassAlpha: CGFloat = 0.6
+
     private let color: NSColor
 
     init(_ color: NSColor) {
@@ -176,6 +179,7 @@ private final class ChatPaneFill: NSView {
     override var wantsUpdateLayer: Bool { true }
 
     override func updateLayer() {
-        layer?.backgroundColor = color.cgColor
+        let fill = GlassSurface.glass == .dark ? color.withAlphaComponent(Self.darkGlassAlpha) : color
+        layer?.backgroundColor = fill.cgColor
     }
 }
