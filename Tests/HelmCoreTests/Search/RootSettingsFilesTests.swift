@@ -108,6 +108,27 @@ struct RootSettingsFilesTests {
         #expect(RootSearch.fileTerm(for: "usr/bin") == "usr/bin")
     }
 
+    @Test func aPartialPathListsTheNameInThatFolder() {
+        let found = [
+            Self.file("/Users/al/proj/out/preview-s01-s07.mp4"), Self.file("/Users/al/other/preview-s01-s07.mp4"),
+            Self.file("/Users/al/proj/checkout/preview-s01-s07.mp4")
+        ]
+        let rows = { (query: String) in
+            self.sections(query, files: found).first { $0.kind == .files }?.rows.map(\.subtitle)
+        }
+        #expect(rows("out/preview-s01-s07.mp4") == ["~/proj/out"])
+        #expect(rows("OUT/prev") == ["~/proj/out"])
+        #expect(rows("proj/out/prev") == ["~/proj/out"])
+        #expect(rows("al/other/preview") == ["~/other"])
+    }
+
+    @Test func aPartialPathCountsOnlyTheNameTowardTheThreeLetters() {
+        #expect(RootSearch.fileTerm(for: "out/pr") == nil)
+        #expect(RootSearch.fileTerm(for: "out/") == nil)
+        #expect(RootSearch.fileTerm(for: "1/2") == nil)
+        #expect(RootSearch.fileTerm(for: "out/pre") == "out/pre")
+    }
+
     @Test func appsAndPackageFilesStayOutOfFiles() {
         let found = [
             Self.file("/Users/al/x/LoginHelper.app"), Self.file("/Users/al/web/node_modules/login-pkg"),
