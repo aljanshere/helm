@@ -17,6 +17,8 @@ public extension KeymapContext {
 public final class ActionPanelModel {
     public private(set) var stack: [String] = []
     public private(set) var context: ActionContext?
+    /// Counts `show` calls, so a reopen while the last close still fades out starts with fresh views.
+    public private(set) var opens = 0
     /// A leaf action was chosen: the window hides first, then the notes window runs it.
     @ObservationIgnored public var onAction: (String) -> Void = { _ in }
     @ObservationIgnored public var onClose: () -> Void = {}
@@ -30,6 +32,7 @@ public final class ActionPanelModel {
     public func show(_ view: String, context: ActionContext) {
         self.context = context
         stack = [view]
+        opens += 1
     }
 
     public func reset() {
@@ -117,7 +120,7 @@ public struct ActionPanelView: View {
 
     public var body: some View {
         if let top = model.stack.last, let context = model.context {
-            menu(top, context).id(top)
+            menu(top, context).id("\(model.opens) \(top)")
         }
     }
 
