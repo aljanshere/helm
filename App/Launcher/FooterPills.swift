@@ -17,9 +17,11 @@ final class FooterPills: NSView {
     init() {
         // A long app name in "Paste to <app>" truncates here, so the ↵ keycap stays whole.
         title.widthAnchor.constraint(lessThanOrEqualToConstant: 280).isActive = true
-        let actions = NSTextField(
-            labelWithAttributedString: NSAttributedString(string: "Actions", attributes: Self.actionsText)
-        )
+        // Not `labelWithAttributedString`: that wrapping label resists compression only at 250, and AppKit drops such a
+        // label's size constraint when a glass switch takes it out of the window inside the pill's glass, so
+        // "Actions" shrank to its padding.
+        let actions = NSTextField(labelWithString: "")
+        actions.attributedStringValue = NSAttributedString(string: "Actions", attributes: Self.actionsText)
         primaryButton = Self.button([title, primaryCaps])
         actionsButton = Self.button([actions] + Keycap.caps(for: ShortcutTable.keys(for: .toggleActionPanel)))
         super.init(frame: .zero)
