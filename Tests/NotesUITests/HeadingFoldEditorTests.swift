@@ -197,6 +197,45 @@ struct HeadingFoldEditorTests {
         #expect(view.folds.folded == ["0:A"])
     }
 
+    /// Deleting the same-title section just above a folded heading, or adding a same-title heading line just above it,
+    /// ends right at the folded heading, whose paragraph is read again with the edit's; the fold stays on that heading,
+    /// and putting the text back keeps it there.
+    @Test(arguments: ["deleteSectionAbove", "insertHeadingAbove"])
+    func aFoldStaysOnItsHeadingWhenASameTitleHeadingRightAboveItComesOrGoes(edit: String) {
+        // Storage "Top\nP\nP1 body\nP\nP2 body\nP\nP3 body": the middle P starts at 14, its body at 16.
+        let view = editor("Top\n\n# P\n\nP1 body\n\n# P\n\nP2 body\n\n# P\n\nP3 body")
+        let original = view.string
+        view.setSelectedRange(NSRange(location: 0, length: 0))
+        view.toggleFold(at: 14)
+        let edited: NSRange
+        let removed: NSAttributedString
+        if edit == "deleteSectionAbove" {
+            edited = NSRange(location: 4, length: 0)
+            removed = view.textStorage!.attributedSubstring(from: NSRange(location: 4, length: 10))
+            view.setSelectedRange(NSRange(location: 4, length: 10))
+            view.deleteBackward(nil)
+            #expect(view.string == "Top\nP\nP2 body\nP\nP3 body")
+            #expect(view.folds.folded == ["0:P"])
+            #expect(view.folds.hidden == [6])
+        } else {
+            // A line typed at the start of a heading takes the heading's style.
+            edited = NSRange(location: 14, length: 2)
+            removed = NSAttributedString()
+            view.setSelectedRange(NSRange(location: 14, length: 0))
+            view.insertText("P\n", replacementRange: view.selectedRange())
+            #expect(view.string == "Top\nP\nP1 body\nP\nP\nP2 body\nP\nP3 body")
+            #expect(view.folds.folded == ["2:P"])
+            #expect(view.folds.hidden == [18])
+        }
+        // Undo's storage edit, replayed by hand: NSTextView's undo calls no `didChangeText` in a unit test.
+        #expect(view.shouldChangeText(in: edited, replacementString: removed.string))
+        view.textStorage!.replaceCharacters(in: edited, with: removed)
+        view.didChangeText()
+        #expect(view.string == original)
+        #expect(view.folds.folded == ["1:P"])
+        #expect(view.folds.hidden == [16])
+    }
+
     /// The hidden paragraphs `range` touches.
     private func hidden(in range: NSRange, of view: NotesTextView) -> [Int] {
         var starts: [Int] = []
