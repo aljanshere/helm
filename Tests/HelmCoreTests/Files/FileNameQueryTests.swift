@@ -39,4 +39,37 @@ struct FileNameQueryTests {
         #expect(Self.holds("/Users/al/out/x", "/Users/al/out/x"))
         #expect(!Self.holds("/Users/al/out/x", "/Users/al/other/x"))
     }
+
+    @Test func aFolderAsATerminalPrintsItIsResolved() {
+        let folder = { (text: String) -> String in FileNameQuery(text).folder ?? "nil" }
+        #expect(folder("./out/x") == "out")
+        #expect(folder("../out/x") == "out")
+        #expect(folder("../../proj/out/x") == "proj/out")
+        #expect(folder("out//x") == "out")
+        #expect(folder("proj/./out/x") == "proj/out")
+        #expect(folder("proj/tmp/../out/x") == "proj/out")
+        #expect(folder("./out/") == "out")
+        #expect(folder("./x") == "nil")
+        #expect(folder("../x") == "nil")
+        #expect(folder("/x") == "/")
+        #expect(folder("//Users/al//out/x") == "/Users/al/out")
+        #expect(folder(".config/x") == ".config")
+    }
+
+    @Test func aResolvedFolderKeepsTheFilesInIt() {
+        #expect(Self.holds("./out/x", "/Users/al/proj/out/x"))
+        #expect(Self.holds("../out/x", "/Users/al/proj/out/x"))
+        #expect(Self.holds("out//x", "/Users/al/proj/out/x"))
+        #expect(Self.holds("./proj/out/x", "/Users/al/proj/out/x"))
+        #expect(!Self.holds("./out/x", "/Users/al/other/x"))
+        #expect(Self.holds("./x", "/Users/al/anywhere/x"))
+    }
+
+    @Test func aHomeFolderIsTheWholeParentPath() {
+        #expect(Self.holds("~/proj/out/x", "/Users/al/proj/out/x"))
+        #expect(Self.holds("~/x", "/Users/al/x"))
+        #expect(!Self.holds("~/x", "/Users/al/proj/x"))
+        #expect(!Self.holds("~/proj/out/x", "/Users/al/other/proj/out/x"))
+        #expect(!Self.holds("~/proj/out/x", "/Users/bo/proj/out/x"))
+    }
 }
