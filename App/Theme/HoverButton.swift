@@ -1,10 +1,18 @@
 import AppKit
 
 /// A borderless button that lights under the pointer as the footer buttons do: a `selection5` fill with round ends and
-/// a `textPrimary` glyph, both in one frame.
+/// a `textPrimary` glyph, both in one frame, and `selection10` while it is held.
 final class HoverButton: NSButton {
+    /// The cell highlights while the mouse is down inside, as the button tracks it.
+    private final class Cell: NSButtonCell {
+        override func highlight(_ flag: Bool, withFrame cellFrame: NSRect, in controlView: NSView) {
+            super.highlight(flag, withFrame: cellFrame, in: controlView)
+            (controlView as? HoverButton)?.updateFill()
+        }
+    }
+
     private var restingTint: NSColor?
-    private var isHovered = false {
+    var isHovered = false {
         didSet {
             guard isHovered != oldValue else { return }
             super.contentTintColor = isHovered ? Tokens.textPrimary : restingTint
@@ -26,17 +34,28 @@ final class HoverButton: NSButton {
 
     override init(frame: NSRect) {
         super.init(frame: frame)
+        cell = Cell()
         isBordered = false
         wantsLayer = true
         layer?.insertSublayer(fill, at: 0)
-        // Helm's panels never activate Helm, so the area has to track while another app is active.
-        addTrackingArea(NSTrackingArea(
-            rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self
-        ))
+        addTrackingArea(tracking)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    /// Helm's panels never activate Helm, so the area has to track while another app is active.
+    private lazy var tracking = NSTrackingArea(
+        rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self
+    )
+
+    /// Off for a button whose list sets `isHovered`, as the results list does for the section gear.
+    var tracksPointer = true {
+        didSet {
+            guard tracksPointer != oldValue else { return }
+            if tracksPointer { addTrackingArea(tracking) } else { removeTrackingArea(tracking) }
+        }
+    }
 
     /// A borderless button pads its frame about 3 points above and below its alignment rect, which the size
     /// constraints set. The fill takes the alignment rect, so a square button gets a circle, while the padded frame
@@ -59,7 +78,8 @@ final class HoverButton: NSButton {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            fill.backgroundColor = isHovered ? Tokens.selection5.cgColor : nil
+            fill.backgroundColor = isHighlighted ? Tokens.selection10.cgColor
+                : isHovered ? Tokens.selection5.cgColor : nil
         }
         CATransaction.commit()
     }
@@ -69,6 +89,14 @@ final class HoverButton: NSButton {
     }
 
     override func mouseExited(with event: NSEvent) {
+        isHovered = false
+    }
+
+    /// The press tracks the mouse until its release and swallows the exit event, so a release outside clears the
+    /// hover here.
+    override func mouseDown(with event: NSEvent) {
+        super.mouseDown(with: event)
+        guard let window, !bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil)) else { return }
         isHovered = false
     }
 

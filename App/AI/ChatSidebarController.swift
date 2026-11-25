@@ -183,11 +183,20 @@ final class ChatSidebarController: NSViewController, NSTableViewDataSource, NSTa
 
     /// Chat rows and the Archive toggle light up under the pointer, as only they take a click.
     private func updateHover(_ event: NSEvent) {
-        let row = table.row(at: table.convert(event.locationInWindow, from: nil))
-        switch rows.indices.contains(row) ? rows[row] : nil {
+        let row = row(at: event.locationInWindow)
+        switch row.map({ rows[$0] }) {
         case .chat, .section("Archive"): hoveredRow = row
         default: hoveredRow = nil
         }
+    }
+
+    /// The row under a window point. The gap above Archive draws no fill, so it belongs to no row.
+    private func row(at locationInWindow: NSPoint) -> Int? {
+        let point = table.convert(locationInWindow, from: nil)
+        let row = table.row(at: point)
+        guard rows.indices.contains(row) else { return nil }
+        if rows[row] == .section("Archive"), point.y < table.rect(ofRow: row).minY + Self.archiveGap { return nil }
+        return row
     }
 
     func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool {
@@ -203,7 +212,8 @@ final class ChatSidebarController: NSViewController, NSTableViewDataSource, NSTa
     }
 
     @objc private func clicked() {
-        guard rows.indices.contains(table.clickedRow), rows[table.clickedRow] == .section("Archive") else { return }
+        guard let event = NSApp.currentEvent, let row = row(at: event.locationInWindow), row == table.clickedRow,
+              rows[row] == .section("Archive") else { return }
         showsArchive.toggle()
         reload()
     }

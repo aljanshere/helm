@@ -23,6 +23,7 @@ struct MouseScrollingPage: View {
             if needsAccessibility {
                 LabeledContent("Helm needs Accessibility access") {
                     Button("Open System Settings") { PermissionCenter.openSettings(for: .accessibility) }
+                        .buttonStyle(SettingsButtonStyle())
                 }
                 .accessibilityIdentifier("helm.settings.mouseScrolling.permission")
             }
@@ -39,10 +40,12 @@ struct MouseScrollingPage: View {
                             profile: $rule.profile, identifier: "helm.settings.mouseScrolling.app.\(rule.bundleID)"
                         )
                         Button("Remove") { settings.apps.removeAll { $0.bundleID == rule.bundleID } }
+                            .buttonStyle(SettingsButtonStyle())
                             .accessibilityIdentifier("helm.settings.mouseScrolling.remove.\(rule.bundleID)")
                     }
                 }
                 Button("Add Application…", action: addApp)
+                    .buttonStyle(SettingsButtonStyle())
                     .accessibilityIdentifier("helm.settings.mouseScrolling.addApp")
             }
         }

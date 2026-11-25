@@ -73,10 +73,14 @@ struct CommandsPage: View {
                         .rotationEffect(.degrees(isFolded ? -90 : 0))
                     Spacer(minLength: 0)
                 }
-                .frame(height: 44)
+                .padding(.horizontal, 6)
+                .frame(height: 32)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(GroupHeaderStyle())
+            // The fill, and so the pointer's area, reaches 6 into the card's margin and leaves 6 above and below.
+            .padding(.horizontal, -6)
+            .padding(.vertical, 6)
             .accessibilityValue(isFolded ? "Collapsed" : "Expanded")
             .accessibilityIdentifier("helm.commands.group.\(group.label.lowercased())")
             if !isFolded {
@@ -230,6 +234,28 @@ private struct Hairline: View {
         Rectangle()
             .fill(Color(nsColor: Tokens.selection5))
             .frame(height: 1 / displayScale)
+    }
+}
+
+/// A group header lights as a sidebar row does: a rounded fill, `selection5` under the pointer and `selection10` while
+/// held.
+private struct GroupHeaderStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Header(configuration: configuration)
+    }
+
+    private struct Header: View {
+        let configuration: Configuration
+        @State private var isHovered = false
+
+        var body: some View {
+            let color = configuration.isPressed ? Tokens.selection10 : isHovered ? Tokens.selection5 : .clear
+            configuration.label
+                .background(
+                    Color(nsColor: color), in: RoundedRectangle(cornerRadius: Tokens.rowRadius, style: .continuous)
+                )
+                .onHover { isHovered = $0 }
+        }
     }
 }
 
