@@ -2,8 +2,8 @@
 // Decides a perf rule from the JSON of `helmctl perf` runs of one probe, measured in one session.
 //
 // Usage:
-//   scripts/verify/perf-gate.swift --probe keystroke|hotkey|cmdk --main <json>... --twin <json>... --head <json>...
-//     [--cap <ms>]
+//   scripts/verify/perf-gate.swift --probe keystroke|hotkey|cmdk|files|move --main <json>... --twin <json>...
+//     --head <json>... [--cap <ms>]
 //
 // --main holds the trunk runs, --twin the runs of trunk's A/A twin (`build-app.sh <trunk> --twin`), --head the PR's.
 // The JSON does not name its probe, so --probe says which `helmctl perf` probe wrote every file.
@@ -25,7 +25,9 @@ let probes: [String: (floorMs: Double, runs: Int)] = [
     // ⌘K samples fall into two frame groups, and which group a run favors moves the pooled median by several ms:
     // with 5 runs a build a limit under 5% A/A false-fail caught a 5 ms slowdown in at most 35% of draws; 20 runs
     // catch it in 76% or more.
-    "cmdk": (3, 20)
+    "cmdk": (3, 20),
+    "files": (6, 5),
+    "move": (0.75, 5)
 ]
 
 struct Run {
