@@ -37,7 +37,7 @@ public struct NotesView: View {
             if let preview {
                 DeletedNotePreview(note: preview) { promptRestore(preview, in: $0) }
             } else {
-                NotesEditor(store: store)
+                NotesEditor(store: store, onFold: onContentChange)
             }
         }
             .overlay(alignment: .top) {

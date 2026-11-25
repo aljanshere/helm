@@ -29,7 +29,7 @@ struct EditorCommandsTests {
         #expect(!view.isActive(mark))
     }
 
-    @Test(arguments: [(1, Key.digit1), (2, .digit2), (3, .digit3)])
+    @Test(arguments: [(1, Key.digit1), (2, .digit2), (3, .digit3), (4, .digit4), (5, .digit5), (6, .digit6)])
     func headingShortcutToggles(_ level: Int, _ key: Key) {
         let view = editor("hello", select: NSRange(location: 1, length: 0))
         press(view, key, [.option, .command])

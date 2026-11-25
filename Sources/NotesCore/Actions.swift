@@ -87,8 +87,8 @@ public enum MarkFormat: String, CaseIterable, Sendable {
     }
 }
 
-/// Heading levels 1–3; ids `heading1`…`heading3`.
-public let headingShortcuts: [Shortcut] = [.heading1, .heading2, .heading3]
+/// Heading levels 1–6; ids `heading1`…`heading6`.
+public let headingShortcuts: [Shortcut] = [.heading1, .heading2, .heading3, .heading4, .heading5, .heading6]
 
 public enum BlockFormat: String, CaseIterable, Sendable {
     case codeBlock, blockquote
