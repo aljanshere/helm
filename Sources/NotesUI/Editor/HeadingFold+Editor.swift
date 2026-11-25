@@ -7,6 +7,9 @@ struct EditorFolds {
     var folded: Set<String> = []
     /// Every heading's key by its paragraph start.
     var keys: [Int: String] = [:]
+    /// Each paragraph's start and heading level (nil for any other block), from the last scan.
+    var starts: [Int] = []
+    var levels: [Int?] = []
     /// Paragraph starts the folds hide; TextKit skips these paragraphs.
     var hidden: Set<Int> = []
     /// The heading under the pointer, whose chevron shows.
@@ -16,6 +19,13 @@ struct EditorFolds {
 
     var foldedStarts: [Int] {
         keys.filter { folded.contains($0.value) }.map(\.key)
+    }
+
+    /// The paragraphs holding each end of `ranges`.
+    func paragraphs(of ranges: [NSRange]) -> Set<Int> {
+        Set(ranges.flatMap { [$0.location, max($0.location, NSMaxRange($0) - 1)] }.compactMap { location in
+            starts.lastIndex { $0 <= location }
+        })
     }
 }
 
@@ -53,8 +63,9 @@ extension NotesTextView: @preconcurrency NSTextContentStorageDelegate {
         animateChevrons()
     }
 
-    /// Re-reads the headings after a load or an edit and re-lays out the text when what is hidden changed.
-    func updateFolds() {
+    /// Re-reads the headings after a load or an edit and re-lays out the text when what is hidden changed. A fold
+    /// that would hide the selection or one of `revealing` opens, so no edit lands in text that does not show.
+    func updateFolds(revealing: [NSRange] = []) {
         guard let textStorage else { return }
         let string = string as NSString
         var starts: [Int] = []
@@ -77,7 +88,17 @@ extension NotesTextView: @preconcurrency NSTextContentStorageDelegate {
         folds.keys = Dictionary(
             uniqueKeysWithValues: zip(headings.map { starts[$0] }, HeadingFold.keys(titles: titles))
         )
-        let folded = Set(headings.filter { folds.folded.contains(folds.keys[starts[$0]] ?? "") })
+        folds.starts = starts
+        folds.levels = levels
+        var folded = Set(headings.filter { folds.folded.contains(folds.keys[starts[$0]] ?? "") })
+        let opened = folded.isEmpty ? [] : folds.paragraphs(of: selectedRanges.map(\.rangeValue) + revealing)
+            .reduce(into: Set<Int>()) { $0.formUnion(HeadingFold.hiding($1, levels: levels, folded: folded)) }
+        if !opened.isEmpty {
+            folded.subtract(opened)
+            folds.folded.subtract(opened.compactMap { folds.keys[starts[$0]] })
+            onFoldChange(folds.folded)
+            animateChevrons()
+        }
         let hidden = Set(HeadingFold.hidden(levels: levels, folded: folded).map { starts[$0] })
         guard hidden != folds.hidden else { return animateChevrons() }
         folds.hidden = hidden
@@ -87,7 +108,15 @@ extension NotesTextView: @preconcurrency NSTextContentStorageDelegate {
     /// Folds or opens the heading at `start` and reports the new folded set.
     func toggleFold(at start: Int) {
         guard let key = folds.keys[start] else { return }
-        if folds.folded.remove(key) == nil { folds.folded.insert(key) }
+        if folds.folded.remove(key) == nil {
+            folds.folded.insert(key)
+            // A caret or selection in the section moves to the heading's end instead of opening the fold again.
+            if let heading = folds.starts.firstIndex(of: start),
+               !HeadingFold.hidden(levels: folds.levels, folded: [heading])
+                   .isDisjoint(with: IndexSet(folds.paragraphs(of: selectedRanges.map(\.rangeValue)))) {
+                setSelectedRange(NSRange(location: contentEnd(of: start), length: 0))
+            }
+        }
         updateFolds()
         animateChevrons()
         onFoldChange(folds.folded)

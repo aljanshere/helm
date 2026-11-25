@@ -22,6 +22,17 @@ struct HeadingFoldTests {
         #expect(HeadingFold.hidden(levels: [2, 3, nil, 1], folded: [0]) == IndexSet(1...2))
     }
 
+    @Test func hidingNamesTheFoldAndEveryFoldedParent() {
+        #expect(HeadingFold.hiding(3, levels: levels, folded: [0, 2]) == [0, 2])
+        #expect(HeadingFold.hiding(3, levels: levels, folded: [2, 4]) == [2])
+        #expect(HeadingFold.hiding(2, levels: levels, folded: [0, 2]) == [0])
+        #expect(HeadingFold.hiding(5, levels: levels, folded: [0, 2]).isEmpty)
+        for index in levels.indices {
+            #expect(HeadingFold.hiding(index, levels: levels, folded: [0, 2, 4]).isEmpty
+                == !HeadingFold.hidden(levels: levels, folded: [0, 2, 4]).contains(index))
+        }
+    }
+
     @Test func keysCountEarlierHeadingsWithTheSameText() {
         #expect(HeadingFold.keys(titles: ["A", "B", "A"]) == ["0:A", "0:B", "1:A"])
     }

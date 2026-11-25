@@ -17,6 +17,18 @@ public enum HeadingFold {
         return hidden
     }
 
+    /// The folded headings that hide paragraph `index`: the fold it lies in and every folded parent.
+    public static func hiding(_ index: Int, levels: [Int?], folded: Set<Int>) -> Set<Int> {
+        var hiding = Set<Int>()
+        var bound = levels[index] ?? .max
+        for heading in stride(from: index - 1, through: 0, by: -1) {
+            guard let level = levels[heading], level < bound else { continue }
+            if folded.contains(heading) { hiding.insert(heading) }
+            bound = level
+        }
+        return hiding
+    }
+
     /// What is persisted for a heading: its text after how many earlier headings share it, so a renamed heading
     /// opens again and a duplicate keeps its own state.
     public static func keys(titles: [String]) -> [String] {

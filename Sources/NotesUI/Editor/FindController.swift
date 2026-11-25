@@ -113,8 +113,9 @@ final class FindController {
         scrollToActive()
     }
 
-    /// Back to front so the earlier ranges stay valid; one undo step.
+    /// Back to front so the earlier ranges stay valid; one undo step. Folds over the ranges open first.
     private func replace(_ ranges: [NSRange], in textView: NotesTextView) {
+        textView.updateFolds(revealing: ranges)
         textView.breakUndoCoalescing()
         for range in ranges {
             textView.insertText(replacement, replacementRange: range)
@@ -132,6 +133,7 @@ final class FindController {
 
     private func scrollToActive() {
         guard let activeIndex else { return }
+        textView?.updateFolds(revealing: [matches[activeIndex]])
         textView?.scrollRangeToVisible(matches[activeIndex])
     }
 

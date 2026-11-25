@@ -125,8 +125,9 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
     /// paragraph each side (numbering continues across empty paragraphs and restarts at any other undecorated one).
     override func didChangeText() {
         super.didChangeText()
-        updateFolds()
-        guard let storage = textStorage as? NotesTextStorage, let edited = storage.takeEditedRange() else { return }
+        let edited = (textStorage as? NotesTextStorage)?.takeEditedRange()
+        updateFolds(revealing: edited.map { [$0] } ?? [])
+        guard let storage = textStorage as? NotesTextStorage, let edited else { return }
         let string = string as NSString
         let continues = { (paragraph: NSRange) -> Bool in
             let block = storage.attribute(.noteBlock, at: paragraph.location, effectiveRange: nil) as? BlockAttr
@@ -221,6 +222,11 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
     ) {
         super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelectingFlag)
         needsDisplay = true
+        // A selection moved into a fold (find, undo) opens it; mid-edit, `didChangeText` does that after the edit.
+        if !folds.hidden.isEmpty, textStorage?.editedMask.isEmpty ?? false,
+           folds.paragraphs(of: ranges.map(\.rangeValue)).contains(where: { folds.hidden.contains(folds.starts[$0]) }) {
+            updateFolds()
+        }
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -334,11 +340,12 @@ struct NotesEditor: NSViewRepresentable {
             noteId = note?.id
             textView.resetFolds(Set(note.flatMap { Self.collapsedHeadings()[$0.id] } ?? []))
             textStorage.setAttributedString(Bridge.fromMarkdown(note?.text ?? "", zoom: textView.zoom))
-            textView.updateFolds()
             // An empty note has no text to take typing attributes from; it must not keep the last note's.
             textView.typingAttributes = textView.typingAttributes(for: .paragraph)
             let caret = min(max(note?.caretPosition ?? 0, 0), textStorage.length)
             textView.setSelectedRange(NSRange(location: caret, length: 0))
+            // After the caret: the last note's selection must not open this note's folds.
+            textView.updateFolds()
             textView.undoManager?.removeAllActions()
             EditorState.shared.update(textView)
             EmojiSuggestions.shared.update(textView)
