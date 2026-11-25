@@ -147,7 +147,7 @@ extension PanelController {
         toast.show("Moved to Trash", style: .success)
         pathListing.rereadNext()
         if navigation.top == nil { showResults(keeping: results.pickedItem) }
-        (navigation.top?.content as? SearchFilesScreen)?.filter(header.field.stringValue)
+        (navigation.top?.content as? SearchFilesScreen)?.searchAgain()
         search.files.removeAll { $0.url == file.url || $0.url.path.hasPrefix(file.url.path + "/") }
         if navigation.top == nil { showResults() }
     }
