@@ -59,6 +59,6 @@ final class HUDWindow: NSPanel {
     }
 
     private func fadeOut() {
-        Motion.fade(self, to: 0, over: Motion.hudOut, curve: .linear) { [weak self] in self?.orderOut(nil) }
+        Motion.fade(self, to: 0, over: Motion.hudOut, curve: .default) { [weak self] in self?.orderOut(nil) }
     }
 }
