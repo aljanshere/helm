@@ -46,8 +46,10 @@ final class WindowAutoSizer {
         guard WindowAutoSize.isEnabled, let window, let visible = window.screen?.visibleFrame,
               let target = WindowAutoSize.targetHeight(of: window, zoom: settings.zoom)
         else { return }
-        let frame = WindowAutoSize.fitted(window.frame, to: target, visible: visible)
-        guard abs(frame.height - window.frame.height) >= 1 else { return }
+        let frame = WindowAutoSize.fitted(
+            window.frame, to: target, minimum: WindowAutoSize.minimumHeight * CGFloat(settings.zoom), visible: visible
+        )
+        guard abs(frame.height - window.frame.height) >= 1 || abs(frame.minY - window.frame.minY) >= 1 else { return }
         isResizing = true
         window.setFrame(frame, display: true, animate: false)
         isResizing = false
