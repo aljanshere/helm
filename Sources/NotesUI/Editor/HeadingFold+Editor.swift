@@ -246,10 +246,15 @@ extension NotesEditor.Coordinator {
         defaults.dictionary(forKey: collapsedHeadingsKey) as? [String: [String]] ?? [:]
     }
 
-    func saveFolds(_ folded: Set<String>, defaults: UserDefaults = .standard) {
+    func saveFolds(_ folded: Set<String>) {
         guard let noteId else { return }
-        var all = Self.collapsedHeadings(defaults)
+        Self.saveFolds(folded, of: noteId)
+    }
+
+    /// An empty set drops the note's entry, as after a permanent delete.
+    static func saveFolds(_ folded: Set<String>, of noteId: String, defaults: UserDefaults = .standard) {
+        var all = collapsedHeadings(defaults)
         all[noteId] = folded.isEmpty ? nil : folded.sorted()
-        defaults.set(all, forKey: Self.collapsedHeadingsKey)
+        defaults.set(all, forKey: collapsedHeadingsKey)
     }
 }

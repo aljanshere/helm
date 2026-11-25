@@ -127,6 +127,7 @@ struct RecentlyDeletedView: View {
             guard await alert.beginSheetModal(for: window) == .alertFirstButtonReturn else { return }
             do {
                 try store.permanentlyDeleteNote(note.id)
+                NotesEditor.Coordinator.saveFolds([], of: note.id)
             } catch {
                 log.reportError("Could not permanently delete note: \(error, privacy: .public)")
             }
