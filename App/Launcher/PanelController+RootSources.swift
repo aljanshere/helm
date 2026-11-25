@@ -35,7 +35,7 @@ final class RootSources {
         fileTerm = term
         generation += 1
         spotlight.stop()
-        guard let term, let predicates = QueryEscaping.fileNamePredicates(for: term) else { return }
+        guard let term, let predicates = QueryEscaping.fileNamePredicates(for: FileNameQuery(term).name) else { return }
         let ticket = generation
         let event = NSApp.currentEvent
         let start = event?.type == .keyDown ? event?.timestamp : nil
