@@ -78,7 +78,10 @@ extension NotesTextView: @preconcurrency NSTextContentStorageDelegate {
         let string = string as NSString
         var span = NSRange(location: 0, length: string.length)
         var replaced = 0..<folds.starts.count
+        // Paragraphs from here on hold the same text as before the edit, only shifted.
+        var unchanged = string.length + 1
         if let edited, !folds.starts.isEmpty, NSMaxRange(edited) <= string.length {
+            unchanged = NSMaxRange(edited)
             // The span reaches into the paragraph after the edit, so its end is a paragraph boundary before the edit
             // too, shifted by the change in length.
             span = string.paragraphRange(
@@ -88,7 +91,7 @@ extension NotesTextView: @preconcurrency NSTextContentStorageDelegate {
             let first = folds.starts.firstIndex { $0 >= span.location } ?? folds.starts.count
             replaced = first..<(folds.starts[first...].firstIndex { $0 >= oldEnd } ?? folds.starts.count)
         }
-        let (oldKeys, oldCount, oldLength, oldFolded) = (folds.keys, folds.starts.count, folds.length, folds.folded)
+        let (oldKeys, oldLength, oldFolded) = (folds.keys, folds.length, folds.folded)
         readParagraphs(in: span, replacing: replaced)
         folds.isEditing = false
         let (starts, levels) = (folds.starts, folds.levels)
@@ -97,9 +100,11 @@ extension NotesTextView: @preconcurrency NSTextContentStorageDelegate {
         folds.keys = Dictionary(uniqueKeysWithValues: zip(headings.map { starts[$0] }, keys))
         if !folds.folded.isEmpty {
             // A heading after the edit keeps its fold when the edit changes how many earlier headings share its text,
-            // so a pasted copy of a folded heading does not take the original's key.
+            // so a pasted copy of a folded heading does not take the original's key. That includes a heading the
+            // edit ends right before, whose paragraph is read again with the edit's.
             let delta = folds.length - oldLength
-            let renamed = (replaced.upperBound + starts.count - oldCount..<starts.count).compactMap { index in
+            let after = starts[replaced.lowerBound...].firstIndex { $0 >= unchanged } ?? starts.count
+            let renamed = (after..<starts.count).compactMap { index in
                 guard levels[index] != nil, let new = folds.keys[starts[index]],
                       let old = oldKeys[starts[index] - delta], old != new
                 else { return nil as (old: String, new: String)? }
