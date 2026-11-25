@@ -196,7 +196,9 @@ struct HeadingFoldEditorTests {
         #expect(view.folds.hidden == [6])
         #expect(view.folds.folded == ["0:A"])
     }
+}
 
+extension HeadingFoldEditorTests {
     /// Deleting the same-title section just above a folded heading, or adding a same-title heading line just above it,
     /// ends right at the folded heading, whose paragraph is read again with the edit's; the fold stays on that heading,
     /// and putting the text back keeps it there.
