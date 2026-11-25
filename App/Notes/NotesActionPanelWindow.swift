@@ -55,7 +55,7 @@ final class NotesActionPanelWindow: NSPanel, NSWindowDelegate {
         // A click on the notes window leaves this panel key (it shares the parent's key state), so no resign closes it.
         NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
             guard let self else { return event }
-            let closes = isVisible && event.window !== self
+            let closes = parent != nil && event.window !== self
             closedByClick = closes ? shownView : nil
             if closes { hide() }
             return event
@@ -88,9 +88,9 @@ final class NotesActionPanelWindow: NSPanel, NSWindowDelegate {
         // Lays the new view out now so its height is reported before the frame is placed.
         contentView?.layoutSubtreeIfNeeded()
         setFrame(placement(over: parent), display: false)
-        guard !isVisible else { return }
+        guard self.parent == nil else { return }
         isShowing = true
-        // It closes in one frame: closing resets its views, which a fade would show.
+        ignoresMouseEvents = false
         Motion.fadeIn(self) {
             parent.addChildWindow(self, ordered: .above)
             makeKeyAndOrderFront(nil)
@@ -119,12 +119,13 @@ final class NotesActionPanelWindow: NSPanel, NSWindowDelegate {
         dismiss()
     }
 
-    /// Detaches and hides without refocusing the notes window: clicking another app must not take focus back.
+    /// Detaches and fades out without refocusing the notes window: clicking another app must not take focus back. Its
+    /// views reset once it is off screen, so the fade never shows them reset, unless a reopen cut the fade short.
     func dismiss() {
-        guard isVisible else { return }
-        parent?.removeChildWindow(self)
-        orderOut(nil)
-        model.reset()
+        guard let parent else { return }
+        parent.removeChildWindow(self)
+        ignoresMouseEvents = true
+        Motion.fadeOut(self) { [weak self] in self?.model.reset() }
     }
 
     func windowDidResignKey(_ notification: Notification) {
