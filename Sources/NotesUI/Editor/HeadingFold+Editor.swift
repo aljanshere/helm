@@ -13,6 +13,8 @@ struct EditorFolds {
     var levels: [Int?] = []
     var titles: [String?] = []
     var length = 0
+    /// The text changed and `updateFolds` has not read it yet, so `starts` are stale.
+    var isEditing = false
     /// Paragraph starts the folds hide; TextKit skips these paragraphs.
     var hidden: Set<Int> = []
     /// The heading under the pointer, whose chevron shows.
@@ -24,18 +26,13 @@ struct EditorFolds {
         keys.filter { folded.contains($0.value) }.map(\.key)
     }
 
-    /// The next `updateFolds` reads every paragraph again.
-    mutating func forgetParagraphs() {
-        starts = []
-        levels = []
-        titles = []
-    }
-
-    /// The paragraphs holding each end of `ranges`.
-    func paragraphs(of ranges: [NSRange]) -> Set<Int> {
-        Set(ranges.flatMap { [$0.location, max($0.location, NSMaxRange($0) - 1)] }.compactMap { location in
-            starts.lastIndex { $0 <= location }
-        })
+    /// Every paragraph `ranges` touch, from the one holding each range's start to the one holding its last character.
+    func paragraphs(of ranges: [NSRange]) -> IndexSet {
+        ranges.reduce(into: IndexSet()) { touched, range in
+            guard let first = starts.lastIndex(where: { $0 <= range.location }) else { return }
+            let last = starts.lastIndex { $0 <= max(range.location, NSMaxRange(range) - 1) } ?? first
+            touched.insert(integersIn: first...last)
+        }
     }
 }
 
@@ -75,7 +72,8 @@ extension NotesTextView: @preconcurrency NSTextContentStorageDelegate {
 
     /// Re-reads the headings after a load or an edit and re-lays out the text when what is hidden changed. After an
     /// edit only the paragraphs around `edited` are read again, because this runs on every keystroke. A fold that
-    /// would hide the selection or one of `revealing` opens, so no edit lands in text that does not show.
+    /// would hide any paragraph the selection or one of `revealing` touches opens, so no edit lands in text that does
+    /// not show.
     func updateFolds(edited: NSRange? = nil, revealing: [NSRange] = []) {
         let string = string as NSString
         var span = NSRange(location: 0, length: string.length)
@@ -90,21 +88,41 @@ extension NotesTextView: @preconcurrency NSTextContentStorageDelegate {
             let first = folds.starts.firstIndex { $0 >= span.location } ?? folds.starts.count
             replaced = first..<(folds.starts[first...].firstIndex { $0 >= oldEnd } ?? folds.starts.count)
         }
+        let (oldKeys, oldCount, oldLength, oldFolded) = (folds.keys, folds.starts.count, folds.length, folds.folded)
         readParagraphs(in: span, replacing: replaced)
+        folds.isEditing = false
         let (starts, levels) = (folds.starts, folds.levels)
         let headings = levels.indices.filter { levels[$0] != nil }
         let keys = HeadingFold.keys(titles: folds.titles.compactMap { $0 })
         folds.keys = Dictionary(uniqueKeysWithValues: zip(headings.map { starts[$0] }, keys))
+        if !folds.folded.isEmpty {
+            // A heading after the edit keeps its fold when the edit changes how many earlier headings share its text,
+            // so a pasted copy of a folded heading does not take the original's key.
+            let delta = folds.length - oldLength
+            let renamed = (replaced.upperBound + starts.count - oldCount..<starts.count).compactMap { index in
+                guard levels[index] != nil, let new = folds.keys[starts[index]],
+                      let old = oldKeys[starts[index] - delta], old != new
+                else { return nil as (old: String, new: String)? }
+                return (old, new)
+            }
+            let carried = renamed.filter { folds.folded.contains($0.old) }.map(\.new)
+            folds.folded.subtract(renamed.flatMap { [$0.old, $0.new] })
+            folds.folded.formUnion(carried)
+        }
         var folded = Set(headings.filter { folds.folded.contains(folds.keys[starts[$0]] ?? "") })
-        let opened = folded.isEmpty ? [] : folds.paragraphs(of: selectedRanges.map(\.rangeValue) + revealing)
-            .reduce(into: Set<Int>()) { $0.formUnion(HeadingFold.hiding($1, levels: levels, folded: folded)) }
-        if !opened.isEmpty {
+        var hiddenIndices = HeadingFold.hidden(levels: levels, folded: folded)
+        let touched = hiddenIndices.isEmpty ? [] : folds.paragraphs(of: selectedRanges.map(\.rangeValue) + revealing)
+        while let index = hiddenIndices.intersection(touched).first {
+            let opened = HeadingFold.hiding(index, levels: levels, folded: folded)
             folded.subtract(opened)
             folds.folded.subtract(opened.compactMap { folds.keys[starts[$0]] })
+            hiddenIndices = HeadingFold.hidden(levels: levels, folded: folded)
+        }
+        if folds.folded != oldFolded {
             onFoldChange(folds.folded)
             animateChevrons()
         }
-        let hidden = Set(HeadingFold.hidden(levels: levels, folded: folded).map { starts[$0] })
+        let hidden = Set(hiddenIndices.map { starts[$0] })
         guard hidden != folds.hidden else { return animateChevrons() }
         folds.hidden = hidden
         invalidateAllFragments()
@@ -148,7 +166,7 @@ extension NotesTextView: @preconcurrency NSTextContentStorageDelegate {
             // A caret or selection in the section moves to the heading's end instead of opening the fold again.
             if let heading = folds.starts.firstIndex(of: start),
                !HeadingFold.hidden(levels: folds.levels, folded: [heading])
-                   .isDisjoint(with: IndexSet(folds.paragraphs(of: selectedRanges.map(\.rangeValue)))) {
+                   .isDisjoint(with: folds.paragraphs(of: selectedRanges.map(\.rangeValue))) {
                 setSelectedRange(NSRange(location: contentEnd(of: start), length: 0))
             }
         }

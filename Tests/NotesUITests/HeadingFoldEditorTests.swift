@@ -163,4 +163,100 @@ struct HeadingFoldEditorTests {
         view.setSelectedRange(NSRange(location: 2, length: 3))
         #expect(view.folds.hidden.isEmpty)
     }
+
+    @Test(arguments: [NSRange(location: 1, length: 6), NSRange(location: 0, length: 6)])
+    func aSelectionAcrossAFoldOpensIt(selection: NSRange) {
+        // Storage "A\none\nC\ntwo": from the end of A into C (Shift+Down), and from the start of C up to A (Shift+Up).
+        let view = editor("# A\n\none\n\n# C\n\ntwo")
+        view.setSelectedRange(NSRange(location: 1, length: 0))
+        view.toggleFold(at: 0)
+        view.setSelectedRange(selection)
+        #expect(view.folds.hidden.isEmpty)
+        #expect(view.folds.folded.isEmpty)
+    }
+
+    @Test func pastedParagraphsShowAndAPastedHeadingLeavesTheFoldOfOneWithTheSameText() {
+        // Storage "Top\nA\norig\nZ\nz": A starts at 4, "orig" at 6.
+        let view = editor("Top\n\n# A\n\norig\n\n# Z\n\nz")
+        view.setSelectedRange(NSRange(location: 5, length: 0))
+        view.toggleFold(at: 4)
+        view.setSelectedRange(NSRange(location: 0, length: 0))
+        let board = NSPasteboard(name: NSPasteboard.Name(UUID().uuidString))
+        defer { board.releaseGlobally() }
+        board.clearContents()
+        board.setString("# A\n\nPASTED\n\n# M", forType: .string)
+        #expect(view.pasteMarkdown(from: board))
+        let string = view.string as NSString
+        let original = string.range(of: "orig").location
+        #expect(string.range(of: "PASTED").location < original)
+        #expect(view.folds.hidden == [original])
+        #expect(view.folds.folded == ["1:A"])
+        view.insertText("", replacementRange: NSRange(location: 0, length: string.range(of: "Top").location))
+        #expect(view.string == "Top\nA\norig\nZ\nz")
+        #expect(view.folds.hidden == [6])
+        #expect(view.folds.folded == ["0:A"])
+    }
+
+    /// The hidden paragraphs `range` touches.
+    private func hidden(in range: NSRange, of view: NotesTextView) -> [Int] {
+        var starts: [Int] = []
+        let string = view.string as NSString
+        string.enumerateSubstrings(in: string.paragraphRange(for: range), options: .byParagraphs) { _, para, _, _ in
+            if view.folds.hidden.contains(para.location) { starts.append(para.location) }
+        }
+        return starts
+    }
+
+    @Test func noEditOrSelectionTouchesHiddenTextAndFoldsMatchAFullRead() {
+        let view = editor("# A\n\none\n\n## B\n\ntwo\n\n# A\n\nthree\n\n### C\n\nfour")
+        let board = NSPasteboard(name: NSPasteboard.Name(UUID().uuidString))
+        defer { board.releaseGlobally() }
+        var seed: UInt64 = 137
+        func random(_ bound: Int) -> Int {
+            seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+            return Int((seed >> 33) % UInt64(max(bound, 1)))
+        }
+        let pastes = [
+            "# K\n\nk body\n\n## L\n\nl body", "# P\n\nplain\n\n# A", "## B\n\nx\n\n## B", "# A\n\nPASTED\n\n# M"
+        ]
+        let pieces = ["x", "\n", "# ", "ab\ncd", ""]
+        for step in 0..<600 {
+            let length = (view.string as NSString).length
+            let location = random(length + 1)
+            let kind = random(5)
+            view.setSelectedRange(NSRange(location: location, length: random(min(5, length - location) + 1)))
+            let selection = view.selectedRange()
+            switch kind {
+            case 0: view.toggleHeading(random(3) + 1)
+            case 1:
+                board.clearContents()
+                board.setString(pastes[random(pastes.count)], forType: .string)
+                #expect(view.pasteMarkdown(from: board))
+            case 2: view.deleteBackward(nil)
+            case 3:
+                let headings = view.folds.keys.keys.sorted()
+                if !headings.isEmpty { view.toggleFold(at: headings[random(headings.count)]) }
+            default: view.insertText(pieces[random(pieces.count)], replacementRange: selection)
+            }
+            if kind == 1 || kind == 4 {
+                let added = view.string.utf16.count - length
+                let edited = NSRange(location: selection.location, length: selection.length + added)
+                #expect(hidden(in: edited, of: view).isEmpty, "step \(step): edited text hidden")
+            }
+            #expect(view.selectedRanges.allSatisfy { hidden(in: $0.rangeValue, of: view).isEmpty }, "step \(step)")
+            let fresh = NotesTextView()
+            fresh.textStorage!.setAttributedString(view.textStorage!)
+            fresh.resetFolds(view.folds.folded)
+            fresh.setSelectedRange(NSRange(location: 0, length: 0))
+            fresh.updateFolds()
+            #expect(view.folds.starts == fresh.folds.starts, "step \(step)")
+            #expect(view.folds.keys == fresh.folds.keys, "step \(step)")
+            #expect(view.folds.hidden == fresh.folds.hidden, "step \(step)")
+            if view.folds.starts != fresh.folds.starts || view.folds.hidden != fresh.folds.hidden { return }
+            if (view.string as NSString).length > 2000 {
+                view.textStorage!.setAttributedString(Bridge.fromMarkdown("# A\n\none\n\n## B\n\ntwo", zoom: 1))
+                view.updateFolds()
+            }
+        }
+    }
 }

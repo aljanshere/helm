@@ -115,9 +115,11 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
     }
 
     /// An edit starts here; what changed before it (a note load) was laid out from scratch and needs no re-creation,
-    /// but its paragraphs are read again for folds, which `didChangeText` otherwise updates around the edit only.
+    /// but its paragraphs are read again for folds before the edit, so `didChangeText` updates them around the edit
+    /// only and a heading after it keeps its fold.
     override func shouldChangeText(in affectedCharRange: NSRange, replacementString: String?) -> Bool {
-        if (textStorage as? NotesTextStorage)?.takeEditedRange() != nil { folds.forgetParagraphs() }
+        if (textStorage as? NotesTextStorage)?.takeEditedRange() != nil { updateFolds() }
+        folds.isEditing = true
         return super.shouldChangeText(in: affectedCharRange, replacementString: replacementString)
     }
 
@@ -224,7 +226,7 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
         super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelectingFlag)
         needsDisplay = true
         // A selection moved into a fold (find, undo) opens it; mid-edit, `didChangeText` does that after the edit.
-        if !folds.hidden.isEmpty, textStorage?.editedMask.isEmpty ?? false,
+        if !folds.hidden.isEmpty, !folds.isEditing, textStorage?.editedMask.isEmpty ?? false,
            folds.paragraphs(of: ranges.map(\.rangeValue)).contains(where: { folds.hidden.contains(folds.starts[$0]) }) {
             updateFolds()
         }
