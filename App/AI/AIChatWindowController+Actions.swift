@@ -256,7 +256,7 @@ extension AIChatWindowController {
     /// Shows or hides a side pane inside the window's frame, which never changes. A pane that opens hides the other
     /// side pane when the chat would be narrower than `chatMinWidth` beside both. Input during a transition only moves
     /// its target: the running step ends, then the panes step toward the latest target. `then` runs once the panes
-    /// show the target, unless another input comes first.
+    /// show the target, unless another input comes first. Under Reduce Motion the panes show and hide at once.
     func setPane(_ pane: AIChatPane, shown: Bool, animated: Bool = true, then: (() -> Void)? = nil) {
         guard let window else { return }
         let sides = split.splitViewItems.filter { $0.viewController !== windowPane }
@@ -265,7 +265,7 @@ extension AIChatWindowController {
         let running = paneTarget != nil
         paneTarget = panes.showing(pane, shown, fitsBoth: fitsBoth)
         onPanesShown = then
-        if !running { stepPanes(animated: animated) }
+        if !running { stepPanes(animated: animated && !Motion.isReduced) }
     }
 
     private func stepPanes(animated: Bool) {
