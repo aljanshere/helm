@@ -123,14 +123,14 @@ extension NotesTextView: @preconcurrency NSTextContentStorageDelegate {
             folds.folded.subtract(opened.compactMap { folds.keys[starts[$0]] })
             hiddenIndices = HeadingFold.hidden(levels: levels, folded: folded)
         }
-        if folds.folded != oldFolded {
-            onFoldChange(folds.folded)
-            animateChevrons()
-        }
+        if folds.folded != oldFolded { onFoldChange(folds.folded) }
         let hidden = Set(hiddenIndices.map { starts[$0] })
-        guard hidden != folds.hidden else { return animateChevrons() }
-        folds.hidden = hidden
-        invalidateAllFragments()
+        if hidden != folds.hidden {
+            folds.hidden = hidden
+            invalidateAllFragments()
+        }
+        // After `hidden`: a heading that now starts where a hidden paragraph did still shows its chevron.
+        animateChevrons()
     }
 
     /// Reads the start, heading level and heading text of each paragraph in `range` (on paragraph boundaries) in place
