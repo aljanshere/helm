@@ -88,12 +88,11 @@ final class ModelPickerController: NSResponder, NSTextFieldDelegate {
         if returningKey { parent?.makeKeyAndOrderFront(nil) }
         onClose()
         // The completion holds the picker, so a window that closed and freed its controller still orders the cards out.
-        Motion.animate(Motion.dropdownOut, curve: .easeIn, {
-            for window in [list, detail] { window.animator().alphaValue = 0 }
-        }, completion: {
+        Motion.fade(detail, to: 0, over: Motion.dropdownOut, curve: .easeIn)
+        Motion.fade(list, to: 0, over: Motion.dropdownOut, curve: .easeIn) {
             guard self.phase == .closing(fade: fade) else { return }
             self.orderOut()
-        })
+        }
     }
 
     private func attach(_ window: NSWindow, to parent: NSWindow) {

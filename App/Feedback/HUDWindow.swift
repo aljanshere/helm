@@ -51,7 +51,7 @@ final class HUDWindow: NSPanel {
             x: (screen.midX - width / 2).rounded(), y: screen.minY + Self.bottomGap,
             width: width, height: Tokens.pillHeight
         ), display: true)
-        alphaValue = 1
+        Motion.fade(self, to: 1, over: 0)
         orderFrontRegardless()
         let work = DispatchWorkItem { [weak self] in self?.fadeOut() }
         dismissal = work
@@ -59,9 +59,6 @@ final class HUDWindow: NSPanel {
     }
 
     private func fadeOut() {
-        Motion.animate(Motion.hudOut, curve: nil, { animator().alphaValue = 0 }, completion: { [weak self] in
-            guard let self, self.alphaValue == 0 else { return }
-            self.orderOut(nil)
-        })
+        Motion.fade(self, to: 0, over: Motion.hudOut, curve: .linear) { [weak self] in self?.orderOut(nil) }
     }
 }
