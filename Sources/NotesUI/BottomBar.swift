@@ -206,7 +206,7 @@ struct BottomBar: View {
                     .frame(width: NotesChrome.size, height: NotesChrome.size)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(NotesChrome.chip)
             .focusable(false)
             .help(toggleHelp)
             .accessibilityLabel(toggleHelp)
