@@ -32,11 +32,12 @@ ax() {
 running() { tart_vm list 2>/dev/null | grep -E "^local +$vm " | grep -q running; }
 start() {
   if [ -z "$vm_host" ]; then
-    nohup tart run --no-graphics --no-clipboard "$vm" > /dev/null 2>&1 &
+    # No audio: the VM would open the host's Bluetooth mic, which switches headphones to call mode and moves the volume.
+    nohup tart run --no-graphics --no-clipboard --no-audio "$vm" > /dev/null 2>&1 &
     return
   fi
   # The VM must outlive this SSH session, so the remote shell detaches it.
-  ssh -T -o BatchMode=yes -o ConnectTimeout=10 "$vm_host" "nohup ~/bin/tart run --no-graphics --no-clipboard $(remote_args "$vm")> /dev/null 2>&1 &"
+  ssh -T -o BatchMode=yes -o ConnectTimeout=10 "$vm_host" "nohup ~/bin/tart run --no-graphics --no-clipboard --no-audio $(remote_args "$vm")> /dev/null 2>&1 &"
 }
 boot() {
   running || start
