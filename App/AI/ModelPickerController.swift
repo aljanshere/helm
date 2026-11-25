@@ -12,9 +12,6 @@ final class ModelPickerController: NSResponder, NSTextFieldDelegate {
         case closing(fade: Int)
     }
 
-    private static let fadeInDuration: TimeInterval = 0.07
-    private static let fadeOutDuration: TimeInterval = 0.12
-
     var onPick: (AIModelChoice) -> Void = { _ in }
     var onClose: () -> Void = {}
     private let list = ModelListWindow()
@@ -47,7 +44,6 @@ final class ModelPickerController: NSResponder, NSTextFieldDelegate {
     /// Opens the cards under `box`, the Model button's box, with the search focused and `current` highlighted.
     func show(providers: [AIProviderConfig], current: AIModelChoice?, below box: NSView) {
         guard let parent = box.window, phase != .open else { return }
-        let reopens = phase != .closed
         self.box = box
         self.providers = providers
         model = PickerModel(options: providers.enumerated().flatMap { group, provider in
@@ -59,15 +55,13 @@ final class ModelPickerController: NSResponder, NSTextFieldDelegate {
         field.stringValue = ""
         reload()
         phase = .open
-        for window in [list, detail] {
-            window.ignoresMouseEvents = false
-            if !reopens { window.alphaValue = 0 }
-        }
-        attach(list, to: parent)
+        for window in [list, detail] { window.ignoresMouseEvents = false }
+        Motion.fadeIn(list, over: Motion.dropdownIn, grows: true) { attach(list, to: parent) }
         list.makeKey()
         list.makeFirstResponder(field)
-        if info.state == .on { attach(detail, to: parent) }
-        fadeIn()
+        if info.state == .on {
+            Motion.fadeIn(detail, over: Motion.dropdownIn, grows: true) { attach(detail, to: parent) }
+        }
         clickMonitor = NSEvent.addLocalMonitorForEvents(
             matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
         ) { [unowned self] event in
@@ -85,21 +79,19 @@ final class ModelPickerController: NSResponder, NSTextFieldDelegate {
         phase = .closing(fade: fade)
         if let clickMonitor { NSEvent.removeMonitor(clickMonitor) }
         clickMonitor = nil
-        for window in [list, detail] { window.ignoresMouseEvents = true }
-        if returningKey { list.parent?.makeKeyAndOrderFront(nil) }
+        let parent = list.parent
+        // Let go of the window at once, as ⌘K does, so a fade-in still pending from the open stays off.
+        for window in [list, detail] {
+            window.ignoresMouseEvents = true
+            parent?.removeChildWindow(window)
+        }
+        if returningKey { parent?.makeKeyAndOrderFront(nil) }
         onClose()
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return orderOut() }
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = Self.fadeOutDuration
-            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            for window in [list, detail] { window.animator().alphaValue = 0 }
-        } completionHandler: {
-            // AppKit runs the completion on the main thread. It holds the picker, so a window that closed and freed
-            // its controller still orders the cards out.
-            MainActor.assumeIsolated {
-                guard self.phase == .closing(fade: fade) else { return }
-                self.orderOut()
-            }
+        // The completion holds the picker, so a window that closed and freed its controller still orders the cards out.
+        Motion.fade(detail, to: 0, over: Motion.dropdownOut, curve: .easeIn)
+        Motion.fade(list, to: 0, over: Motion.dropdownOut, curve: .easeIn) {
+            guard self.phase == .closing(fade: fade) else { return }
+            self.orderOut()
         }
     }
 
@@ -110,22 +102,7 @@ final class ModelPickerController: NSResponder, NSTextFieldDelegate {
 
     private func orderOut() {
         phase = .closed
-        for window in [list, detail] {
-            window.parent?.removeChildWindow(window)
-            window.orderOut(nil)
-        }
-    }
-
-    private func fadeIn() {
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
-            for window in [list, detail] { window.alphaValue = 1 }
-            return
-        }
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = Self.fadeInDuration
-            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            for window in [list, detail] { window.animator().alphaValue = 1 }
-        }
+        for window in [list, detail] { window.orderOut(nil) }
     }
 
     /// Lays out the shown options under their providers' names, then the detail card, then both cards' frames.

@@ -107,15 +107,30 @@ final class ConfirmAlert: NSPanel, GlassWindow {
         let origin = NSPoint(x: parent.frame.midX - Self.width / 2, y: parent.frame.midY - size.height / 2)
         setFrame(NSRect(origin: origin, size: NSSize(width: Self.width, height: size.height)), display: false)
         keyGate = .confirm(shownAt: ProcessInfo.processInfo.systemUptime)
-        parent.addChildWindow(self, ordered: .above)
-        orderFront(nil)
+        ignoresMouseEvents = false
+        Motion.fadeIn(self) {
+            parent.addChildWindow(self, ordered: .above)
+            orderFront(nil)
+        }
         makeKey()
     }
 
+    /// From `show` until `dismiss` or `fadeOut`. The window stays on screen a moment longer while it fades out.
+    var isShown: Bool { parent != nil }
+
+    /// Orders out at once, for a parent that hides or closes with it.
     func dismiss() {
         guard isVisible else { return }
         parent?.removeChildWindow(self)
         orderOut(nil)
+    }
+
+    /// Lets go of its parent at once, so the parent's keys and clicks act as closed, and fades out.
+    func fadeOut() {
+        guard isShown else { return }
+        parent?.removeChildWindow(self)
+        ignoresMouseEvents = true
+        Motion.fadeOut(self)
     }
 
     @objc private func confirmPressed() {

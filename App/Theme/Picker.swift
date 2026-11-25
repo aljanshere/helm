@@ -150,9 +150,10 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate, GlassWindow {
         ), display: false)
         isClosing = false
         ignoresMouseEvents = false
-        parent.addChildWindow(self, ordered: .above)
-        animateOpen()
-        orderFront(nil)
+        Motion.fadeIn(self, over: Motion.dropdownIn, grows: true) {
+            parent.addChildWindow(self, ordered: .above)
+            orderFront(nil)
+        }
         makeKey()
         makeFirstResponder(field)
         (field.currentEditor() as? NSTextView)?.insertionPointColor = Tokens.textPrimary  // not the accent color
@@ -168,12 +169,7 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate, GlassWindow {
         parent?.removeChildWindow(self)
         isClosing = true
         ignoresMouseEvents = true
-        fadeOut { [weak self] in
-            // A reopen during the fade keeps the window.
-            guard let self, isClosing else { return }
-            orderOut(nil)
-            alphaValue = 1
-        }
+        Motion.fadeOut(self, over: Motion.dropdownOut, curve: .easeIn)
         if returningKey { parent?.makeKey() }
         onClose()
     }
