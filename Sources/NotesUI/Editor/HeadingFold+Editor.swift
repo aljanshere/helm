@@ -79,7 +79,7 @@ extension NotesTextView: @preconcurrency NSTextContentStorageDelegate {
         var span = NSRange(location: 0, length: string.length)
         var replaced = 0..<folds.starts.count
         // Paragraphs from here on hold the same text as before the edit, only shifted.
-        var unchanged = string.length + 1
+        var unchanged: Int?
         if let edited, !folds.starts.isEmpty, NSMaxRange(edited) <= string.length {
             unchanged = NSMaxRange(edited)
             // The span reaches into the paragraph after the edit, so its end is a paragraph boundary before the edit
@@ -103,7 +103,8 @@ extension NotesTextView: @preconcurrency NSTextContentStorageDelegate {
             // so a pasted copy of a folded heading does not take the original's key. That includes a heading the
             // edit ends right before, whose paragraph is read again with the edit's.
             let delta = folds.length - oldLength
-            let after = starts[replaced.lowerBound...].firstIndex { $0 >= unchanged } ?? starts.count
+            let after = unchanged.flatMap { end in starts[replaced.lowerBound...].firstIndex { $0 >= end } }
+                ?? starts.count
             let renamed = (after..<starts.count).compactMap { index in
                 guard levels[index] != nil, let new = folds.keys[starts[index]],
                       let old = oldKeys[starts[index] - delta], old != new
