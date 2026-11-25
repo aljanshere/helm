@@ -8,6 +8,12 @@ enum Motion {
     /// The ⌘K panel fades in and out on the ease-out curve: in about 4 frames, out about 7.
     static let popoverIn: TimeInterval = 0.07
     static let popoverOut: TimeInterval = 0.12
+    /// A dropdown fades in as it grows from `dropdownScale` toward its trigger, and fades out. The target's dropdowns
+    /// show and hide in one frame, and a native menu opens in one frame and fades out over about 150 ms [V helm-vm2,
+    /// 60 fps screen recordings]; the open adds the grow so a dropdown does not pop in.
+    static let dropdownIn: TimeInterval = 0.15
+    static let dropdownOut: TimeInterval = 0.15
+    static let dropdownScale: CGFloat = 0.96
     /// A list row's hover fill shows in one frame and fades out over this.
     static let hoverOut: TimeInterval = 0.07
     /// A footer tooltip waits this long under a resting pointer, then fades in over `tooltipFade`.
@@ -43,10 +49,11 @@ enum Motion {
 
     /// Orders `window` in through `orderIn` and fades it in; it takes keys from the first frame. A window still fading
     /// out fades back in from where it is. The fade starts on the next turn, once the window's first frame is drawn:
-    /// started at once, the layout of that frame used up most of it and the window showed in one step.
+    /// started at once, the layout of that frame used up most of it and the window showed in one step. With `grows`
+    /// the content also grows from `dropdownScale` toward its top edge, unless Motion is reduced.
     static func fadeIn(
         _ window: NSWindow, over duration: TimeInterval = popoverIn, curve: CAMediaTimingFunctionName = .easeOut,
-        orderIn: () -> Void
+        grows: Bool = false, orderIn: () -> Void
     ) {
         if !window.isVisible { window.alphaValue = 0 }
         orderIn()
@@ -54,14 +61,31 @@ enum Motion {
             // A child window closed within the same turn stays closed.
             guard window.parent != nil else { return }
             animate(duration, curve: curve) { window.animator().alphaValue = 1 }
+            if grows, !isReduced, let layer = window.contentView?.layer { grow(layer, over: duration, curve: curve) }
         }
+    }
+
+    /// Scales `layer` from `dropdownScale` about its top center back to its own size. Only the presentation moves:
+    /// the layer's own transform stays identity, so the end state is the window as drawn without it.
+    private static func grow(_ layer: CALayer, over duration: TimeInterval, curve: CAMediaTimingFunctionName) {
+        let bounds = layer.bounds
+        var start = CATransform3DMakeTranslation(bounds.width / 2, bounds.height, 0)
+        start = CATransform3DScale(start, dropdownScale, dropdownScale, 1)
+        start = CATransform3DTranslate(start, -bounds.width / 2, -bounds.height, 0)
+        let animation = CABasicAnimation(keyPath: "transform")
+        animation.fromValue = start
+        animation.toValue = CATransform3DIdentity
+        animation.duration = duration
+        animation.timingFunction = CAMediaTimingFunction(name: curve)
+        layer.add(animation, forKey: "grow")
     }
 
     /// Fades out a child window its parent already let go, then orders it out, unless it was opened again meanwhile.
     static func fadeOut(
-        _ window: NSWindow, over duration: TimeInterval = popoverOut, orderedOut: (@MainActor () -> Void)? = nil
+        _ window: NSWindow, over duration: TimeInterval = popoverOut, curve: CAMediaTimingFunctionName = .easeOut,
+        orderedOut: (@MainActor () -> Void)? = nil
     ) {
-        animate(duration, { window.animator().alphaValue = 0 }, completion: {
+        animate(duration, curve: curve, { window.animator().alphaValue = 0 }, completion: {
             guard window.parent == nil else { return }
             window.orderOut(nil)
             orderedOut?()
