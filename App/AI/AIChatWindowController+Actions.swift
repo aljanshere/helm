@@ -213,7 +213,7 @@ extension AIChatWindowController {
     }
 
     private func dismissAlert(focus: NSResponder?) {
-        confirmAlert.dismiss()
+        confirmAlert.fadeOut()
         guard let window else { return }
         window.makeKeyAndOrderFront(nil)
         // The model picker's search field closes with its cards as the alert shows, so its focus goes to the input.

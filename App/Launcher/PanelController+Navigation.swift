@@ -174,12 +174,12 @@ extension PanelController {
 
     /// The alert belongs to the screen and focus it opened over, so leaving either cancels it.
     func cancelAlert() {
-        guard confirmAlert.isVisible else { return }
+        guard confirmAlert.isShown else { return }
         confirmAlert.onCancel()
     }
 
     func dismissAlert() {
-        confirmAlert.dismiss()
+        confirmAlert.fadeOut()
         panel.makeKey()
     }
 
