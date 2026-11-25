@@ -17,10 +17,12 @@ extension GlassWindow {
     var clearGlass: ClearGlass { .panel() }
 
     /// Puts `GlassSurface.glass` under the content. A change moves the content into the new glass with its frame,
-    /// resizing, and focus.
+    /// resizing, and focus. A content set after the glass was built, as `ActionPanelWindow.host` does, gets a new one.
     func showGlass() {
         let glass = GlassSurface.glass
-        guard GlassSurface.shown(in: contentView) != glass else { return }
+        if GlassSurface.shown(in: contentView) == glass, let contentView, glassContent.isDescendant(of: contentView) {
+            return
+        }
         let content = glassContent
         let (wasShown, frame, mask) = (content.superview != nil, content.frame, content.autoresizingMask)
         let focus = firstResponder as? NSView
