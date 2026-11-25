@@ -63,11 +63,65 @@ struct HeadingFoldEditorTests {
     }
 
     @Test func aFoldFollowsItsHeadingThroughEdits() {
+        // Storage "A\none\nC\ntwo": C starts at 6, "two" at 8.
         let view = editor("# A\n\none\n\n# C\n\ntwo")
+        view.setSelectedRange(NSRange(location: 1, length: 0))
+        view.toggleFold(at: 6)
+        view.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
+        #expect(view.folds.hidden == [9])
+    }
+
+    @Test func foldingWithTheCaretInsideMovesItToTheEndOfTheHeading() {
+        let view = editor("# A\n\none\n\n## B\n\ntwo\n\n# C")
+        view.setSelectedRange(NSRange(location: 9, length: 0))
         view.toggleFold(at: 0)
-        view.setSelectedRange(NSRange(location: 0, length: 0))
+        #expect(view.folds.hidden == [2, 6, 8])
+        #expect(view.selectedRange() == NSRange(location: 1, length: 0))
+        view.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
+        #expect(view.string == "Ax\none\nB\ntwo\nC")
+    }
+
+    @Test func returnAtTheEndOfAFoldedHeadingOpensIt() {
+        let view = editor("# A\n\none\n\n# C")
+        var reported: Set<String>?
+        view.onFoldChange = { reported = $0 }
+        view.setSelectedRange(NSRange(location: 1, length: 0))
+        view.toggleFold(at: 0)
+        view.insertNewline(nil)
+        view.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
+        #expect(view.string == "A\nx\none\nC")
+        #expect(view.folds.hidden.isEmpty)
+        #expect(reported == [])
+    }
+
+    @Test func anEditInsideAFoldOpensIt() {
+        let view = editor("# A\n\none\n\n# C\n\ntwo")
+        view.setSelectedRange(NSRange(location: 1, length: 0))
+        view.toggleFold(at: 0)
         view.insertText("x", replacementRange: NSRange(location: 4, length: 0))
-        // Typing inside the hidden "one" keeps the heading and its key, so the fold stays.
-        #expect(view.folds.hidden == [2])
+        #expect(view.string == "A\nonxe\nC\ntwo")
+        #expect(view.folds.hidden.isEmpty)
+    }
+
+    @Test func findOpensTheFoldsOverItsMatch() {
+        let view = editor("# A\n\none\n\n## B\n\ntwo\n\n# C")
+        view.setSelectedRange(NSRange(location: 13, length: 0))
+        view.toggleFold(at: 6)
+        view.toggleFold(at: 0)
+        let find = FindController()
+        find.textView = view
+        find.update("two")
+        #expect(view.folds.hidden.isEmpty)
+        #expect(view.folds.folded.isEmpty)
+        find.next()
+        #expect(view.selectedRange() == NSRange(location: 8, length: 3))
+    }
+
+    @Test func selectingTextInsideAFoldOpensIt() {
+        let view = editor("# A\n\none\n\n# C")
+        view.setSelectedRange(NSRange(location: 1, length: 0))
+        view.toggleFold(at: 0)
+        view.setSelectedRange(NSRange(location: 2, length: 3))
+        #expect(view.folds.hidden.isEmpty)
     }
 }
