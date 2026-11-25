@@ -242,6 +242,23 @@ final class NotesPanel: ClosablePanel, NSWindowDelegate, GlassWindow {
         autoSizer.windowDidResize()
     }
 
+    /// A drag into the Dock leaves the window where AppKit's frame no longer says (issue #8), and its bottom bar off
+    /// screen, so the ⌘K panel and the popovers opened off screen. When the drag's button comes up, the window moves
+    /// fully inside the visible frame, as the launcher's drag keeps it, which also gives AppKit and the screen one
+    /// frame. The window server sends no end-of-move notification, but the mouse-up still reaches the window.
+    override func sendEvent(_ event: NSEvent) {
+        super.sendEvent(event)
+        if event.type == .leftMouseUp { keepInsideScreen() }
+    }
+
+    private func keepInsideScreen() {
+        guard let visible = screen?.visibleFrame else { return }
+        let inside = PanelFrame.clamped(frame, to: visible)
+        guard inside != frame else { return }
+        setFrame(inside, display: false)
+        log.notice("notes.clamped to=\(NSStringFromRect(inside), privacy: .public)")
+    }
+
     func windowDidEndLiveResize(_ notification: Notification) {
         saveFrame()
     }
