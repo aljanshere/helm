@@ -17,6 +17,8 @@ final class SearchFilesScreen: ListScreenController, PanelShowObserver, HeaderCu
     private var shown = 0
     /// The text whose last rows have not shown yet. A hide stops its queries, so the next show runs them again.
     private var pending: String?
+    /// The queries of the rows on screen, so a text that finds the same files does not search again.
+    private var searchedQueries: [String]?
     private let previewModel = FilePreviewModel()
     private var previewTask: Task<Void, Never>?
     /// The file whose preview shows or is loading, so returning to a row cancels the one still loading.
@@ -77,14 +79,17 @@ final class SearchFilesScreen: ListScreenController, PanelShowObserver, HeaderCu
     }
 
     override func filter(_ text: String, keeping kept: ItemID? = nil) {
-        generation += 1
         searchText = text
+        let predicate = QueryEscaping.fileNamePredicates(for: text)
+        let queries = (predicate ?? [SpotlightQuery.recentFilesPredicate]).map { FileKind.restricting($0, to: kind) }
+        // A space before or after the text finds the same files, so the list and the user's row stay.
+        guard queries != searchedQueries else { return }
+        searchedQueries = queries
+        generation += 1
         let ticket = generation
         let event = NSApp.currentEvent
         let start = event?.type == .keyDown ? event?.timestamp : nil
-        let predicate = QueryEscaping.fileNamePredicates(for: text)
         pending = text
-        let queries = (predicate ?? [SpotlightQuery.recentFilesPredicate]).map { FileKind.restricting($0, to: kind) }
         let typo = TypoMatch.predicate(for: text).map { FileKind.restricting($0, to: kind) }
         spotlight.start(queries, typo: typo, text: text) { [weak self] matches, isLast in
             DispatchQueue.main.async {
@@ -115,7 +120,15 @@ final class SearchFilesScreen: ListScreenController, PanelShowObserver, HeaderCu
 
     func stop() {
         generation += 1
+        // A search cut short listed only part of its rows, so the same text must search again.
+        if pending != nil { searchedQueries = nil }
         spotlight.stop()
+    }
+
+    /// Searches the same text again, so a file moved away leaves the rows.
+    func searchAgain() {
+        searchedQueries = nil
+        filter(searchText)
     }
 
     func panelWillShow() {
