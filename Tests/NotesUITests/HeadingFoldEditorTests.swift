@@ -236,6 +236,25 @@ struct HeadingFoldEditorTests {
         #expect(view.folds.hidden == [16])
     }
 
+    /// A fold carried to its heading's new key shows that key's chevron, even where the heading now starts at a
+    /// paragraph the fold hid before the edit.
+    @Test func aFoldCarriedToANewKeyShowsItsChevronTurnedRight() throws {
+        // Storage "Top\nP\nP1 body\nP\nP2 body\nP\nP3 body": the middle P starts at 14, its body at 16.
+        let view = editor("Top\n\n# P\n\nP1 body\n\n# P\n\nP2 body\n\n# P\n\nP3 body")
+        view.textLayoutManager!.textViewportLayoutController.layoutViewport()
+        view.positionChevrons()
+        view.setSelectedRange(NSRange(location: 0, length: 0))
+        view.toggleFold(at: 14)
+        view.setSelectedRange(NSRange(location: 14, length: 0))
+        view.insertText("P\n", replacementRange: view.selectedRange())
+        #expect(view.folds.hidden == [18])
+        // The chevron animates its fade and turn.
+        RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        let chevron = try #require(view.folds.views["2:P"])
+        #expect(chevron.alphaValue == 1)
+        #expect(chevron.angle == -90)
+    }
+
     /// The hidden paragraphs `range` touches.
     private func hidden(in range: NSRange, of view: NotesTextView) -> [Int] {
         var starts: [Int] = []
