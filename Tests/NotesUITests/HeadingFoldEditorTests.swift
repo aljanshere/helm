@@ -52,7 +52,7 @@ struct HeadingFoldEditorTests {
     @Test func aFoldedHeadingKeepsAChevronTurnedRight() throws {
         let view = editor("# A\n\none\n\n# C\n\ntwo")
         view.toggleFold(at: 0)
-        view.textLayoutManager!.ensureLayout(for: view.textLayoutManager!.textContentManager!.documentRange)
+        view.textLayoutManager!.textViewportLayoutController.layoutViewport()
         view.positionChevrons()
         let chevron = try #require(view.folds.views["0:A"])
         #expect(chevron.superview === view)
@@ -62,6 +62,17 @@ struct HeadingFoldEditorTests {
         #expect(view.folds.views["0:C"]?.alphaValue == 0)
     }
 
+    @Test func onlyHeadingsInTheViewportGetAChevron() {
+        let view = editor((0..<40).map { "# H\($0)\n\nbody" }.joined(separator: "\n\n"))
+        let scrollView = NotesEditor.scrollView(for: view)
+        scrollView.frame = NSRect(x: 0, y: 0, width: 400, height: 400)
+        view.textLayoutManager!.textViewportLayoutController.layoutViewport()
+        view.positionChevrons()
+        #expect(view.folds.views["0:H0"] != nil)
+        #expect(view.folds.views["0:H39"] == nil)
+        #expect(scrollView.documentView === view)
+    }
+
     @Test func aFoldFollowsItsHeadingThroughEdits() {
         // Storage "A\none\nC\ntwo": C starts at 6, "two" at 8.
         let view = editor("# A\n\none\n\n# C\n\ntwo")
@@ -69,6 +80,34 @@ struct HeadingFoldEditorTests {
         view.toggleFold(at: 6)
         view.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
         #expect(view.folds.hidden == [9])
+    }
+
+    @Test func readingOnlyTheEditedParagraphsMatchesAFullRead() {
+        let view = editor("# A\n\none\n\n## B\n\ntwo\n\n# A\n\nthree")
+        var seed: UInt64 = 7
+        func random(_ bound: Int) -> Int {
+            seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+            return Int((seed >> 33) % UInt64(max(bound, 1)))
+        }
+        let pieces = ["x", "\n", "ab\ncd", "\n\n", ""]
+        for step in 0..<300 {
+            let length = (view.string as NSString).length
+            let location = random(length + 1)
+            view.setSelectedRange(NSRange(location: location, length: 0))
+            if step % 7 == 0 {
+                view.toggleHeading(random(3) + 1)
+            } else {
+                let range = NSRange(location: location, length: random(min(4, length - location) + 1))
+                view.insertText(pieces[random(pieces.count)], replacementRange: range)
+            }
+            let fresh = NotesTextView()
+            fresh.textStorage!.setAttributedString(view.textStorage!)
+            fresh.updateFolds()
+            #expect(view.folds.starts == fresh.folds.starts, "step \(step)")
+            #expect(view.folds.levels == fresh.folds.levels, "step \(step)")
+            #expect(view.folds.keys == fresh.folds.keys, "step \(step)")
+            if view.folds.starts != fresh.folds.starts { return }
+        }
     }
 
     @Test func foldingWithTheCaretInsideMovesItToTheEndOfTheHeading() {

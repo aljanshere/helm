@@ -114,9 +114,10 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
         super.keyDown(with: event)
     }
 
-    /// An edit starts here; what changed before it (a note load) was laid out from scratch and needs no re-creation.
+    /// An edit starts here; what changed before it (a note load) was laid out from scratch and needs no re-creation,
+    /// but its paragraphs are read again for folds, which `didChangeText` otherwise updates around the edit only.
     override func shouldChangeText(in affectedCharRange: NSRange, replacementString: String?) -> Bool {
-        _ = (textStorage as? NotesTextStorage)?.takeEditedRange()
+        if (textStorage as? NotesTextStorage)?.takeEditedRange() != nil { folds.forgetParagraphs() }
         return super.shouldChangeText(in: affectedCharRange, replacementString: replacementString)
     }
 
@@ -126,7 +127,7 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
     override func didChangeText() {
         super.didChangeText()
         let edited = (textStorage as? NotesTextStorage)?.takeEditedRange()
-        updateFolds(revealing: edited.map { [$0] } ?? [])
+        updateFolds(edited: edited, revealing: edited.map { [$0] } ?? [])
         guard let storage = textStorage as? NotesTextStorage, let edited else { return }
         let string = string as NSString
         let continues = { (paragraph: NSRange) -> Bool in

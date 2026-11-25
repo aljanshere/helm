@@ -7,9 +7,12 @@ struct EditorFolds {
     var folded: Set<String> = []
     /// Every heading's key by its paragraph start.
     var keys: [Int: String] = [:]
-    /// Each paragraph's start and heading level (nil for any other block), from the last scan.
+    /// Each paragraph's start, heading level and heading text (nil for any other block), and the text's length, from
+    /// the last scan.
     var starts: [Int] = []
     var levels: [Int?] = []
+    var titles: [String?] = []
+    var length = 0
     /// Paragraph starts the folds hide; TextKit skips these paragraphs.
     var hidden: Set<Int> = []
     /// The heading under the pointer, whose chevron shows.
@@ -19,6 +22,13 @@ struct EditorFolds {
 
     var foldedStarts: [Int] {
         keys.filter { folded.contains($0.value) }.map(\.key)
+    }
+
+    /// The next `updateFolds` reads every paragraph again.
+    mutating func forgetParagraphs() {
+        starts = []
+        levels = []
+        titles = []
     }
 
     /// The paragraphs holding each end of `ranges`.
@@ -63,33 +73,28 @@ extension NotesTextView: @preconcurrency NSTextContentStorageDelegate {
         animateChevrons()
     }
 
-    /// Re-reads the headings after a load or an edit and re-lays out the text when what is hidden changed. A fold
-    /// that would hide the selection or one of `revealing` opens, so no edit lands in text that does not show.
-    func updateFolds(revealing: [NSRange] = []) {
-        guard let textStorage else { return }
+    /// Re-reads the headings after a load or an edit and re-lays out the text when what is hidden changed. After an
+    /// edit only the paragraphs around `edited` are read again, because this runs on every keystroke. A fold that
+    /// would hide the selection or one of `revealing` opens, so no edit lands in text that does not show.
+    func updateFolds(edited: NSRange? = nil, revealing: [NSRange] = []) {
         let string = string as NSString
-        var starts: [Int] = []
-        var levels: [Int?] = []
-        var titles: [String] = []
-        string.enumerateSubstrings(
-            in: NSRange(location: 0, length: string.length), options: [.byParagraphs, .substringNotRequired]
-        ) { _, range, _, _ in
-            starts.append(range.location)
-            let block = range.location < textStorage.length
-                ? textStorage.attribute(.noteBlock, at: range.location, effectiveRange: nil) as? BlockAttr : nil
-            if case let .heading(level) = block {
-                levels.append(level)
-                titles.append(string.substring(with: range))
-            } else {
-                levels.append(nil)
-            }
+        var span = NSRange(location: 0, length: string.length)
+        var replaced = 0..<folds.starts.count
+        if let edited, !folds.starts.isEmpty, NSMaxRange(edited) <= string.length {
+            // The span reaches into the paragraph after the edit, so its end is a paragraph boundary before the edit
+            // too, shifted by the change in length.
+            span = string.paragraphRange(
+                for: NSRange(location: edited.location, length: min(edited.length + 1, string.length - edited.location))
+            )
+            let oldEnd = NSMaxRange(span) - (string.length - folds.length)
+            let first = folds.starts.firstIndex { $0 >= span.location } ?? folds.starts.count
+            replaced = first..<(folds.starts[first...].firstIndex { $0 >= oldEnd } ?? folds.starts.count)
         }
+        readParagraphs(in: span, replacing: replaced)
+        let (starts, levels) = (folds.starts, folds.levels)
         let headings = levels.indices.filter { levels[$0] != nil }
-        folds.keys = Dictionary(
-            uniqueKeysWithValues: zip(headings.map { starts[$0] }, HeadingFold.keys(titles: titles))
-        )
-        folds.starts = starts
-        folds.levels = levels
+        let keys = HeadingFold.keys(titles: folds.titles.compactMap { $0 })
+        folds.keys = Dictionary(uniqueKeysWithValues: zip(headings.map { starts[$0] }, keys))
         var folded = Set(headings.filter { folds.folded.contains(folds.keys[starts[$0]] ?? "") })
         let opened = folded.isEmpty ? [] : folds.paragraphs(of: selectedRanges.map(\.rangeValue) + revealing)
             .reduce(into: Set<Int>()) { $0.formUnion(HeadingFold.hiding($1, levels: levels, folded: folded)) }
@@ -103,6 +108,36 @@ extension NotesTextView: @preconcurrency NSTextContentStorageDelegate {
         guard hidden != folds.hidden else { return animateChevrons() }
         folds.hidden = hidden
         invalidateAllFragments()
+    }
+
+    /// Reads the start, heading level and heading text of each paragraph in `range` (on paragraph boundaries) in place
+    /// of the paragraphs at `replaced`, and shifts the starts after them by the change in length.
+    private func readParagraphs(in range: NSRange, replacing replaced: Range<Int>) {
+        guard let textStorage else { return }
+        let string = string as NSString
+        var starts: [Int] = []
+        var levels: [Int?] = []
+        var titles: [String?] = []
+        // One attribute lookup per run of equal blocks, not per paragraph.
+        var block: BlockAttr?
+        var blockRange = NSRange(location: 0, length: 0)
+        string.enumerateSubstrings(in: range, options: [.byParagraphs, .substringNotRequired]) { _, paragraph, _, _ in
+            if paragraph.location >= NSMaxRange(blockRange) {
+                block = textStorage.attribute(
+                    .noteBlock, at: paragraph.location, longestEffectiveRange: &blockRange, in: range
+                ) as? BlockAttr
+            }
+            let level: Int? = if case let .heading(level) = block { level } else { nil }
+            starts.append(paragraph.location)
+            levels.append(level)
+            titles.append(level == nil ? nil : string.substring(with: paragraph))
+        }
+        folds.starts.replaceSubrange(replaced, with: starts)
+        folds.levels.replaceSubrange(replaced, with: levels)
+        folds.titles.replaceSubrange(replaced, with: titles)
+        let delta = string.length - folds.length
+        for index in (replaced.lowerBound + starts.count)..<folds.starts.count { folds.starts[index] += delta }
+        folds.length = string.length
     }
 
     /// Folds or opens the heading at `start` and reports the new folded set.
@@ -161,10 +196,17 @@ extension NotesTextView: @preconcurrency NSTextContentStorageDelegate {
         )
     }
 
-    /// Keeps one chevron view per shown heading, beside its first line; runs after every layout pass (from `draw`).
+    /// Keeps one chevron view per shown heading in the laid-out viewport, beside its first line; runs after every
+    /// layout pass (from `draw`), so headings off screen cost nothing.
     func positionChevrons() {
+        guard let textLayoutManager, let content = textLayoutManager.textContentManager,
+              let viewport = textLayoutManager.textViewportLayoutController.viewportRange
+        else { return }
+        let document = content.documentRange.location
+        let visible = content.offset(from: document, to: viewport.location)
+            ..< content.offset(from: document, to: viewport.endLocation)
         let shown = Dictionary(
-            folds.keys.filter { !folds.hidden.contains($0.key) }.map { ($0.value, $0.key) }
+            folds.keys.filter { visible.contains($0.key) && !folds.hidden.contains($0.key) }.map { ($0.value, $0.key) }
         ) { first, _ in first }
         for (key, view) in folds.views where shown[key] == nil {
             view.removeFromSuperview()
