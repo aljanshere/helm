@@ -7,8 +7,8 @@ struct AIPage: View {
     private static let fieldWidth: CGFloat = 280
     let save: ([AIProviderConfig]) -> Void
     /// Returns why the key failed to save, or nil once it is saved. An empty key removes it.
-    let saveKey: (_ key: String, _ provider: String) -> String?
-    let hasKey: (String) -> Bool
+    let saveKey: (_ key: String, _ provider: String) async -> String?
+    let hasKey: (String) async -> Bool
     let saveTranslateModel: (AIModelChoice) -> Void
     @State var providers: [AIProviderConfig]
     @State var translateModel: AIModelChoice?
@@ -57,7 +57,9 @@ struct AIPage: View {
             translateCard
         }
         .textFieldStyle(FieldBoxStyle())
-        .onAppear { savedKeys = Set(providers.map(\.id).filter(hasKey)) }
+        .task {
+            for id in providers.map(\.id) where await hasKey(id) { savedKeys.insert(id) }
+        }
         .onChange(of: providers) { _, providers in save(providers) }
     }
 
@@ -132,16 +134,20 @@ struct AIPage: View {
 
     private func storeKey(_ id: String) {
         let key = (typedKeys[id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        keyErrors[id] = saveKey(key, id)
-        guard keyErrors[id] == nil else { return }
-        typedKeys[id] = ""
-        if key.isEmpty { savedKeys.remove(id) } else { savedKeys.insert(id) }
+        Task {
+            keyErrors[id] = await saveKey(key, id)
+            guard keyErrors[id] == nil else { return }
+            typedKeys[id] = ""
+            if key.isEmpty { savedKeys.remove(id) } else { savedKeys.insert(id) }
+        }
     }
 
     private func remove(_ id: String) {
-        keyErrors[id] = saveKey("", id)
-        guard keyErrors[id] == nil else { return }
-        providers.removeAll { $0.id == id }
+        Task {
+            keyErrors[id] = await saveKey("", id)
+            guard keyErrors[id] == nil else { return }
+            providers.removeAll { $0.id == id }
+        }
     }
 
     private func typedKey(_ id: String) -> Binding<String> {

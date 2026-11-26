@@ -11,6 +11,10 @@ struct KeychainStore {
         var reportedCause: ReportMessage { "OSStatus \(status)" }
     }
 
+    /// A keychain call blocks until the user answers a SecurityAgent prompt, so every call runs here, one at a time,
+    /// and never on the main thread.
+    private static let queue = DispatchQueue(label: "com.aljan.helm.keychain", qos: .userInitiated)
+
     let service: String
     private let account = "ai"
 
@@ -19,7 +23,25 @@ struct KeychainStore {
          kSecAttrAccount as String: account]
     }
 
-    func keys() throws(Failure) -> [String: String] {
+    func key(for provider: String) async throws(Failure) -> String? {
+        try await onQueue { () throws(Failure) in try keys()[provider] }
+    }
+
+    /// An empty key removes the provider's entry.
+    func setKey(_ key: String, for provider: String) async throws(Failure) {
+        try await onQueue { () throws(Failure) in try writeKey(key, for: provider) }
+    }
+
+    private func onQueue<T: Sendable>(
+        _ body: @escaping @Sendable () throws(Failure) -> T
+    ) async throws(Failure) -> T {
+        let result = await withCheckedContinuation { continuation in
+            Self.queue.async { continuation.resume(returning: Result(catching: body)) }
+        }
+        return try result.get()
+    }
+
+    private func keys() throws(Failure) -> [String: String] {
         var item: CFTypeRef?
         var search = query
         search[kSecReturnData as String] = true
@@ -29,12 +51,7 @@ struct KeychainStore {
         return (try? JSONDecoder().decode([String: String].self, from: data)) ?? [:]
     }
 
-    func key(for provider: String) throws(Failure) -> String? {
-        try keys()[provider]
-    }
-
-    /// An empty key removes the provider's entry.
-    func setKey(_ key: String, for provider: String) throws(Failure) {
+    private func writeKey(_ key: String, for provider: String) throws(Failure) {
         var all = try keys()
         all[provider] = key.isEmpty ? nil : key
         // Encoding a dictionary of strings cannot fail.

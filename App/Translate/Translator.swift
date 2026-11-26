@@ -21,7 +21,7 @@ final class Translator {
     var known: (TranslateQuery) -> TranslationOutcome? = { _ in nil }
     var onLand: (TranslateQuery, TranslationOutcome) -> Void = { _, _ in }
     /// The provider of the Translate model in Settings > AI, or why there is none.
-    var aiProvider: () -> Result<any ChatProvider, AIProviderConfig.SetupError> = {
+    var aiProvider: () async -> Result<any ChatProvider, AIProviderConfig.SetupError> = {
         .failure(.init(message: "Choose a Translate Model in Settings"))
     }
 
@@ -118,7 +118,7 @@ final class Translator {
         _ query: TranslateQuery, from source: TranslationLanguage?
     ) async -> TranslationOutcome? {
         let provider: any ChatProvider
-        switch aiProvider() {
+        switch await aiProvider() {
         case .success(let made): provider = made
         case .failure(let error): return .failed(error.message)
         }
