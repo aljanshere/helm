@@ -9,6 +9,7 @@ Typing `<text> in <language>` in root search shows a 124-high Translate card abo
 - `translate-ai` translates any other pair with the Translate model (`translate.landed engine=ai`).
 - `translate-pending` reads "Translating…" until the outcome lands; Return on it shakes the panel.
 - `translate-hidden` shows no card for `in`, `hello in tu`, `find in files`, `5 km in miles`, `time in japan`, or text already in the target language (`hello there in english`).
+- `translate-source` lets the user correct the source: a click on `helm.translate.source` (an AXButton), or ⌘K and Change Source Language, opens the action panel on every language but the target's, the detected one titled "<name> (Detected)". Typing filters by name or code (`aze`, `az`); Return translates again from that source, logs `translate.source picked=<code>`, and the chip shows it at once. Editing the text goes back to detection.
 - `translate-full-name` shows no card until the whole language name is typed: `hello in turki` and `hello world in java` have no Translate section in `ax panel`, and `hello in turkish` has it first and selected.
 
 ## How to get to it (user POV)
@@ -30,4 +31,6 @@ Preconditions:
 
 - Check the guest's language packs first: the test VMs had none installed, so every pair there goes to the AI. `LanguageAvailability(preferredStrategy: .highFidelity)` lists 47 languages on a Mac with Apple Intelligence and 21 in the VMs. Prove the Apple path on `m1-desk`, whose packs are installed; its desktop test build refuses Copy Translation.
 - `ai-stub.sh start --reply` mangles non-ASCII text on its way into the guest, so give the stub an ASCII reply.
-- The cache keeps each outcome by text and target, so retype a query that already landed and its card shows at once, with no new request.
+- Detection leans toward the guest's Language & Region list (`defaults read -g AppleLanguages`) only for mixed text the recognizer is unsure of, where a word reads as one of those languages: with `en-US` listed, `turkish salam` reads as English, while a lone `salam` stays Indonesian. A lean that lands on the target is dropped, so `salam in english` still shows a card.
+- Picking the detected language clears the pick and shows the cached translation with no new request. The pick holds while the target is retyped (`salam in turk…`), and a card with other text drops it.
+- The cache keeps each outcome by text, target, and picked source, so retype a query that already landed and its card shows at once, with no new request.

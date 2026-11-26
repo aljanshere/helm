@@ -113,6 +113,9 @@ extension PanelController {
         if refusedOnDesktop(action.id, on: item.kind) { return }
         if case .snippet(let id) = item.kind { return runSnippetAction(action, on: id) }
         if case .menuItem = item.kind { return runMenuItem(item) }
+        if case .translation(let card) = item.kind, let language = SourceLanguages.language(picking: action.id) {
+            return pickSource(language, for: card)
+        }
         if case .clipboard(let entry) = item.kind { return runClipboardAction(action, on: entry) }
         if case .window = item.kind { return runWindowAction(action, on: item) }
         if case .process(let record) = item.kind { return runProcessAction(action, on: record) }

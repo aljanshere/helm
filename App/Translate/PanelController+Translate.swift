@@ -7,7 +7,7 @@ extension PanelController {
         translator.known = { [unowned self] in search.translations[$0] }
         translator.onLand = { [unowned self] query, outcome in
             search.translations.store(outcome, for: query)
-            guard navigation.top == nil, TranslateQuery(header.field.stringValue) == query else { return }
+            guard navigation.top == nil, search.translateQuery(for: header.field.stringValue) == query else { return }
             showResults(keeping: results.pickedItem)
             results.displayIfNeeded()
         }
@@ -25,6 +25,25 @@ extension PanelController {
         let row = sections.first { $0.kind == .translate }?.rows.first
         let card: TranslationCard? = if case .translation(let card) = row?.kind { card } else { nil }
         translator.want(navigation.top == nil ? card?.query : nil)
+    }
+
+    /// The source chip opens ⌘K on the card straight in its Change Source Language list, so Esc steps back to the
+    /// card's actions as after picking it from ⌘K.
+    @objc func openSourceLanguages() {
+        _ = results.select(RootItem.translationID)
+        openActionPanel()
+        let change = ItemAction.changeSourceLanguage.rawValue
+        guard let action = actionList.rootActions.first(where: { $0.id == change }) else { return }
+        actionList.run(action)
+    }
+
+    /// Translates the card's text again from `language`, through Apple when the pair is on this Mac, else the AI. The
+    /// detected language goes back to detection instead.
+    func pickSource(_ language: TranslationLanguage, for card: TranslationCard) {
+        closeActionPanel()
+        search.pickSource(language, for: card)
+        log.notice("translate.source picked=\(language.code, privacy: .public)")
+        showResults(keeping: results.pickedItem)
     }
 
     /// Read on each AI translation, so a model picked in Settings > AI applies to the next one.

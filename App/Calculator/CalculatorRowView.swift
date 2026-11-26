@@ -18,6 +18,11 @@ final class CalculatorRowView: ListRowView {
 
     override init() {
         super.init()
+        // The launcher panel's delegate, PanelController, takes the action, as the section gear's Settings does.
+        sourceChip.onClick = { [unowned self] in
+            NSApp.sendAction(#selector(PanelController.openSourceLanguages), to: nil, from: self)
+        }
+        sourceChip.toolTip = "Change Source Language"
         arrow.image = NSImage(systemSymbolName: "arrow.right", accessibilityDescription: nil)
         arrow.contentTintColor = Tokens.textTertiary
         note.setAccessibilityIdentifier("helm.calculator.note")
@@ -124,6 +129,22 @@ private final class LanguageChip: NSView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    /// Set on the source chip only: its click picks the source instead of running the card, as a button's would.
+    var onClick: (() -> Void)? {
+        didSet { setAccessibilityRole(onClick == nil ? .staticText : .button) }
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        guard let onClick else { return super.mouseDown(with: event) }
+        onClick()
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        guard let onClick else { return false }
+        onClick()
+        return true
+    }
 
     var language: String? {
         didSet {

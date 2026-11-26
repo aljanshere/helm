@@ -4,7 +4,7 @@ import HelmCore
 enum ItemAction: String {
     case open, showInFinder, copyPath, quit, forceQuit, edit, duplicate, delete, resetRanking
     case toggleFavorite, moveFavoriteUp, moveFavoriteDown, configure, setAlias, setHotkey, disable
-    case copyAnswer, copyExpression, copyTranslation
+    case copyAnswer, copyExpression, copyTranslation, changeSourceLanguage
     case newWindow, openRecent, showPackageContents, copyName, copyBundleID, hide, restart
 
     /// The id prefix of a file in the Open Recent Files submenu; the rest of the id is the file's path.
@@ -19,7 +19,8 @@ enum ItemAction: String {
         .delete: "Delete Quicklink", .resetRanking: "Reset Ranking", .toggleFavorite: "Add to Favorites",
         .moveFavoriteUp: "Move Up in Favorites", .moveFavoriteDown: "Move Down in Favorites",
         .configure: "Configure Command", .setAlias: "Set Alias", .setHotkey: "Set Hotkey", .disable: "Disable Command",
-        .copyAnswer: "Copy Answer", .copyExpression: "Copy Expression", .copyTranslation: "Copy Translation"
+        .copyAnswer: "Copy Answer", .copyExpression: "Copy Expression", .copyTranslation: "Copy Translation",
+        .changeSourceLanguage: "Change Source Language"
     ]
 
     private static let shortcuts: [ItemAction: Shortcut] = [
@@ -104,8 +105,10 @@ enum ItemAction: String {
         case .calculator:
             // The Calculator row is no command, so it has nothing to favorite, configure, or rank.
             return [ActionSection(title: "Calculator", actions: [copyAnswer.action(), copyExpression.action()])]
-        case .translation:
-            return [ActionSection(title: "Translate", actions: [copyTranslation.action()])]
+        case .translation(let card):
+            let languages = ActionKind.submenu([ActionSection(title: nil, actions: SourceLanguages.actions(for: card))])
+            let change = changeSourceLanguage.action(title: titles[changeSourceLanguage] ?? "", kind: languages)
+            return [ActionSection(title: "Translate", actions: [copyTranslation.action(), change])]
         case .application(let app):
             return appSections(for: item, app: app, isRunning: isRunning, isFavorite: isFavorite)
         case .command, .systemSetting:
