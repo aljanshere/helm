@@ -5,19 +5,14 @@ import os
 // TranslationSession and LanguageAvailability are not Sendable; Translator calls them only from its own tasks.
 @preconcurrency import Translation
 
-/// Translates the newest Translate card's query, off the keystroke. One translation runs at a time, and once it lands
-/// the newest query starts, so fast typing never queues stale ones. Apple's answer lands as soon as it is ready; an AI
-/// translation first waits for a typing pause, and the next query cancels it.
+/// Translates the newest Translate card's query, off the keystroke, in the order `TranslationQueue` picks. Apple's
+/// answer lands once ready; an AI translation first waits for a typing pause, and the next query cancels it.
 @MainActor
 final class Translator {
-    private struct Running {
-        let ticket: Int
-        let task: Task<Void, Never>
-        var waitsForAI = false
-    }
-
     /// AI translations cost a request each, so they start only once typing pauses this long.
     static let typingPause = Duration.milliseconds(300)
+    /// Apple's translate can hang with no error, which would hold the queue, so the card gives up after this long.
+    static let appleTimeout = Duration.seconds(15)
     /// The strategy Apple's 47 offline languages need; `LanguageAvailability` must use the same one.
     @available(macOS 26.4, *)
     private static let strategy = TranslationSession.Strategy.highFidelity
@@ -35,32 +30,29 @@ final class Translator {
     private var sessions: [String: TranslationSession] = [:]
     /// Pairs whose languages are on this Mac. A pair that is not stays unknown, so a later download is picked up.
     private var installedPairs: Set<String> = []
-    private var latest: TranslateQuery?
-    private var running: Running?
-    private var tickets = 0
+    private var queue = TranslationQueue()
+    private var task: Task<Void, Never>?
+    /// The launch warm-up; a translation waits for it, because one session must not translate twice at once.
+    private var warming: Task<Void, Never>?
 
     /// Called on every root search refresh; a query equal to the last one changes nothing.
     func want(_ query: TranslateQuery?) {
-        guard query != latest else { return }
-        latest = query
-        if running?.waitsForAI == true {
-            running?.task.cancel()
-            running = nil
-        }
-        startNewest()
+        let change = queue.want(query, known: known)
+        if change.cancel { task?.cancel() }
+        if let job = change.start { run(job) }
     }
 
     /// Apple's first translation after launch takes seconds and later ones a fraction of one, so one translation of
     /// an installed pair runs at launch. With no language on this Mac it does nothing.
     func warm() {
-        Task { [weak self] in
+        warming = Task { [weak self] in
             guard let self else { return }
             let english = TranslationLanguage(code: "en")
             for language in await availability.supportedLanguages where language.minimalIdentifier != "en" {
                 let target = TranslationLanguage(code: language.minimalIdentifier)
                 guard await isInstalled(english, target) else { continue }
                 let start = ProcessInfo.processInfo.systemUptime
-                _ = try? await session(english, target).translate("Hello")
+                _ = try? await translateWithTimeout("Hello", session(english, target))
                 let elapsed = (ProcessInfo.processInfo.systemUptime - start) * 1000
                 log.notice("translate.warmed ms=\(elapsed, format: .fixed(precision: 0))")
                 return
@@ -69,27 +61,19 @@ final class Translator {
         }
     }
 
-    private func startNewest() {
-        guard running == nil, let query = latest else { return }
-        if let known = known(query) {
-            guard case .failed = known else { return }
-        }
-        tickets += 1
-        let ticket = tickets
-        let task = Task { [weak self] in
+    private func run(_ job: TranslationQueue.Job) {
+        task = Task { [weak self] in
             guard let self else { return }
-            let outcome = await translate(query, ticket: ticket)
-            guard running?.ticket == ticket else { return }
-            running = nil
-            if let outcome { onLand(query, outcome) }
-            // A failed query waits for the next one, so a failure is not retried in a loop.
-            if latest != query { startNewest() }
+            let outcome = await translate(job)
+            guard case .landed(let next) = queue.land(job, known: known) else { return }
+            if let outcome { onLand(job.query, outcome) }
+            if let next { run(next) }
         }
-        running = Running(ticket: ticket, task: task)
     }
 
     /// Nil when the query was given up, because a newer one replaced it.
-    private func translate(_ query: TranslateQuery, ticket: Int) async -> TranslationOutcome? {
+    private func translate(_ job: TranslationQueue.Job) async -> TranslationOutcome? {
+        let query = job.query
         let text = query.text
         let source = await Task.detached(priority: .userInitiated) { LanguageDetector.language(of: text) }.value
         if source?.base == query.target.base { return .sameLanguage }
@@ -97,8 +81,7 @@ final class Translator {
         if let source, TranslationEngine.pick(source: source, appleInstalled: installed) == .apple {
             return await translateWithApple(query, from: source)
         }
-        guard latest == query, running?.ticket == ticket else { return nil }
-        running?.waitsForAI = true
+        guard queue.waitForAI(job) else { return nil }
         guard (try? await Task.sleep(for: Self.typingPause)) != nil else { return nil }
         return await translateWithAI(query, from: source)
     }
@@ -106,15 +89,19 @@ final class Translator {
     private func translateWithApple(
         _ query: TranslateQuery, from source: TranslationLanguage
     ) async -> TranslationOutcome {
+        await warming?.value
         let start = ProcessInfo.processInfo.systemUptime
         do {
-            let response = try await session(source, query.target).translate(query.text)
+            let translation = try await translateWithTimeout(query.text, session(source, query.target))
             let elapsed = (ProcessInfo.processInfo.systemUptime - start) * 1000
             log.notice("""
                 translate.landed engine=apple ms=\(elapsed, format: .fixed(precision: 0)) \
                 pair=\(source.code, privacy: .public)>\(query.target.code, privacy: .public)
                 """)
-            return .translated(response.targetText, source: source, engine: .apple)
+            return .translated(translation, source: source, engine: .apple)
+        } catch is AppleTimeout {
+            log.reportError("translate.apple timed out")
+            return .failed("Apple Translation Timed Out")
         } catch {
             log.reportError("translate.apple failed: \(error, privacy: .public)")
             return .failed("Apple Translation Failed")
@@ -191,7 +178,7 @@ final class Translator {
         let pair = "\(source.code)>\(target.code)"
         if installedPairs.contains(pair) { return true }
         let status = await availability.status(
-            from: Locale.Language(identifier: source.code), to: Locale.Language(identifier: target.code)
+            from: Locale.Language(identifier: source.systemCode), to: Locale.Language(identifier: target.systemCode)
         )
         guard status == .installed else { return false }
         installedPairs.insert(pair)
@@ -202,8 +189,8 @@ final class Translator {
     private func session(_ source: TranslationLanguage, _ target: TranslationLanguage) -> TranslationSession {
         let pair = "\(source.code)>\(target.code)"
         if let session = sessions[pair] { return session }
-        let from = Locale.Language(identifier: source.code)
-        let into = Locale.Language(identifier: target.code)
+        let from = Locale.Language(identifier: source.systemCode)
+        let into = Locale.Language(identifier: target.systemCode)
         let session = if #available(macOS 26.4, *) {
             TranslationSession(installedSource: from, target: into, preferredStrategy: Self.strategy)
         } else {
@@ -213,8 +200,40 @@ final class Translator {
         return session
     }
 
+    /// The translation or the timeout, whichever comes first; a hung translate runs on unseen.
+    private func translateWithTimeout(_ text: String, _ session: TranslationSession) async throws -> String {
+        try await withCheckedThrowingContinuation { continuation in
+            let once = ResumeOnce(continuation)
+            Task { @MainActor in
+                do { once.resume(with: .success(try await session.translate(text).targetText)) } catch {
+                    once.resume(with: .failure(error))
+                }
+            }
+            Task { @MainActor in
+                try? await Task.sleep(for: Self.appleTimeout)
+                once.resume(with: .failure(AppleTimeout()))
+            }
+        }
+    }
+
     private static func makeAvailability() -> LanguageAvailability {
         guard #available(macOS 26.4, *) else { return LanguageAvailability() }
         return LanguageAvailability(preferredStrategy: strategy)
+    }
+}
+
+private struct AppleTimeout: Error {}
+
+@MainActor
+private final class ResumeOnce {
+    private var continuation: CheckedContinuation<String, any Error>?
+
+    init(_ continuation: CheckedContinuation<String, any Error>) {
+        self.continuation = continuation
+    }
+
+    func resume(with result: Result<String, any Error>) {
+        continuation?.resume(with: result)
+        continuation = nil
     }
 }

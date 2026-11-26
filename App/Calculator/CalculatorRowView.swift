@@ -12,10 +12,16 @@ final class CalculatorRowView: ListRowView {
     private static let chipOffset: CGFloat = 22
     private static let speaker = AVSpeechSynthesizer()
     private static let log = Logger(subsystem: "com.aljan.helm", category: "translate")
-    /// The languages with a voice, by base code; macOS has none for Azerbaijani.
-    private static let voicedLanguages = Set(AVSpeechSynthesisVoice.speechVoices().map {
-        String($0.language.prefix { $0 != "-" })
-    })
+    /// The languages with a voice, by base code; macOS has none for Azerbaijani. Empty until `loadVoices` lands.
+    private static var voicedLanguages: Set<String> = []
+
+    /// The first voice list takes about 200 ms, so it loads off the main thread at launch, never on a keystroke.
+    static func loadVoices() {
+        Task.detached(priority: .utility) {
+            let voiced = Set(AVSpeechSynthesisVoice.speechVoices().map { String($0.language.prefix { $0 != "-" }) })
+            await MainActor.run { voicedLanguages = voiced }
+        }
+    }
 
     private let expression = NSTextField(labelWithString: "")
     private let answer = NSTextField(labelWithString: "")
@@ -103,8 +109,9 @@ final class CalculatorRowView: ListRowView {
         note.isHidden = true
         sourceChip.language = card.source?.name
         targetChip.language = card.query.target.name
-        spoken = card.translation.map { ($0, card.query.target.code) }
-        speak.isHidden = spoken == nil || !Self.voicedLanguages.contains(card.query.target.base)
+        let voice = TranslationLanguage(code: card.query.target.systemCode)
+        spoken = card.translation.map { ($0, voice.code) }
+        speak.isHidden = spoken == nil || !Self.voicedLanguages.contains(voice.base)
     }
 
     private func show(

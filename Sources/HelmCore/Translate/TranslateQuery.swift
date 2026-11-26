@@ -13,54 +13,55 @@ public struct TranslationLanguage: Hashable, Sendable {
     public init(code: String) {
         self.code = code
         let base = String(code.prefix { $0 != "-" })
-        name = Self.english.localizedString(forLanguageCode: base) ?? code
+        name = Self.scriptNames[code] ?? Self.english.localizedString(forLanguageCode: base) ?? code
     }
 
     /// The language without its script or region, so `zh-Hant` and `zh` are one language.
     public var base: String { String(code.prefix { $0 != "-" }) }
 
-    /// Every ISO 639-1 language with an English name, shortest name first, so a typed prefix picks "Malay" over
-    /// "Malayalam".
-    private static let all: [(language: TranslationLanguage, folded: String)] = Locale.LanguageCode.isoLanguageCodes
-        .map(\.identifier).filter { $0.count == 2 }.map(TranslationLanguage.init(code:))
-        .filter { $0.name != $0.code }
-        .map { (language: $0, folded: fold($0.name)) }
-        .sorted { $0.folded.count != $1.folded.count ? $0.folded.count < $1.folded.count : $0.folded < $1.folded }
+    /// The code Apple Translation and the speech voices know: they name Norwegian `nb`, not `no`.
+    public var systemCode: String { base == "no" ? "nb" : code }
 
-    /// At least 3 typed characters: the whole English name, a prefix of it, or, from 5 characters, the name with one
-    /// typo. A code such as `de` never matches, so short words in a search do not start a translation.
+    private static let scriptNames = ["zh-Hant": "Traditional Chinese"]
+
+    /// Every ISO 639-1 language with an English name, Filipino, Traditional Chinese, and Farsi for Persian, shortest
+    /// name first, so a typed prefix picks "Malay" over "Malayalam".
+    private static let all: [(language: TranslationLanguage, folded: String)] = {
+        let codes = Locale.LanguageCode.isoLanguageCodes.map(\.identifier).filter { $0.count == 2 } + ["fil", "zh-Hant"]
+        let named = codes.map(TranslationLanguage.init(code:)).filter { $0.name != $0.code }
+        return (named.map { (language: $0, folded: fold($0.name)) } + [(TranslationLanguage(code: "fa"), "farsi")])
+            .sorted { $0.folded.count != $1.folded.count ? $0.folded.count < $1.folded.count : $0.folded < $1.folded }
+    }()
+
+    /// English names of countries and regions, such as "Japan", which never name a language: "made in japan" is a
+    /// search, not a translation.
+    private static let places = Set(Locale.Region.isoRegions.compactMap {
+        english.localizedString(forRegionCode: $0.identifier).map(fold)
+    })
+
+    /// Common English words that start a language's name, so "notes in ice" is not a half-typed "Icelandic".
+    /// The prefixes of 3+ letters that `NLEmbedding.wordEmbedding(for: .english)` lists, places left out.
+    private static let words: Set<String> = [
+        "arm", "ban", "bang", "bash", "bel", "bulgar", "cat", "chi", "chin", "chine", "church", "corn", "far", "fin",
+        "germ", "her", "here", "hind", "hung", "ice", "inter", "iris", "kin", "limb", "lit", "luxe", "mace", "malt",
+        "man", "mar", "mars", "marsh", "marshal", "nor", "north", "pal", "per", "polis", "port", "pun", "run", "sang",
+        "sans", "sin", "soma", "south", "southern", "spa", "span", "sun", "swat", "tam", "ton", "tong", "tradition",
+        "traditional", "vend", "vie", "wall", "west", "western"
+    ]
+
+    /// The whole English name, or a prefix of 3+ letters of it that is not a word of its own, as while the name is
+    /// still being typed. A code such as `de` or a place such as "Japan" never matches, so a search stays a search.
     public static func named(_ typed: String) -> TranslationLanguage? {
         let text = fold(typed)
-        guard text.count >= 3 else { return nil }
+        guard text.count >= 3, !places.contains(text) else { return nil }
         if let exact = all.first(where: { $0.folded == text }) { return exact.language }
-        if let prefix = all.first(where: { $0.folded.hasPrefix(text) }) { return prefix.language }
-        guard text.count >= 5 else { return nil }
-        return all.first { editDistance(text, $0.folded) <= 1 }?.language
+        guard !words.contains(text) else { return nil }
+        return all.first { $0.folded.hasPrefix(text) }?.language
     }
 
     private static func fold(_ text: String) -> String {
         text.trimmingCharacters(in: .whitespaces).lowercased()
             .folding(options: .diacriticInsensitive, locale: nil)
-    }
-
-    /// The optimal string alignment distance, so a swapped pair of letters counts as one typo.
-    static func editDistance(_ lhs: String, _ rhs: String) -> Int {
-        let lhs = Array(lhs), rhs = Array(rhs)
-        guard !lhs.isEmpty, !rhs.isEmpty else { return max(lhs.count, rhs.count) }
-        var rows = [[Int]](repeating: [Int](repeating: 0, count: rhs.count + 1), count: lhs.count + 1)
-        for row in 0...lhs.count { rows[row][0] = row }
-        for column in 0...rhs.count { rows[0][column] = column }
-        for row in 1...lhs.count {
-            for column in 1...rhs.count {
-                let cost = lhs[row - 1] == rhs[column - 1] ? 0 : 1
-                var best = min(rows[row - 1][column] + 1, rows[row][column - 1] + 1, rows[row - 1][column - 1] + cost)
-                if row > 1, column > 1, lhs[row - 1] == rhs[column - 2], lhs[row - 2] == rhs[column - 1] {
-                    best = min(best, rows[row - 2][column - 2] + 1)
-                }
-                rows[row][column] = best
-            }
-        }
-        return rows[lhs.count][rhs.count]
     }
 }
 
