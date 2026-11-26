@@ -37,10 +37,11 @@ extension PanelController {
         actionList.run(action)
     }
 
-    /// Translates the card's text again from `language`, through Apple when the pair is on this Mac, else the AI.
+    /// Translates the card's text again from `language`, through Apple when the pair is on this Mac, else the AI. The
+    /// detected language goes back to detection instead.
     func pickSource(_ language: TranslationLanguage, for card: TranslationCard) {
         closeActionPanel()
-        search.sourcePick = SourcePick(text: card.query.text, language: language)
+        search.pickSource(language, for: card)
         log.notice("translate.source picked=\(language.code, privacy: .public)")
         showResults(keeping: results.pickedItem)
     }

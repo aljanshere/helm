@@ -78,6 +78,11 @@ public struct RootSearch: Sendable {
         sourcePick = nil
     }
 
+    /// Picking the detected language clears the pick, so the card goes back to detection and its cached translation.
+    public mutating func pickSource(_ language: TranslationLanguage, for card: TranslationCard) {
+        sourcePick = language == card.detected ? nil : SourcePick(text: card.query.text, language: language)
+    }
+
     /// The query the Translate card of this search text translates, with the picked source: a landed translation
     /// shows only while it is still this.
     public func translateQuery(for query: String) -> TranslateQuery? {

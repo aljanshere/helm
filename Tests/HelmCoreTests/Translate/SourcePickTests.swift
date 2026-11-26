@@ -65,6 +65,20 @@ struct SourcePickTests {
         #expect(search.sourcePick == nil)
     }
 
+    @Test func pickingTheDetectedLanguageGoesBackToTheCachedTranslation() throws {
+        var search = RootSearch()
+        let detected = try #require(TranslateQuery("salam in turkish"))
+        search.translations.store(.translated("selamlar", source: indonesian, engine: .aiModel), for: detected)
+        search.pickSource(.azerbaijani, for: try #require(card(search, "salam in turkish")))
+        search.pickSource(indonesian, for: try #require(card(search, "salam in turkish")))
+        #expect(search.sourcePick == nil)
+        let shown = try #require(card(search, "salam in turkish"))
+        #expect(shown.query == detected)
+        #expect(shown.translation == "selamlar")
+        var queue = TranslationQueue()
+        #expect(queue.want(shown.query, known: { search.translations[$0] }).start == nil)
+    }
+
     @Test func listsEveryLanguageButTheTargetAndMarksTheDetectedOne() throws {
         let query = TranslateQuery(text: "salam", target: turkish)
         let actions = SourceLanguages.actions(for: TranslationCard(query: query, outcome: nil, detected: indonesian))
