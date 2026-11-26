@@ -58,13 +58,40 @@ extension TranslateQuery {
 }
 
 public enum LanguageDetector {
+    /// The recognizer's own best guesses, which keep this weight in the hints against 1 for each of the Mac's
+    /// languages. Measured: 0.1 left "turkish salam" Indonesian, and 0.001 also turned a whole French sentence
+    /// English; at 0.01 short, unclear text leans to the Mac's languages and a clear German sentence stays German.
+    static let guessWeight = 0.01
+    /// A hint for every language made the recognizer's answer change from one run to the next, so only this many of
+    /// its guesses join the Mac's languages.
+    static let guessCount = 5
+
     /// `NLLanguageRecognizer` knows no Azerbaijani and reads it as Turkish, so a text with `ə` is Azerbaijani first.
-    public static func language(of text: String) -> TranslationLanguage? {
+    /// `preferred` are the Mac's languages in Language & Region, which the recognizer leans toward.
+    public static func language(
+        of text: String, preferring preferred: [String] = Locale.preferredLanguages
+    ) -> TranslationLanguage? {
         if text.contains(where: { $0 == "ə" || $0 == "Ə" }) { return .azerbaijani }
+        let guesser = NLLanguageRecognizer()
+        guesser.processString(text)
+        var hints = guesser.languageHypotheses(withMaximum: guessCount).mapValues { _ in guessWeight }
+        for language in recognizerLanguages(preferred) { hints[language] = 1 }
         let recognizer = NLLanguageRecognizer()
+        recognizer.languageHints = hints
         recognizer.processString(text)
         guard let language = recognizer.dominantLanguage, language != .undetermined else { return nil }
         return TranslationLanguage(code: language.rawValue)
+    }
+
+    /// The recognizer's names for locale identifiers: `en-US` is `en`, and Chinese keeps its script, `zh-Hans`.
+    static func recognizerLanguages(_ identifiers: [String]) -> [NLLanguage] {
+        identifiers.compactMap { identifier in
+            let language = Locale.Language(identifier: identifier)
+            guard let code = language.languageCode?.identifier else { return nil }
+            guard code == "zh" else { return NLLanguage(code) }
+            let script = Locale.Language(identifier: language.maximalIdentifier).script
+            return script.map { NLLanguage("zh-\($0.identifier)") }
+        }
     }
 }
 
