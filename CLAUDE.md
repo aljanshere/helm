@@ -31,29 +31,27 @@ signs ad hoc. That check is the merge gate. If you need the result before a push
 
 ## Live runs
 
-Live runs happen inside the Tart VM `helm-vm`, never on Aljan's desktop. The VM has one screen, so
-Aljan checks multi-screen behavior by hand on his own Mac.
+Live runs happen on Aljan's second Mac, the M1, never on his main Mac's desktop. The M1 holds every lane: the
+Tart VMs `m1-vm1` and `m1-vm2`, and its own desktop `m1-desk`. No test VM runs on the main Mac; `helm-vm` and
+`helm-vm2` stay stopped and out of `scripts/verify/pool`. Each test machine has one screen, so Aljan checks
+multi-screen behavior by hand.
 
-- `scripts/verify/vm create` clones `mac-test-base` into `helm-vm` once. `scripts/verify/vm up` and `vm down`
-  start and stop it. At most two Tart VMs run at once. Leave the `aside-*` VMs alone.
-- A second VM, `helm-vm2` (Tart clone of `mac-test-base`, 6 GB RAM, 4 CPU), takes functional lanes in parallel.
-  Set `HELM_VM=helm-vm2` for every `vm`, `vmssh`,
-  `lock.sh`, `grant-tcc.sh`, and `helmctl` call of that lane; each VM has its own lock. Perf lanes run only in
-  `helm-vm` and on `m1-desk`, one per machine, so two perf runs never share a host.
-- macOS allows only two macOS VMs at once, so while `helm-vm` and `helm-vm2` run, no `aside-*` VM can start.
-  Stop `helm-vm2` when the Helm run ends or another project needs a VM.
+- `m1-vm1` and `m1-vm2` take functional lanes. `m1-desk` takes perf lanes, one at a time. Set
+  `HELM_VM=<name>` for every `vm`, `vmssh`, `lock.sh`, `grant-tcc.sh`, and `helmctl` call of a lane; each test
+  machine has its own lock. Leave the `aside-*` VMs alone.
 - A verifier that starts background processes (race tests, lock loops) must kill every one before it reports.
   Say so in the verifier brief. Afterwards run `pgrep -f <its scratch path>` and kill leftovers; stray
   `lock.sh acquire` loops once pushed host load to ~90 and stalled perf runs (PR #17).
-- `HELM_VM=m1-desk` drives Aljan's real M1 desktop over plain SSH. The verify-helm skill lists what it refuses there.
+- `HELM_VM=m1-desk` drives the M1's own desktop over plain SSH. It is a full test machine: every command and
+  Helm action that runs in a VM runs there too, the pasteboard included.
 - `scripts/verify/build-app.sh <sha> [--bundle-id <id>]` builds `/tmp/helm-verify/<sha>/Helm.app`
   with bundle identifier `com.aljan.helm.verify` by default. `--twin` builds the A/A twin of `<sha>` (same tree, one
   local commit on top), which `scripts/verify/perf-gate.swift` compares against to tell a real slowdown from noise.
-- Guest-side lane data lives in the VM under `/Users/admin/helm-verify/lanes/<lane>`, which survives a VM reboot;
-  `helmctl teardown <lane>` deletes it.
+- Guest-side lane data lives under `<guest root>/lanes/<lane>` (`/Users/admin/helm-verify` in a VM,
+  `/Users/aljanshere/helm-verify` on `m1-desk`), which survives a reboot; `helmctl teardown <lane>` deletes it.
 - `scripts/verify/grant-tcc.sh <Helm.app>` grants Accessibility, Input Monitoring, and Screen Recording to that
-  app's bundle identifier in `helm-vm`. Run it once per new VM. The grant pins the `Helm Dev` certificate, so it
-  survives rebuilds.
+  app's bundle identifier in the `HELM_VM` VM. Run it once per new VM. The grant pins the `Helm Dev` certificate,
+  so it survives rebuilds. On `m1-desk` it only reports the grants, which Aljan sets in System Settings.
 - `vm=$(scripts/verify/lock.sh acquire-any <lane> [--kind perf])` before a lane takes the first free running VM
   from `scripts/verify/pool` and prints its name; the lane then sets `HELM_VM=<name>` on every call.
   `scripts/verify/helmctl teardown <lane>` releases it. Every other `helmctl` call but `snap` runs as
@@ -61,7 +59,7 @@ Aljan checks multi-screen behavior by hand on his own Mac.
 - `HELM_LANE=<lane> scripts/verify/build-app.sh <sha>` reuses a complete build of the same commit and bundle id,
   removes its `src` worktree once complete, and `build-app.sh --gc [--apply]` deletes builds merged over 3 hours
   ago that no lane leases, and unmerged builds whose folder and leases are all over 3 hours old.
-- `scripts/verify/helmctl <command>` runs the driver inside `helm-vm`: `launch <app> --data <dir>`, `quit`,
+- `scripts/verify/helmctl <command>` runs the driver on the `HELM_VM` test machine: `launch <app> --data <dir>`, `quit`,
   `teardown <lane>`, `snap`, `hotkey`, `key`, `type`, `click`, `move`, `scroll`, `warp`, `activate`, `ax panel`, `ax app`, `shot`,
   `pb get`, `pb set <text>`, `watch <ax id> --key <combo>`, `perf idle --seconds <n>`, `perf hotkey --n <count>`,
   `perf keystroke --script <file>`, `perf cmdk --n <count>`, `perf push --n <count>`, `perf argfocus --n <count>`,
