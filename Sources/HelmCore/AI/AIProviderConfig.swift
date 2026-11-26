@@ -44,6 +44,10 @@ public struct AIProviderConfig: Codable, Equatable, Identifiable, Sendable {
 
     public struct SetupError: Error, Equatable {
         public let message: String
+
+        public init(message: String) {
+            self.message = message
+        }
     }
 
     /// `baseURLOverride` is `HELM_AI_BASE_URL`, which points every HTTP provider at the verify stub.
@@ -105,6 +109,12 @@ public struct AIModelChoice: Hashable, Sendable {
         let choices = all(providers)
         return saved.flatMap { choices.contains($0) ? $0 : nil } ?? choices.first
     }
+
+    /// The Translate card's models: an HTTP provider's only, because a Claude Code session per keystroke pause would
+    /// be far too slow.
+    public static func translationProviders(_ providers: [AIProviderConfig]) -> [AIProviderConfig] {
+        providers.filter { $0.kind != .claudeCode }
+    }
 }
 
 extension SettingKey where Value == [AIProviderConfig] {
@@ -123,6 +133,14 @@ extension SettingKey where Value == AIModelChoice? {
     public static var aiDefaultModel: Self {
         Self(
             name: "ai_default_model", defaultValue: nil, parse: { .some(AIModelChoice(raw: $0)) },
+            format: { $0?.raw ?? "" }
+        )
+    }
+
+    /// The model that translates the pairs Apple Translation cannot, apart from the chat's model.
+    public static var translateModel: Self {
+        Self(
+            name: "translate_model", defaultValue: nil, parse: { .some(AIModelChoice(raw: $0)) },
             format: { $0?.raw ?? "" }
         )
     }

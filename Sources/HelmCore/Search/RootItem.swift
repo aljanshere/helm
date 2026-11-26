@@ -21,6 +21,8 @@ public enum ItemKind: Sendable {
     case windowLayout(WindowLayoutID)
     /// The inline Calculator row; its title is the expression.
     case calculator(CalcResult)
+    /// The inline Translate card; its title is the text to translate.
+    case translation(TranslationCard)
     /// The inline row for a query that parses as a color. It is never ranked, so it has no type priority.
     case color(ColorValue)
     /// A page of System Settings.
@@ -44,6 +46,7 @@ public enum ItemKind: Sendable {
         case .command, .windowLayout: "Command"
         case .quicklink: "Quicklink"
         case .calculator: "Calculator"
+        case .translation: "Translate"
         case .color: "Color"
         case .systemSetting: "System Setting"
         case .file, .snippet, .menuItem, .clipboard, .window: ""
@@ -57,7 +60,7 @@ public enum ItemKind: Sendable {
         case .command, .windowLayout: 4
         case .quicklink: 3
         case .systemSetting: 2
-        case .calculator, .color, .file, .snippet, .menuItem, .clipboard, .window, .process: 0
+        case .calculator, .translation, .color, .file, .snippet, .menuItem, .clipboard, .window, .process: 0
         }
     }
 }
@@ -183,6 +186,13 @@ public struct RootItem: Sendable {
         self.init(
             id: ItemID("calculator"), title: expression, subtitle: nil, keywords: [],
             icon: .symbol("plus.forwardslash.minus"), kind: .calculator(result), bundleID: nil
+        )
+    }
+
+    public init(translation card: TranslationCard) {
+        self.init(
+            id: ItemID("translate"), title: card.query.text, subtitle: nil, keywords: [],
+            icon: .symbol("translate"), kind: .translation(card), bundleID: nil
         )
     }
 

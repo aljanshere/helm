@@ -1,7 +1,7 @@
 import Foundation
 
 public enum SectionKind: Equatable, Sendable {
-    case calculator, color, favorites, suggestions, commands, applications, results
+    case translate, calculator, color, favorites, suggestions, commands, applications, results
     /// Spotlight's files and folders whose name holds the query, or the children of a typed path's folder.
     case files
     case fallback(term: String)
@@ -30,6 +30,8 @@ public struct RootSearch: Sendable {
     public var rates: CurrencyRates?
     /// Spotlight's results for this query or an earlier one; only the names that hold the query show.
     public var files: [FileResult] = []
+    /// The Translate card's outcomes; a query with none yet shows a card still translating.
+    public var translations = TranslationCache()
 
     public init(matcher: Matcher = Matcher(), rates: CurrencyRates? = nil) {
         self.matcher = matcher
@@ -172,9 +174,19 @@ public struct RootSearch: Sendable {
         let fallbacks = Fallbacks.section(term: term, items: items, preferences: preferences, results: ranked)
         let calculation = calculator(for: term, results: ranked, items: items, preferences: preferences, now: now)
         let color = ColorValue(query).map { ResultSection(kind: .color, title: "Color", rows: [RootItem(color: $0)]) }
+        // A Calculator answer wins, so a clock or unit query whose last word reads as a language stays one row.
+        let translation = calculation.rows.isEmpty ? translateSection(for: query) : nil
         let resultSection = ResultSection(kind: .results, title: "Results", rows: ranked)
-        return ([calculation, color, resultSection, fileSection(for: query), fallbacks].compactMap { $0 })
+        return ([translation, calculation, color, resultSection, fileSection(for: query), fallbacks].compactMap { $0 })
             .filter { !$0.rows.isEmpty }
+    }
+
+    private func translateSection(for query: String) -> ResultSection? {
+        guard let parsed = TranslateQuery(query) else { return nil }
+        let outcome = translations[parsed]
+        guard outcome != .sameLanguage else { return nil }
+        let card = TranslationCard(query: parsed, outcome: outcome)
+        return ResultSection(kind: .translate, title: "Translate", rows: [RootItem(translation: card)])
     }
 
     /// Hidden when a Results title or alias starts with the query, so "3*3" still finds a "3*3 grid" quicklink.

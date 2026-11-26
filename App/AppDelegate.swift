@@ -388,7 +388,9 @@ extension AppDelegate {
                 return nil
             },
             hasKey: { provider in (try? keychain.key(for: provider)) != nil },
-            providers: settings.value(.aiProviders)
+            saveTranslateModel: { [unowned self] choice in save(choice, for: .translateModel) },
+            providers: settings.value(.aiProviders),
+            translateModel: settings.value(.translateModel)
         )
     }
 }

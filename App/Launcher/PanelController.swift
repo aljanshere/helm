@@ -19,6 +19,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     let hud = HUDWindow()
     let guides = GuideLinesWindow()
     let quickLook = QuickLook()
+    let translator = Translator()
     lazy var pathListing = PathListingCache { [unowned self] in pathListingChanged(in: $0) }
     let log = Logger(subsystem: "com.aljan.helm", category: "panel")
     let perfLog = Logger(subsystem: "com.aljan.helm", category: "perf")
@@ -94,6 +95,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         results.onSelectionChange = { [unowned self] in selectionChanged() }
         results.onClick = { [unowned self] in _ = handle(.primaryAction) }
         handleNumberKeys()
+        connectTranslator()
         let workspace = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
             workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in

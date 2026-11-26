@@ -57,6 +57,7 @@ extension PanelController {
         )
         results.preferences = preferences.all
         startFileQuery()
+        startTranslation(for: sections)
         showRootSections(sections, keeping: kept)
         // A preference change on a pushed screen refreshes root search, which stays hidden under the screen.
         let isPushed = navigation.top != nil

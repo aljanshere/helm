@@ -138,6 +138,9 @@ extension PanelController {
             copyColor(color, on: panel.screen?.frame)
         case (.copyAnswer, .calculator(let result)), (.copyExpression, .calculator(let result)):
             copyCalculation(itemAction, result: result, expression: item.title)
+        case (.copyTranslation, .translation(let card)):
+            guard let translation = card.translation else { return shake() }
+            copy(translation, hud: "Copied to Clipboard")
         default:
             runPreferenceAction(itemAction, on: item)
         }

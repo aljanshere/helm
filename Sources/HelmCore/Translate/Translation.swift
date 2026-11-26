@@ -1,0 +1,78 @@
+import Foundation
+import NaturalLanguage
+
+/// Who translates a card: Apple Translation on this Mac, or the AI model picked for Translate in Settings.
+public enum TranslationEngine: String, Sendable {
+    case apple, aiModel
+
+    /// Apple translates only a pair whose languages are on this Mac. A text in no known language, Azerbaijani, and
+    /// every pair Apple lacks or has not downloaded go to the AI.
+    public static func pick(source: TranslationLanguage?, appleInstalled: Bool) -> TranslationEngine {
+        source != nil && appleInstalled ? .apple : .aiModel
+    }
+}
+
+public enum TranslationOutcome: Equatable, Sendable {
+    case translated(String, source: TranslationLanguage?, engine: TranslationEngine)
+    /// The text is in the target language already, so no card shows.
+    case sameLanguage
+    /// The message the card shows instead of a translation.
+    case failed(String)
+}
+
+/// The inline Translate card. A nil outcome is a translation still running.
+public struct TranslationCard: Sendable {
+    public let query: TranslateQuery
+    public let outcome: TranslationOutcome?
+
+    public init(query: TranslateQuery, outcome: TranslationOutcome?) {
+        self.query = query
+        self.outcome = outcome
+    }
+
+    public var translation: String? {
+        if case .translated(let text, _, _) = outcome { text } else { nil }
+    }
+
+    public var source: TranslationLanguage? {
+        if case .translated(_, let source, _) = outcome { source } else { nil }
+    }
+}
+
+extension TranslateQuery {
+    /// The system prompt of an AI translation; the text itself is the user turn.
+    public var aiInstructions: String {
+        """
+        Translate the user's message into \(target.name). Reply with the translation only: no quotes, notes, or \
+        other text.
+        """
+    }
+}
+
+public enum LanguageDetector {
+    /// `NLLanguageRecognizer` knows no Azerbaijani and reads it as Turkish, so a text with `ə` is Azerbaijani first.
+    public static func language(of text: String) -> TranslationLanguage? {
+        if text.contains(where: { $0 == "ə" || $0 == "Ə" }) { return .azerbaijani }
+        let recognizer = NLLanguageRecognizer()
+        recognizer.processString(text)
+        guard let language = recognizer.dominantLanguage, language != .undetermined else { return nil }
+        return TranslationLanguage(code: language.rawValue)
+    }
+}
+
+/// The outcomes of recent queries, so typing back to an earlier query shows its card at once. The oldest go first.
+public struct TranslationCache: Sendable {
+    static let limit = 100
+    private var outcomes: [TranslateQuery: TranslationOutcome] = [:]
+    private var order: [TranslateQuery] = []
+
+    public init() {}
+
+    public subscript(query: TranslateQuery) -> TranslationOutcome? { outcomes[query] }
+
+    public mutating func store(_ outcome: TranslationOutcome, for query: TranslateQuery) {
+        if outcomes.updateValue(outcome, forKey: query) == nil { order.append(query) }
+        guard order.count > Self.limit else { return }
+        outcomes[order.removeFirst()] = nil
+    }
+}
