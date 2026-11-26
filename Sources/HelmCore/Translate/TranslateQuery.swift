@@ -39,24 +39,13 @@ public struct TranslationLanguage: Hashable, Sendable {
         english.localizedString(forRegionCode: $0.identifier).map(fold)
     })
 
-    /// Common English words that start a language's name, so "notes in ice" is not a half-typed "Icelandic".
-    /// The prefixes of 3+ letters that `NLEmbedding.wordEmbedding(for: .english)` lists, places left out.
-    private static let words: Set<String> = [
-        "arm", "ban", "bang", "bash", "bel", "bulgar", "cat", "chi", "chin", "chine", "church", "corn", "far", "fin",
-        "germ", "her", "here", "hind", "hung", "ice", "inter", "iris", "kin", "limb", "lit", "luxe", "mace", "malt",
-        "man", "mar", "mars", "marsh", "marshal", "nor", "north", "pal", "per", "polis", "port", "pun", "run", "sang",
-        "sans", "sin", "soma", "south", "southern", "spa", "span", "sun", "swat", "tam", "ton", "tong", "tradition",
-        "traditional", "vend", "vie", "wall", "west", "western"
-    ]
-
-    /// The whole English name, or a prefix of 3+ letters of it that is not a word of its own, as while the name is
-    /// still being typed. A code such as `de` or a place such as "Japan" never matches, so a search stays a search.
-    public static func named(_ typed: String) -> TranslationLanguage? {
+    /// The whole English name, or a prefix of 3+ letters of it, as while the name is still being typed; `isPrefix`
+    /// tells the two apart. A code such as `de` or a place such as "Japan" never matches, so a search stays a search.
+    public static func named(_ typed: String) -> (language: TranslationLanguage, isPrefix: Bool)? {
         let text = fold(typed)
         guard text.count >= 3, !places.contains(text) else { return nil }
-        if let exact = all.first(where: { $0.folded == text }) { return exact.language }
-        guard !words.contains(text) else { return nil }
-        return all.first { $0.folded.hasPrefix(text) }?.language
+        if let exact = all.first(where: { $0.folded == text }) { return (exact.language, false) }
+        return all.first { $0.folded.hasPrefix(text) }.map { ($0.language, true) }
     }
 
     private static func fold(_ text: String) -> String {
@@ -69,10 +58,14 @@ public struct TranslationLanguage: Hashable, Sendable {
 public struct TranslateQuery: Hashable, Sendable {
     public let text: String
     public let target: TranslationLanguage
+    /// The language is only the start of a name, such as "jap" or "java", which may as well be a search. Such a card
+    /// shows under the other rows and never asks the AI.
+    public let isPrefix: Bool
 
-    public init(text: String, target: TranslationLanguage) {
+    public init(text: String, target: TranslationLanguage, isPrefix: Bool = false) {
         self.text = text
         self.target = target
+        self.isPrefix = isPrefix
     }
 
     /// The last ` in ` or ` into ` whose rest names a language splits the query, so `log in in english` translates
@@ -84,10 +77,10 @@ public struct TranslateQuery: Hashable, Sendable {
         }.sorted { $0.lowerBound > $1.lowerBound }
         for separator in separators {
             let text = trimmed[..<separator.lowerBound].trimmingCharacters(in: .whitespaces)
-            guard !text.isEmpty, let target = TranslationLanguage.named(String(trimmed[separator.upperBound...])) else {
+            guard !text.isEmpty, let named = TranslationLanguage.named(String(trimmed[separator.upperBound...])) else {
                 continue
             }
-            self.init(text: text, target: target)
+            self.init(text: text, target: named.language, isPrefix: named.isPrefix)
             return
         }
         return nil

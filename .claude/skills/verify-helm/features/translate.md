@@ -9,7 +9,8 @@ Typing `<text> in <language>` in root search shows a 124-high Translate card abo
 - `translate-ai` translates any other pair with the Translate model (`translate.landed engine=ai`).
 - `translate-pending` reads "Translating…" until the outcome lands; Return on it shakes the panel.
 - `translate-speak` reads the translation aloud (`translate.spoken language=<code>`); the speaker is hidden for an Azerbaijani target.
-- `translate-hidden` shows no card for `in`, `hello in tu`, `find in files`, `5 km in miles`, `time in japan`, `notes in ice`, or text already in the target language (`hello there in english`).
+- `translate-hidden` shows no card for `in`, `hello in tu`, `find in files`, `5 km in miles`, `time in japan`, or text already in the target language (`hello there in english`).
+- `translate-prefix` puts the card last for a half-typed name (`hello world in java`, `notes in ice`), so the top row matches main, and sends no AI request; the card reads "Type the Full Language Name".
 
 ## How to get to it (user POV)
 

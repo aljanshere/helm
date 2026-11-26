@@ -40,12 +40,39 @@ struct TranslateQueryTests {
 
     @Test func leavesPlacesWordsAndTyposAlone() {
         for query in [
-            "time in japan", "jobs in germany", "made in japan", "notes in ice", "hotels in georgia",
+            "time in japan", "jobs in germany", "made in japan", "hotels in georgia",
             "hello in englsih", "hello in englishes", "in", "in english", " in english", "hello in", "hello in tu",
             "hello in de", "find in files", "5 km in miles", "255 in hex", "hello english", "hello in xyzzy"
         ] {
             #expect(TranslateQuery(query) == nil, "\(query)")
         }
+    }
+
+    @Test func tellsAHalfTypedNameFromAFullOne() {
+        #expect(TranslateQuery("hello in japanese")?.isPrefix == false)
+        #expect(TranslateQuery("hello in jap")?.isPrefix == true)
+        #expect(TranslateQuery("salam in english")?.isPrefix == false)
+        #expect(TranslateQuery("hello in jap")?.target.code == "ja")
+    }
+
+    @Test func putsAHalfTypedNameUnderTheOtherRows() {
+        let google = RootItem(command: Command(
+            id: CommandID("helm.search-google"), title: "Search Google", icon: .symbol("globe"), fallback: .takesQuery
+        ))
+        let preferences = [google.id: ItemPreferences(item: google.id, fallbackOrder: 0)]
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let kinds = { (query: String) in
+            RootSearch().sections(for: query, items: [google], frecency: [:], preferences: preferences, now: now)
+                .map(\.kind)
+        }
+        for query in [
+            "screenshot in mac", "ssh into mac", "hello world in java", "hotels in tibet", "hotels in gujarat",
+            "farms in punjab", "photos in kashmir", "hotels in sindh", "tea in assam", "notes in ice", "hello in jap"
+        ] {
+            #expect(TranslateQuery(query)?.isPrefix == true, "\(query)")
+            #expect(kinds(query) == [.fallback(term: query), .translate], "\(query)")
+        }
+        #expect(kinds("hello in japanese") == [.translate, .fallback(term: "hello in japanese")])
     }
 
     @Test func speaksAndTranslatesNorwegianAsBokmal() {

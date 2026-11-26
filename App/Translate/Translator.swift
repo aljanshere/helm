@@ -81,6 +81,8 @@ final class Translator {
         if let source, TranslationEngine.pick(source: source, appleInstalled: installed) == .apple {
             return await translateWithApple(query, from: source)
         }
+        // "java" may be a search, not Javanese, so a half-typed name never costs a request.
+        guard !query.isPrefix else { return .failed("Type the Full Language Name") }
         guard queue.waitForAI(job) else { return nil }
         guard (try? await Task.sleep(for: Self.typingPause)) != nil else { return nil }
         return await translateWithAI(query, from: source)

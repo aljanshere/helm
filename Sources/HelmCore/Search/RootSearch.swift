@@ -175,14 +175,16 @@ public struct RootSearch: Sendable {
         let calculation = calculator(for: term, results: ranked, items: items, preferences: preferences, now: now)
         let color = ColorValue(query).map { ResultSection(kind: .color, title: "Color", rows: [RootItem(color: $0)]) }
         // A Calculator answer wins, so a clock or unit query whose last word reads as a language stays one row.
-        let translation = calculation.rows.isEmpty ? translateSection(for: query) : nil
+        let parsed = calculation.rows.isEmpty ? TranslateQuery(query) : nil
+        let translation = parsed.flatMap(translateSection)
         let resultSection = ResultSection(kind: .results, title: "Results", rows: ranked)
-        return ([translation, calculation, color, resultSection, fileSection(for: query), fallbacks].compactMap { $0 })
-            .filter { !$0.rows.isEmpty }
+        let rest: [ResultSection?] = [calculation, color, resultSection, fileSection(for: query), fallbacks]
+        // A half-typed name, such as "java" in "hello world in java", goes last, so the top row and ↵ stay the same.
+        let sections = parsed?.isPrefix == true ? rest + [translation] : [translation] + rest
+        return sections.compactMap { $0 }.filter { !$0.rows.isEmpty }
     }
 
-    private func translateSection(for query: String) -> ResultSection? {
-        guard let parsed = TranslateQuery(query) else { return nil }
+    private func translateSection(for parsed: TranslateQuery) -> ResultSection? {
         let outcome = translations[parsed]
         guard outcome != .sameLanguage else { return nil }
         let card = TranslationCard(query: parsed, outcome: outcome)
