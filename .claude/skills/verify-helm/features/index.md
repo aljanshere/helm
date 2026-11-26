@@ -39,6 +39,7 @@ Each feature file starts with an H1 and one paragraph on the user-visible behavi
 - [Settings and menu bar](./settings.md) covers ⌘, the status item menu, and the General page.
 - [Quicklinks and pushed screens](./quicklinks.md) covers creating, opening, editing, and deleting quicklinks, and popping screens.
 - [Calculator](./calculator.md) covers the inline Calculator row, Copy Answer, Copy Expression, and when the row hides.
+- [Translate](./translate.md) covers the inline Translate card, Apple Translation and the Translate model, Copy Translation, the speaker, and when the card hides.
 - [Floating notes](./notes.md) covers ⌥N, Helm Notes, Create Note, Search Notes, the notes ⌘K panel, and the status item's Toggle Notes.
 - [Quicklink arguments and fallbacks](./arguments-fallbacks.md) covers inline argument fields, alias plus space, the shake, placeholders, and the fallback section and its Settings.
 - [Window management](./window-management.md) covers the move and resize commands, their hotkeys, Restore, the Accessibility permission screen, and the Settings Permissions tab.

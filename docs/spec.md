@@ -25,6 +25,7 @@ Each row lists the plan PR that builds it.
 | System commands | Lock, sleep, restart, shut down, log out, screen saver, empty and open trash, appearance, mute, volume, media keys, hide, unhide, quit, and restart apps, show desktop, hidden files, Stage Manager, eject disks | H09, system-commands-batch |
 | Floating notes | The standalone notes app's window, absorbed as a module | H10 |
 | Calculator | Arithmetic, percentages, functions, unit conversion, time zones, and dates inline in root search | H11 |
+| Translate | `<text> in <language>` translated inline in root search, by Apple Translation offline or the Translate AI model | translate-card |
 | Window management | Halves, thirds, fourths, quarters, sixths, maximize (also almost, height, width), center, reasonable size, larger and smaller, move to an edge, fullscreen, displays, restore; layouts with a preview | H12, window-layouts |
 | Window switcher | Switch Windows list of open windows | H13 |
 | Kill Process | List processes with CPU and memory, sort, search by name or PID, kill and force kill | kill-process |
@@ -134,7 +135,7 @@ struct RankKey: Comparable, Sendable {     // compared field by field, first dif
 
 struct RankedItem: Sendable { let item: RootItem; let match: Match?; let key: RankKey }
 
-enum InlineResult: Sendable { case calculator(CalcResult), color(ColorValue) }
+enum InlineResult: Sendable { case translation(TranslationCard), calculator(CalcResult), color(ColorValue) }
 
 enum SectionKind: Sendable {
     case inline, favorites, suggestions, commands, applications, results, fallback(term: String)
@@ -316,7 +317,7 @@ The target surface reads 76 over a white backdrop and 20 over a black one in dar
 | Scroller | Overlay only, even when macOS shows scroll bars always, so it never takes a column and rows span the list's full width with a mouse attached. A knob and no track: 6 wide with round ends, 3 from the list's right edge in the list padding, white at 40% in dark mode and black at 40% in light mode (reads 118 over 27 and 146 over 244). It runs from 3 under the search header to 2 above the footer, shows while the list scrolls, and hides about 1.3 s after the last scroll step, as macOS hides overlay scrollers [V helm-vm2, 2026-11-20] |
 | Footer fade | The list fades out over its bottom 70 points, so a row under the footer reads as covered: opacity 100% at 70 above the bottom edge, 65% at 60, 43% at 50, 28% at 40, 15% at 25, and 5% at the edge. A gradient mask on the results scroll view |
 | Top fade | Rows fade out as they scroll up under the search header. At rest at the top the fade is off, so the first section title stays whole, and it grows in over the first 24 points of scroll to full strength: opacity 100% at 24 below the list's top edge, 90% at 16, 82% at 8, 78% at 6, and 0% at the edge. The target fades over 0 to 88 below the panel top, 72% at the header's bottom edge, because its list runs on under the header; Helm's list stops at the header, so it matches the target below the header within 0.06 and fades out in its first 6 points instead of cutting a row off [V helm-vm2, 2026-11-20]. The same gradient mask |
-| Row height | 38; 124 for the Calculator and Color rows |
+| Row height | 38; 124 for the Translate, Calculator, and Color rows |
 | Row radius | 10 |
 | Row inner padding | 8 horizontal |
 | Row icon | A 22 by 22 slot, gap 12 to the title. Tiles and symbols fill it; app and file icons draw at 27 by 27 on the same center, so their artwork, inside the icon's transparent margin, is as big as a tile |
@@ -562,7 +563,7 @@ Helm uses this model [V].
 
 With an empty query, the sections are **Favorites** (by favorite order), **Suggestions** (at most 5 items with a score above 1 that are neither favorites nor bound to a hotkey, by frecency), **Commands** (A to Z), and **Applications** (A to Z). No item shows twice.
 
-With a typed query, the sections are the inline results (**Calculator**, then **Color** [U]; no query parses as both today), then **Results**, then **Files** (at most 8, a name equal to the query first, then the query plus an extension, shortest first, then by fuzzy score on the name, then by last use), then `Use “<term>” with…`, in curly quotes, with a gear after it that opens the Commands settings. A file row shows the name, the parent folder with `~`, and the file's icon; ↵ opens it and ⌘K has the Search Files actions. The fallback section lists every enabled fallback command, by fallback order, that is not already in Results. The Calculator row is hidden when a Results title or alias starts with the query.
+With a typed query, the sections are the inline results (**Translate**, which a Calculator answer hides, then **Calculator**, then **Color** [U]; no query parses as both of the last two today), then **Results**, then **Files** (at most 8, a name equal to the query first, then the query plus an extension, shortest first, then by fuzzy score on the name, then by last use), then `Use “<term>” with…`, in curly quotes, with a gear after it that opens the Commands settings. A file row shows the name, the parent folder with `~`, and the file's icon; ↵ opens it and ⌘K has the Search Files actions. The fallback section lists every enabled fallback command, by fallback order, that is not already in Results. The Calculator row is hidden when a Results title or alias starts with the query.
 
 A typed path shows **Files**, then `Use "<term>" with…`, and leaves out Results, Calculator, and Color. Its Files rows are the folder's children, and it starts no Spotlight query. See Typed paths.
 
@@ -754,6 +755,16 @@ A note's deeplink is `helm://notes/<note id>`. Helm registers the `helm` URL sch
 - ↵ **Copy Answer** with a HUD "Copied to Clipboard". ⇧⌘C **Copy Expression**. On an error row such as `1/0`, ↵ copies nothing, shows no HUD, and shakes the panel [U].
 - The parser is Helm's own recursive-descent parser in `HelmCore`. `NSExpression` is not used, because it raises Objective-C exceptions on bad input.
 - Currency: `<number> <code> in|to <code>` (ISO 4217, for example `100 usd in azn`). Rates come from a free, keyless exchange-rate API, fetched at most once a day and cached in the database. With no network, the last cached rates are used and the row says "rates from <date>". With no cache, the row is not shown. The API is ExchangeRate-API's open endpoint `https://open.er-api.com/v6/latest/USD`, whose terms require attribution. Currency and date rows show a 13-point secondary note line centered under the answer. On a currency row it reads "Rates by ExchangeRate-API", prefixed by "rates from <date> · " when the rates are a day old [U]. Helm fetches at launch, then from one timer that fires when the cached rates turn a day old. After a failed fetch, each panel show tries again, at most once an hour, until a fetch succeeds.
+
+### Translate
+
+- `<text> in <language>` or `<text> into <language>` in root search shows a **Translate** section on top with one 124-high card, the Calculator row's look: the text and a chip with its detected language on the left, an arrow, and the translation and a chip with the target language on the right. A speaker at the card's top right reads the translation aloud with `AVSpeechSynthesizer`; it is hidden when macOS has no voice for the target, as for Azerbaijani. The rows under the card stay as they are.
+- The query splits at the last ` in ` or ` into ` whose rest names a language. A language is its English name (`Locale`'s, for every ISO 639-1 code), matched ignoring case and diacritics: the whole name, a prefix of at least 3 letters (`tur` is Turkish; the shortest name wins, so `mal` is Malay), or from 5 letters the name with one typo (`englsh`). A code such as `de` never matches, so `in`, `hello in`, `find in files`, and `5 km in miles` show no card. A Calculator answer hides the card.
+- The source language comes from `NLLanguageRecognizer`, except that text with `ə` is Azerbaijani, which the recognizer reads as Turkish. Text already in the target language shows no card.
+- **Apple Translation** translates every pair whose languages are installed on this Mac, offline, with `TranslationSession(installedSource:target:preferredStrategy: .highFidelity)` and the same strategy for `LanguageAvailability`. Its answer lands as soon as it is ready, about 0.2 s once warm. Each pair keeps one session for Helm's life, and one translation of an installed pair runs at launch, because the first one takes about 3 s.
+- **The Translate model** translates every other pair: Azerbaijani, which Apple lacks, a pair Apple has not downloaded, and text in no language the recognizer knows. It is its own setting, **Translate › Model** on the AI page of Settings, picked from the Anthropic and OpenAI-compatible providers there (Claude Code is left out); unset, it is the first such model. The request waits for a 300 ms typing pause, and the next query cancels it. A request that fails before its reply starts is retried once.
+- One translation runs at a time; when it lands, the newest query starts, so fast typing never queues stale work and never waits on a translation. Until its outcome lands, the card reads "Translating…" in `textTertiary`; a failure shows its message, such as "Add an AI Provider in Settings to Translate". Outcomes are cached by text and target (the newest 100), so typing back to an earlier query shows it at once; a failed one is tried again.
+- ↵ **Copy Translation** with the HUD "Copied to Clipboard". On a card with no translation yet, ↵ copies nothing and shakes the panel. ⌘K lists Copy Translation only.
 
 ### Window management
 
@@ -1145,6 +1156,7 @@ Each table lands in the migration of the PR that first uses it. Notes keep the a
 | `mouseScrolling` (`mouse_scrolling`, sorted-keys JSON of `ScrollSettings`) | Off; smoothing on for both wheels, reverse off, step 40, speed 1, duration 0.35 s; keys Option, Command, Shift; no apps |
 | `aiProviders` | `[{kind: "claudeCode"}]`; Anthropic and OpenAI-compatible entries are added in Settings |
 | `aiDefaultModel` | The first model of the first provider |
+| `translateModel` (`translate_model`) | The first model of the first Anthropic or OpenAI-compatible provider |
 | `themeAppearance` (`theme_appearance`) | `system` |
 | `themeGlass` (`theme_glass`) | `clear` |
 | `themeAccent` (`theme_accent`) | `system` |
