@@ -250,9 +250,12 @@ extension HeadingFoldEditorTests {
         view.setSelectedRange(NSRange(location: 14, length: 0))
         view.insertText("P\n", replacementRange: view.selectedRange())
         #expect(view.folds.hidden == [18])
-        // The chevron animates its fade and turn.
-        RunLoop.main.run(until: Date().addingTimeInterval(0.5))
         let chevron = try #require(view.folds.views["2:P"])
+        // The chevron animates its fade and turn; under a loaded test run that can take longer than the 0.2 s.
+        let deadline = Date().addingTimeInterval(3)
+        while chevron.alphaValue != 1 || chevron.angle != -90, Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
         #expect(chevron.alphaValue == 1)
         #expect(chevron.angle == -90)
     }
