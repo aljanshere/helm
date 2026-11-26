@@ -47,6 +47,24 @@ struct SourcePickTests {
         #expect(card(search, "salam in english")?.query.source == nil)
     }
 
+    @Test func thePickHoldsWhileTheTargetIsRetyped() {
+        var search = RootSearch()
+        search.sourcePick = SourcePick(text: "salam", language: .azerbaijani)
+        var query = "salam in turkish"
+        for _ in 0..<7 {
+            query.removeLast()
+            search.follow(query)
+        }
+        for letter in "russian" {
+            query.append(letter)
+            search.follow(query)
+        }
+        #expect(query == "salam in russian")
+        #expect(card(search, query)?.source == .azerbaijani)
+        search.follow("salamlar in russian")
+        #expect(search.sourcePick == nil)
+    }
+
     @Test func listsEveryLanguageButTheTargetAndMarksTheDetectedOne() throws {
         let query = TranslateQuery(text: "salam", target: turkish)
         let actions = SourceLanguages.actions(for: TranslationCard(query: query, outcome: nil, detected: indonesian))
