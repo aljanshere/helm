@@ -2,10 +2,8 @@ import AppKit
 
 /// The caret and the text beside it as the screen shows them, in global points, read from a capture of the field's
 /// area. The text is what `typed`, the rect of the text before the caret, covers. With none before it, the text is
-/// what follows the caret, as an empty field's placeholder does. The capture repeats while the caret blinks off. A
-/// desktop gets no reading, because a screen area there can show its owner's windows.
+/// what follows the caret, as an empty field's placeholder does. The capture repeats while the caret blinks off.
 func drawnCaret(field: CGRect, caret: CGRect, typed: CGRect?) -> [String: Any]? {
-    guard !onDesktop else { return nil }
     // The reading takes the first and last rows as background. So a field that draws its own edge loses 2 points
     // there and 4 at each side, where a rounded corner's stroke reaches, but never the caret. A field no taller than
     // its line gains 2 points around the line. So does a field whose line starts at its top edge, where the trimmed

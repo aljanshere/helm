@@ -8,7 +8,6 @@ out=$2
 lane=${HELM_LANE:?HELM_LANE must name the lane that holds the lock}
 dir=$(cd "$(dirname "$0")" && pwd)
 source "$dir/guest-root.sh"
-[ -z "$desktop" ] || { echo "look-shots: $vm is a real Mac's desktop; it quits Spotlight and sets the appearance" >&2; exit 1; }
 helm=com.aljan.helm.verify
 mkdir -p "$out"
 ctl() { "$dir/helmctl" "$@" > /dev/null; }

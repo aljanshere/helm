@@ -220,7 +220,6 @@ func perfFiles(_ options: Options) {
     guard let pid = helmPID(options), panelOnScreen(pid), let text = options.thenType else {
         fail("usage: helmctl perf files --type <text> [--n <count>] [--gap-ms <n>] [--seconds <n>], panel showing")
     }
-    guardPerfKeys(pid)
     let search = {
         for character in text {
             guard panelOnScreen(pid) else { fail("the panel hid during the run; stopped typing") }
@@ -257,7 +256,6 @@ func perfMove(_ options: Options) {
     guard let pid = helmPID(options), panelOnScreen(pid) else {
         fail("usage: helmctl perf move [--n <count>] [--gap-ms <n>], panel showing a list")
     }
-    guardPerfKeys(pid)
     let gap = options.gap > 0 ? options.gap : 0.08
     // `log show --start` reads whole seconds, so a move from just before the run would count.
     Thread.sleep(forTimeInterval: 1.1)

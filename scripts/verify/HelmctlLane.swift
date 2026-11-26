@@ -2,46 +2,9 @@ import AppKit
 
 /// The lane the host wrapper drives for. Its folder holds the app copy, the shots, and what teardown puts back.
 let lane = ProcessInfo.processInfo.environment["HELM_VERIFY_LANE"].flatMap { $0.isEmpty ? nil : $0 }
-/// A real Mac's desktop, where the driver must not reach its owner's apps, files, clipboard, or settings.
-let onDesktop = ProcessInfo.processInfo.environment["HELM_VERIFY_DESKTOP"] == "1"
-/// The desktop test build (`HelmDesktopTestBuild=YES`), the only Helm a desktop lane launches.
-let desktopBundleID = "com.aljan.helm.verify-desktop"
 let pasteboardSave = "pasteboard.plist"
 let pasteboardWriteSave = "pasteboard-write.plist"
 let appearanceSave = "appearance.plist"
-
-func requireDesktopSafe(_ name: String, _ options: Options) {
-    guard DesktopPolicy.commands.contains(name) else { fail("\(name) is refused on a real Mac's desktop") }
-    guard DesktopPolicy.isVerifyBundleID(options.bundleID) else { fail("\(options.bundleID) is not Helm Verify") }
-    guard options.into == nil else { fail("--into is refused on a desktop; keys go only to Helm Verify") }
-    guard options.environment.isEmpty else { fail("--env is refused on a desktop") }
-}
-
-/// On a desktop every key of a perf run or a `hotkey` call goes through the guard, bound for Helm Verify, so the run
-/// stops on the first key macOS would route to another app, and the guard drops that key.
-func guardPerfKeys(_ pid: Int) {
-    if onDesktop { keyTargetPID = pid_t(pid) }
-}
-
-/// Only the desktop test build keeps every effect inside Helm; a plain Helm Verify can sleep the Mac or paste into
-/// its owner's app. A build of the same id that its owner runs stays up, so launch refuses rather than quit it.
-func requireDesktopLaunch(app: String, bundleID: String, dataDirectory: String) {
-    guard DesktopPolicy.isVerifyBundleID(bundleID) else { fail("\(bundleID) is not a Helm Verify build") }
-    guard Bundle(path: app)?.object(forInfoDictionaryKey: "HelmDesktopTestBuild") as? String == "YES" else {
-        fail("\(app) is not a desktop test build; build it with build-app.sh <sha> --bundle-id \(desktopBundleID)")
-    }
-    guard DesktopPolicy.isInside(app, laneFolder()), DesktopPolicy.isInside(dataDirectory, laneFolder()) else {
-        fail("on a desktop the app and --data must be inside \(laneFolder())")
-    }
-    let others = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).filter(isOutsideLane)
-    guard others.isEmpty else {
-        fail("\(bundleID) already runs from \(others.compactMap(\.bundleURL?.path)), outside this lane; I leave it")
-    }
-}
-
-func isOutsideLane(_ app: NSRunningApplication) -> Bool {
-    !(app.bundleURL.map { DesktopPolicy.isInside($0.path, laneFolder()) } ?? false)
-}
 
 func laneFolder() -> String {
     guard let lane, DesktopPolicy.isLaneName(lane) else {
@@ -135,14 +98,4 @@ func restorePasteboard() -> String {
         return item
     })
     return decision.rawValue
-}
-
-/// ⌘C, ⌘X and ⌘V would read or replace the owner's clipboard, and a shot would carry what was pasted to the host.
-func refuseClipboardKeys(_ steps: String) {
-    let clipboardKeys = Set(["c", "x", "v"].compactMap { KeyCombo.keyCodes[$0] })
-    for step in steps.split(separator: " ") {
-        guard let pressed = KeyCombo(String(step)), pressed.modifiers.contains(.cmd),
-              clipboardKeys.contains(pressed.keyCode) else { continue }
-        fail("\(step) is refused on a real Mac's desktop: it reaches the owner's clipboard")
-    }
 }

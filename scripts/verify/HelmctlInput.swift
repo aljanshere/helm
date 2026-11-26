@@ -62,15 +62,10 @@ func waitForPanelChange(_ pid: Int?, from before: Bool, timeout: TimeInterval) -
 func hotkey(_ options: Options) {
     guard let pid = helmPID(options) else { fail("\(options.bundleID) is not running") }
     let before = panelOnScreen(pid)
-    guardPerfKeys(pid)
     post(combo(launcherHotkey))
     if let text = options.thenType {
+        // A run may type before the panel shows, to test early keys.
         Thread.sleep(forTimeInterval: options.gap)
-        // A VM run may type before the panel shows, to test early keys; a desktop types only into the shown panel.
-        if onDesktop {
-            _ = waitUntil(timeout: 1) { panelOnScreen(pid) }
-            requireKeyTarget(options, helm: pid)
-        }
         postText(text)
     }
     let changedMS = waitForPanelChange(pid, from: before, timeout: 1)
@@ -80,7 +75,6 @@ func hotkey(_ options: Options) {
 
 func key(_ options: Options) {
     guard options.words.count == 2 else { fail("usage: helmctl key <combo> [--into <bundle id>]") }
-    if onDesktop { refuseClipboardKeys(options.words[1]) }
     if options.words[1].contains(" ") || ModifierStep(options.words[1]) != nil { return keySteps(options) }
     let pressed = combo(options.words[1])
     let pid = helmPID(options)
@@ -116,8 +110,8 @@ func click(_ options: Options) {
         (0...panelLayer).contains($0.layer) && $0.frame.contains(point) && $0.alpha > 0
     }) else { fail("no window at \(left),\(top)") }
     let pid = helmPID(options)
-    let textEdits = onDesktop ? [] : helmProcesses("com.apple.TextEdit").map { Int($0.processIdentifier) }
-    guard ([pid].compactMap { $0 } + textEdits).contains(hit.ownerPID) || (!onDesktop && hit.name == swatchTitle) else {
+    let textEdits = helmProcesses("com.apple.TextEdit").map { Int($0.processIdentifier) }
+    guard ([pid].compactMap { $0 } + textEdits).contains(hit.ownerPID) || hit.name == swatchTitle else {
         fail("refusing to click: the window at \(left),\(top) belongs to pid \(hit.ownerPID), not Helm, TextEdit, " +
              "or a swatch")
     }
@@ -217,7 +211,6 @@ func perfKeystroke(_ options: Options) {
         fail("usage: helmctl perf keystroke --script <file> [--gap-ms <n>]")
     }
     guard let pid = helmPID(options) else { fail("\(options.bundleID) is not running") }
-    guardPerfKeys(pid)
     let lines = script.split(separator: "\n").map(String.init).filter { !$0.isEmpty }
     let gap = options.gap > 0 ? options.gap : 0.05
     if !panelOnScreen(pid) {
@@ -274,7 +267,6 @@ func logMessages(since start: Date, category: String, pid: Int) -> [String] {
 
 func perfCmdK(_ options: Options) {
     guard let pid = helmPID(options), panelOnScreen(pid) else { fail("show the launcher with a row selected first") }
-    guardPerfKeys(pid)
     let cmdK = combo("cmd+k")
     func waitForActionPanel(onScreen: Bool) -> Bool {
         waitUntil(timeout: 1) { (actionPanel(of: pid)?.isOnScreen ?? false) == onScreen }
@@ -354,7 +346,6 @@ func perfSettings(_ options: Options) {
 
 func perfHotkey(_ options: Options) {
     guard let pid = helmPID(options), let window = panel(of: pid) else { fail("Helm and its panel are not running") }
-    guardPerfKeys(pid)
     let hotkey = combo(launcherHotkey)
     func isOnScreen() -> Bool {
         windowRecords(.optionIncludingWindow, CGWindowID(window.number)).first?.isOnScreen ?? false

@@ -17,17 +17,13 @@ enum MainMenu {
             closeOnQuitKeys()
         ]
         let edit = NSMenu(title: "Edit")
-        // The desktop test build runs beside its owner's clipboard, so it has no Cut, Copy or Paste.
-        let clipboardItems = DesktopTestBuild.isActive ? [] : [
-            NSMenuItem(title: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x"),
-            NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c"),
-            NSMenuItem(title: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        ]
         edit.items = [
             NSMenuItem(title: "Undo", action: Selector(("undo:")), keyEquivalent: "z"),
             NSMenuItem(title: "Redo", action: Selector(("redo:")), keyEquivalent: "Z"),
-            .separator()
-        ] + clipboardItems + [
+            .separator(),
+            NSMenuItem(title: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x"),
+            NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c"),
+            NSMenuItem(title: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v"),
             NSMenuItem(title: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         ]
         let menu = NSMenu()

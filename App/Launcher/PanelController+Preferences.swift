@@ -114,9 +114,7 @@ extension PanelController {
         return change { try preferences.save((released.map { [$0] } ?? []) + [changed]) }
     }
 
-    /// The desktop test build registers none, so no global key of its owner's goes to Helm.
     func registerItemHotkeys() {
-        guard !DesktopTestBuild.isActive else { return }
         let bound = preferences.all.values.filter(\.isEnabled).compactMap { item in
             item.hotkey.map { (item.item, $0) }
         }

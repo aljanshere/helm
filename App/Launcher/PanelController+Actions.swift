@@ -110,7 +110,6 @@ extension PanelController {
 
     func run(_ action: Action, on item: RootItem) {
         log.notice("action.run id=\(action.id, privacy: .public) item=\(item.id.raw, privacy: .public)")
-        if refusedOnDesktop(action.id, on: item.kind) { return }
         if case .snippet(let id) = item.kind { return runSnippetAction(action, on: id) }
         if case .menuItem = item.kind { return runMenuItem(item) }
         if case .translation(let card) = item.kind, let language = SourceLanguages.language(picking: action.id) {
