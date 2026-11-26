@@ -57,7 +57,6 @@ private final class ScrollEngine: @unchecked Sendable {
     private var lastStep: UInt64 = 0
     private var targetPID: Int64 = -1
     private var targetBundleID: String?
-    private var location = CGPoint.zero
     private var flags = CGEventFlags()
 
     init(settings: SharedScrollSettings) {
@@ -111,7 +110,6 @@ private final class ScrollEngine: @unchecked Sendable {
         let smoothed = points.smoothed.isZero ? fixed.smoothed : points.smoothed
         guard !smoothed.isZero else { return event }
         scroller.add(smoothed, tuning: profile.tuning, gain: decision.gain)
-        location = event.location
         // The speed-up key did its work here, so an app never reads the smoothed steps as an Option scroll.
         flags = event.flags.subtracting(settings.keys.speedUp.map(Self.flags) ?? [])
         if timer == nil { start() }
@@ -154,13 +152,14 @@ private final class ScrollEngine: @unchecked Sendable {
         timer = nil
     }
 
+    /// A new event already sits at the pointer, so the step scrolls what is under it now. Setting a saved location
+    /// would move the pointer back to it on every post.
     private func post(_ delta: ScrollDelta) {
         guard !delta.isZero, let event = CGEvent(
             scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: Int32(delta.vertical),
             wheel2: Int32(delta.horizontal), wheel3: 0
         ) else { return }
         event.setIntegerValueField(.eventSourceUserData, value: ScrollMarker.value)
-        event.location = location
         event.flags = flags
         event.post(tap: .cgSessionEventTap)
     }

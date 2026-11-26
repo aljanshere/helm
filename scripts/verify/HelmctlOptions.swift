@@ -11,6 +11,7 @@ struct Options {
     var into: String?
     var thenType: String?
     var gap = 0.0
+    var moveDX = 0.0
     var script: String?
     var keys: String?
     var hotkey: String?
@@ -39,6 +40,7 @@ struct Options {
         let countFlags: [String: WritableKeyPath<Options, Int>] = [
             "--aliases": \.aliases, "--favorites": \.favorites, "--count": \.seedCount
         ]
+        let numberFlags: [String: WritableKeyPath<Options, Double>] = ["--seconds": \.seconds, "--move-dx": \.moveDX]
         while let word = rest.popFirst() {
             if let flag = textFlags[word] {
                 self[keyPath: flag] = value(of: word)
@@ -48,9 +50,12 @@ struct Options {
                 self[keyPath: flag] = Int(number(of: word))
                 continue
             }
+            if let flag = numberFlags[word] {
+                self[keyPath: flag] = number(of: word)
+                continue
+            }
             switch word {
             case "--bundle-id": bundleID = value(of: word)
-            case "--seconds": seconds = number(of: word)
             case "--gap-ms": gap = number(of: word) / 1000
             case "--n": count = Int(number(of: word).rounded(.up))
             case "--env": environment.append(value(of: word))
