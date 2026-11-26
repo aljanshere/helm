@@ -103,6 +103,14 @@ struct BottomBar: View {
         defaults.set(mode.toggled.rawValue, forKey: counterModeKey)
     }
 
+    /// Share's 14-point glyph in its round button. The symbol's layout box puts its ink half a point low, so it is
+    /// raised by that much to center the ink.
+    static var shareGlyph: some View {
+        Image(systemName: "square.and.arrow.up").font(.system(size: 14))
+            .offset(y: -0.5)
+            .frame(width: NotesChrome.size, height: NotesChrome.size)
+    }
+
     /// The list button shows the caret's list kind, a checklist otherwise.
     static func listIcon(_ block: BlockAttr) -> String {
         (block.listFormat ?? .task).icon
@@ -117,9 +125,7 @@ struct BottomBar: View {
             if isHovered, !isFormatBarVisible {
                 HStack(spacing: 0) {
                     ShareLink(item: shareText) {
-                        Image(systemName: "square.and.arrow.up").font(.system(size: 14))
-                            .foregroundStyle(Theme.foreground)
-                            .frame(width: NotesChrome.size, height: NotesChrome.size).contentShape(Rectangle())
+                        Self.shareGlyph.foregroundStyle(Theme.foreground).contentShape(Rectangle())
                     }
                     .buttonStyle(NotesChrome.chip)
                     .focusable(false)
