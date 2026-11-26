@@ -15,6 +15,7 @@ final class CalculatorRowView: ListRowView {
     private let arrow = NSImageView()
     private let sourceChip = LanguageChip(identifier: "helm.translate.source")
     private let targetChip = LanguageChip(identifier: "helm.translate.target")
+
     override init() {
         super.init()
         // The launcher panel's delegate, PanelController, takes the action, as the section gear's Settings does.
