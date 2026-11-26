@@ -23,6 +23,7 @@ struct CommandsPage: View {
     @State private var folded: Set<String> = []
     @State private var hoveredFallback: String?
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The kinds in the order root items list them, each with the items the filter keeps.
     private var groups: [ItemGroup] {
@@ -97,7 +98,7 @@ struct CommandsPage: View {
         }
         .padding(.horizontal, 12)
         .background(Color.primary.opacity(0.025), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .animation(.snappy(duration: 0.2), value: isFolded)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isFolded)
     }
 
     private func columnHeader(hasFallbacks: Bool) -> some View {
