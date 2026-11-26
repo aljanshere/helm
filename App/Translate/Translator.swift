@@ -82,7 +82,8 @@ final class Translator {
             guard running?.ticket == ticket else { return }
             running = nil
             if let outcome { onLand(query, outcome) }
-            startNewest()
+            // A failed query waits for the next one, so a failure is not retried in a loop.
+            if latest != query { startNewest() }
         }
         running = Running(ticket: ticket, task: task)
     }
