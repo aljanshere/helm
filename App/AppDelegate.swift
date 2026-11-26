@@ -377,7 +377,7 @@ extension AppDelegate {
             },
             saveKey: { [appLog] key, provider in
                 do {
-                    try keychain.setKey(key, for: provider)
+                    try await keychain.setKey(key, for: provider)
                 } catch {
                     appLog.reportError("""
                         ai.key.save failed provider=\(provider, privacy: .public) \(error, privacy: .public)
@@ -387,7 +387,7 @@ extension AppDelegate {
                 appLog.notice("ai.key.saved provider=\(provider, privacy: .public) removed=\(key.isEmpty)")
                 return nil
             },
-            hasKey: { provider in (try? keychain.key(for: provider)) != nil },
+            hasKey: { provider in (try? await keychain.key(for: provider)) != nil },
             saveTranslateModel: { [unowned self] choice in save(choice, for: .translateModel) },
             providers: settings.value(.aiProviders),
             translateModel: settings.value(.translateModel)

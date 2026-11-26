@@ -52,33 +52,54 @@ extension AIChatWindowController: NSTextViewDelegate {
             showToast("Claude Code Is Not Installed", style: .failure)
             return
         }
-        let provider: any ChatProvider
-        do {
-            let apiKey = config.kind == .claudeCode ? nil : try keychain.key(for: config.id)
-            provider = try config.provider(
-                model: choice.model, apiKey: apiKey, baseURLOverride: environment.baseURLOverride,
-                claudeExecutable: environment.claudeExecutable ?? URL(fileURLWithPath: "/usr/bin/false"),
-                folder: URL(fileURLWithPath: (chat.folder as NSString).expandingTildeInPath)
-            )
-        } catch let error as AIProviderConfig.SetupError {
-            showToast("\(error.message)", style: .failure)
-            return
-        } catch {
-            log.reportError("ai.key.read failed: \(error, privacy: .public)")
-            showToast("Failed to Read the API Key", style: .failure)
-            return
-        }
-        let invocation = provider.invocation(
-            history: ChatMessage.turns(messages), sessionID: chat.sessionID, instructions: chat.instructions
-        )
-        active = ActiveReply(chat: chatID, provider: provider.name, kind: config.kind, folder: chat.folder)
+        let history = ChatMessage.turns(messages)
+        active = ActiveReply(chat: chatID, provider: config.name, kind: config.kind, folder: chat.folder)
         if selected == chatID { transcript.showDraft("", thinking: ChatReply().shownThinking) }
-        log.notice("ai.reply.started provider=\(provider.name, privacy: .public) resumes=\(chat.sessionID != nil)")
         let task = Task { [weak self] in
-            guard let self else { return }
+            guard let self, let provider = await makeProvider(config, model: choice.model, folder: chat.folder) else {
+                return
+            }
+            active?.provider = provider.name
+            let invocation = provider.invocation(
+                history: history, sessionID: chat.sessionID, instructions: chat.instructions
+            )
+            log.notice("ai.reply.started provider=\(provider.name, privacy: .public) resumes=\(chat.sessionID != nil)")
             await stream(invocation, from: provider)
         }
         active?.task = task
+    }
+
+    /// The key is read off the main thread, because a keychain prompt blocks the read until it is answered. Nil after
+    /// a failure toast, or once the reply was stopped during the read.
+    private func makeProvider(
+        _ config: AIProviderConfig, model: String, folder: String
+    ) async -> (any ChatProvider)? {
+        let apiKey: String?
+        do {
+            apiKey = config.kind == .claudeCode ? nil : try await keychain.key(for: config.id)
+        } catch {
+            guard !Task.isCancelled else { return nil }
+            log.reportError("ai.key.read failed: \(error, privacy: .public)")
+            failPending("Failed to Read the API Key")
+            return nil
+        }
+        guard !Task.isCancelled else { return nil }
+        do {
+            return try config.provider(
+                model: model, apiKey: apiKey, baseURLOverride: environment.baseURLOverride,
+                claudeExecutable: environment.claudeExecutable ?? URL(fileURLWithPath: "/usr/bin/false"),
+                folder: URL(fileURLWithPath: (folder as NSString).expandingTildeInPath)
+            )
+        } catch {
+            failPending("\(error.message)")
+            return nil
+        }
+    }
+
+    private func failPending(_ message: ReportMessage) {
+        showToast(message, style: .failure)
+        active = nil
+        reloadMessages()
     }
 
     /// A request that fails before the reply starts is retried once with a warning toast. A 401 is a wrong key, which

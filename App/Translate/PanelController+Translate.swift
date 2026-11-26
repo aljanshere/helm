@@ -14,7 +14,7 @@ extension PanelController {
         let keychain = KeychainStore(service: Bundle.main.bundleIdentifier ?? "com.aljan.helm")
         let baseURLOverride = AIChatWindowController.Environment(ProcessInfo.processInfo.environment).baseURLOverride
         translator.aiProvider = { [unowned self] in
-            translationProvider(keychain: keychain, baseURLOverride: baseURLOverride)
+            await translationProvider(keychain: keychain, baseURLOverride: baseURLOverride)
         }
         translator.warm()
     }
@@ -49,15 +49,16 @@ extension PanelController {
     /// Read on each AI translation, so a model picked in Settings > AI applies to the next one.
     private func translationProvider(
         keychain: KeychainStore, baseURLOverride: URL?
-    ) -> Result<any ChatProvider, AIProviderConfig.SetupError> {
+    ) async -> Result<any ChatProvider, AIProviderConfig.SetupError> {
         let providers = AIModelChoice.translationProviders(settings.value(.aiProviders))
         guard let choice = AIModelChoice.current(saved: settings.value(.translateModel), in: providers),
               let config = providers.first(where: { $0.id == choice.providerID }) else {
             return .failure(.init(message: "Add an AI Provider in Settings to Translate"))
         }
         do {
+            let apiKey = try await keychain.key(for: config.id)
             return .success(try config.provider(
-                model: choice.model, apiKey: try keychain.key(for: config.id), baseURLOverride: baseURLOverride,
+                model: choice.model, apiKey: apiKey, baseURLOverride: baseURLOverride,
                 claudeExecutable: URL(fileURLWithPath: "/usr/bin/false"), folder: URL(fileURLWithPath: "/")
             ))
         } catch let error as AIProviderConfig.SetupError {

@@ -25,7 +25,7 @@ final class AIChatWindowController: NSWindowController, NSWindowDelegate {
 
     struct ActiveReply {
         let chat: ChatID
-        let provider: String
+        var provider: String
         let kind: AIProviderConfig.Kind
         /// The chat's folder when the reply started, where a Claude Code session lives.
         let folder: String
