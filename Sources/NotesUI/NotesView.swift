@@ -69,20 +69,12 @@ public struct NotesView: View {
                 }
             }
             .overlay(alignment: .topTrailing) {
-                if preview == nil, find.isVisible {
-                    FindReplaceBar(find: find)
-                        .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
-                            WindowAutoSize.findBarHeight = height
-                            onContentChange()
-                        }
-                        .onDisappear {
-                            WindowAutoSize.findBarHeight = 0
-                            onContentChange()
-                        }
-                        .padding(.top, NotesEditor.chromeInsets.top)
-                        .padding(.trailing, 16)
-                        .zoomed(by: settings)
+                ZStack {
+                    if preview == nil, find.isVisible {
+                        findBar.transition(.opacity)
+                    }
                 }
+                .animation(NotesChrome.fade, value: find.isVisible)
             }
             .overlay(alignment: .topLeading) {
                 if preview == nil, !EmojiSuggestions.shared.items.isEmpty {
@@ -102,6 +94,22 @@ public struct NotesView: View {
             .onReceive(NotificationCenter.default.publisher(for: NSText.didChangeNotification)) {
                 if $0.object is NotesTextView { onContentChange() }
             }
+    }
+
+    /// Fades in and out with the window's other chrome.
+    private var findBar: some View {
+        FindReplaceBar(find: find)
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
+                WindowAutoSize.findBarHeight = height
+                onContentChange()
+            }
+            .onDisappear {
+                WindowAutoSize.findBarHeight = 0
+                onContentChange()
+            }
+            .padding(.top, NotesEditor.chromeInsets.top)
+            .padding(.trailing, 16)
+            .zoomed(by: settings)
     }
 
     /// commands.ts `restoreDeletedNote`; opening the restored note ends the preview.

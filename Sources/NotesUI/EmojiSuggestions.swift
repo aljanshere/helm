@@ -119,9 +119,10 @@ final class EmojiSuggestions {
     }
 }
 
-/// The compact row: one box per emoji, the selected one filled; a mouse-down inserts.
+/// The compact row: one box per emoji, the selected one filled and the one under the pointer lit; a mouse-down inserts.
 struct EmojiSuggestionsRow: View {
     let model: EmojiSuggestions
+    @State private var hovered: String?
 
     var body: some View {
         let side = EmojiSuggestions.box * model.zoom
@@ -131,9 +132,12 @@ struct EmojiSuggestionsRow: View {
                     .font(.system(size: 22 * model.zoom))
                     .frame(width: side, height: side)
                     .background(
-                        index == model.selectedIndex ? Theme.selection : .clear,
+                        index == model.selectedIndex ? Theme.selection : hovered == item.name ? Theme.hover : .clear,
                         in: .rect(cornerRadius: 8, style: .continuous)
                     )
+                    .background(PointerHover { inside in
+                        if inside { hovered = item.name } else if hovered == item.name { hovered = nil }
+                    })
                     .contentShape(Rectangle())
                     .gesture(DragGesture(minimumDistance: 0).onChanged { _ in model.insert(item.emoji) })
                     .accessibilityLabel(item.emoji)
