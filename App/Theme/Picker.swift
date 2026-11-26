@@ -144,9 +144,11 @@ final class PickerWindow: NSPanel, NSTextFieldDelegate, GlassWindow {
         field.stringValue = ""
         let anchorFrame = parent.convertToScreen(anchor.convert(anchor.bounds, to: nil))
         let height = reload()
-        // 5 left of the trigger and 9 under it, as the target's edge sits [V helm-vm2].
+        // 5 left of the trigger and 9 under it, as the target's edge sits [V helm-vm2]; a trigger near the screen's
+        // bottom lifts it onto the screen.
+        let bottom = parent.screen.map(\.visibleFrame.minY) ?? -.greatestFiniteMagnitude
         setFrame(NSRect(
-            x: anchorFrame.minX - 5, y: anchorFrame.minY - 9 - height, width: Self.width, height: height
+            x: anchorFrame.minX - 5, y: max(bottom, anchorFrame.minY - 9 - height), width: Self.width, height: height
         ), display: false)
         isClosing = false
         ignoresMouseEvents = false
