@@ -7,7 +7,7 @@ extension PanelController {
         translator.known = { [unowned self] in search.translations[$0] }
         translator.onLand = { [unowned self] query, outcome in
             search.translations.store(outcome, for: query)
-            guard navigation.top == nil, TranslateQuery(header.field.stringValue) == query else { return }
+            guard navigation.top == nil, search.translateQuery(for: header.field.stringValue) == query else { return }
             showResults(keeping: results.pickedItem)
             results.displayIfNeeded()
         }

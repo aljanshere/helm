@@ -28,6 +28,14 @@ struct SourcePickTests {
         #expect(queue.want(picked.query, known: { search.translations[$0] }).start?.query == picked.query)
     }
 
+    @Test func aLandedPickedTranslationMatchesTheShownQuery() {
+        var search = RootSearch()
+        search.sourcePick = SourcePick(text: "salam", language: .azerbaijani)
+        let landed = TranslateQuery(text: "salam", target: turkish, source: .azerbaijani)
+        #expect(search.translateQuery(for: "salam in turkish") == landed)
+        #expect(search.translateQuery(for: "salam in turkish") != TranslateQuery("salam in turkish"))
+    }
+
     @Test func thePickHoldsUntilTheTextChanges() throws {
         var search = RootSearch()
         search.sourcePick = SourcePick(text: "salam", language: .azerbaijani)

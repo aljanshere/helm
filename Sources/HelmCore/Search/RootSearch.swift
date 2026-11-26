@@ -77,6 +77,12 @@ public struct RootSearch: Sendable {
         sourcePick = nil
     }
 
+    /// The query the Translate card of this search text translates, with the picked source: a landed translation
+    /// shows only while it is still this.
+    public func translateQuery(for query: String) -> TranslateQuery? {
+        TranslateQuery(query)?.picking(sourcePick)
+    }
+
     /// The text root search asks Spotlight for, or nil when its `FileNameQuery` name is too short or the query names a
     /// path, whose folder lists its children instead.
     public static func fileTerm(for query: String) -> String? {
@@ -184,7 +190,7 @@ public struct RootSearch: Sendable {
         let calculation = calculator(for: term, results: ranked, items: items, preferences: preferences, now: now)
         let color = ColorValue(query).map { ResultSection(kind: .color, title: "Color", rows: [RootItem(color: $0)]) }
         // A Calculator answer wins, so a clock or unit query whose last word reads as a language stays one row.
-        let parsed = calculation.rows.isEmpty ? TranslateQuery(query)?.picking(sourcePick) : nil
+        let parsed = calculation.rows.isEmpty ? translateQuery(for: query) : nil
         let translation = parsed.flatMap(translateSection)
         let resultSection = ResultSection(kind: .results, title: "Results", rows: ranked)
         let sections = [translation, calculation, color, resultSection, fileSection(for: query), fallbacks]
