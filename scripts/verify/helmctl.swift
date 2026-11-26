@@ -28,11 +28,8 @@ func milliseconds(since start: Date) -> Int {
     Int(Date().timeIntervalSince(start) * 1000)
 }
 
-/// On a desktop only the lane's own copies count, so quit and teardown never reach a build its owner runs.
 func helmProcesses(_ bundleID: String) -> [NSRunningApplication] {
-    NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).filter { app in
-        !app.isTerminated && !(onDesktop && isOutsideLane(app))
-    }
+    NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).filter { !$0.isTerminated }
 }
 
 func waitUntil(timeout: TimeInterval, _ condition: () -> Bool) -> Bool {
@@ -109,10 +106,9 @@ func launch(_ options: Options) {
     let app = options.words[1]
     guard let bundleID = Bundle(path: app)?.bundleIdentifier else { fail("\(app) is not an app bundle") }
     guard let dataDirectory = options.dataDirectory else { fail("launch needs --data <dir>") }
-    if onDesktop { requireDesktopLaunch(app: app, bundleID: bundleID, dataDirectory: dataDirectory) }
     let previous = quit(bundleID)
     snapshotPasteboard()
-    if !onDesktop { openScratchDocument() }
+    openScratchDocument()
 
     let stream = Process()
     let pipe = Pipe()
@@ -142,10 +138,8 @@ func teardown(_ options: Options) {
     let quitResult = quit(options.bundleID)
     let unregistered = unregisterLaneApps()
     let pasteboard = restorePasteboard()
-    if !onDesktop {
-        helmProcesses("com.apple.TextEdit").forEach { $0.forceTerminate() }
-        resetScratchDocuments()
-    }
+    helmProcesses("com.apple.TextEdit").forEach { $0.forceTerminate() }
+    resetScratchDocuments()
     emit(["quit": quitResult, "pasteboard": pasteboard, "appearance_restored": restoreAppearance(),
           "released_modifiers": released.sorted(), "unregistered_apps": unregistered])
 }
@@ -325,9 +319,6 @@ enum Helmctl {
         let name = options.words.prefix(twoWords ? 2 : 1).joined(separator: " ")
         guard let command = commands[name] else {
             fail("usage: helmctl \(commands.keys.sorted().joined(separator: "|")) [--bundle-id <id>]")
-        }
-        if onDesktop {
-            requireDesktopSafe(name == "ax" ? options.words.prefix(2).joined(separator: " ") : name, options)
         }
         releaseModifiersOnSignals()
         command(options)

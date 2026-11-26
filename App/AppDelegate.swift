@@ -190,7 +190,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// A Caps Lock left mapped to F18 with no tap to read it would do nothing. Stopping the reply terminates a
     /// running Claude Code process, which would otherwise outlive Helm.
     func applicationWillTerminate(_ notification: Notification) {
-        if !DesktopTestBuild.isActive { hyperKey.apply(enabled: false, includeShift: false) }
+        hyperKey.apply(enabled: false, includeShift: false)
         mouseScroll.apply(ScrollSettings())
         aiChatWindow?.stopReply()
     }
@@ -202,8 +202,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// A `SettingsPage` sender, from root search, opens that page, and AI Chat's Open AI Settings action opens the
     /// AI page; otherwise Settings shows the page it showed last.
     @objc func openSettings(_ sender: Any?) {
-        guard panelController?.refusedOnDesktop("open", on: .command(SettingsPage.openID)) != true,
-              let controller = settingsWindow ?? makeSettingsWindow() else { return }
+        guard let controller = settingsWindow ?? makeSettingsWindow() else { return }
         settingsWindow = controller
         if let page = sender as? SettingsPage { controller.show(page) }
         if sender is AIChatWindowController { controller.show(.aiChat) }
@@ -321,9 +320,7 @@ extension AppDelegate {
         )
     }
 
-    /// The desktop test build never remaps its owner's keys or types snippets into his apps.
     private func startKeyServices(_ snippets: SnippetsRepository, settings: SettingsStore) {
-        guard !DesktopTestBuild.isActive else { return }
         // A crash leaves the mapping set, so every launch puts it back in line with the setting.
         hyperKey.apply(enabled: settings.value(.hyperKeyEnabled), includeShift: settings.value(.hyperKeyIncludeShift))
         startKeywordMonitor(snippets, settings: settings)

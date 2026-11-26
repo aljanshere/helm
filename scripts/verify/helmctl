@@ -1,5 +1,5 @@
 #!/bin/bash
-# Usage: helmctl <command> [args]   Runs the verify driver inside helm-vm.
+# Usage: helmctl <command> [args]   Runs the verify driver on the test machine $HELM_VM.
 #   launch <Helm.app> --data <dir> [--env NAME=value]...  copy the app into the lane's guest folder, start it with those variables (HELM_SKIP_ONBOARDING=1 unless given), wait for launcher.ready
 #   quit                             quit Helm Verify and report how long it took
 #   teardown <lane>                  release held modifiers, quit Helm Verify, restore the pasteboard (only while it still holds the lane's last pb write; a later copy stays as kept-owner-copy) and appearance, close the scratch TextEdit, unregister the lane's app copy from LaunchServices (exit status per path in unregistered_apps), delete the lane's guest folder and build leases, free the lock
@@ -19,7 +19,7 @@
 #   activate <bundle id>             bring an app to the front and time how long the panel takes to hide
 #   ax panel | ax app <bundle id>    the Accessibility tree of Helm's windows, menu bar item, and open menus, or of an app, as JSON
 #   press <ax id or title>           AX-press a Helm element, such as helm.statusItem or a Settings switch
-#   shot <out.png> [--into <id>]     capture Helm's on-screen windows (or the app's front window) and copy to <out.png> here; on a desktop each further Helm window goes to <out>-1.png and on, never a screen area
+#   shot <out.png> [--into <id>]     capture Helm's on-screen windows (or the app's front window) and copy to <out.png> here
 #   pb get | pb set <text>           read or write the general pasteboard's string
 #   pb set <text> --type <uti>       write the string with an empty <uti> beside it, such as org.nspasteboard.ConcealedType
 #   pb set-image | pb set-rtf | pb set-long --count <bytes>  write a 64x32 PNG, rich text, or <bytes> of text ending in "zebracorn"
@@ -51,8 +51,7 @@
 #   hid mapping                      every keyboard service's UserKeyMapping from hidutil, in hex, and how many are Helm's Caps Lock to F18
 #   capslock                         whether Caps Lock is on
 #   tap listen --key '<steps>' [--into <bundle id>]  post steps such as 'f18:down j f18:up' (:repeat posts an auto-repeat down) and print the keys apps receive, with their modifiers
-# Every command takes --bundle-id <id> (default com.aljan.helm.verify; on a desktop com.aljan.helm.verify-desktop, the only build launch takes there).
-# HELM_VERIFY_DESKTOP=1 applies the m1-desk rules on a VM.
+# Every command takes --bundle-id <id> (default com.aljan.helm.verify).
 # Every command but snap and teardown needs HELM_LANE=<lane> (one plain folder name: letters, digits, '.', '_', '-') in the same shell command, and fails unless that lane holds lock.sh's lock.
 set -euo pipefail
 dir=$(cd "$(dirname "$0")" && pwd)
@@ -74,11 +73,7 @@ quote() (
   printf %q "$1"
 )
 guest() { "$dir/vmssh" -- "$@"; }
-# HELM_VERIFY_DESKTOP=1 drives a VM by a desktop's rules, so a change to them is proven before it meets a real desktop.
-[ "${HELM_VERIFY_DESKTOP:-}" = 1 ] && desktop=1
-# The driver refuses on a real Mac's desktop whatever could reach its owner's apps, files, clipboard, or settings.
 driver_env="HELM_VERIFY_LANE=$(quote "$lane") "
-[ -n "$desktop" ] && driver_env+="HELM_VERIFY_DESKTOP=1 "
 lane_dir=$guest_root/lanes/$lane
 bin=/tmp/helm-verify/bin
 guest_bin=$guest_root/bin
@@ -105,13 +100,6 @@ if [ "${1:-}" = "launch" ] && [ -d "${2:-}" ]; then
 fi
 # The driver writes the picture in the lane's folder; only this Mac's copy lands at the path the caller gave.
 [ "${1:-}" = "shot" ] && [ $# -ge 2 ] && args[1]=$lane_dir/shots/$(basename "$2")
-# On a desktop each further Helm window has its own file, <name>-1.png and on, so an older shot's extras go first.
-if [ "${1:-}" = "shot" ] && [ $# -ge 2 ] && [ -n "$desktop" ]; then
-  stem=$(basename "$2")
-  stem=${stem%.*}
-  # find, not a shell glob: the guest's zsh fails a glob that matches nothing.
-  guest "find $(quote "$lane_dir/shots") -name $(quote "$stem-[0-9]*.png") -delete 2> /dev/null || true"
-fi
 quoted=""
 previous=""
 for arg in "${args[@]}"; do
@@ -134,10 +122,5 @@ fi
 if [ "$status" = 0 ] && [ "${1:-}" = "shot" ]; then
   mkdir -p "$(dirname "$2")"
   guest "cat $(quote "${args[1]}")" > "$2"
-  extra=1
-  while [ -n "$desktop" ] && guest "test -f $(quote "$lane_dir/shots/$stem-$extra.png")"; do
-    guest "cat $(quote "$lane_dir/shots/$stem-$extra.png")" > "$(dirname "$2")/$stem-$extra.png"
-    extra=$((extra + 1))
-  done
 fi
 exit "$status"

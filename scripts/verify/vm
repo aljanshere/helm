@@ -46,12 +46,11 @@ boot() {
   echo "vm: $vm did not boot" >&2; exit 1
 }
 
-# A desktop is someone's real Mac: it has no lifecycle, and quit, reset, install and keys could hit their own apps, and a shot would capture their whole screen.
+# A desktop is a real Mac, not a Tart VM: it has no lifecycle, and `down` would shut that Mac down.
 if [ -n "$desktop" ]; then
   case "$command" in
     status) guest 'echo "reachable, macOS $(sw_vers -productVersion)"' || echo "not reachable"; exit 0 ;;
-    sh) ;;
-    *) echo "vm: $vm is a real Mac's desktop; only status and sh run there (use helmctl)" >&2; exit 1 ;;
+    create|up|down) echo "vm: $vm is a real Mac's desktop; it has no $command" >&2; exit 1 ;;
   esac
 fi
 
