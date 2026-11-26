@@ -8,6 +8,8 @@ import os
 final class CalculatorRowView: ListRowView {
     static let height: CGFloat = 124
     private static let messageFont = Tokens.inter(size: 15, weight: 400)
+    /// From the row's center, 6 points under a 24-point line, so a chip stays put while a shorter message shows.
+    private static let chipOffset: CGFloat = 22
     private static let speaker = AVSpeechSynthesizer()
     private static let log = Logger(subsystem: "com.aljan.helm", category: "translate")
     /// The languages with a voice, by base code; macOS has none for Azerbaijani.
@@ -66,9 +68,9 @@ final class CalculatorRowView: ListRowView {
             note.trailingAnchor.constraint(equalTo: answer.trailingAnchor),
             note.topAnchor.constraint(equalTo: answer.bottomAnchor, constant: 4),
             sourceChip.centerXAnchor.constraint(equalTo: expression.centerXAnchor),
-            sourceChip.topAnchor.constraint(equalTo: expression.bottomAnchor, constant: 6),
+            sourceChip.topAnchor.constraint(equalTo: centerYAnchor, constant: Self.chipOffset),
             targetChip.centerXAnchor.constraint(equalTo: answer.centerXAnchor),
-            targetChip.topAnchor.constraint(equalTo: answer.bottomAnchor, constant: 6),
+            targetChip.topAnchor.constraint(equalTo: centerYAnchor, constant: Self.chipOffset),
             speak.topAnchor.constraint(equalTo: topAnchor, constant: Tokens.rowPadding),
             speak.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Tokens.rowPadding)
         ])
