@@ -65,6 +65,17 @@ struct SourcePickTests {
         #expect(search.sourcePick == nil)
     }
 
+    @Test func anEmptyFieldDropsThePick() {
+        var search = RootSearch()
+        search.sourcePick = SourcePick(text: "salam", language: .azerbaijani)
+        search.follow("s")
+        #expect(search.sourcePick != nil)
+        search.follow("")
+        #expect(search.sourcePick == nil)
+        search.follow("salam in turkish")
+        #expect(card(search, "salam in turkish")?.query.source == nil)
+    }
+
     @Test func pickingTheDetectedLanguageGoesBackToTheCachedTranslation() throws {
         var search = RootSearch()
         let detected = try #require(TranslateQuery("salam in turkish"))

@@ -207,6 +207,8 @@ final class PanelController: NSObject, NSWindowDelegate {
         clearFooterHover()
         quickLook.close()
         (navigation.top?.content as? SearchFilesScreen)?.stop()
+        // A picked source is for the moment it was picked in, so reopening goes back to detection.
+        search.sourcePick = nil
         panel.ignoresMouseEvents = true
         panel.alphaValue = 0
         panel.orderOut(nil)

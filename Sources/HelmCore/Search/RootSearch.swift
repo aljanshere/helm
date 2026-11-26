@@ -72,9 +72,13 @@ public struct RootSearch: Sendable {
 
     /// Called with each new query before `sections`: a card whose text is not the picked one drops the pick, so
     /// editing the text goes back to detection and typing it again does not bring the pick back. A query with no
-    /// card keeps it, as "salam in turk" does on the way from "salam in turkish" to "salam in russian".
+    /// card keeps it, as "salam in turk" does on the way from "salam in turkish" to "salam in russian". An empty field
+    /// drops it.
     public mutating func follow(_ query: String) {
-        guard let pick = sourcePick, let text = TranslateQuery(query)?.text, text != pick.text else { return }
+        guard let pick = sourcePick else { return }
+        let emptied = query.trimmingCharacters(in: .whitespaces).isEmpty
+        let otherText = TranslateQuery(query).map { $0.text != pick.text } ?? false
+        guard emptied || otherText else { return }
         sourcePick = nil
     }
 
