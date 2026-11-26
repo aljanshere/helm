@@ -19,7 +19,7 @@ public struct TranslationLanguage: Hashable, Sendable {
     /// The language without its script or region, so `zh-Hant` and `zh` are one language.
     public var base: String { String(code.prefix { $0 != "-" }) }
 
-    /// The code Apple Translation and the speech voices know: they name Norwegian `nb`, not `no`.
+    /// The code Apple Translation knows: it names Norwegian `nb`, not `no`.
     public var systemCode: String { base == "no" ? "nb" : code }
 
     private static let scriptNames = ["zh-Hant": "Traditional Chinese"]

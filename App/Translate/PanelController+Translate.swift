@@ -17,7 +17,6 @@ extension PanelController {
             translationProvider(keychain: keychain, baseURLOverride: baseURLOverride)
         }
         translator.warm()
-        CalculatorRowView.loadVoices()
     }
 
     /// Translates the card root search shows. No card, as under a Calculator answer or on a pushed screen, stops a

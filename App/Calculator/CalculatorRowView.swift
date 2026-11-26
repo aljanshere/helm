@@ -1,27 +1,13 @@
 import AppKit
-import AVFoundation
 import HelmCore
-import os
 
 /// The two-halves card of the Calculator row and of the Translate card: the input on the left, an arrow, and the
-/// answer on the right. A Translate card adds a language chip under each half and a speaker at the top right.
+/// answer on the right. A Translate card adds a language chip under each half.
 final class CalculatorRowView: ListRowView {
     static let height: CGFloat = 124
     private static let messageFont = Tokens.inter(size: 15, weight: 400)
     /// From the row's center, 6 points under a 24-point line, so a chip stays put while a shorter message shows.
     private static let chipOffset: CGFloat = 22
-    private static let speaker = AVSpeechSynthesizer()
-    private static let log = Logger(subsystem: "com.aljan.helm", category: "translate")
-    /// The languages with a voice, by base code; macOS has none for Azerbaijani. Empty until `loadVoices` lands.
-    private static var voicedLanguages: Set<String> = []
-
-    /// The first voice list takes about 200 ms, so it loads off the main thread at launch, never on a keystroke.
-    static func loadVoices() {
-        Task.detached(priority: .utility) {
-            let voiced = Set(AVSpeechSynthesisVoice.speechVoices().map { String($0.language.prefix { $0 != "-" }) })
-            await MainActor.run { voicedLanguages = voiced }
-        }
-    }
 
     private let expression = NSTextField(labelWithString: "")
     private let answer = NSTextField(labelWithString: "")
@@ -29,8 +15,6 @@ final class CalculatorRowView: ListRowView {
     private let arrow = NSImageView()
     private let sourceChip = LanguageChip(identifier: "helm.translate.source")
     private let targetChip = LanguageChip(identifier: "helm.translate.target")
-    private let speak = HoverButton()
-    private var spoken: (text: String, language: String)?
 
     override init() {
         super.init()
@@ -42,13 +26,7 @@ final class CalculatorRowView: ListRowView {
         note.alignment = .center
         note.lineBreakMode = .byTruncatingTail
         note.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        speak.image = NSImage(systemSymbolName: "speaker.wave.2", accessibilityDescription: "Speak Translation")
-        speak.contentTintColor = Tokens.textSecondary
-        speak.toolTip = "Speak Translation"
-        speak.target = self
-        speak.action = #selector(speakTranslation)
-        speak.setAccessibilityIdentifier("helm.translate.speak")
-        for view in [expression, arrow, answer, note, sourceChip, targetChip, speak] as [NSView] {
+        for view in [expression, arrow, answer, note, sourceChip, targetChip] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
@@ -76,9 +54,7 @@ final class CalculatorRowView: ListRowView {
             sourceChip.centerXAnchor.constraint(equalTo: expression.centerXAnchor),
             sourceChip.topAnchor.constraint(equalTo: centerYAnchor, constant: Self.chipOffset),
             targetChip.centerXAnchor.constraint(equalTo: answer.centerXAnchor),
-            targetChip.topAnchor.constraint(equalTo: centerYAnchor, constant: Self.chipOffset),
-            speak.topAnchor.constraint(equalTo: topAnchor, constant: Tokens.rowPadding),
-            speak.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Tokens.rowPadding)
+            targetChip.topAnchor.constraint(equalTo: centerYAnchor, constant: Self.chipOffset)
         ])
     }
 
@@ -93,8 +69,6 @@ final class CalculatorRowView: ListRowView {
         note.isHidden = note.stringValue.isEmpty
         sourceChip.language = nil
         targetChip.language = nil
-        spoken = nil
-        speak.isHidden = true
     }
 
     /// A running translation shows "Translating…", and a failed one its message, in place of the translation.
@@ -109,9 +83,6 @@ final class CalculatorRowView: ListRowView {
         note.isHidden = true
         sourceChip.language = card.source?.name
         targetChip.language = card.query.target.name
-        let voice = TranslationLanguage(code: card.query.target.systemCode)
-        spoken = card.translation.map { ($0, voice.code) }
-        speak.isHidden = spoken == nil || !Self.voicedLanguages.contains(voice.base)
     }
 
     private func show(
@@ -124,15 +95,6 @@ final class CalculatorRowView: ListRowView {
         answer.font = expression.font
         expression.setAccessibilityIdentifier("helm.\(prefix).\(names.0)")
         answer.setAccessibilityIdentifier("helm.\(prefix).\(names.1)")
-    }
-
-    @objc private func speakTranslation() {
-        guard let spoken else { return }
-        Self.speaker.stopSpeaking(at: .immediate)
-        let utterance = AVSpeechUtterance(string: spoken.text)
-        utterance.voice = AVSpeechSynthesisVoice(language: spoken.language)
-        Self.speaker.speak(utterance)
-        Self.log.notice("translate.spoken language=\(spoken.language, privacy: .public)")
     }
 }
 
