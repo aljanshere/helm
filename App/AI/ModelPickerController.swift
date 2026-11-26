@@ -204,10 +204,9 @@ final class ModelPickerController: NSResponder, NSTextFieldDelegate {
         guard phase == .open, let parent = list.parent else { return }
         guard info.state == .on else {
             parent.removeChildWindow(detail)
-            return detail.orderOut(nil)
+            return Motion.fadeOut(detail, over: Motion.dropdownOut, curve: .easeIn)
         }
-        detail.alphaValue = 1
-        attach(detail, to: parent)
+        Motion.fadeIn(detail, over: Motion.dropdownIn, grows: true) { attach(detail, to: parent) }
     }
 
     private func showInfoState() {
