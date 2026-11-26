@@ -27,6 +27,24 @@ extension PanelController {
         translator.want(navigation.top == nil ? card?.query : nil)
     }
 
+    /// The source chip opens ⌘K on the card straight in its Change Source Language list, so Esc steps back to the
+    /// card's actions as after picking it from ⌘K.
+    @objc func openSourceLanguages() {
+        _ = results.select(RootItem.translationID)
+        openActionPanel()
+        let change = ItemAction.changeSourceLanguage.rawValue
+        guard let action = actionList.rootActions.first(where: { $0.id == change }) else { return }
+        actionList.run(action)
+    }
+
+    /// Translates the card's text again from `language`, through Apple when the pair is on this Mac, else the AI.
+    func pickSource(_ language: TranslationLanguage, for card: TranslationCard) {
+        closeActionPanel()
+        search.sourcePick = SourcePick(text: card.query.text, language: language)
+        log.notice("translate.source picked=\(language.code, privacy: .public)")
+        showResults(keeping: results.pickedItem)
+    }
+
     /// Read on each AI translation, so a model picked in Settings > AI applies to the next one.
     private func translationProvider(
         keychain: KeychainStore, baseURLOverride: URL?

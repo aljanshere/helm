@@ -189,9 +189,12 @@ public struct RootItem: Sendable {
         )
     }
 
+    /// The one Translate card's id, whatever its query.
+    public static let translationID = ItemID("translate")
+
     public init(translation card: TranslationCard) {
         self.init(
-            id: ItemID("translate"), title: card.query.text, subtitle: nil, keywords: [],
+            id: Self.translationID, title: card.query.text, subtitle: nil, keywords: [],
             icon: .symbol("translate"), kind: .translation(card), bundleID: nil
         )
     }

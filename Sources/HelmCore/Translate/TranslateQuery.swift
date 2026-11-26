@@ -37,6 +37,13 @@ public struct TranslationLanguage: Hashable, Sendable {
         english.localizedString(forRegionCode: $0.identifier).map(fold)
     })
 
+    /// Every language a card can name, once each, by English name: the list the source chip picks from.
+    public static let listed: [TranslationLanguage] = {
+        var seen = Set<String>()
+        return all.map(\.language).filter { seen.insert($0.code).inserted }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }()
+
     /// The whole English name only, so "jap" or "java" stays a search. A code such as `de` or a place such as "Nauru"
     /// never matches either.
     public static func named(_ typed: String) -> TranslationLanguage? {
@@ -55,10 +62,14 @@ public struct TranslationLanguage: Hashable, Sendable {
 public struct TranslateQuery: Hashable, Sendable {
     public let text: String
     public let target: TranslationLanguage
+    /// The language the user picked on the card's source chip; nil detects it. It is part of the cache key, so a
+    /// picked source never shows the detected source's translation.
+    public let source: TranslationLanguage?
 
-    public init(text: String, target: TranslationLanguage) {
+    public init(text: String, target: TranslationLanguage, source: TranslationLanguage? = nil) {
         self.text = text
         self.target = target
+        self.source = source
     }
 
     /// The last ` in ` or ` into ` whose rest names a language splits the query, so `log in in english` translates
@@ -77,6 +88,25 @@ public struct TranslateQuery: Hashable, Sendable {
             return
         }
         return nil
+    }
+}
+
+/// A source language the user picked on a Translate card, for the text it was picked on.
+public struct SourcePick: Equatable, Sendable {
+    public let text: String
+    public let language: TranslationLanguage
+
+    public init(text: String, language: TranslationLanguage) {
+        self.text = text
+        self.language = language
+    }
+}
+
+extension TranslateQuery {
+    /// The query with the picked source when its text is the one the pick was made on.
+    public func picking(_ pick: SourcePick?) -> TranslateQuery {
+        guard let pick, pick.text == text else { return self }
+        return TranslateQuery(text: text, target: target, source: pick.language)
     }
 }
 

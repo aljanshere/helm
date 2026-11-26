@@ -8,10 +8,12 @@ public struct Action: Equatable, Sendable {
     public let kind: ActionKind
     /// Shown before the title; a paste action shows the icon of where it pastes.
     public let icon: IconRef?
+    /// Words the panel's search matches besides the title, such as a language's code.
+    public let keywords: [String]
 
     public init(
         id: String, title: String, shortcut: KeyCombo? = nil, style: ActionStyle = .regular,
-        kind: ActionKind = .perform, icon: IconRef? = nil
+        kind: ActionKind = .perform, icon: IconRef? = nil, keywords: [String] = []
     ) {
         self.id = id
         self.title = title
@@ -19,6 +21,7 @@ public struct Action: Equatable, Sendable {
         self.style = style
         self.kind = kind
         self.icon = icon
+        self.keywords = keywords
     }
 }
 

@@ -75,7 +75,9 @@ final class Translator {
     private func translate(_ job: TranslationQueue.Job) async -> TranslationOutcome? {
         let query = job.query
         let text = query.text
-        let source = await Task.detached(priority: .userInitiated) { LanguageDetector.language(of: text) }.value
+        let detected = query.source == nil
+            ? await Task.detached(priority: .userInitiated) { LanguageDetector.language(of: text) }.value : nil
+        let source = query.source ?? detected
         if source?.base == query.target.base { return .sameLanguage }
         let installed = if let source { await isInstalled(source, query.target) } else { false }
         if let source, TranslationEngine.pick(source: source, appleInstalled: installed) == .apple {

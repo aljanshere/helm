@@ -51,6 +51,7 @@ extension PanelController {
 
     func showResults(keeping kept: ItemID? = nil) {
         shownQuery = header.field.stringValue
+        search.follow(header.field.stringValue)
         let sections = search.sections(
             for: header.field.stringValue, items: items, frecency: frecency, preferences: preferences.all, now: Date(),
             pathListing: { [pathListing] in pathListing.listing(for: $0) }

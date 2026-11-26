@@ -24,28 +24,36 @@ public enum TranslationOutcome: Equatable, Sendable {
 public struct TranslationCard: Sendable {
     public let query: TranslateQuery
     public let outcome: TranslationOutcome?
+    /// The language detection found for the text, which the source list marks, also once the user picked another.
+    public let detected: TranslationLanguage?
 
-    public init(query: TranslateQuery, outcome: TranslationOutcome?) {
+    public init(query: TranslateQuery, outcome: TranslationOutcome?, detected: TranslationLanguage? = nil) {
         self.query = query
         self.outcome = outcome
+        self.detected = detected
     }
 
     public var translation: String? {
         if case .translated(let text, _, _) = outcome { text } else { nil }
     }
 
+    /// The picked source shows at once, before its translation lands.
     public var source: TranslationLanguage? {
-        if case .translated(_, let source, _) = outcome { source } else { nil }
+        if let picked = query.source { return picked }
+        if case .translated(_, let source, _) = outcome { return source }
+        return nil
     }
 }
 
 extension TranslateQuery {
-    /// The system prompt of an AI translation; the text itself is the user turn.
+    /// The system prompt of an AI translation; the text itself is the user turn. A picked source is named, so the
+    /// model does not guess it again.
     public var aiInstructions: String {
-        """
-        Translate the user's message into \(target.name). Reply with the translation only: no quotes, notes, or \
-        other text.
-        """
+        let from = source.map { " from \($0.name)" } ?? ""
+        return """
+            Translate the user's message\(from) into \(target.name). Reply with the translation only: no quotes, \
+            notes, or other text.
+            """
     }
 }
 

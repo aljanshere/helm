@@ -32,6 +32,8 @@ public struct RootSearch: Sendable {
     public var files: [FileResult] = []
     /// The Translate card's outcomes; a query with none yet shows a card still translating.
     public var translations = TranslationCache()
+    /// The source picked on the Translate card; `follow(_:)` drops it once the card's text changes.
+    public var sourcePick: SourcePick?
 
     public init(matcher: Matcher = Matcher(), rates: CurrencyRates? = nil) {
         self.matcher = matcher
@@ -66,6 +68,13 @@ public struct RootSearch: Sendable {
         return Matcher.normalize(query).isEmpty
             ? rootSections(items: enabled, frecency: frecency, preferences: preferences, now: now)
             : results(for: query, items: enabled, frecency: frecency, preferences: preferences, now: now)
+    }
+
+    /// Called with each new query before `sections`: a query whose card text is not the picked one drops the pick, so
+    /// editing the text goes back to detection and typing it again does not bring the pick back.
+    public mutating func follow(_ query: String) {
+        guard let pick = sourcePick, TranslateQuery(query)?.text != pick.text else { return }
+        sourcePick = nil
     }
 
     /// The text root search asks Spotlight for, or nil when its `FileNameQuery` name is too short or the query names a
@@ -175,7 +184,7 @@ public struct RootSearch: Sendable {
         let calculation = calculator(for: term, results: ranked, items: items, preferences: preferences, now: now)
         let color = ColorValue(query).map { ResultSection(kind: .color, title: "Color", rows: [RootItem(color: $0)]) }
         // A Calculator answer wins, so a clock or unit query whose last word reads as a language stays one row.
-        let parsed = calculation.rows.isEmpty ? TranslateQuery(query) : nil
+        let parsed = calculation.rows.isEmpty ? TranslateQuery(query)?.picking(sourcePick) : nil
         let translation = parsed.flatMap(translateSection)
         let resultSection = ResultSection(kind: .results, title: "Results", rows: ranked)
         let sections = [translation, calculation, color, resultSection, fileSection(for: query), fallbacks]
@@ -185,7 +194,9 @@ public struct RootSearch: Sendable {
     private func translateSection(for parsed: TranslateQuery) -> ResultSection? {
         let outcome = translations[parsed]
         guard outcome != .sameLanguage else { return nil }
-        let card = TranslationCard(query: parsed, outcome: outcome)
+        let detecting = TranslateQuery(text: parsed.text, target: parsed.target)
+        let detected = TranslationCard(query: detecting, outcome: translations[detecting]).source
+        let card = TranslationCard(query: parsed, outcome: outcome, detected: detected)
         return ResultSection(kind: .translate, title: "Translate", rows: [RootItem(translation: card)])
     }
 
