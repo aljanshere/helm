@@ -178,9 +178,7 @@ public struct RootSearch: Sendable {
         let parsed = calculation.rows.isEmpty ? TranslateQuery(query) : nil
         let translation = parsed.flatMap(translateSection)
         let resultSection = ResultSection(kind: .results, title: "Results", rows: ranked)
-        let rest: [ResultSection?] = [calculation, color, resultSection, fileSection(for: query), fallbacks]
-        // A half-typed name, such as "java" in "hello world in java", goes last, so the top row and ↵ stay the same.
-        let sections = parsed?.isPrefix == true ? rest + [translation] : [translation] + rest
+        let sections = [translation, calculation, color, resultSection, fileSection(for: query), fallbacks]
         return sections.compactMap { $0 }.filter { !$0.rows.isEmpty }
     }
 

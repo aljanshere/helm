@@ -18,12 +18,10 @@ struct TranslateQueryTests {
         #expect(TranslateQuery("words in norwegian bokmål")?.target.name == "Norwegian Bokmål")
     }
 
-    @Test func matchesAFullNameOrANameStillBeingTyped() {
+    @Test func matchesAFullName() {
         #expect(TranslateQuery("hello in japanese")?.target.code == "ja")
-        #expect(TranslateQuery("hello in jap")?.target.code == "ja")
-        #expect(TranslateQuery("hello in tur")?.target.code == "tr")
         #expect(TranslateQuery("hello in azerbaijani")?.target.code == "az")
-        #expect(TranslateQuery("hello in mal")?.target.name == "Malay")
+        #expect(TranslateQuery("hello in malay")?.target.name == "Malay")
         #expect(TranslateQuery("notes in icelandic")?.target.code == "is")
         #expect(TranslateQuery("hello in polish")?.target.code == "pl")
     }
@@ -40,7 +38,7 @@ struct TranslateQueryTests {
 
     @Test func leavesPlacesWordsAndTyposAlone() {
         for query in [
-            "time in japan", "jobs in germany", "made in japan", "hotels in georgia",
+            "time in japan", "jobs in germany", "made in japan", "hotels in georgia", "hotels in nauru",
             "hello in englsih", "hello in englishes", "in", "in english", " in english", "hello in", "hello in tu",
             "hello in de", "find in files", "5 km in miles", "255 in hex", "hello english", "hello in xyzzy"
         ] {
@@ -48,14 +46,7 @@ struct TranslateQueryTests {
         }
     }
 
-    @Test func tellsAHalfTypedNameFromAFullOne() {
-        #expect(TranslateQuery("hello in japanese")?.isPrefix == false)
-        #expect(TranslateQuery("hello in jap")?.isPrefix == true)
-        #expect(TranslateQuery("salam in english")?.isPrefix == false)
-        #expect(TranslateQuery("hello in jap")?.target.code == "ja")
-    }
-
-    @Test func putsAHalfTypedNameUnderTheOtherRows() {
+    @Test func showsTheCardFirstOnlyForAFullName() {
         let google = RootItem(command: Command(
             id: CommandID("helm.search-google"), title: "Search Google", icon: .symbol("globe"), fallback: .takesQuery
         ))
@@ -66,16 +57,18 @@ struct TranslateQueryTests {
                 .map(\.kind)
         }
         for query in [
-            "screenshot in mac", "ssh into mac", "hello world in java", "hotels in tibet", "hotels in gujarat",
-            "farms in punjab", "photos in kashmir", "hotels in sindh", "tea in assam", "notes in ice", "hello in jap"
+            "hello in turki", "hello in jap", "hello world in java", "screenshot in mac", "time in japan",
+            "made in japan", "notes in ice", "hotels in tibet", "ssh into mac", "hello in tur", "hello in mal"
         ] {
-            #expect(TranslateQuery(query)?.isPrefix == true, "\(query)")
-            #expect(kinds(query) == [.fallback(term: query), .translate], "\(query)")
+            #expect(TranslateQuery(query) == nil, "\(query)")
+            #expect(kinds(query) == [.fallback(term: query)], "\(query)")
         }
-        #expect(kinds("hello in japanese") == [.translate, .fallback(term: "hello in japanese")])
+        for query in ["hello in turkish", "hello in japanese"] {
+            #expect(kinds(query) == [.translate, .fallback(term: query)], "\(query)")
+        }
     }
 
-    @Test func speaksAndTranslatesNorwegianAsBokmal() {
+    @Test func translatesNorwegianAsBokmal() {
         #expect(TranslateQuery("hello in norwegian")?.target.systemCode == "nb")
         #expect(TranslationLanguage(code: "zh-Hant").systemCode == "zh-Hant")
     }
