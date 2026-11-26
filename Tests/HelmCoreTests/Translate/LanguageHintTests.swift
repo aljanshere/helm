@@ -18,6 +18,26 @@ struct LanguageHintTests {
         #expect(LanguageDetector.language(of: "merhaba", preferring: ["en-US"]) == TranslationLanguage(code: "tr"))
     }
 
+    @Test func aSureWordKeepsItsOwnLanguageAndNeverBecomesTheTarget() {
+        let preferred = ["en-US", "az-AZ"]
+        // Each case is the text, the target, and the source it must keep.
+        let cases = [
+            ["salam", "en", "id"], ["bonjour", "de", "fr"], ["merci beaucoup", "en", "fr"], ["hola", "en", "es"],
+            ["turkish salam", "ru", "en"], ["salam friend", "en", "id"],
+            ["Ich habe heute keine Zeit, weil ich arbeiten muss.", "en", "de"],
+            ["Je ne peux pas venir ce soir parce que je dois travailler.", "en", "fr"],
+            ["Bugün çok yorgunum çünkü bütün gün çalıştım.", "en", "tr"],
+            ["Я сегодня очень устал, потому что работал весь день.", "en", "ru"]
+        ]
+        for item in cases {
+            let (text, target, source) = (item[0], item[1], item[2])
+            let answers = (0..<20).map { _ in
+                LanguageDetector.language(of: text, preferring: preferred, target: TranslationLanguage(code: target))
+            }
+            #expect(Set(answers) == [TranslationLanguage(code: source)], "\(text) in \(target)")
+        }
+    }
+
     @Test func azerbaijaniStillGoesByItsLetter() {
         #expect(LanguageDetector.language(of: "salam necəsən", preferring: ["en-US"]) == .azerbaijani)
     }

@@ -65,22 +65,43 @@ public enum LanguageDetector {
     /// A hint for every language made the recognizer's answer change from one run to the next, so only this many of
     /// its guesses join the Mac's languages.
     static let guessCount = 5
+    /// A guess this sure keeps its language. Measured: mixed text the hints should turn reached 0.914 ("say merhaba"),
+    /// and whole sentences in one language, also with an English word in them, read 0.998 and up.
+    static let clearGuess = 0.95
 
     /// `NLLanguageRecognizer` knows no Azerbaijani and reads it as Turkish, so a text with `ə` is Azerbaijani first.
-    /// `preferred` are the Mac's languages in Language & Region, which the recognizer leans toward.
+    /// `preferred` are the Mac's languages in Language & Region. The recognizer leans toward them only when its own
+    /// guess is unclear and a word of the text reads as one of them, as "turkish" does in "turkish salam": a lone
+    /// "bonjour" is less sure than "turkish salam" and still French. A lean that lands on `target` is dropped, because
+    /// the card would then hide as already translated.
     public static func language(
-        of text: String, preferring preferred: [String] = Locale.preferredLanguages
+        of text: String, preferring preferred: [String] = Locale.preferredLanguages,
+        target: TranslationLanguage? = nil
     ) -> TranslationLanguage? {
         if text.contains(where: { $0 == "ə" || $0 == "Ə" }) { return .azerbaijani }
         let guesser = NLLanguageRecognizer()
         guesser.processString(text)
-        var hints = guesser.languageHypotheses(withMaximum: guessCount).mapValues { _ in guessWeight }
-        for language in recognizerLanguages(preferred) { hints[language] = 1 }
+        guard let guess = guesser.dominantLanguage, guess != .undetermined else { return nil }
+        let guessed = TranslationLanguage(code: guess.rawValue)
+        let guesses = guesser.languageHypotheses(withMaximum: guessCount)
+        let mine = recognizerLanguages(preferred)
+        guard guesses[guess, default: 0] < clearGuess, hasWord(in: text, from: mine) else { return guessed }
+        var hints = guesses.mapValues { _ in guessWeight }
+        for language in mine { hints[language] = 1 }
         let recognizer = NLLanguageRecognizer()
         recognizer.languageHints = hints
         recognizer.processString(text)
-        guard let language = recognizer.dominantLanguage, language != .undetermined else { return nil }
-        return TranslationLanguage(code: language.rawValue)
+        guard let leaned = recognizer.dominantLanguage, leaned != .undetermined else { return guessed }
+        let language = TranslationLanguage(code: leaned.rawValue)
+        return language.base == target?.base ? guessed : language
+    }
+
+    private static func hasWord(in text: String, from languages: [NLLanguage]) -> Bool {
+        text.split(whereSeparator: \.isWhitespace).contains { word in
+            let recognizer = NLLanguageRecognizer()
+            recognizer.processString(String(word))
+            return recognizer.dominantLanguage.map(languages.contains) ?? false
+        }
     }
 
     /// The recognizer's names for locale identifiers: `en-US` is `en`, and Chinese keeps its script, `zh-Hans`.
