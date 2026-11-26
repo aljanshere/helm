@@ -9,7 +9,9 @@ struct AIPage: View {
     /// Returns why the key failed to save, or nil once it is saved. An empty key removes it.
     let saveKey: (_ key: String, _ provider: String) -> String?
     let hasKey: (String) -> Bool
+    let saveTranslateModel: (AIModelChoice) -> Void
     @State var providers: [AIProviderConfig]
+    @State var translateModel: AIModelChoice?
     @State private var typedKeys: [String: String] = [:]
     @State private var keyErrors: [String: String] = [:]
     @State private var savedKeys: Set<String> = []
@@ -52,10 +54,47 @@ struct AIPage: View {
                     .accessibilityIdentifier("helm.ai.addProvider")
                 }
             }
+            translateCard
         }
         .textFieldStyle(FieldBoxStyle())
         .onAppear { savedKeys = Set(providers.map(\.id).filter(hasKey)) }
         .onChange(of: providers) { _, providers in save(providers) }
+    }
+
+    /// Apple Translation covers most languages offline; this model translates the rest, such as Azerbaijani. Claude
+    /// Code is left out.
+    private var translateCard: some View {
+        let providers = AIModelChoice.translationProviders(providers)
+        let choices = AIModelChoice.all(providers)
+        let options = choices.map { (value: $0, title: ModelPickerController.title(of: $0, in: providers)) }
+        return SettingsCard(title: "Translate") {
+            SettingsRow(title: "Model", subtitle: "Translates the languages Apple Translation does not have.") {
+                if let first = choices.first {
+                    PickerField(
+                        options: options, selection: translateSelection(in: providers, or: first),
+                        identifier: "helm.ai.translateModel"
+                    )
+                    .id(options.map(\.title))
+                } else {
+                    Text("Add an Anthropic or OpenAI-Compatible Provider")
+                        .font(.settingsDetail)
+                        .foregroundStyle(Color(nsColor: Tokens.textSecondary))
+                }
+            }
+        }
+    }
+
+    /// Built only with a choice to fall back on, because SwiftUI reads `get` as soon as the binding is made.
+    private func translateSelection(
+        in providers: [AIProviderConfig], or first: AIModelChoice
+    ) -> Binding<AIModelChoice> {
+        Binding(
+            get: { AIModelChoice.current(saved: translateModel, in: providers) ?? first },
+            set: { choice in
+                translateModel = choice
+                saveTranslateModel(choice)
+            }
+        )
     }
 
     private func field(_ title: String, text: Binding<String>, prompt: Text? = nil, id: String) -> some View {

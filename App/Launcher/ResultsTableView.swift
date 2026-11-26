@@ -12,7 +12,7 @@ final class ResultsTableView: NSScrollView, NSTableViewDataSource, NSTableViewDe
         var shape: RowShape {
             switch item?.kind {
             case nil: .header
-            case .calculator: .calculator
+            case .calculator, .translation: .calculator
             case .color: .color
             default: .result
             }
@@ -316,7 +316,7 @@ extension ResultsTableView {
         switch rows[row].item?.kind {
         case nil where row == 0: SectionHeaderView.firstHeight
         case nil: Tokens.sectionHeaderHeight
-        case .calculator: CalculatorRowView.height
+        case .calculator, .translation: CalculatorRowView.height
         case .color: ColorRowView.height
         default: Tokens.rowHeight
         }
@@ -332,15 +332,16 @@ extension ResultsTableView {
             switch (item.kind, view) {
             case (.calculator(let result), let view as CalculatorRowView):
                 view.configure(expression: item.title, result: result)
-                view.isHovered = row == hoveredRow
+            case (.translation(let card), let view as CalculatorRowView):
+                view.configure(card)
             case (.color(let color), let view as ColorRowView):
                 view.configure(color)
             case (_, let view as ResultRowView):
                 view.configure(item, preferences: preferences[item.id])
                 view.showsRunning = isRunning(item)
-                view.isHovered = row == hoveredRow
             default: break
             }
+            (view as? ListRowView)?.isHovered = row == hoveredRow
         }
         // A reused row may still carry the number of the row it showed before.
         (view as? NumberHinting)?.numberHint.show(number(ofRow: row, in: numberedRows), animated: false)

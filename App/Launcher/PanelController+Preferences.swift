@@ -32,7 +32,7 @@ extension PanelController {
         case .windowLayout(let id):
             guard let layout = windowLayouts[id] else { return }
             if applyWindowLayout(layout, byHotkey: true) { open() }
-        case .file, .calculator, .color, .snippet, .menuItem, .clipboard, .window, .process:
+        case .file, .calculator, .translation, .color, .snippet, .menuItem, .clipboard, .window, .process:
             break
         }
     }
