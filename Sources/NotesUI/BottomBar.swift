@@ -62,14 +62,14 @@ extension Shortcut {
 }
 
 /// The counter in the centre, with share and delete on the left and the dynamic height and format bar toggles on
-/// the right while the pointer is over the window. The format bar, when on, takes the counter's place and holds the
-/// format bar toggle at its end. Its buttons never keep focus: every action hands it back to the editor.
+/// the right while the pointer is over the window. The format bar, when on, takes the counter's place in the centre,
+/// and its toggle alone stays at the bottom right. Its buttons never keep focus: every action hands it back to the
+/// editor.
 struct BottomBar: View {
     /// ui.ts's localStorage keys.
     static let formatBarVisibleKey = "notes-format-bar-visible"
     static let counterModeKey = "notes-counter-mode"
-    /// Each format bar button is 26 points tall; the pill is as tall as the side controls, with the format bar toggle
-    /// at its right end where the hover controls' toggle sits.
+    /// Each format bar button is 26 points tall; the pill is as tall as the side controls.
     static let itemSize: CGFloat = 26
     /// Measured: the on toggle is the accent at about 40% over this grey, with the label in the text colour.
     static let toggleBase = Color(nsColor: NSColor(name: nil) { appearance in
@@ -112,7 +112,7 @@ struct BottomBar: View {
         Group {
             if isFormatBarVisible { pill.transition(Self.pillTransition) } else { counter }
         }
-        .frame(maxWidth: .infinity, alignment: isFormatBarVisible ? .trailing : .center)
+        .frame(maxWidth: .infinity)
         .overlay(alignment: .leading) {
             if isHovered, !isFormatBarVisible {
                 HStack(spacing: 0) {
@@ -131,7 +131,9 @@ struct BottomBar: View {
             }
         }
         .overlay(alignment: .trailing) {
-            if isHovered, !isFormatBarVisible {
+            if isFormatBarVisible {
+                onToggle.glassEffect(.regular.interactive(), in: .capsule).transition(.opacity)
+            } else if isHovered {
                 HStack(spacing: 0) {
                     NotesChrome.button("arrow.up.and.down", "Dynamic Height", isOn: isDynamicHeight) {
                         onAction("toggle-auto-sizing")
@@ -196,25 +198,28 @@ struct BottomBar: View {
             menuButton(.list, "List", active: block.listFormat != nil) {
                 Image(systemName: Self.listIcon(block))
             }
-            divider
-            Button(action: toggleBar) {
-                Text("Aa").font(.system(size: 13)).foregroundStyle(Theme.foreground.opacity(0.9))
-                    .frame(width: NotesChrome.size - 4, height: NotesChrome.size - 4)
-                    .background(Theme.accent.opacity(0.4), in: .circle)
-                    .background(Self.toggleBase, in: .circle)
-                    .overlay(Circle().strokeBorder(Theme.accent.opacity(0.6)))
-                    .frame(width: NotesChrome.size, height: NotesChrome.size)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(NotesChrome.chip)
-            .focusable(false)
-            .help(toggleHelp)
-            .accessibilityLabel(toggleHelp)
-            .padding(.leading, -2)
         }
         .font(.system(size: 15))
-        .padding(.leading, 3)
+        .padding(.horizontal, 3)
+        .frame(height: NotesChrome.size)
         .glassEffect(.regular.interactive(), in: .capsule)
+    }
+
+    /// The on format bar toggle, alone at the bottom right while the bar shows.
+    private var onToggle: some View {
+        Button(action: toggleBar) {
+            Text("Aa").font(.system(size: 13)).foregroundStyle(Theme.foreground.opacity(0.9))
+                .frame(width: NotesChrome.size - 4, height: NotesChrome.size - 4)
+                .background(Theme.accent.opacity(0.4), in: .circle)
+                .background(Self.toggleBase, in: .circle)
+                .overlay(Circle().strokeBorder(Theme.accent.opacity(0.6)))
+                .frame(width: NotesChrome.size, height: NotesChrome.size)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(NotesChrome.chip)
+        .focusable(false)
+        .help(toggleHelp)
+        .accessibilityLabel(toggleHelp)
     }
 
     private var divider: some View {
