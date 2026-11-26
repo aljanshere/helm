@@ -88,7 +88,7 @@ All input goes through `helmctl` and lands in the VM. `--bundle-id <id>` works o
 
 `scripts/verify/caret-walk.sh [launcher|forms|ai|settings|notes]...` walks Helm's text fields with `helmctl caret`, empty and with typed text, prints one line per reading, and exits 1 when a caret center is more than 1 point from the text center. Its header names the launch it needs. Run it after a change to a text field, a placeholder, or a field's box.
 
-Stable handles in `ax panel`: `helm.search`, `helm.results`, `helm.footer.primary`, `helm.footer.actions`, `helm.actionPanel`, `helm.actionPanel.search`, `helm.actionPanel.row`, `helm.hud`, `helm.toast`, `helm.statusItem`, `helm.settings.hotkey`, `helm.commands.search`. Helm's own log: `scripts/verify/vm sh "log show --last 2m --predicate 'subsystem == \"com.aljan.helm\"'"`.
+Stable handles in `ax panel`: `helm.search`, `helm.results`, `helm.footer.primary`, `helm.footer.actions`, `helm.actionPanel`, `helm.actionPanel.search`, `helm.actionPanel.row`, `helm.hud`, `helm.toast`, `helm.statusItem`, `helm.settings.hotkey`, `helm.commands.search`. Helm's own log: `scripts/verify/vm sh "/usr/bin/log show --last 2m --predicate 'subsystem == \"com.aljan.helm\"'"`.
 
 The feature recipes live in [features/index.md](features/index.md). Read the index, then the feature file you need.
 

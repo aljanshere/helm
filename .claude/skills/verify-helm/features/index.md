@@ -1,6 +1,6 @@
 # Helm verification map
 
-This folder is the maintained source for verifying Helm's user-facing behavior in `helm-vm`. Read this index, then use the matching feature file as the recipe. Commands are written as `helmctl <args>`. Run them as `scripts/verify/helmctl <args>` from the repo root on the host.
+This folder is the maintained source for verifying Helm's user-facing behavior on the M1 test machines in `scripts/verify/pool` (`m1-vm1`, `m1-vm2`, `m1-desk`). Read this index, then use the matching feature file as the recipe. Commands are written as `helmctl <args>`. Run them as `scripts/verify/helmctl <args>` from the repo root on the host.
 
 The recipes come from the merged H01 to H05 live lanes in `docs/plan.md`. Only the launcher open and screenshot path has been run end to end from this skill. When a step behaves differently, fix the feature file in the same PR as your change.
 

@@ -8,7 +8,9 @@ dir=$(cd "$(dirname "$0")" && pwd)
 lock_dir=${HELM_VERIFY_LOCK_DIR:-/tmp/helm-verify}
 pool=${HELM_VERIFY_POOL:-$dir/pool}
 lock_of() { if [ "$1" = helm-vm ]; then echo "$lock_dir/driver.lock"; else echo "$lock_dir/driver-$1.lock"; fi; }
-vm=${HELM_VM:-helm-vm}
+vm=${HELM_VM:-}
+# acquire-any picks its VM from the pool; every other command works on $HELM_VM's lock, which vm-host.sh requires.
+case "${1:-}" in acquire | release | renew | status) [ -n "${HELM_VERIFY_LOCK:-}" ] || source "$dir/vm-host.sh" ;; esac
 lock=${HELM_VERIFY_LOCK:-$(lock_of "$vm")}
 mkdir -p "$(dirname "$lock")"
 # The lane name is the owner. Sibling subagents share one agent process, so a pid cannot tell lanes apart or show
