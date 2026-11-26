@@ -24,7 +24,7 @@ Preconditions:
 - **Open.** Run `helmctl hotkey`, then `helmctl key cmd+,`. `snap` lists a Settings window, and `helmctl ax panel` shows `helm.settings.hotkey`.
 - **Proof.** Run `helmctl shot /tmp/helm-verify-evidence/<lane>/settings.png`. It captures the Settings window.
 - **Status menu.** Run `helmctl press helm.statusItem`. `helmctl ax panel` lists Open Helm, Settings…, and Quit Helm. Close it with `helmctl key esc`.
-- **General switch.** Run `helmctl press helm.settings.showMenuBarIcon`. Helm's log shows the change: `scripts/verify/vm sh "log show --last 1m --predicate 'subsystem == \"com.aljan.helm\"'"`. Press it again to restore.
+- **General switch.** Run `helmctl press helm.settings.showMenuBarIcon`. Helm's log shows the change: `scripts/verify/vm sh "/usr/bin/log show --last 1m --predicate 'subsystem == \"com.aljan.helm\"'"`. Press it again to restore.
 
 ## Gotchas
 

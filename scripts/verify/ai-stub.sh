@@ -1,6 +1,6 @@
 #!/bin/bash
 # Usage: ai-stub.sh start [ai-stub flags] | stop | log
-# Builds scripts/verify/ai-stub.swift on the host, copies it into the test VM ($HELM_VM, else helm-vm), and runs it
+# Builds scripts/verify/ai-stub.swift on the host, copies it into the test VM ($HELM_VM, required), and runs it
 # there on 127.0.0.1 in the background, logging to ai-stub.log in the guest root (guest-root.sh).
 # `start` replaces a running stub. It also copies claude-stub.sh to the guest root's bin. Launch Helm with
 # `--env HELM_AI_BASE_URL=http://127.0.0.1:8765 --env HELM_CLAUDE_BIN=<guest root>/bin/claude-stub.sh`.

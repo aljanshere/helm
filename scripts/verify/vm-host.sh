@@ -3,6 +3,12 @@
 # A hosts line with a home folder, such as m1-desk, names a real Mac's desktop: commands run there over plain SSH as
 # that user, and $desktop is set.
 # The home folder is the rest of the line, so it may hold spaces.
+# No test VM runs on the main Mac, so a call that names no VM fails instead of falling back to one.
+if [ -z "${vm:-}" ]; then
+  lanes=$(awk '{ sub(/#.*/, "") } NF { printf "%s%s", sep, $1; sep = ", " }' "$(dirname "${BASH_SOURCE[0]}")/pool" 2> /dev/null)
+  echo "$(basename "$0"): HELM_VM is not set; name a VM from scripts/verify/pool ($lanes), such as HELM_VM=m1-vm1" >&2
+  exit 2
+fi
 read -r vm_host guest_home < <(awk -v vm="$vm" -v alias="${vm%%-*}" '
   $1 == vm && NF >= 3 { home = $0; sub(/^[ \t]*[^ \t]+[ \t]+[^ \t]+[ \t]+/, "", home); print $2, home; found = 1; exit }
   $1 == alias && NF == 2 { host = $2 }

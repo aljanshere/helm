@@ -42,5 +42,5 @@ Preconditions:
 - TextEdit lands one point short of a full-height frame (887 for 888). The lanes pass within 1 point.
 - `grant-tcc.sh` alone does not flip `AXIsProcessTrusted()` in a running Helm. The `com.apple.accessibility.api` notification does.
 - Restore with no remembered frame logs `window.command unchanged command=restore` and leaves the window.
-- `helmctl shot` in `helm-vm2` raised a macOS "bypass the system private window picker" alert for `sshd-session` on 2026-11-18, which took focus and hid the panel. Run screenshot lanes in `helm-vm` until that alert is allowed in `helm-vm2`.
+- `helmctl shot` in `helm-vm2` raised a macOS "bypass the system private window picker" alert for `sshd-session` on 2026-11-18, which took focus and hid the panel. If it shows on a pool VM, allow it there before a screenshot lane.
 - zsh does not split an unquoted `$var`, so write `--bundle-id com.aljan.helm.verify-noperm` out in full.

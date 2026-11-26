@@ -1,10 +1,10 @@
 #!/bin/bash
-# Usage: vmssh [VM] -- COMMAND...   Runs COMMAND in the test VM (default VM: $HELM_VM, else helm-vm).
+# Usage: vmssh [VM] -- COMMAND...   Runs COMMAND in the test VM (VM: the argument, else $HELM_VM; one is required).
 # Path: `tart exec` (the guest agent, no network needed) into the guest's own sshd over loopback. The base image
 # grants Accessibility, Screen Capture and Apple Events to sshd, so UI scripting raises no consent dialog, and a
 # VPN or exit node on this Mac that swallows the VM subnet's route cannot break it.
 set -u
-vm=${HELM_VM:-helm-vm}
+vm=${HELM_VM:-}
 if [ "${1:-}" != "--" ]; then vm=$1; shift; fi
 [ "${1:-}" = "--" ] && shift
 source "$(dirname "$0")/vm-host.sh"

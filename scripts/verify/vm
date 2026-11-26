@@ -1,6 +1,6 @@
 #!/bin/bash
 # Drives an app inside the macOS test VM, never on this Mac's own desktop.
-# Usage: vm [--vm NAME] COMMAND [ARGS]      (default VM: $HELM_VM, else helm-vm)
+# Usage: vm [--vm NAME] COMMAND [ARGS]      (VM: --vm, else $HELM_VM; one of them is required)
 #   create                   make this VM from the base image (once): display, memory, SSH key
 #   up                       start the VM headless if it is not running, and wait until it answers
 #   down                     shut the VM down
@@ -17,7 +17,7 @@
 #   sh <command...>          run a shell command in the VM
 set -u
 dir=$(cd "$(dirname "$0")" && pwd)
-vm=${HELM_VM:-helm-vm}
+vm=${HELM_VM:-}
 if [ "${1:-}" = "--vm" ]; then vm=$2; shift 2; fi
 command=${1:-}; [ $# -gt 0 ] && shift
 source "$dir/vm-host.sh"

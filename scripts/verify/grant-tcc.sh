@@ -1,13 +1,13 @@
 #!/bin/bash
 # Usage: grant-tcc.sh <Helm.app>
-# Grants Accessibility, Input Monitoring, and Screen Recording to the app's bundle identifier inside helm-vm,
+# Grants Accessibility, Input Monitoring, and Screen Recording to the app's bundle identifier inside $HELM_VM,
 # the way mac-test-base granted them to sshd: rows in the system TCC.db, which SIP (off in the VM) leaves writable.
 # The rows pin the app's designated requirement, so they hold across rebuilds signed with the same identity.
 set -euo pipefail
 dir=$(cd "$(dirname "$0")" && pwd)
 app=${1:?usage: grant-tcc.sh <Helm.app>}
 bundle_id=$(defaults read "$app/Contents/Info.plist" CFBundleIdentifier)
-vm=${HELM_VM:-helm-vm}
+vm=${HELM_VM:-}
 source "$dir/vm-host.sh"
 # SIP keeps a real Mac's TCC.db read-only, so on a desktop this only reports what its owner granted in Settings.
 if [ -n "$desktop" ]; then
