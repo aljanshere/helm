@@ -52,7 +52,7 @@ final class Translator {
                 let target = TranslationLanguage(code: language.minimalIdentifier)
                 guard await isInstalled(english, target) else { continue }
                 let start = ProcessInfo.processInfo.systemUptime
-                _ = try? await translateWithTimeout("Hello", session(english, target))
+                _ = try? await translateWithTimeout("Hello", english, target)
                 let elapsed = (ProcessInfo.processInfo.systemUptime - start) * 1000
                 log.notice("translate.warmed ms=\(elapsed, format: .fixed(precision: 0))")
                 return
@@ -94,7 +94,7 @@ final class Translator {
         await warming?.value
         let start = ProcessInfo.processInfo.systemUptime
         do {
-            let translation = try await translateWithTimeout(query.text, session(source, query.target))
+            let translation = try await translateWithTimeout(query.text, source, query.target)
             let elapsed = (ProcessInfo.processInfo.systemUptime - start) * 1000
             log.notice("""
                 translate.landed engine=apple ms=\(elapsed, format: .fixed(precision: 0)) \
@@ -202,18 +202,24 @@ final class Translator {
         return session
     }
 
-    /// The translation or the timeout, whichever comes first; a hung translate runs on unseen.
-    private func translateWithTimeout(_ text: String, _ session: TranslationSession) async throws -> String {
-        try await withCheckedThrowingContinuation { continuation in
+    /// The translation or the timeout, whichever comes first. A hung translate runs on unseen, so its session is
+    /// dropped and the pair's next translation starts a new one instead of waiting behind it.
+    private func translateWithTimeout(
+        _ text: String, _ source: TranslationLanguage, _ target: TranslationLanguage
+    ) async throws -> String {
+        let session = self.session(source, target)
+        let pair = "\(source.code)>\(target.code)"
+        return try await withCheckedThrowingContinuation { continuation in
             let once = ResumeOnce(continuation)
             Task { @MainActor in
                 do { once.resume(with: .success(try await session.translate(text).targetText)) } catch {
                     once.resume(with: .failure(error))
                 }
             }
-            Task { @MainActor in
+            Task { @MainActor [weak self] in
                 try? await Task.sleep(for: Self.appleTimeout)
-                once.resume(with: .failure(AppleTimeout()))
+                guard once.resume(with: .failure(AppleTimeout())), self?.sessions[pair] === session else { return }
+                self?.sessions[pair] = nil
             }
         }
     }
@@ -234,8 +240,12 @@ private final class ResumeOnce {
         self.continuation = continuation
     }
 
-    func resume(with result: Result<String, any Error>) {
-        continuation?.resume(with: result)
-        continuation = nil
+    /// Returns whether this call resumed it, false once an earlier one did.
+    @discardableResult
+    func resume(with result: Result<String, any Error>) -> Bool {
+        guard let continuation else { return false }
+        continuation.resume(with: result)
+        self.continuation = nil
+        return true
     }
 }
