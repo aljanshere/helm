@@ -955,7 +955,7 @@ Aljan chose a preview and a display per app. The preview is a map beside the edi
 
 ### Mouse scrolling
 
-- **Settings, Mouse Scrolling page** (a Helm page): a **Mouse Scrolling** switch (default off); **Smooth Vertical Scrolling** and **Smooth Horizontal Scrolling** (default on); **Reverse Vertical Scrolling** and **Reverse Horizontal Scrolling** (default off); **Step**, the least distance one wheel tick scrolls (1 to 100 points, default 40); **Speed**, a gain on the tick's own distance (1× to 10×, default 1×); **Duration**, the time a smooth scroll takes to cover 95% of its distance (100 to 1,000 ms, default 350 ms); the **Modifier Keys** pickers **Speed Up** (default Option), **No Smoothing** (default Command), and **Scroll Horizontally** (default Shift), each Control, Option, Shift, Command, or None; and **Applications**, a list with **Add Application…**.
+- **Settings, Mouse Scrolling page** (a Helm page): a **Mouse Scrolling** switch (default off); **Smooth Vertical Scrolling** and **Smooth Horizontal Scrolling** (default on); **Reverse Vertical Scrolling** and **Reverse Horizontal Scrolling** (default off); **Step**, the least distance one wheel tick scrolls (1 to 300 points, default 120); **Speed**, a gain on the tick's own distance (1× to 10×, default 3×); **Duration**, the time a smooth scroll takes to cover 95% of its distance (100 to 1,000 ms, default 350 ms); the **Modifier Keys** pickers **Speed Up** (default Option), **No Smoothing** (default Command), and **Scroll Horizontally** (default Shift), each Control, Option, Shift, Command, or None; and **Applications**, a list with **Add Application…**.
 - **Which events.** Only a notched mouse wheel: an event with no scroll phase, no momentum phase, and no continuous flag. Trackpad, Magic Mouse, and a scroll another machine already smoothed (a remote desktop) carry one of those and pass untouched, reverse included.
 - **Smoothing.** Each tick's point distance times **Speed**, at least **Step**, times 3 while **Speed Up** is held, joins the distance still left on that axis. A tick the other way drops what was left on that axis. Every 1/120 s Helm posts a pixel scroll event that moves a fixed share of what is left, rounded to whole points with the remainder carried, so the scroll eases out. The first step posts from the tick itself. Holding **No Smoothing** passes the tick as it came, reverse still applied. Smoothing off for an axis passes that axis.
 - **Reverse** flips the axis the user turns, for mouse wheel events only.
@@ -1153,7 +1153,7 @@ Each table lands in the migration of the PR that first uses it. Notes keep the a
 | `snippetExpansionEnabled` | `true` |
 | `hyperKeyEnabled` | `false` |
 | `hyperKeyIncludeShift` | `true` |
-| `mouseScrolling` (`mouse_scrolling`, sorted-keys JSON of `ScrollSettings`) | Off; smoothing on for both wheels, reverse off, step 40, speed 1, duration 0.35 s; keys Option, Command, Shift; no apps |
+| `mouseScrolling` (`mouse_scrolling`, sorted-keys JSON of `ScrollSettings`) | Off; smoothing on for both wheels, reverse off, step 120, speed 3, duration 0.35 s; keys Option, Command, Shift; no apps |
 | `aiProviders` | `[{kind: "claudeCode"}]`; Anthropic and OpenAI-compatible entries are added in Settings |
 | `aiDefaultModel` | The first model of the first provider |
 | `translateModel` (`translate_model`) | The first model of the first Anthropic or OpenAI-compatible provider |
