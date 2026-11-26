@@ -46,6 +46,21 @@ struct SmoothScrollerTests {
         #expect(abs(sum(drain(&scroller)).horizontal + 60) <= 1)
     }
 
+    /// A slow notch reads 10 points (one line); a fast spin reads more, past the old 40 point step.
+    @Test(arguments: [10.0, 40, 60, 150])
+    func aDefaultTickMovesWhatTheOldDefaultMovedWithTheSpeedUpKey(points: Double) {
+        var now = SmoothScroller()
+        now.add(ScrollDelta(vertical: points, horizontal: 0), tuning: ScrollTuning(), gain: 1)
+        var before = SmoothScroller()
+        before.add(
+            ScrollDelta(vertical: points, horizontal: 0), tuning: ScrollTuning(step: 40, speed: 1),
+            gain: ScrollDecision.speedUpGain
+        )
+        let steps = drain(&now)
+        #expect(steps == drain(&before))
+        #expect(sum(steps).vertical == 3 * max(points, 40))
+    }
+
     @Test func itSettlesAndThenStepsNothing() {
         var scroller = SmoothScroller()
         scroller.add(ScrollDelta(vertical: 10, horizontal: 0), tuning: ScrollTuning(), gain: 1)

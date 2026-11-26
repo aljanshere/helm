@@ -5,7 +5,7 @@ extension Modifiers: Codable {}
 /// How a smooth scroll moves. `step` is the least distance in points one wheel tick scrolls, `speed` multiplies the
 /// tick's distance, and `duration` is the time in seconds the scroll takes to cover 95% of its distance.
 public struct ScrollTuning: Codable, Hashable, Sendable {
-    public static let stepRange = 1.0...100
+    public static let stepRange = 1.0...300
     public static let speedRange = 1.0...10
     public static let durationRange = 0.1...1.0
 
@@ -13,7 +13,8 @@ public struct ScrollTuning: Codable, Hashable, Sendable {
     public var speed: Double
     public var duration: Double
 
-    public init(step: Double = 40, speed: Double = 1, duration: Double = 0.35) {
+    /// The defaults give a tick what step 40 and speed 1 gave it with the speed-up key held.
+    public init(step: Double = 120, speed: Double = 3, duration: Double = 0.35) {
         self.step = step.clamped(to: Self.stepRange)
         self.speed = speed.clamped(to: Self.speedRange)
         self.duration = duration.clamped(to: Self.durationRange)

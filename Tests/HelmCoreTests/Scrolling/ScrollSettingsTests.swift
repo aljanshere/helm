@@ -31,7 +31,7 @@ struct ScrollSettingsTests {
     @Test func aStoredTuningOutsideItsRangesIsClamped() throws {
         let json = #"{"duration":9,"speed":0,"step":500}"#
         let tuning = try JSONDecoder().decode(ScrollTuning.self, from: Data(json.utf8))
-        #expect(tuning == ScrollTuning(step: 100, speed: 1, duration: 1))
+        #expect(tuning == ScrollTuning(step: 300, speed: 1, duration: 1))
     }
 
     @Test func toggleSmoothTurnsBothAxesOffThenOnAndTurnsScrollingOn() {
