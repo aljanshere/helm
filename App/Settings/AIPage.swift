@@ -67,25 +67,34 @@ struct AIPage: View {
         let providers = AIModelChoice.translationProviders(providers)
         let choices = AIModelChoice.all(providers)
         let options = choices.map { (value: $0, title: ModelPickerController.title(of: $0, in: providers)) }
-        let selection = Binding<AIModelChoice>(
-            get: { AIModelChoice.current(saved: translateModel, in: providers) ?? choices[0] },
+        return SettingsCard(title: "Translate") {
+            SettingsRow(title: "Model", subtitle: "Translates the languages Apple Translation does not have.") {
+                if let first = choices.first {
+                    PickerField(
+                        options: options, selection: translateSelection(in: providers, or: first),
+                        identifier: "helm.ai.translateModel"
+                    )
+                    .id(options.map(\.title))
+                } else {
+                    Text("Add an Anthropic or OpenAI-Compatible Provider")
+                        .font(.settingsDetail)
+                        .foregroundStyle(Color(nsColor: Tokens.textSecondary))
+                }
+            }
+        }
+    }
+
+    /// Built only with a choice to fall back on, because SwiftUI reads `get` as soon as the binding is made.
+    private func translateSelection(
+        in providers: [AIProviderConfig], or first: AIModelChoice
+    ) -> Binding<AIModelChoice> {
+        Binding(
+            get: { AIModelChoice.current(saved: translateModel, in: providers) ?? first },
             set: { choice in
                 translateModel = choice
                 saveTranslateModel(choice)
             }
         )
-        return SettingsCard(title: "Translate") {
-            SettingsRow(title: "Model", subtitle: "Translates the languages Apple Translation does not have.") {
-                if choices.isEmpty {
-                    Text("Add an Anthropic or OpenAI-Compatible Provider")
-                        .font(.settingsDetail)
-                        .foregroundStyle(Color(nsColor: Tokens.textSecondary))
-                } else {
-                    PickerField(options: options, selection: selection, identifier: "helm.ai.translateModel")
-                        .id(options.map(\.title))
-                }
-            }
-        }
     }
 
     private func field(_ title: String, text: Binding<String>, prompt: Text? = nil, id: String) -> some View {
