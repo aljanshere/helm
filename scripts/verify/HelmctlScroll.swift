@@ -13,7 +13,7 @@ nonisolated(unsafe) var scrollStart: UInt64 = 0
 /// ticks. `--block-main` first asks a Helm started with `HELM_DEBUG_HOOKS=1` to sleep its main thread for 2 s.
 func scroll(_ options: Options) {
     guard options.words.count == 2, let lines = Int32(options.words[1]), lines != 0 else {
-        fail("usage: helmctl scroll <lines> [--axis v|h] [--continuous] [--block-main] [--gap-ms <n>]")
+        fail("usage: helmctl scroll <lines> [--axis v|h] [--continuous] [--block-main] [--gap-ms <n>] [--move-dx <n>]")
     }
     let horizontal = options.axis == "h"
     guard ["v", "h"].contains(options.axis) else { fail("--axis is v or h") }
@@ -35,6 +35,7 @@ func scroll(_ options: Options) {
                        continuousPhase: options.continuous ? phase : nil)
     }
     if options.continuous { postScrollTick(0, horizontal: horizontal, continuousPhase: 4) }
+    let pointer = options.moveDX > 0 ? traceMove(step: options.moveDX) : [:]
     waitForQuiet(quietMS: 300, cap: 3)
     CGEvent.tapEnable(tap: tap, enable: false)
     // The end line comes once main wakes, 2 s after the post.
@@ -54,8 +55,39 @@ func scroll(_ options: Options) {
         "latency_p50_ms": percentile(0.5, of: latencies) ?? -1,
         "latency_p95_ms": percentile(0.95, of: latencies) ?? -1,
         "events_ms": heardScrolls.map(\.atMS), "targets": targets, "mouse": mouseJSON(),
-        "block_main_log": options.blockMain ? blockMainLog(since: posted, options) : []
+        "block_main_log": options.blockMain ? blockMainLog(since: posted, options) : [],
+        "pointer": pointer
     ])
+}
+
+/// Right after the last tick, moves the pointer `step` points right every 8 ms, 60 times. Each step starts from where
+/// the pointer is, as a mouse's own move does, and the pointer is read before each step, so anything that pulls it
+/// off its path shows as `pulled` readings and as `moved_dx` short of `expected_dx`.
+private func traceMove(step: Double) -> [String: Any] {
+    let steps = 60
+    let start = CGEvent(source: nil)?.location ?? .zero
+    var expected = start
+    var pulled = 0
+    var trace: [[Double]] = []
+    for _ in 0..<steps {
+        RunLoop.current.run(until: Date().addingTimeInterval(0.008))
+        let now = CGEvent(source: nil)?.location ?? .zero
+        trace.append([elapsedMS(since: scrollStart), now.x, now.y])
+        if abs(now.x - expected.x) > 0.5 || abs(now.y - expected.y) > 0.5 { pulled += 1 }
+        expected = CGPoint(x: now.x + step, y: now.y)
+        let event = CGEvent(
+            mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: expected, mouseButton: .left
+        )
+        event?.setIntegerValueField(.mouseEventDeltaX, value: Int64(step))
+        event?.post(tap: .cghidEventTap)
+    }
+    RunLoop.current.run(until: Date().addingTimeInterval(0.008))
+    let end = CGEvent(source: nil)?.location ?? .zero
+    return [
+        "start": [start.x, start.y], "end": [end.x, end.y], "expected_dx": Double(steps) * step,
+        "moved_dx": end.x - start.x, "drift_y": end.y - start.y, "pulled": pulled, "steps": steps,
+        "trace": trace
+    ]
 }
 
 private func listenToScrolls() -> CFMachPort {
