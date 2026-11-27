@@ -65,8 +65,10 @@ extension NotesTextView: @preconcurrency NSTextContentStorageDelegate {
         updatePointerHover(nil)
     }
 
-    /// A scroll moves the text under a still pointer, which sends no move.
+    /// A scroll moves the text under a still pointer, which sends no move. Text scrolled into view still sits at
+    /// estimated positions until the viewport lays out, so it lays out first.
     @objc func clipViewDidScroll() {
+        if pointerInWindow != nil { textLayoutManager?.textViewportLayoutController.layoutViewport() }
         updatePointerHover(pointerInWindow)
     }
 
