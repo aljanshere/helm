@@ -57,19 +57,27 @@ extension NotesTextView: @preconcurrency NSTextContentStorageDelegate {
     /// A heading's chevron shows while the pointer is on the heading's line; a task's tick box lights under it.
     override func mouseMoved(with event: NSEvent) {
         super.mouseMoved(with: event)
-        let point = convert(event.locationInWindow, from: nil)
-        updateTaskHover(at: point)
-        let hovered = heading(atY: point)
-        guard hovered != folds.hovered else { return }
-        folds.hovered = hovered
-        animateChevrons()
+        updatePointerHover(event.locationInWindow)
     }
 
     override func mouseExited(with event: NSEvent) {
         super.mouseExited(with: event)
-        updateTaskHover(at: nil)
-        guard folds.hovered != nil else { return }
-        folds.hovered = nil
+        updatePointerHover(nil)
+    }
+
+    /// A scroll moves the text under a still pointer, which sends no move.
+    @objc func clipViewDidScroll() {
+        updatePointerHover(pointerInWindow)
+    }
+
+    /// Lights what is under `pointer` (window coordinates; nil once it left the editor) and keeps it for a scroll.
+    func updatePointerHover(_ pointer: NSPoint?) {
+        pointerInWindow = pointer
+        let point = pointer.map { convert($0, from: nil) }
+        updateTaskHover(at: point)
+        let hovered = point.flatMap(heading(atY:))
+        guard hovered != folds.hovered else { return }
+        folds.hovered = hovered
         animateChevrons()
     }
 

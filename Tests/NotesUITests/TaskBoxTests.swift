@@ -34,6 +34,45 @@ struct TaskBoxTests {
         #expect(tooltip() == nil)
     }
 
+    /// A scroll moves the text under a still pointer: the box now under it lights, and a press on a box read before
+    /// the scroll still toggles that box.
+    @Test func aScrollLightsTheBoxThatMovesUnderTheStillPointer() throws {
+        let view = editor((1...40).map { "- [ ] task \($0)" }.joined(separator: "\n"))
+        let scrollView = NotesEditor.scrollView(for: view)
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 400, height: 300), styleMask: .borderless, backing: .buffered,
+            defer: false
+        )
+        window.contentView = scrollView
+        window.displayIfNeeded()
+        view.setSelectedRange(NSRange(location: 0, length: 0))
+        view.scrollRangeToVisible(view.selectedRange())
+        window.displayIfNeeded()
+        let clip = scrollView.contentView
+        let manager = view.textLayoutManager!
+        var frames: [NSRect] = []
+        manager.enumerateTextLayoutFragments(from: manager.documentRange.location, options: .ensuresLayout) {
+            frames.append($0.layoutFragmentFrame)
+            return frames.count < 3
+        }
+        let origin = view.textContainerOrigin
+        let second = NSPoint(x: origin.x + frames[1].minX - 4, y: origin.y + frames[1].minY + 4)
+        let third = NSPoint(x: second.x, y: second.y + frames[2].minY - frames[1].minY)
+        let boxes = view.taskBoxElements()
+        let move = try #require(NSEvent.mouseEvent(
+            with: .mouseMoved, location: view.convert(second, to: nil), modifierFlags: [], timestamp: 0,
+            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 0, pressure: 0
+        ))
+        view.mouseMoved(with: move)
+        #expect(view.taskHover.box?.gutter == view.taskBox(at: second)?.gutter)
+        clip.scroll(to: NSPoint(x: 0, y: clip.bounds.minY + third.y - second.y))
+        let lit = try #require(view.taskHover.box)
+        #expect(lit.gutter == view.taskBox(at: third)?.gutter)
+        #expect(lit.gutter != view.taskBox(at: second)?.gutter)
+        #expect(boxes[1].accessibilityPerformPress())
+        #expect(Bridge.toMarkdown(view.textStorage!).hasPrefix("- [ ] task 1\n- [x] task 2\n- [ ] task 3"))
+    }
+
     /// VoiceOver reads each task's box as a check box with the click's name, and a press toggles it.
     @Test func eachTaskBoxIsACheckBoxThatAPressToggles() {
         let view = editor("- [ ] a\n- [x] b")

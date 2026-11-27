@@ -10,6 +10,8 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
     var onFoldChange: (Set<String>) -> Void = { _ in }
     let taskHover = TaskBoxHover()
     var taskBoxes: [TaskBoxElement] = []
+    /// The pointer over the editor, in window coordinates.
+    var pointerInWindow: NSPoint?
 
     init() {
         let contentStorage = NSTextContentStorage()
@@ -297,6 +299,10 @@ struct NotesEditor: NSViewRepresentable {
         // The scrollers follow contentInsets already; matching scrollerInsets would inset them twice.
         scrollView.contentInsets = chromeInsets
         scrollView.documentView = textView
+        NotificationCenter.default.addObserver(
+            textView, selector: #selector(NotesTextView.clipViewDidScroll),
+            name: NSView.boundsDidChangeNotification, object: scrollView.contentView
+        )
         return scrollView
     }
 
