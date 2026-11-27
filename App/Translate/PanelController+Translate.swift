@@ -12,9 +12,10 @@ extension PanelController {
             results.displayIfNeeded()
         }
         let keychain = KeychainStore(service: Bundle.main.bundleIdentifier ?? "com.aljan.helm")
+        let keyReads = SharedReads<String, String?>()
         let baseURLOverride = AIChatWindowController.Environment(ProcessInfo.processInfo.environment).baseURLOverride
         translator.aiProvider = { [unowned self] in
-            await translationProvider(keychain: keychain, baseURLOverride: baseURLOverride)
+            await translationProvider(keychain: keychain, keyReads: keyReads, baseURLOverride: baseURLOverride)
         }
         translator.warm()
     }
@@ -46,9 +47,10 @@ extension PanelController {
         showResults(keeping: results.pickedItem)
     }
 
-    /// Read on each AI translation, so a model picked in Settings > AI applies to the next one.
+    /// Read on each AI translation, so a model picked in Settings > AI applies to the next one. A translation that
+    /// starts while the key's read waits on a keychain prompt shares that read.
     private func translationProvider(
-        keychain: KeychainStore, baseURLOverride: URL?
+        keychain: KeychainStore, keyReads: SharedReads<String, String?>, baseURLOverride: URL?
     ) async -> Result<any ChatProvider, AIProviderConfig.SetupError> {
         let providers = AIModelChoice.translationProviders(settings.value(.aiProviders))
         guard let choice = AIModelChoice.current(saved: settings.value(.translateModel), in: providers),
@@ -56,7 +58,8 @@ extension PanelController {
             return .failure(.init(message: "Add an AI Provider in Settings to Translate"))
         }
         do {
-            let apiKey = try await keychain.key(for: config.id)
+            let id = config.id
+            let apiKey = try await keyReads.read(id) { try await keychain.key(for: id) }.value
             return .success(try config.provider(
                 model: choice.model, apiKey: apiKey, baseURLOverride: baseURLOverride,
                 claudeExecutable: URL(fileURLWithPath: "/usr/bin/false"), folder: URL(fileURLWithPath: "/")
@@ -64,7 +67,8 @@ extension PanelController {
         } catch let error as AIProviderConfig.SetupError {
             return .failure(error)
         } catch {
-            log.reportError("translate.key.read failed: \(error, privacy: .public)")
+            // A replaced query shares the latest one's read, so only the latest logs its failure.
+            if !Task.isCancelled { log.reportError("translate.key.read failed: \(error, privacy: .public)") }
             return .failure(.init(message: "Failed to Read the API Key"))
         }
     }
