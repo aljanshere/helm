@@ -37,6 +37,25 @@ struct BottomBarTests {
         #expect(BottomBar.listIcon(.task(indent: 0, checked: true)) == "checklist")
     }
 
+    @Test func shareGlyphInkIsCenteredInItsButton() throws {
+        let renderer = ImageRenderer(content: BottomBar.shareGlyph.foregroundStyle(.black))
+        renderer.scale = 8
+        let bitmap = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+        var columns: [Int] = []
+        var rows: [Int] = []
+        for row in 0..<bitmap.pixelsHigh {
+            for column in 0..<bitmap.pixelsWide where bitmap.colorAt(x: column, y: row)!.alphaComponent > 0.5 {
+                columns.append(column)
+                rows.append(row)
+            }
+        }
+        let scale = CGFloat(bitmap.pixelsWide) / NotesChrome.size
+        let centerX = CGFloat(try #require(columns.min()) + columns.max()! + 1) / 2 / scale
+        let centerY = CGFloat(try #require(rows.min()) + rows.max()! + 1) / 2 / scale
+        #expect(abs(centerX - NotesChrome.size / 2) <= 0.25)
+        #expect(abs(centerY - NotesChrome.size / 2) <= 0.25)
+    }
+
     @Test func headingItems() {
         let items = FormatMenu.heading.items(marks: [], block: .heading(2))
         #expect(items.map(\.title) == (1...6).map { "Heading \($0)" })
