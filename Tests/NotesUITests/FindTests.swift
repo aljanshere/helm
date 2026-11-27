@@ -119,6 +119,21 @@ struct FindTests {
         #expect(find.term.isEmpty && find.replacement.isEmpty && find.matches.isEmpty)
     }
 
+    /// ⌘F during the close fade: SwiftUI keeps the fading bar, so its field never moves to a window again.
+    @Test func reopeningFocusesTheFindFieldStillInTheWindow() {
+        let (find, view) = controller("one two")
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 400, height: 300), styleMask: [], backing: .buffered, defer: true
+        )
+        let field = NSTextField(string: "")
+        window.contentView = field
+        find.findField = field
+        view.setSelectedRange(range(4, 3))
+        find.toggle()
+        #expect(field.currentEditor() != nil)
+        #expect(field.stringValue == "two")
+    }
+
     @Test func escapeInTheFindBarIsLeftToTheBar() throws {
         let repository = NotesRepository(db: try NotesCore.Database.inMemory())
         let store = NoteStore(repository: repository)
