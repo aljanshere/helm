@@ -54,10 +54,12 @@ extension NotesTextView: @preconcurrency NSTextContentStorageDelegate {
         return !folds.hidden.contains(textContentManager.offset(from: document, to: start))
     }
 
-    /// A heading's chevron shows while the pointer is on the heading's line.
+    /// A heading's chevron shows while the pointer is on the heading's line; a task's tick box lights under it.
     override func mouseMoved(with event: NSEvent) {
         super.mouseMoved(with: event)
-        let hovered = heading(atY: convert(event.locationInWindow, from: nil))
+        let point = convert(event.locationInWindow, from: nil)
+        updateTaskHover(at: point)
+        let hovered = heading(atY: point)
         guard hovered != folds.hovered else { return }
         folds.hovered = hovered
         animateChevrons()
@@ -65,14 +67,15 @@ extension NotesTextView: @preconcurrency NSTextContentStorageDelegate {
 
     override func mouseExited(with event: NSEvent) {
         super.mouseExited(with: event)
+        updateTaskHover(at: nil)
         guard folds.hovered != nil else { return }
         folds.hovered = nil
         animateChevrons()
     }
 
-    /// The text view lists only its text, so the chevrons join its children for their names.
+    /// The text view lists only its text, so the chevrons and tick boxes join its children for their names.
     override func accessibilityChildren() -> [Any]? {
-        (super.accessibilityChildren() ?? []) + Array(folds.views.values)
+        (super.accessibilityChildren() ?? []) + Array(folds.views.values) + taskBoxElements()
     }
 
     /// Re-reads the headings after a load or an edit and re-lays out the text when what is hidden changed. After an

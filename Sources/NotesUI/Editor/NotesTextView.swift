@@ -8,6 +8,8 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
     private let contentStorage: NSTextContentStorage
     var folds = EditorFolds()
     var onFoldChange: (Set<String>) -> Void = { _ in }
+    let taskHover = TaskBoxHover()
+    var taskBoxes: [TaskBoxElement] = []
 
     init() {
         let contentStorage = NSTextContentStorage()
@@ -128,6 +130,8 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
     /// paragraph each side (numbering continues across empty paragraphs and restarts at any other undecorated one).
     override func didChangeText() {
         super.didChangeText()
+        // The edit can move the hovered box; the next pointer move finds it again.
+        updateTaskHover(at: nil)
         let edited = (textStorage as? NotesTextStorage)?.takeEditedRange()
         updateFolds(edited: edited, revealing: edited.map { [$0] } ?? [])
         guard let storage = textStorage as? NotesTextStorage, let edited else { return }
@@ -176,28 +180,6 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
         super.mouseDown(with: event)
     }
 
-    /// Toggles the task whose gutter contains `point` (view coordinates) as one undoable edit; false if none does.
-    func toggleTask(at point: NSPoint) -> Bool {
-        let point = CGPoint(x: point.x - textContainerOrigin.x, y: point.y - textContainerOrigin.y)
-        // After an edit, fragments not yet re-laid out sit at estimated positions, so the hit would land on the wrong
-        // paragraph; lay out what is on screen first.
-        textLayoutManager?.textViewportLayoutController.layoutViewport()
-        guard let textStorage,
-              let fragment = textLayoutManager?.textLayoutFragment(for: point) as? BlockLayoutFragment,
-              case let .task(indent, checked) = fragment.block,
-              fragment.gutterRect.offsetBy(dx: fragment.layoutFragmentFrame.minX, dy: fragment.layoutFragmentFrame.minY)
-                  .contains(point)
-        else { return false }
-        let start = contentStorage.offset(
-            from: contentStorage.documentRange.location, to: fragment.rangeInElement.location
-        )
-        let paragraph = (string as NSString).paragraphRange(for: NSRange(location: start, length: 0))
-        guard shouldChangeText(in: paragraph, replacementString: nil) else { return true }
-        textStorage.addAttribute(.noteBlock, value: BlockAttr.task(indent: indent, checked: !checked), range: paragraph)
-        didChangeText()
-        return true
-    }
-
     /// Decorated blocks get a `BlockLayoutFragment`, told its ordered number and whether its block continues from
     /// the previous paragraph or into the next.
     func textLayoutManager(
@@ -233,6 +215,7 @@ final class NotesTextView: NSTextView, @preconcurrency NSTextLayoutManagerDelega
     }
 
     override func draw(_ dirtyRect: NSRect) {
+        drawTaskHover()
         super.draw(dirtyRect)
         drawEmptyLastItemMarker()
         positionChevrons()
