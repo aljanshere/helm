@@ -60,7 +60,7 @@ private func drawnCaret(field: CGRect, caret: CGRect, typed: CGRect?, trim: CGFl
     return nil
 }
 
-private func grayPixels(_ image: CGImage) -> [UInt8]? {
+func grayPixels(_ image: CGImage) -> [UInt8]? {
     var pixels = [UInt8](repeating: 0, count: image.width * image.height)
     let drawn = pixels.withUnsafeMutableBytes { buffer in
         guard let context = CGContext(

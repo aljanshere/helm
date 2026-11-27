@@ -134,9 +134,7 @@ final class BlockLayoutFragment: NSTextLayoutFragment {
     /// by `NotesTextView` for the empty last paragraph, which has no fragment of its own.
     static func drawListMarker(_ block: BlockAttr, number: Int, gutter: CGRect, scale: CGFloat) {
         let markerFont = NSFont.monospacedDigitSystemFont(ofSize: Theme.bodySize * scale, weight: .regular)
-        // Bullet and checkbox share a 14 pt cell at the gutter's leading edge, 8 pt before the text; the
-        // number sits 0.3 em left of the text. All centre on the line's middle, where the caret's middle is.
-        let cell = CGRect(x: gutter.minX, y: gutter.midY - 7 * scale, width: 14 * scale, height: 14 * scale)
+        let cell = markerCell(in: gutter, scale: scale)
         switch block {
         case .bullet:
             NSColor(Theme.accent).setFill()
@@ -158,6 +156,12 @@ final class BlockLayoutFragment: NSTextLayoutFragment {
         case let .task(_, checked): drawCheckbox(checked, in: cell, scale: scale)
         default: break
         }
+    }
+
+    /// Bullet and checkbox share a 14 pt cell at the gutter's leading edge, 8 pt before the text; the number sits
+    /// 0.3 em left of the text. All centre on the line's middle, where the caret's middle is.
+    static func markerCell(in gutter: CGRect, scale: CGFloat) -> CGRect {
+        CGRect(x: gutter.minX, y: gutter.midY - 7 * scale, width: 14 * scale, height: 14 * scale)
     }
 
     /// Unchecked: a secondary-colour outline. Checked: an accent fill with a white checkmark.

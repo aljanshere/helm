@@ -25,6 +25,7 @@
 #   pb set-image | pb set-rtf | pb set-long --count <bytes>  write a 64x32 PNG, rich text, or <bytes> of text ending in "zebracorn"
 #   seed clipboard --data <dir> --count <n>  write n text entries last copied two days ago into a data folder Helm opened once
 #   watch <ax id> [--key <combo>] [--seconds <n>]  post the key, then time when the element shows and leaves
+#   pixels <x> <y> <w> <h> [<px> <py>] [--key <combo>]  post the key or jump the pointer, then time each change of the rect's brightness
 #   perf cmdk --n <count>            ⌘K to the ⌘K panel on screen, p50 and p95 over <count> opens, as JSON
 #   perf idle --seconds <n>          phys_footprint, CPU percent, and idle wakeups per second as JSON
 #   perf hotkey --n <count>          hotkey to panel on screen, p50 and p95 over <count> opens, as JSON

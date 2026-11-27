@@ -310,7 +310,7 @@ enum Helmctl {
             "hid mapping": hidMapping, "capslock": capsLock, "tap listen": tapListen, "perf ai": perfAI,
             "seed clipboard": seedClipboard, "move": move, "scroll": scroll, "dclick": click, "caret": caret,
             "debug block-main": debugBlockMain, "seed scrolling": seedScrolling, "perf files": perfFiles,
-            "seed files": seedFiles, "perf move": perfMove
+            "seed files": seedFiles, "perf move": perfMove, "pixels": pixels
         ]
         let argv = UnsafeBufferPointer(start: CommandLine.unsafeArgv, count: Int(CommandLine.argc)).dropFirst()
         guard let arguments = utf8Arguments(argv) else { fail("an argument is not valid UTF-8 text") }

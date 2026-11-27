@@ -64,6 +64,7 @@ All input goes through `helmctl` and lands in the VM. `--bundle-id <id>` works o
 | `helmctl drag <x1> <y1> <x2> <y2> [--gap-ms <n>]` | Presses on a Helm window, moves in steps, holds `n` ms, and releases, such as a drag to reorder in Settings or a panel drag a shot catches mid-way. |
 | `helmctl watch panel --key <combo>` | Posts the key, then samples the panel's x every 5 ms, so a shake shows as `min_x` and `max_x` around `start_x`. |
 | `helmctl frames <ax id> --key <combo> [--seconds <n>]` | Posts the key, then reads the element's frame every 5 ms for up to 3 s and lists each change with its time, so an animation such as a pane sliding in shows frame by frame. |
+| `helmctl pixels <x> <y> <w> <h> [<px> <py>] [--key <combo>] [--seconds <n>]` | Posts the key, or jumps the pointer to `px py` in one move, then reads the rect's mean brightness about every 25 ms for up to 1 s and lists each change with its time. A fade shows as several steps, a change at once as one, such as a hover fade or a window fade under Reduce Motion. Keep the caret out of the rect, because its blink shows as a change. The notes window's 0.07 s fade shows here as one step although its alpha steps through `helmctl windows` [V m1-vm1], so time that fade by the window's alpha. |
 | `helmctl warp <screen>` | Moves the pointer to the center of a screen. The VM has one, `0`. |
 | `helmctl activate <bundle id>` | Brings an app to the front and times when the panel hides. |
 | `helmctl press <ax id or title>` | AX-presses a Helm element, for example `helm.statusItem`. |

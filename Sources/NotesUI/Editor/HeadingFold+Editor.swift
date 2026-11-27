@@ -54,25 +54,36 @@ extension NotesTextView: @preconcurrency NSTextContentStorageDelegate {
         return !folds.hidden.contains(textContentManager.offset(from: document, to: start))
     }
 
-    /// A heading's chevron shows while the pointer is on the heading's line.
+    /// A heading's chevron shows while the pointer is on the heading's line; a task's tick box lights under it.
     override func mouseMoved(with event: NSEvent) {
         super.mouseMoved(with: event)
-        let hovered = heading(atY: convert(event.locationInWindow, from: nil))
+        updatePointerHover(event.locationInWindow)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        super.mouseExited(with: event)
+        updatePointerHover(nil)
+    }
+
+    /// A scroll moves the text under a still pointer, which sends no move.
+    @objc func clipViewDidScroll() {
+        updatePointerHover(pointerInWindow)
+    }
+
+    /// Lights what is under `pointer` (window coordinates; nil once it left the editor) and keeps it for a scroll.
+    func updatePointerHover(_ pointer: NSPoint?) {
+        pointerInWindow = pointer
+        let point = pointer.map { convert($0, from: nil) }
+        updateTaskHover(at: point)
+        let hovered = point.flatMap(heading(atY:))
         guard hovered != folds.hovered else { return }
         folds.hovered = hovered
         animateChevrons()
     }
 
-    override func mouseExited(with event: NSEvent) {
-        super.mouseExited(with: event)
-        guard folds.hovered != nil else { return }
-        folds.hovered = nil
-        animateChevrons()
-    }
-
-    /// The text view lists only its text, so the chevrons join its children for their names.
+    /// The text view lists only its text, so the chevrons and tick boxes join its children for their names.
     override func accessibilityChildren() -> [Any]? {
-        (super.accessibilityChildren() ?? []) + Array(folds.views.values)
+        (super.accessibilityChildren() ?? []) + Array(folds.views.values) + taskBoxElements()
     }
 
     /// Re-reads the headings after a load or an edit and re-lays out the text when what is hidden changed. After an
@@ -263,20 +274,20 @@ extension NotesTextView: @preconcurrency NSTextContentStorageDelegate {
     }
 
     /// Measured: the chevron fades in 0.14 s (ease) and turns in 0.2 s on the chrome ease curve; under Reduce Motion
-    /// it turns at once.
+    /// it shows, hides and turns at once.
     func animateChevrons() {
         let shown = chevronStarts
-        let turn = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.2
+        let isReduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         for (start, key) in folds.keys {
             guard let view = folds.views[key] else { continue }
             NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.14
+                context.duration = isReduced ? 0 : 0.14
                 context.timingFunction = CAMediaTimingFunction(name: .default)
                 view.animator().alphaValue = shown.contains(start) ? 1 : 0
             }
             view.isFolded = folds.folded.contains(key)
             NSAnimationContext.runAnimationGroup { context in
-                context.duration = turn
+                context.duration = isReduced ? 0 : 0.2
                 context.timingFunction = CAMediaTimingFunction(controlPoints: 0.23, 1, 0.32, 1)
                 view.animator().angle = view.isFolded ? -90 : 0
             }

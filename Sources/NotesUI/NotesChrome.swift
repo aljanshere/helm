@@ -6,7 +6,7 @@ enum NotesChrome {
     /// Each control is a 32-point square or circle, inset 14 points from the window's edges.
     static let size: CGFloat = 32
     static let inset: CGFloat = 14
-    /// Fade in and out with the pointer.
+    /// Fade in and out with the pointer; `NotesView` skips it under Reduce Motion.
     static let fade = Animation.easeOut(duration: 0.12)
     /// The hover and pressed fill: a circle the size of the on fill, inside the 32-point round button.
     static let chip = FormatButtonStyle(inset: 2, shape: AnyShape(Circle()))
