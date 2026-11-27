@@ -139,10 +139,10 @@ final class NotesPanel: ClosablePanel, NSWindowDelegate, GlassWindow {
         log.notice("notes.shown")
     }
 
-    /// Show and hide both fade over 0.07 s, as measured on the reference.
+    /// Show and hide both fade over 0.07 s, as measured on the reference, or end at once under Reduce Motion.
     private func fade(to alpha: CGFloat, completion: (@Sendable () -> Void)? = nil) {
         NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.07
+            context.duration = Motion.isReduced ? 0 : 0.07
             animator().alphaValue = alpha
             shadowWindow.animator().alphaValue = alpha
         } completionHandler: { completion?() }

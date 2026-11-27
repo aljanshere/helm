@@ -266,20 +266,20 @@ extension NotesTextView: @preconcurrency NSTextContentStorageDelegate {
     }
 
     /// Measured: the chevron fades in 0.14 s (ease) and turns in 0.2 s on the chrome ease curve; under Reduce Motion
-    /// it turns at once.
+    /// it shows, hides and turns at once.
     func animateChevrons() {
         let shown = chevronStarts
-        let turn = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.2
+        let isReduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         for (start, key) in folds.keys {
             guard let view = folds.views[key] else { continue }
             NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.14
+                context.duration = isReduced ? 0 : 0.14
                 context.timingFunction = CAMediaTimingFunction(name: .default)
                 view.animator().alphaValue = shown.contains(start) ? 1 : 0
             }
             view.isFolded = folds.folded.contains(key)
             NSAnimationContext.runAnimationGroup { context in
-                context.duration = turn
+                context.duration = isReduced ? 0 : 0.2
                 context.timingFunction = CAMediaTimingFunction(controlPoints: 0.23, 1, 0.32, 1)
                 view.animator().angle = view.isFolded ? -90 : 0
             }

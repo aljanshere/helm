@@ -86,7 +86,9 @@ public struct NotesView: View {
             .tint(Theme.accent)
             .clipShape(.rect(cornerRadius: Theme.windowRadius, style: .continuous))
             .ignoresSafeArea()
-            .background(PointerHover { hovering in withAnimation(NotesChrome.fade) { isHovered = hovering } })
+            .background(PointerHover { hovering in
+                withAnimation(reduceMotion ? nil : NotesChrome.fade) { isHovered = hovering }
+            })
             .environment(\.notesZoom, settings.zoom)
             .onAppear(perform: onContentChange)
             .onChange(of: store.currentNote?.id, onContentChange)
