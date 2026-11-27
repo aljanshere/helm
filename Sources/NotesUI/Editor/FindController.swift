@@ -53,10 +53,16 @@ final class FindController {
         guard isVisible else {
             isVisible = true
             if term.isEmpty, !selection.isEmpty { update(selection) }
-            return
+            return focusFindField()
         }
         if findField?.currentEditor() != nil { return close() }
         if !selection.isEmpty { update(selection) }
+        focusFindField()
+    }
+
+    /// A field still in the window, such as the fading bar's that SwiftUI keeps on a quick reopen, never moves to a
+    /// window again, so opening focuses it here; a new field focuses itself when it moves to the window.
+    private func focusFindField() {
         findField?.stringValue = term
         findField?.selectText(nil)
     }

@@ -70,6 +70,11 @@ extension NotesTextView: @preconcurrency NSTextContentStorageDelegate {
         animateChevrons()
     }
 
+    /// The text view lists only its text, so the chevrons join its children for their names.
+    override func accessibilityChildren() -> [Any]? {
+        (super.accessibilityChildren() ?? []) + Array(folds.views.values)
+    }
+
     /// Re-reads the headings after a load or an edit and re-lays out the text when what is hidden changed. After an
     /// edit only the paragraphs around `edited` are read again, because this runs on every keystroke. A fold that
     /// would hide any paragraph the selection or one of `revealing` touches opens, so no edit lands in text that does
@@ -183,7 +188,10 @@ extension NotesTextView: @preconcurrency NSTextContentStorageDelegate {
 
     /// Another note's folds: its chevrons start fresh.
     func resetFolds(_ folded: Set<String>) {
-        folds.views.values.forEach { $0.removeFromSuperview() }
+        for view in folds.views.values {
+            if let tip = view.tip { removeToolTip(tip) }
+            view.removeFromSuperview()
+        }
         folds = EditorFolds(folded: folded)
     }
 
@@ -233,6 +241,7 @@ extension NotesTextView: @preconcurrency NSTextContentStorageDelegate {
             folds.keys.filter { visible.contains($0.key) && !folds.hidden.contains($0.key) }.map { ($0.value, $0.key) }
         ) { first, _ in first }
         for (key, view) in folds.views where shown[key] == nil {
+            if let tip = view.tip { removeToolTip(tip) }
             view.removeFromSuperview()
             folds.views[key] = nil
         }
@@ -241,17 +250,23 @@ extension NotesTextView: @preconcurrency NSTextContentStorageDelegate {
             let view = folds.views[key] ?? ChevronView()
             if view.superview == nil {
                 view.alphaValue = chevronStarts.contains(start) ? 1 : 0
-                view.angle = folds.folded.contains(key) ? -90 : 0
+                view.isFolded = folds.folded.contains(key)
+                view.angle = view.isFolded ? -90 : 0
                 addSubview(view)
                 folds.views[key] = view
             }
-            if view.frame != rect { view.frame = rect }
+            guard view.frame != rect else { continue }
+            view.frame = rect
+            if let tip = view.tip { removeToolTip(tip) }
+            view.tip = addToolTip(rect, owner: view, userData: nil)
         }
     }
 
-    /// Measured: the chevron fades in 0.14 s (ease) and turns in 0.2 s on the chrome ease curve.
+    /// Measured: the chevron fades in 0.14 s (ease) and turns in 0.2 s on the chrome ease curve; under Reduce Motion
+    /// it turns at once.
     func animateChevrons() {
         let shown = chevronStarts
+        let turn = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.2
         for (start, key) in folds.keys {
             guard let view = folds.views[key] else { continue }
             NSAnimationContext.runAnimationGroup { context in
@@ -259,10 +274,11 @@ extension NotesTextView: @preconcurrency NSTextContentStorageDelegate {
                 context.timingFunction = CAMediaTimingFunction(name: .default)
                 view.animator().alphaValue = shown.contains(start) ? 1 : 0
             }
+            view.isFolded = folds.folded.contains(key)
             NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.2
+                context.duration = turn
                 context.timingFunction = CAMediaTimingFunction(controlPoints: 0.23, 1, 0.32, 1)
-                view.animator().angle = folds.folded.contains(key) ? -90 : 0
+                view.animator().angle = view.isFolded ? -90 : 0
             }
         }
     }
@@ -270,13 +286,28 @@ extension NotesTextView: @preconcurrency NSTextContentStorageDelegate {
 
 /// A heading's fold chevron in 40% text colour: a 1.6-point round stroke in a 14-point box, pointing down, turned to
 /// point right while folded.
-final class ChevronView: NSView {
+final class ChevronView: NSView, NSViewToolTipOwner {
     /// Degrees; animatable through `animator()`.
     @objc dynamic var angle: CGFloat = 0 {
         didSet { needsDisplay = true }
     }
 
+    var isFolded = false
+    /// The editor's tooltip rect over this chevron, since the editor takes every click and pointer move.
+    var tip: NSView.ToolTipTag?
+
+    /// Names what a click does, in the tooltip and to VoiceOver.
+    var help: String { isFolded ? "Unfold Heading" : "Fold Heading" }
+
+    func view(
+        _ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint, userData data: UnsafeMutableRawPointer?
+    ) -> String { help }
+
     override var isFlipped: Bool { true }
+
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityRole() -> NSAccessibility.Role? { .image }
+    override func accessibilityHelp() -> String? { help }
 
     override static func defaultAnimation(forKey key: NSAnimatablePropertyKey) -> Any? {
         key == "angle" ? CABasicAnimation() : super.defaultAnimation(forKey: key)

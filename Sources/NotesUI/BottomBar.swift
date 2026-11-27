@@ -75,7 +75,7 @@ struct BottomBar: View {
     static let toggleBase = Color(nsColor: NSColor(name: nil) { appearance in
         NSColor(white: appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? 0.51 : 0.69, alpha: 1)
     })
-    /// The pill fades in over 0.16 s and out over 0.08 s, as measured.
+    /// The pill fades in over 0.16 s and out over 0.08 s, as measured; under Reduce Motion it shows and hides at once.
     static let pillTransition = AnyTransition.asymmetric(
         insertion: .opacity.animation(.easeOut(duration: 0.16)),
         removal: .opacity.animation(.easeOut(duration: 0.08))
@@ -91,6 +91,7 @@ struct BottomBar: View {
     @AppStorage(BottomBar.formatBarVisibleKey) private var isFormatBarVisible = false
     @AppStorage(BottomBar.counterModeKey) private var counterMode = CounterMode.characters
     @AppStorage(WindowAutoSize.enabledKey) private var isDynamicHeight = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let state = EditorState.shared
 
     /// ⌥⌘, and the toggle button.
@@ -118,7 +119,7 @@ struct BottomBar: View {
 
     var body: some View {
         Group {
-            if isFormatBarVisible { pill.transition(Self.pillTransition) } else { counter }
+            if isFormatBarVisible { pill.transition(reduceMotion ? .identity : Self.pillTransition) } else { counter }
         }
         .frame(maxWidth: .infinity)
         .overlay(alignment: .leading) {
