@@ -298,7 +298,7 @@ final class AboutPill: NSView {
 
     func clearHover() {
         button.clearHover()
-        tooltip.hide()
+        tooltip.hide(fades: false)
     }
 
     /// ⌘K and Esc drop the tooltip but keep the hover fill, and the tooltip waits for the next hover.
@@ -353,12 +353,14 @@ private final class FooterTooltip {
         DispatchQueue.main.asyncAfter(deadline: .now() + Motion.tooltipDelay, execute: work)
     }
 
-    func hide() {
+    /// Fades out as it faded in; `fades: false` when the launcher itself hides, which takes it off in the same frame.
+    func hide(fades: Bool = true) {
         pending?.cancel()
         pending = nil
         guard window.isVisible else { return }
         window.parent?.removeChildWindow(window)
-        window.orderOut(nil)
+        guard fades else { return Motion.fade(window, to: 0, over: 0) { [window] in window.orderOut(nil) } }
+        Motion.fadeOut(window, over: Motion.tooltipFade, curve: .default)
     }
 
     /// Centered over the button, its bottom `gap` above the pill, which reaches `pillPadding` above the button.

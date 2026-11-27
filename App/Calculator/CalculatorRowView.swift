@@ -132,7 +132,27 @@ private final class LanguageChip: NSView {
 
     /// Set on the source chip only: its click picks the source instead of running the card, as a button's would.
     var onClick: (() -> Void)? {
-        didSet { setAccessibilityRole(onClick == nil ? .staticText : .button) }
+        didSet {
+            setAccessibilityRole(onClick == nil ? .staticText : .button)
+            if onClick != nil { addTrackingArea(tracking) }
+        }
+    }
+
+    /// Helm's panels never activate Helm, so the area has to track while another app is active.
+    private lazy var tracking = NSTrackingArea(
+        rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self
+    )
+
+    private var isHovered = false {
+        didSet { needsDisplay = true }
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        isHovered = true
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        isHovered = false
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -157,6 +177,6 @@ private final class LanguageChip: NSView {
     override var wantsUpdateLayer: Bool { true }
 
     override func updateLayer() {
-        layer?.backgroundColor = Tokens.surface.cgColor
+        layer?.backgroundColor = (isHovered ? Tokens.border : Tokens.surface).cgColor
     }
 }
