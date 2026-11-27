@@ -18,6 +18,7 @@ public struct NotesView: View {
     private let find = FindController.shared
     /// The pointer is over the window: its controls show.
     @State private var isHovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(
         store: NoteStore, settings: NotesCore.Settings, onAction: @escaping (String) -> Void = { _ in },
@@ -74,7 +75,7 @@ public struct NotesView: View {
                         findBar.transition(.opacity)
                     }
                 }
-                .animation(NotesChrome.fade, value: find.isVisible)
+                .animation(reduceMotion ? nil : NotesChrome.fade, value: find.isVisible)
             }
             .overlay(alignment: .topLeading) {
                 if preview == nil, !EmojiSuggestions.shared.items.isEmpty {
@@ -96,7 +97,7 @@ public struct NotesView: View {
             }
     }
 
-    /// Fades in and out with the window's other chrome.
+    /// Fades in and out with the window's other chrome, or shows and hides at once under Reduce Motion.
     private var findBar: some View {
         FindReplaceBar(find: find)
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
