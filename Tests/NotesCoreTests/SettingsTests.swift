@@ -46,7 +46,8 @@ struct SettingsTests {
     }
 
     @Test func migratesWindowOriginFromUserDefaultsOnce() throws {
-        let suite = "SettingsTests.\(UUID().uuidString)"
+        // A path as the suite name keeps the plist in the temp folder, not in ~/Library/Preferences.
+        let suite = FileManager.default.temporaryDirectory.appending(path: "SettingsTests.\(UUID().uuidString)").path
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         defaults.set(40.0, forKey: "window.x")
