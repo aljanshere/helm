@@ -41,6 +41,10 @@ public struct NotesView: View {
                 NotesEditor(store: store, onFold: onContentChange)
             }
         }
+            .overlay {
+                EdgeBlur(top: edges.top.upperBound, bottom: edges.bottom.upperBound, radius: 4 * CGFloat(settings.zoom))
+                    .allowsHitTesting(false)
+            }
             .mask { EdgeFade(top: edges.top, bottom: edges.bottom) }
             .overlay(alignment: .top) {
                 Text(Format.untitled((preview ?? store.currentNote)?.title))
@@ -152,8 +156,8 @@ public struct NotesView: View {
 }
 
 /// The text's alpha over the scroll view: clear at each edge, fading in across `top` and `bottom` (distances from
-/// that edge), so the title and the bottom bar read over scrolled text. In-window blur does not work here: inside
-/// the glass, a `.withinWindow` material draws an opaque fill and `backgroundFilters` draw nothing [V m1-desk].
+/// that edge), so the title and the bottom bar read over scrolled text. `EdgeBlur` blurs the text from each edge to the
+/// end of its band.
 private struct EdgeFade: View {
     let top: ClosedRange<CGFloat>
     let bottom: ClosedRange<CGFloat>
