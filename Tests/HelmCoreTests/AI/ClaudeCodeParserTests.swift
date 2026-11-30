@@ -31,6 +31,23 @@ struct ClaudeCodeParserTests {
         ])
     }
 
+    @Test func aSystemLineWithATextEventIsSkipped() {
+        var parser = ClaudeCodeStreamParser()
+        let line = #"{"type":"system","subtype":"ui_invalidate","event":"ui.render","prompts_screened":true,"#
+            + #""uuid":"2d96dee4-7739-4d6e-9db5-0e7f7f0aef44","session_id":"28f86f64-a71c-4d3f-bb11-c849a4a6d38a"}"#
+        #expect(parser.parse(Data((line + "\n").utf8)) == [])
+        #expect(parser.parse(Data("{\"type\":\"stream_event\",\"event\":\"Selam, gizli mətn\"}\n".utf8)) == [
+            .failed(ReplyFailure(.malformedLine, "The provider sent a malformed stream line.", code: "claude-code"))
+        ])
+    }
+
+    @Test func aStreamEventLineWithoutAnEventIsMalformed() {
+        var parser = ClaudeCodeStreamParser()
+        #expect(parser.parse(Data("{\"type\":\"stream_event\"}\n".utf8)) == [
+            .failed(ReplyFailure(.malformedLine, "The provider sent a malformed stream line.", code: "claude-code"))
+        ])
+    }
+
     @Test func errorResultFailsTheReply() {
         expectSameEventsForEverySplit(ClaudeCodeStreamParser(), aiFixture("claude-code-error.jsonl"), [
             .session(id: "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e"),

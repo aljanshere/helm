@@ -282,16 +282,20 @@ private struct ClaudeCodeLine: Decodable {
     let subtype: String?
     let sessionID: String?
     let parentToolUseID: String?
-    let event: AnthropicEvent?
     let isError: Bool?
     let result: String?
 
     enum CodingKeys: String, CodingKey {
-        case type, subtype, event, result
+        case type, subtype, result
         case sessionID = "session_id"
         case parentToolUseID = "parent_tool_use_id"
         case isError = "is_error"
     }
+}
+
+/// Other line types use `event` for other shapes, such as the text `"ui.render"` on a system line.
+private struct ClaudeCodeStreamEvent: Decodable {
+    let event: AnthropicEvent
 }
 
 /// Parses `claude -p --output-format stream-json --verbose --include-partial-messages`, one JSON object per line.
@@ -333,7 +337,10 @@ public struct ClaudeCodeStreamParser: StreamParser {
         case "system" where line.subtype == "init":
             return line.sessionID.map { [.session(id: $0)] } ?? []
         case "stream_event":
-            return line.event?.events(includeStop: false) ?? []
+            guard let stream = decode(ClaudeCodeStreamEvent.self, raw, parser: .claudeCode) else {
+                return [malformed(.claudeCode)]
+            }
+            return stream.event.events(includeStop: false)
         case "assistant":
             // Text already arrived through stream_event deltas, so only tool calls are taken here.
             return toolUses(raw)
