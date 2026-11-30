@@ -6,7 +6,7 @@ import SwiftUI
 /// `top` and `bottom` points from that edge. No public API blurs in-window content inside the glass, so this uses the
 /// private `CABackdropLayer` and `CAFilter` `variableBlur` by Aljan's choice; when this macOS lacks either, it draws
 /// nothing and the edges only fade.
-struct EdgeBlur: NSViewRepresentable {
+struct EdgeBlur: NSViewRepresentable, Equatable {
     let top: CGFloat
     let bottom: CGFloat
     let radius: CGFloat
@@ -21,7 +21,7 @@ struct EdgeBlur: NSViewRepresentable {
 
     final class BlurView: NSView {
         var blur = EdgeBlur(top: 0, bottom: 0, radius: 0) {
-            didSet { needsLayout = true }
+            didSet { if blur != oldValue { needsLayout = true } }
         }
 
         private let backdrop = VariableBlur.isAvailable
