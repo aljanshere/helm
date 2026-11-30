@@ -9,7 +9,8 @@ struct BottomBarTests {
     private let defaults: UserDefaults
 
     init() {
-        let suite = "BottomBarTests-\(UUID().uuidString)"
+        // A path as the suite name keeps the plist in the temp folder, not in ~/Library/Preferences.
+        let suite = FileManager.default.temporaryDirectory.appending(path: "BottomBarTests-\(UUID().uuidString)").path
         defaults = UserDefaults(suiteName: suite)!
         defaults.removePersistentDomain(forName: suite)
     }
