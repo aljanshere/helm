@@ -41,6 +41,13 @@ struct ClaudeCodeParserTests {
         ])
     }
 
+    @Test func aStreamEventLineWithoutAnEventIsMalformed() {
+        var parser = ClaudeCodeStreamParser()
+        #expect(parser.parse(Data("{\"type\":\"stream_event\"}\n".utf8)) == [
+            .failed(ReplyFailure(.malformedLine, "The provider sent a malformed stream line.", code: "claude-code"))
+        ])
+    }
+
     @Test func errorResultFailsTheReply() {
         expectSameEventsForEverySplit(ClaudeCodeStreamParser(), aiFixture("claude-code-error.jsonl"), [
             .session(id: "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e"),
