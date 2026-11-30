@@ -41,6 +41,7 @@ public struct NotesView: View {
                 NotesEditor(store: store, onFold: onContentChange)
             }
         }
+            .mask { EdgeFade(top: edges.top, bottom: edges.bottom) }
             .overlay(alignment: .top) {
                 Text(Format.untitled((preview ?? store.currentNote)?.title))
                     .font(.system(size: 13, weight: .medium))
@@ -99,6 +100,19 @@ public struct NotesView: View {
             }
     }
 
+    /// How far from the top and bottom edges the text fades in: clear up to the range's start, opaque from its end,
+    /// which is the scroll view's content inset. The editor's fade starts below the title and bar glyphs; the deleted
+    /// preview cuts the text at its banner's divider, because the banner's text sits right above it.
+    private var edges: (top: ClosedRange<CGFloat>, bottom: ClosedRange<CGFloat>) {
+        let insets = NotesEditor.chromeInsets
+        if store.previewingDeletedNote != nil {
+            let banner = DeletedNoteBanner.top + DeletedNoteBanner.height
+            return (banner ... banner, insets.bottom / 2 ... insets.bottom)
+        }
+        let zoom = CGFloat(settings.zoom)
+        return (insets.top / 2 * zoom ... insets.top * zoom, insets.bottom / 2 * zoom ... insets.bottom * zoom)
+    }
+
     /// Fades in and out with the window's other chrome, or shows and hides at once under Reduce Motion.
     private var findBar: some View {
         FindReplaceBar(find: find)
@@ -133,6 +147,26 @@ public struct NotesView: View {
         )
         Task {
             if await alert.beginSheetModal(for: window) == .alertFirstButtonReturn { restore(note) }
+        }
+    }
+}
+
+/// The text's alpha over the scroll view: clear at each edge, fading in across `top` and `bottom` (distances from
+/// that edge), so the title and the bottom bar read over scrolled text. In-window blur does not work here: inside
+/// the glass, a `.withinWindow` material draws an opaque fill and `backgroundFilters` draw nothing [V m1-desk].
+private struct EdgeFade: View {
+    let top: ClosedRange<CGFloat>
+    let bottom: ClosedRange<CGFloat>
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Color.clear.frame(height: top.lowerBound)
+            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                .frame(height: top.upperBound - top.lowerBound)
+            Color.black
+            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                .frame(height: bottom.upperBound - bottom.lowerBound)
+            Color.clear.frame(height: bottom.lowerBound)
         }
     }
 }
