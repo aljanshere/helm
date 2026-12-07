@@ -10,7 +10,8 @@ Personal macOS launcher. Spec: `docs/spec.md`. Plan: `docs/plan.md`.
 It runs on a GitHub-hosted `xcode-27` runner (`.github/workflows/check.yml`). The runner holds no key, so it
 signs ad hoc. Never attach a self-hosted runner to this repo: it is public, and a pull request from a fork can run
 any code on such a runner. That check is the merge gate. If you need the result before a push, run
-`scripts/check.sh` locally.
+`scripts/check.sh` locally. The runner skips the six speed-budget tests (`scripts/test.sh`), because its speed
+changes from run to run. A change to code that those tests time needs a local `scripts/check.sh`.
 
 ## Layout
 
