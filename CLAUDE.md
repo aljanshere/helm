@@ -7,8 +7,10 @@ Personal macOS launcher. Spec: `docs/spec.md`. Plan: `docs/plan.md`.
 `scripts/check.sh` is the check command. It runs `scripts/lint.sh` (`swiftlint --strict`), `scripts/test.sh`
 (`swift test`), and `scripts/build.sh` (XcodeGen, then a Release build signed with `Helm Dev`), and prints
 `lint ok`, `test ok`, and `build ok`. GitHub Actions runs the same three steps on every push to main and every PR.
-It runs on a self-hosted runner on Aljan's M1 (`.github/workflows/check.yml`). The runner holds no key, so it
-signs ad hoc. That check is the merge gate. If you need the result before a push, run `scripts/check.sh` locally.
+It runs on a GitHub-hosted `xcode-27` runner (`.github/workflows/check.yml`). The runner holds no key, so it
+signs ad hoc. Never attach a self-hosted runner to this repo: it is public, and a pull request from a fork can run
+any code on such a runner. That check is the merge gate. If you need the result before a push, run
+`scripts/check.sh` locally.
 
 ## Layout
 

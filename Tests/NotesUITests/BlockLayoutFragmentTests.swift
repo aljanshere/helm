@@ -242,9 +242,8 @@ struct BlockLayoutFragmentTests {
     /// Bounds of each run of rows with drawn pixels left of `maxX`, top to bottom, in view points.
     private func markerRects(_ view: NotesTextView, leftOf maxX: CGFloat) -> [CGRect] {
         view.textLayoutManager!.textViewportLayoutController.layoutViewport()
-        let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
-        view.cacheDisplay(in: view.bounds, to: rep)
-        let scale = CGFloat(rep.pixelsWide) / view.bounds.width
+        let rep = view.drawnBitmap()
+        let scale = NSView.drawnScale
         var rects: [CGRect] = []
         var current: CGRect?
         for row in 0..<rep.pixelsHigh {
