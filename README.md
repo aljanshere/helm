@@ -44,14 +44,11 @@ Helm has no release download. Build it from source.
 ```sh
 git clone https://github.com/aljanshere/helm.git
 cd helm
-scripts/build.sh CODE_SIGN_IDENTITY=- HELM_ERROR_REPORTS_DSN=
+scripts/build.sh CODE_SIGN_IDENTITY=-
 open DerivedData/Build/Products/Release/Helm.app
 ```
 
-`scripts/build.sh` generates the Xcode project, fetches the pinned tree-sitter grammars, and makes a Release build. The two arguments change that build:
-
-- `CODE_SIGN_IDENTITY=-` signs the app ad hoc, which means with no certificate.
-- `HELM_ERROR_REPORTS_DSN=` turns off error reports. See [Privacy](#privacy).
+`scripts/build.sh` generates the Xcode project, fetches the pinned tree-sitter grammars, and makes a Release build. `CODE_SIGN_IDENTITY=-` signs the app ad hoc, which means with no certificate.
 
 macOS ties each permission grant to the signature of the app. An ad hoc signature changes on every build, so macOS drops the grants after each rebuild. To keep the grants, create a self-signed code signing certificate named `Helm Dev` in Keychain Access. Then run `scripts/build.sh` without `CODE_SIGN_IDENTITY=-`.
 
@@ -91,7 +88,7 @@ Helm uses the network in these cases:
 - AI chat sends your messages to the provider that you set up.
 - Translate uses Apple Translation offline. For a language pair that Apple Translation lacks, it sends the text to the AI provider that you set up.
 - The calculator fetches currency rates from `open.er-api.com` and caches them for a day.
-- A Release build sends crash, hang, and error reports to the Bugsink server that `project.yml` names. A report holds no interpolated string: only literals, numbers, and error types. A build with an empty `HELM_ERROR_REPORTS_DSN` sends no reports.
+- Error reports are off by default. If the file `~/.config/helm/error-reports-dsn` holds a DSN, `scripts/build.sh` puts it into the build. A DSN is the address of a Sentry-compatible server, such as Bugsink. That build sends crash, hang, and error reports to the server. A report holds no interpolated string: only literals, numbers, and error types.
 
 ## Performance budgets
 
