@@ -131,9 +131,8 @@ struct CaretCenterTests {
         _ view: NotesTextView, near caret: CGRect, columns span: Range<CGFloat>
     ) -> (top: CGFloat, baseline: CGFloat)? {
         view.textLayoutManager!.textViewportLayoutController.layoutViewport()
-        let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
-        view.cacheDisplay(in: view.bounds, to: rep)
-        let scale = CGFloat(rep.pixelsWide) / view.bounds.width
+        let rep = view.drawnBitmap()
+        let scale = NSView.drawnScale
         let columns = Int((span.lowerBound * scale).rounded(.up))..<Int((span.upperBound * scale).rounded(.down))
         let rows = max(0, Int((caret.minY - 4) * scale))..<min(rep.pixelsHigh, Int((caret.maxY + 4) * scale))
         func alpha(_ column: Int, _ row: Int) -> CGFloat { rep.colorAt(x: column, y: row)?.alphaComponent ?? 0 }
