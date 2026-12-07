@@ -3,7 +3,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 scripts/fetch-grammars.sh
 # The speed-budget tests run alone after the rest, because tests running beside them slowed every timed run.
-speed_tests='Milliseconds|UnderAMicrosecond'
+# Every test that asserts on elapsed time must match this pattern.
+speed_tests='Milliseconds|UnderAMicrosecond|StaysFastOnAdversarialInput|InOnePass'
 swift test --skip "$speed_tests"
 # GitHub's runner is a shared virtual machine. Its speed changes up to 2 times from run to run, so the budgets fail
 # there with no change in the code.
