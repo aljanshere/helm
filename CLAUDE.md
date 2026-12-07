@@ -19,8 +19,10 @@ any code on such a runner. That check is the merge gate. If you need the result 
 - `Packages/Grammars` builds the tree-sitter grammars. Their sources are not committed: `scripts/fetch-grammars.sh`
   fetches the commits pinned in `Packages/Grammars/grammars.pins`. `scripts/test.sh` and `xcodegen generate` run it.
 - `Sources/ErrorReports` sends crashes, hangs, failure toasts, and `reportError`/`reportFault` log lines to Bugsink
-  (project `helm`). Release builds use the DSN in `project.yml`; test builds (`com.aljan.helm.verify*`) and
-  `swift test` send nothing unless `HELM_ERROR_REPORTS_DSN` is set. `HELM_ERROR_REPORTS_TRIGGER=crash|hang|exception`
+  (project `helm`). `scripts/build.sh` reads the DSN from `~/.config/helm/error-reports-dsn` on the Mac that
+  builds, and a build with no such file sends nothing. Never commit a DSN, because the repo is public. Test builds
+  (`com.aljan.helm.verify*`) and `swift test` send nothing unless `HELM_ERROR_REPORTS_DSN` is set in the
+  environment. `HELM_ERROR_REPORTS_TRIGGER=crash|hang|exception`
   forces one report after launch. A report holds no interpolated string: only literals, numbers, and error types.
 
 ## Program runs
